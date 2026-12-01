@@ -2,7 +2,7 @@
 window.T2D_DESIGN = {
  "set_id": "v2",
  "data_version": "v2.ca-b75853b4",
- "gc_data_version": null,
+ "gc_data_version": "v3.gc-2b610215",
  "status": "frozen",
  "title": {
   "ko": "가상 환자 P051 × CDSS 4종 (2026년 11월, 임상 수용성 평가)",
@@ -73,5 +73,37 @@ window.T2D_DESIGN = {
    }
   ]
  },
- "gc": null
+ "gc": {
+  "per_session": 2,
+  "minutes_per_item": 1.6,
+  "minutes": [
+   30,
+   35
+  ],
+  "parts": [
+   {
+    "id": "A",
+    "label": {
+     "ko": "Part A",
+     "en": "Part A"
+    },
+    "sequences": [
+     [
+      "P051_claude",
+      "P051_gpt"
+     ],
+     [
+      "P051_gpt",
+      "P051_claude"
+     ]
+    ],
+    "items": 20,
+    "minutes": [
+     30,
+     35
+    ]
+   }
+  ]
+ },
+ "gc_set_id": "v3"
 };

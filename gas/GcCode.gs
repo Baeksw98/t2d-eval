@@ -52,7 +52,7 @@
 // GC 응답 스프레드시트 ID. 비워 두면 setup 이 새 스프레드시트를 만들고 그 ID 를 스크립트 속성(GC_SPREADSHEET_ID)에 저장합니다.
 var GC_SPREADSHEET_ID = "";
 var GC_SPREADSHEET_NAME = '가이드라인 부합도 검증 (GC) 응답';
-var GC_BACKEND_VERSION = '2026-11-21.gc-backend-v4';
+var GC_BACKEND_VERSION = '2026-12-01.gc-backend-v5';
 
 // ============================================================
 // HTTP ENTRY POINTS
@@ -378,7 +378,22 @@ var GC_SHEET = {
 };
 var GC_VERDICTS = ['met', 'deducted', 'not_applicable'];          // PhysVerdict_code = 순서 + 1
 var GC_VERDICT_KO = { met: '충족', deducted: '감점', not_applicable: '채점 대상 아님' };
-var GC_MARK_KO = { major: '✗ (판정 보정)', minor: '△ (근거 보완)' };   // 판정 화면(gc/gc.js MARK)과 같은 이름
+var GC_MARK_KO = { major: '✗ (판정 보정)', minor: '△ (미세한 오류)', ok: '✓ (문제 없음)' };   // 판정 화면(gc/gc.js MARK)과 같은 이름
+var GC_MARKS = ['major', 'minor', 'ok'];                            // 요약 표의 감사 표시 순서
+// 두 질문 문항(사이트 2026-12-01~, gc/gc-config.js RATER_REASONS / AUDIT_REASONS 와 같은 code · 한국어 label — 시트에는 이 label 로 기록)
+//   질문 1 = AI 채점의 판정과 근거에 동의하는지, 질문 2 = AI 감사의 의견에 동의하는지. 비동의 이유는 여러 개, 'other' 는 내용을 함께 받음.
+//   감사 이유 목록은 감사 표시의 종류(AuditKind)마다 다르다: ok = ✓, minor = △ (✗ 인데 판정을 바꾸지 않은 감사 포함), major = ✗ 판정 보정
+var GC_REASONS = {
+  rater: [['missed', '답변에 있는 내용을 놓침'], ['credited', '답변에 없는 내용을 인정함'], ['criterion', '감점 기준을 잘못 적용함'],
+    ['patient', '환자 기록을 잘못 읽음'], ['clinical', '임상적으로 틀린 판단'], ['support', '근거가 판정을 뒷받침하지 않음'], ['other', '기타']],
+  audit: {
+    ok: [['missed_verdict', '감사가 AI 채점의 판정 오류를 놓침'], ['missed_basis', '감사가 AI 채점의 근거 문제를 놓침'], ['other', '기타']],
+    minor: [['no_problem', '근거에 문제가 없음'], ['needs_change', '판정도 바꿔야 함'], ['wrong_reason', '문제는 있지만 이유가 다름'], ['other', '기타']],
+    major: [['wrong_correction', 'AI 채점 판정이 맞음'], ['minor_enough', '판정을 바꿀 정도는 아님'], ['wrong_target', '보정한 판정도 틀림'],
+      ['wrong_reason', '보정은 맞지만 이유가 다름'], ['misread', '감사가 기록·기준을 잘못 해석함'], ['other', '기타']]
+  }
+};
+var GC_KIND_KO = { ok: '✓ 문제 없음', minor: '△ 미세한 오류 (판정 유지)', major: '✗ 판정 보정' };
 // 케이스 세트 자료 (tools/build_cases.py 가 만든 사이트 파일). Part → 답변(unit) 묶음도 세트 자료의 parts 에서 읽는다.
 var GC_SET_BASE = 'https://eval.asclep.org/gc/data/sets/';
 var GC_SET_CACHE_SEC = 600;                 // CacheService 10분
@@ -402,7 +417,8 @@ var GC_CB_ITEMS = {
   hitl_acceptable: ['End_', 'AI 감사가 표시한 판정만 전문의가 확정하고 나머지는 AI 판정을 쓰는 방식은 타당하다', '1 전혀 그렇지 않다 … 5 매우 그렇다', true]
 };
 var GC_ADJ_COLS = ['ItemId', 'UnitKey', 'Element', 'Title', 'Combo', 'Question', 'AuditMark', 'AuditCategory', 'RaterVerdict',
-  'AIFinal', 'N', 'AgreeN', 'Met', 'Deducted', 'NotApplicable', 'Adjudicated', 'Status', 'Comments', 'SetId'];
+  'AIFinal', 'N', 'AgreeN', 'Met', 'Deducted', 'NotApplicable', 'Adjudicated', 'Status', 'Comments', 'SetId',
+  'Model', 'RaterAgreeN', 'AuditAgreeN'];
 var GC_CONC_COLS = ['TargetKey', 'N_AI', 'Met_Raw', 'Met_AI', 'Score_Raw', 'Score_AI', 'N_Adj', 'Met_Adj', 'ConcordanceScore',
   'FlaggedItems', 'Adjudicated', 'Pending', 'SetId'];
 
@@ -415,7 +431,8 @@ function gcSessHeaders_() {
     'SessionOrdinal', 'DeviceId', 'VisitId', 'Src', 'Site', 'Wave', 'PartPreselected', 'ConsentVersion', 'ConsentAt',
     'ConsentInherited', 'InstrumentVersion', 'Incentive', 'StartedAt', 'FinishedAt', 'TotalActiveMin', 'TotalWallMin', 'Resumes',
     'SendFailures', 'FurthestUnit', 'FurthestItem', 'LastActivityAt', 'OverallComment', 'FormFactor', 'ViewportW', 'ViewportH',
-    'UserAgent', 'AppVersion', 'DataVersion', 'BackendVersion', 'UiLang', 'UiLangStart', 'UiLangs', 'UiLangSwitches', 'SetId'];
+    'UserAgent', 'AppVersion', 'DataVersion', 'BackendVersion', 'UiLang', 'UiLangStart', 'UiLangs', 'UiLangSwitches', 'SetId',
+    'RaterAgreeN', 'RaterDisagreeN', 'AuditAgreeN', 'AuditDisagreeN'];
 }
 
 function gcJudgHeaders_() {
@@ -424,7 +441,10 @@ function gcJudgHeaders_() {
     'TargetKey', 'AuditMark', 'AuditCategory', 'RaterVerdict', 'AuditCorrected', 'AIFinal', 'Agree', 'PhysVerdict',
     'PhysVerdict_code', 'AgreeWithRater', 'AgreeWithAIFinal', 'Comment', 'AnsweredAt', 'ItemSec', 'ActiveSec', 'TTFDSec',
     'Changes', 'OpenedCriterion', 'OpenedFullAnswer', 'OpenedBasis', 'OpenedPatient', 'ClientMismatch', 'AppVersion',
-    'DataVersion', 'BackendVersion', 'UiLang', 'UiLangs', 'SetId'];
+    'DataVersion', 'BackendVersion', 'UiLang', 'UiLangs', 'SetId',
+    // 두 질문 문항 (백엔드 v5~; 빈칸 = 이전 문항 'AI 최종 판정에 동의?' 한 질문의 행)
+    'RaterAgree', 'RaterReasons', 'RaterReasonCodes', 'RaterOther', 'AuditKind', 'AuditAgree', 'AuditReasons', 'AuditReasonCodes',
+    'AuditOther', 'PreAuditRaterAgree', 'PreAuditPhysVerdict', 'ConsistencyNote', 'AuditRevealSec', 'AuditTTFDSec'];
 }
 
 // ============================================================
@@ -698,17 +718,45 @@ function gcBalancedSeq_(t, n, part, setId) {
   return counter % n;
 }
 
-/** ItemsDone / AgreeN / DisagreeN: 이 세션의 GC_Judgments 행(요청 중 메모리 반영분 포함)에서 다시 센다 */
+/** ItemsDone / AgreeN / DisagreeN (+ 두 질문 문항: 질문 1·2 동의/비동의 수): 이 세션의 GC_Judgments 행(요청 중 메모리 반영분 포함)에서 다시 센다 */
 function gcCounts_(ss, db, sid) {
   var t = table_(ss, db, GC_SHEET.JUDG, gcJudgHeaders_());
-  var cs = t.map.SessionId, cv = t.map.PhysVerdict, ca = t.map.Agree;
-  var done = 0, agree = 0, dis = 0;
+  var cs = t.map.SessionId, cv = t.map.PhysVerdict, ca = t.map.Agree, cr = t.map.RaterAgree, cq = t.map.AuditAgree;
+  var c = { ItemsDone: 0, AgreeN: 0, DisagreeN: 0, RaterAgreeN: 0, RaterDisagreeN: 0, AuditAgreeN: 0, AuditDisagreeN: 0 };
   t.rows.forEach(function (r) {
     if (String(r[cs - 1]) !== String(sid) || GC_VERDICTS.indexOf(String(r[cv - 1])) < 0) return;
-    done++;
-    if (isTrue_(r[ca - 1])) agree++; else dis++;
+    c.ItemsDone++;
+    if (isTrue_(r[ca - 1])) c.AgreeN++; else c.DisagreeN++;
+    var ra = cr ? gcBoolCell_(r[cr - 1]) : null, aa = cq ? gcBoolCell_(r[cq - 1]) : null;
+    if (ra !== null) c[ra ? 'RaterAgreeN' : 'RaterDisagreeN']++;
+    if (aa !== null) c[aa ? 'AuditAgreeN' : 'AuditDisagreeN']++;
   });
-  return { ItemsDone: done, AgreeN: agree, DisagreeN: dis };
+  return c;
+}
+
+/** 시트 칸의 TRUE/FALSE → true / false, 빈칸·그 밖 → null */
+function gcBoolCell_(v) {
+  if (v === true || v === false) return v;
+  var s = String(v == null ? '' : v).trim().toUpperCase();
+  return s === 'TRUE' ? true : s === 'FALSE' ? false : null;
+}
+
+/** 감사 표시의 종류 (사이트 gc.js auditKind 와 같은 규칙): ok · minor · major(판정을 바꾼 ✗). ✗ 인데 판정을 바꾸지 않았으면 minor */
+function gcAuditKind_(mark, corrected, rater) {
+  mark = String(mark || '');
+  if (mark === 'ok') return 'ok';
+  return (mark === 'major' && corrected && corrected !== rater) ? 'major' : 'minor';
+}
+
+/** 이유 code 목록 → 알려진 code 만 (목록 순서, 중복 없음) + 모르는 code */
+function gcReasonCodes_(codes, list) {
+  var arr = Array.isArray(codes) ? codes.map(function (c) { return String(c); }) : [];
+  var known = list.filter(function (x) { return arr.indexOf(x[0]) >= 0; }).map(function (x) { return x[0]; });
+  var unknown = arr.filter(function (c) { return !list.some(function (x) { return x[0] === c; }); });
+  return { codes: known, unknown: unknown };
+}
+function gcReasonLabels_(codes, list) {
+  return codes.map(function (c) { for (var i = 0; i < list.length; i++) if (list[i][0] === c) return list[i][1]; return c; });
 }
 
 function gcUpsertSession_(ss, db, p, status) {
@@ -779,18 +827,36 @@ function gcWriteJudgment_(ss, db, p, j, fromFinish) {
   var unit = m.unit || short_(j.unit, 40) || itemId.split('|')[0];
   var final = m.final || short_(j.ai_final, 20);
   var rater = m.rater_verdict || short_(j.rater_verdict, 20);
-  var phys = GC_VERDICTS.indexOf(j.phys_verdict) >= 0 ? j.phys_verdict : (j.agree === true ? final : '');
+  var mark = m.audit_mark || short_(j.audit_mark, 20);
+  var corrected = m.id ? (m.audit_corrected || '') : short_(j.audit_corrected, 20);
+  // 두 질문 문항(사이트 v3~): rater_agree 가 있음. 전문의 판정 = 질문 1의 답 (동의 → AI 채점 판정)
+  var two = typeof j.rater_agree === 'boolean';
+  var phys = GC_VERDICTS.indexOf(j.phys_verdict) >= 0 ? j.phys_verdict
+    : two ? (j.rater_agree === true ? rater : '') : (j.agree === true ? final : '');
   // Agree 는 서버가 계산: 전문의 판정 = 서버의 AI 최종 판정(AIFinal). 사이트의 판정 자료가 서버와 어긋나도 Agree·AgreeN 이 모순되지 않게.
   var agree = phys ? phys === final : '';
-  var comment = clip_(String(j.comment || ''));
+  var kind = gcAuditKind_(mark, corrected, rater);
+  var rr = gcReasonCodes_(two && j.rater_agree === false ? j.rater_reasons : [], GC_REASONS.rater);
+  var aa = two && typeof j.audit_agree === 'boolean';
+  var ar = gcReasonCodes_(aa && j.audit_agree === false ? j.audit_reasons : [], GC_REASONS.audit[kind]);
+  var note = String(j.consistency_note || '');
+  var ans = {
+    PhysVerdict: phys, Comment: clip_(String(j.comment || '')),
+    RaterAgree: two ? j.rater_agree : '', RaterReasons: gcReasonLabels_(rr.codes, GC_REASONS.rater).join('; '),
+    RaterReasonCodes: rr.codes.join(';'), RaterOther: rr.codes.indexOf('other') >= 0 ? clip_(String(j.rater_other || '').trim()) : '',
+    AuditKind: two ? kind : '', AuditAgree: aa ? j.audit_agree : '',
+    AuditReasons: gcReasonLabels_(ar.codes, GC_REASONS.audit[kind]).join('; '), AuditReasonCodes: ar.codes.join(';'),
+    AuditOther: ar.codes.indexOf('other') >= 0 ? clip_(String(j.audit_other || '').trim()) : ''
+  };
   if (idx >= 0) {
     // 늦게 도착한 이전 판정은 더 최근 판정을 덮지 않는다
     var prevAt = gcTime_(tGet_(t, idx, 'AnsweredAt')), newAt = gcTime_(j.answered_at);
     if (!isNaN(prevAt) && !isNaN(newAt) && newAt < prevAt) return;
     // finish 에 다시 실려 온 같은 판정: 판정·ServerUpdatedAt 은 그대로 두고, 그 뒤 다시 본 시간과 연 자료만 반영
     // (ItemSec·ActiveSec·Changes 는 기기의 누적값 → 큰 값, Opened* 는 한 번이라도 열었으면 TRUE)
-    if (fromFinish && sameTime_(tGet_(t, idx, 'AnsweredAt'), j.answered_at) &&
-      String(tGet_(t, idx, 'PhysVerdict')) === phys && String(tGet_(t, idx, 'Comment')) === comment) {
+    if (fromFinish && sameTime_(tGet_(t, idx, 'AnsweredAt'), j.answered_at) && Object.keys(ans).every(function (k) {
+      return String(gcCellText_(tGet_(t, idx, k))) === String(gcCellText_(ans[k]));
+    })) {
       gcMergeFinishTiming_(t, idx, j);
       return;
     }
@@ -807,25 +873,37 @@ function gcWriteJudgment_(ss, db, p, j, fromFinish) {
     Combo: m.combo !== undefined ? m.combo : gcNum_(j.combo),
     Question: m.question || short_(j.question, 20), Element: m.element || short_(j.element, 40), ItemId: itemId,
     TargetKey: m.target_key || gcTargetKey_(itemId),
-    AuditMark: m.audit_mark || short_(j.audit_mark, 20), AuditCategory: m.audit_category || short_(j.audit_category, 80),
-    RaterVerdict: rater, AuditCorrected: m.id ? (m.audit_corrected || '') : short_(j.audit_corrected, 20), AIFinal: final,
-    Agree: agree, PhysVerdict: phys, PhysVerdict_code: phys ? GC_VERDICTS.indexOf(phys) + 1 : '',
+    AuditMark: mark, AuditCategory: m.audit_category || short_(j.audit_category, 80),
+    RaterVerdict: rater, AuditCorrected: corrected, AIFinal: final,
+    Agree: agree, PhysVerdict_code: phys ? GC_VERDICTS.indexOf(phys) + 1 : '',
     AgreeWithRater: phys ? phys === rater : '', AgreeWithAIFinal: phys ? phys === final : '',
-    Comment: comment, AnsweredAt: short_(j.answered_at, 40),
+    AnsweredAt: short_(j.answered_at, 40),
     ItemSec: gcSec_(j.item_ms), ActiveSec: gcSec_(j.active_ms), TTFDSec: gcSec_(j.ttfd_ms), Changes: gcNum_(j.changes),
     OpenedCriterion: gcBool_(o.criterion), OpenedFullAnswer: gcBool_(o.full_answer), OpenedBasis: gcBool_(o.basis),
-    OpenedPatient: gcBool_(o.patient), ClientMismatch: gcClientMismatch_(p, j, m, final, phys),
+    OpenedPatient: gcBool_(o.patient),
+    ClientMismatch: gcClientMismatch_(p, j, m, final, phys, { two: two, rater: rater, unknown: rr.unknown.concat(ar.unknown) }),
     AppVersion: short_(p.app_version, 80), DataVersion: short_(p.data_version, 80), BackendVersion: GC_BACKEND_VERSION,
-    UiLang: uiLang_(j.ui_lang || p.ui_lang), UiLangs: uiLangs_(j.ui_langs), SetId: setId_(p.set_id)
+    UiLang: uiLang_(j.ui_lang || p.ui_lang), UiLangs: uiLangs_(j.ui_langs), SetId: setId_(p.set_id),
+    PreAuditRaterAgree: two && typeof j.pre_audit_rater_agree === 'boolean' ? j.pre_audit_rater_agree : '',
+    PreAuditPhysVerdict: two && GC_VERDICTS.indexOf(j.pre_audit_phys_verdict) >= 0 ? j.pre_audit_phys_verdict : '',
+    ConsistencyNote: two && (note === 'verdict' || note === 'basis') ? note : '',
+    AuditRevealSec: two ? gcSec_(j.reveal_ms) : '', AuditTTFDSec: two ? gcSec_(j.audit_ttfd_ms) : ''
   };
+  Object.assign(row, ans);
   tWrite_(t, idx, row);
+}
+
+/** 시트 값 비교용 문자열 (TRUE/FALSE 칸은 대소문자 무시) */
+function gcCellText_(v) {
+  var b = gcBoolCell_(v);
+  return b === null ? String(v == null ? '' : v) : (b ? 'TRUE' : 'FALSE');
 }
 
 /**
  * 사이트가 보낸 값이 서버가 읽은 세트 자료와 다른 점 (빈칸 = 일치). 사이트 화면의 자료와 서버의 자료가 어긋난 경우를
  * 찾기 위한 기록이며, 집계는 언제나 서버의 AIFinal 기준이다. 서버가 그 세트의 자료를 읽지 못했으면 그 사실도 남긴다.
  */
-function gcClientMismatch_(p, j, m, final, phys) {
+function gcClientMismatch_(p, j, m, final, phys, q) {
   var out = [];
   var rec = p._set || gcSetData_(p.set_id);
   if (!rec.exact) out.push('세트 ' + rec.id + ' 자료를 읽지 못함 (' + rec.note + ') — 사이트 값으로 기록');
@@ -833,6 +911,8 @@ function gcClientMismatch_(p, j, m, final, phys) {
   if (dv && p.data_version && String(p.data_version) !== dv) out.push('data_version ' + short_(p.data_version, 40) + ' ≠ ' + dv);
   if (m && m.id && j.ai_final && String(j.ai_final) !== String(final)) out.push('ai_final ' + short_(j.ai_final, 20) + ' ≠ ' + final);
   if (typeof j.agree === 'boolean' && phys && j.agree !== (phys === final)) out.push('agree(사이트) ' + j.agree);
+  if (q && q.two && j.rater_agree === true && phys && phys !== q.rater) out.push('rater_agree TRUE 인데 phys_verdict ' + phys + ' ≠ ' + q.rater);
+  if (q && q.unknown && q.unknown.length) out.push('모르는 이유 code ' + q.unknown.map(function (c) { return short_(c, 24); }).join(','));
   return out.join('; ');
 }
 
@@ -951,6 +1031,14 @@ function gc_load_(ss, includeTests) {
       j.at = sm_time_(j.o.AnsweredAt);
       j.upd = sm_time_(j.o.ServerUpdatedAt);
       j.comment = sm_str_(j.o.Comment);
+      // 두 질문 문항 (빈칸 = 이전 문항의 행)
+      j.rAgree = sm_bool_(j.o.RaterAgree); j.aAgree = sm_bool_(j.o.AuditAgree); j.two = j.rAgree !== null;
+      j.rCodes = gc_codes_(j.o.RaterReasonCodes); j.aCodes = gc_codes_(j.o.AuditReasonCodes);
+      j.rOther = sm_str_(j.o.RaterOther); j.aOther = sm_str_(j.o.AuditOther);
+      j.preAgree = sm_bool_(j.o.PreAuditRaterAgree); j.preV = sm_str_(j.o.PreAuditPhysVerdict); j.note = sm_str_(j.o.ConsistencyNote);
+      // GC_Adjudication.Comments: 판정 의견(이전 문항) + 질문 1·2 '기타' 내용
+      j.notes = [j.comment, j.rOther ? '[채점 기타] ' + j.rOther : '', j.aOther ? '[감사 기타] ' + j.aOther : '']
+        .filter(function (x) { return x !== ''; }).join(' ');
       j.item = sm_has_(G.itemBy, j.setId + '\u0001' + j.itemId) ? G.itemBy[j.setId + '\u0001' + j.itemId] : null;
       j.lang = uiLang_(j.o.UiLang) || s.uiLang || 'ko';
       if (sm_str_(j.o.ClientMismatch) !== '') G.mismatchRows++;
@@ -1077,7 +1165,8 @@ function gc_loadSets_(G) {
         part: part, partKey: st.id + '\u0001' + part, partLabel: (G.multi ? st.id + ' · ' : '') + part };
       (u.items || []).forEach(function (m) {
         var it = { m: m, id: m.id, unit: unit, set: st.id, part: part, partKey: unit.partKey, partLabel: unit.partLabel, final: m.final,
-          rater: m.rater_verdict, byIdent: {}, votes: [] };
+          rater: m.rater_verdict, model: unit.model || m.model || '', kind: gcAuditKind_(m.audit_mark, m.audit_corrected, m.rater_verdict),
+          byIdent: {}, votes: [] };
         unit.items.push(it);
         G.items.push(it);
         G.itemBy[st.id + '\u0001' + m.id] = it;
@@ -1171,15 +1260,19 @@ function gc_targetCmp_(a, b) {
 }
 
 function gc_score_(met, n) { return n > 0 ? sm_round_(met / n, 4) : ''; }
+function gc_codes_(v) { return sm_str_(v).split(';').map(function (x) { return x.trim(); }).filter(function (x) { return x !== ''; }); }
 
 function gc_adjRows_(G) {
   var rows = [GC_ADJ_COLS.slice()];
   G.items.forEach(function (it) {
     var m = it.m;
-    var comments = it.votes.filter(function (v) { return v.comment !== ''; })
-      .map(function (v) { return v.ev.code + ': ' + v.comment; }).join(' / ');
+    var comments = it.votes.filter(function (v) { return v.notes !== ''; })
+      .map(function (v) { return v.ev.code + ': ' + v.notes; }).join(' / ');
+    var two = it.votes.filter(function (v) { return v.two; });
     rows.push([it.id, it.unit.key, m.element, m.title, m.combo, m.question, m.audit_mark, m.audit_category, it.rater, it.final,
-      it.n, it.agreeN, it.cnt.met, it.cnt.deducted, it.cnt.not_applicable, it.adj, it.status, comments, it.set]);
+      it.n, it.agreeN, it.cnt.met, it.cnt.deducted, it.cnt.not_applicable, it.adj, it.status, comments, it.set,
+      it.model, two.length ? two.filter(function (v) { return v.rAgree === true; }).length : '',
+      two.length ? two.filter(function (v) { return v.aAgree === true; }).length : '']);
   });
   return rows;
 }
@@ -1196,13 +1289,14 @@ function gc_concRows_(G) {
 // ---------------- GC_Summary ----------------
 function gc_summary_(G) {
   var o = sm_out_();
-  [gc_s0_, gc_s1_, gc_s2_, gc_s3_, gc_s4_, gc_s5_, gc_s6_, gc_s7_, gc_s8_].forEach(function (f) { f(o, G); });
+  [gc_s0_, gc_s1_, gc_s2_, gc_s3_, gc_s4_, gc_s9_, gc_s5_, gc_s6_, gc_s7_, gc_s8_].forEach(function (f) { f(o, G); });
   return o;
 }
 
 function gc_rules_() {
   return [
-    '검증 대상 = AI 감사가 △(근거 보완) 또는 ✗(판정 보정)로 표시한 AI Rater 판정. 나머지 판정은 AI 감사가 확인(✓)한 판정으로 전문의가 다시 보지 않습니다.',
+    '검증 대상 = 케이스 세트가 고른 AI Rater 판정. 세트 v1: AI 감사가 △(미세한 오류) 또는 ✗(판정 보정)로 표시한 판정 전체. 세트 v3~: 감사 표시별로 골라 낸 판정(✓ 문제 없음 포함, cases/sets/<세트>.json gc.items) — 무작위 표본이 아니므로 비율은 이 판정 집합에 대한 값입니다(전체 판정의 오류율 추정치가 아님).',
+    '문항: 이전 문항(세트 v1, 백엔드 v4 까지) = "AI 최종 판정에 동의하십니까?" 한 질문. 두 질문 문항(2026-12-01~) = 질문 1 "AI 채점의 판정과 근거에 동의하십니까?"(비동의 → 올바른 판정 + 이유) → 답하면 AI 감사 의견이 열리고 질문 2 "AI 감사의 의견에 동의하십니까?"(비동의 → 이유). 두 질문 문항에서 PhysVerdict = 질문 1의 답(동의 또는 "그대로" → AI Rater 판정)이며, Agree = PhysVerdict 가 AI 최종과 같은지로 두 문항이 같은 뜻입니다. RaterAgree 가 빈칸인 행 = 이전 문항.',
     '테스트 응답(IsTest=TRUE)은 모든 표에서 제외합니다(buildGcSummaryIncludingTests 실행 시에만 포함).',
     '파일럿 세션(Wave 가 pilot 으로 시작, 링크의 ?wave=pilot)은 참여 흐름 [1] 에만 세고, 판정 집계·확정·부합도·[2]–[8] 에서는 제외합니다(CA 와 같은 규칙).',
     '전문의 식별: EvaluatorCode(G001…, 정규화한 성명 기준) → 없으면 EvaluatorId → 없으면 SessionId. 같은 전문의가 같은 판정을 여러 번 했으면 가장 최근 판정(AnsweredAt, 같으면 ServerUpdatedAt)만 셉니다.',
@@ -1237,12 +1331,19 @@ function gc_s0_(o, G) {
       { site: '사이트에서 읽음', cache: '사이트 자료 (캐시)', embedded: '내장 사본 (사이트를 읽지 못함: ' + st.rec.note + ')' }[st.rec.source] || st.rec.source]);
   });
   G.setNotes.forEach(function (x) { o.add(['케이스 세트 ' + x.id + ' — 자료를 읽지 못함', x.note, '이 세트의 판정은 집계하지 못했습니다(아래 "세트 자료에 없는 판정 행")']); });
-  o.add(['검증 대상 판정 수 (AI 감사 △/✗)', G.items.length]);
+  o.add(['검증 대상 판정 수', G.items.length]);
   G.partKeys.forEach(function (pk) {
     o.add(['  ' + pk.label, G.items.filter(function (it) { return it.partKey === pk.key; }).length, pk.units.join(' + ')]);
   });
-  o.add(['  ' + GC_MARK_KO.major + ' / ' + GC_MARK_KO.minor, G.items.filter(function (it) { return it.m.audit_mark === 'major'; }).length,
-    G.items.filter(function (it) { return it.m.audit_mark === 'minor'; }).length]);
+  o.add(['  ' + GC_MARKS.map(function (k) { return GC_MARK_KO[k]; }).join(' / ')].concat(GC_MARKS.map(function (k) {
+    return G.items.filter(function (it) { return it.m.audit_mark === k; }).length;
+  })));
+  sm_uniq_(G.items.map(function (it) { return it.model; })).forEach(function (md) {
+    o.add(['  모델 ' + (md || '(없음)') + ' — ' + GC_MARKS.map(function (k) { return GC_MARK_KO[k]; }).join(' / '),
+      G.items.filter(function (it) { return it.model === md; }).length].concat(GC_MARKS.map(function (k) {
+      return G.items.filter(function (it) { return it.model === md && it.m.audit_mark === k; }).length;
+    })));
+  });
   o.add(['참여 전문의 수 (판정 1건 이상)', G.phys.length]);
   o.add(['집계한 전문의 판정 수 (전문의 × 판정, 최신 1건)', G.counted.length]);
   o.add(['확정·잠정 판정 수', G.items.filter(function (it) { return it.decided; }).length]);
@@ -1338,20 +1439,21 @@ function gc_s2_(o, G) {
 function gc_s3_(o, G) {
   o.title('[3] 판정별 결과 — 검증 대상 판정 ' + G.items.length + '건');
   o.head(['ItemId', 'Part', '조합', '문항', '요소', '감사 표시', '감사 분류', 'AI Rater', 'AI 최종', '검증 n', 'AI 최종 동의 n',
-    '충족', '감점', '채점 대상 아님', '확정 판정', '상태', '부합도 반영']);
+    '충족', '감점', '채점 대상 아님', '확정 판정', '상태', '부합도 반영', '모델', '질문 1 (AI 채점) 동의 n', '질문 2 (AI 감사) 동의 n']);
   G.items.forEach(function (it) {
-    var m = it.m;
+    var m = it.m, two = it.votes.filter(function (v) { return v.two; });
     o.add([it.id, it.partLabel, m.combo ? '조합 ' + m.combo : 'Phase 1', m.question, m.element, GC_MARK_KO[m.audit_mark] || m.audit_mark,
       m.audit_category, GC_VERDICT_KO[it.rater] || it.rater, GC_VERDICT_KO[it.final] || it.final, it.n, it.agreeN,
-      it.cnt.met, it.cnt.deducted, it.cnt.not_applicable, GC_VERDICT_KO[it.adj] || it.adj, it.status, it.changed ? '변경' : '']);
+      it.cnt.met, it.cnt.deducted, it.cnt.not_applicable, GC_VERDICT_KO[it.adj] || it.adj, it.status, it.changed ? '변경' : '', it.model,
+      two.length ? two.filter(function (v) { return v.rAgree === true; }).length : '', two.length ? two.filter(function (v) { return v.aAgree === true; }).length : '']);
   });
   o.gap();
-  o.head(['상태', '전체'].concat(G.partKeys.map(function (pk) { return pk.label; })).concat(['✗', '△', '그중 AI 최종과 다른 확정']));
+  o.head(['상태', '전체'].concat(G.partKeys.map(function (pk) { return pk.label; })).concat(['✗', '△', '✓', '그중 AI 최종과 다른 확정']));
   var statusRow = function (label, arr) {
     var c = function (f) { return arr.filter(f).length; };
     o.add([label, arr.length].concat(G.partKeys.map(function (pk) { return c(function (it) { return it.partKey === pk.key; }); }))
-      .concat([c(function (it) { return it.m.audit_mark === 'major'; }), c(function (it) { return it.m.audit_mark === 'minor'; }),
-        c(function (it) { return it.changed; })]));
+      .concat(GC_MARKS.map(function (k) { return c(function (it) { return it.m.audit_mark === k; }); }))
+      .concat([c(function (it) { return it.changed; })]));
   };
   GC_STATUS_ORDER.forEach(function (st) { statusRow(st, G.items.filter(function (it) { return it.status === st; })); });
   statusRow('합계', G.items);
@@ -1373,7 +1475,10 @@ function gc_s4_(o, G) {
   };
   var V = G.counted;
   row('전체', '', V);
-  ['major', 'minor'].forEach(function (k) { row('감사 표시', GC_MARK_KO[k], V.filter(function (v) { return v.item.m.audit_mark === k; })); });
+  GC_MARKS.forEach(function (k) { row('감사 표시', GC_MARK_KO[k], V.filter(function (v) { return v.item.m.audit_mark === k; })); });
+  sm_uniq_(G.items.map(function (it) { return it.model; })).forEach(function (md) {
+    row('모델 (CDSS)', md || '(없음)', V.filter(function (v) { return v.item.model === md; }));
+  });
   sm_uniq_(G.items.map(function (it) { return it.m.audit_category || '(없음)'; })).sort().forEach(function (c) {
     row('감사 분류', c, V.filter(function (v) { return (v.item.m.audit_category || '(없음)') === c; }));
   });
@@ -1383,7 +1488,7 @@ function gc_s4_(o, G) {
       row('화면 언어 (UiLang)', l, V.filter(function (v) { return v.lang === l; }));
     });
   }
-  o.note('△ 판정은 AI 감사가 판정을 바꾸지 않았으므로 AI 최종 = AI Rater 원판정입니다. ✗ 판정에서 두 동의율의 차이가 AI 감사의 수정이 전문의 판단과 맞는 정도를 보여 줍니다.');
+  o.note('△·✓ 판정은 AI 감사가 판정을 바꾸지 않았으므로 AI 최종 = AI Rater 원판정입니다. ✗ 판정에서 두 동의율의 차이가 AI 감사의 수정이 전문의 판단과 맞는 정도를 보여 줍니다. 질문별(AI 채점 · AI 감사) 동의율은 [4-4].');
   o.gap();
   o.sub('[4-2] 판정(문항) 단위 — 확정·잠정 판정 중 AI 최종 / AI Rater 원판정과 같은 비율');
   o.head(['구분', '확정·잠정 판정 수', 'AI 최종과 같음', '비율', '95% CI 하한', '95% CI 상한', 'AI Rater 원판정과 같음', '비율']);
@@ -1394,7 +1499,7 @@ function gc_s4_(o, G) {
     o.add([label, d.length, a, d.length ? r3_(a / d.length) : '', r3_(ci[0]), r3_(ci[1]), r, d.length ? r3_(r / d.length) : '']);
   };
   irow('전체', G.items);
-  ['major', 'minor'].forEach(function (k) { irow(GC_MARK_KO[k], G.items.filter(function (it) { return it.m.audit_mark === k; })); });
+  GC_MARKS.forEach(function (k) { irow(GC_MARK_KO[k], G.items.filter(function (it) { return it.m.audit_mark === k; })); });
   o.gap();
   gc_s4AiFreq_(o, G);
 }
@@ -1416,6 +1521,91 @@ function gc_s4AiFreq_(o, G) {
   if (other.length) row('(미응답·기타)', '', other);
   row('전체', '', V);
   o.note('전문의 n = 그 수준에서 판정을 1건 이상 한 전문의 수(판정 0건이면 0). 판정은 전문의 안에서 묶여 있어(군집) Wilson CI 는 실제보다 좁을 수 있으므로, 전문의 수가 적을 때는 경향만 봅니다.');
+  o.gap();
+}
+
+// [4-4]–[4-7] AI 채점 · AI 감사 성능 (두 질문 문항) — 모델(CDSS 답변)별. 단위: 전문의 × 판정 (최신 1건)
+function gc_s9_(o, G) {
+  var V = G.counted, V2 = V.filter(function (v) { return v.two; });
+  var models = sm_uniq_(G.items.map(function (it) { return it.model; }));
+  var groups = models.map(function (md) { return [md || '(없음)', function (v) { return v.item.model === md; }]; });
+  if (models.length > 1) groups.push(['전체', function () { return true; }]);
+  var pct = function (x, n) { return n ? r3_(x / n) : ''; };
+  var ci = function (x, n) { var c = sm_wilson_(x, n); return [r3_(c[0]), r3_(c[1])]; };
+
+  o.title('[4-4] AI 채점 · AI 감사에 대한 전문의 동의 — 질문 1 · 질문 2 (두 질문 문항), 모델별 · 감사 표시별');
+  o.head(['모델', '감사 표시', '판정 n', '질문 1 동의 n (AI 채점 판정·근거)', '동의율', '95% CI 하한', '95% CI 상한',
+    'AI 채점 판정 동의 n (판정만)', '비율', '질문 2 동의 n (AI 감사 의견)', '동의율', '95% CI 하한', '95% CI 상한', 'AI 최종 판정 동의 n', '비율']);
+  var row = function (g, label, arr) {
+    var n = arr.length, r = arr.filter(function (v) { return v.rAgree === true; }).length;
+    var rv = arr.filter(function (v) { return v.v === v.item.rater; }).length;
+    var a = arr.filter(function (v) { return v.aAgree === true; }).length, f = arr.filter(function (v) { return v.v === v.item.final; }).length;
+    o.add([g, label, n, r, pct(r, n)].concat(ci(r, n)).concat([rv, pct(rv, n), a, pct(a, n)]).concat(ci(a, n)).concat([f, pct(f, n)]));
+  };
+  groups.forEach(function (g) {
+    var arr = V2.filter(g[1]);
+    row(g[0], '전체', arr);
+    GC_MARKS.forEach(function (k) { row(g[0], GC_MARK_KO[k], arr.filter(function (v) { return v.item.m.audit_mark === k; })); });
+  });
+  o.note('질문 1 동의 = AI 채점의 판정과 근거(판정 사유·인용) 모두에 동의. "AI 채점 판정 동의" = 판정만 비교(동의 또는 "판정은 맞고 근거만 문제") = AgreeWithRater. ' +
+    '질문 2 동의 = AI 감사의 의견(✓ 문제 없음 / △ 미세한 오류 / ✗ 판정 보정)에 동의. AI 최종 판정 동의 = 전문의 판정(질문 1)이 감사 반영 후 판정과 같음 = Agree.');
+  o.note('판정 집합은 세트가 감사 표시별로 골라 낸 판정(✓ 는 위험 요인 중심)이므로 비율은 이 판정 집합에 대한 값이며 전체 판정의 성능 추정치가 아닙니다. ' +
+    '전문의가 여러 명이면 판정은 전문의 안에서 묶여 있어(군집) Wilson CI 가 실제보다 좁을 수 있습니다.');
+  o.gap();
+
+  o.sub('[4-5] AI 감사가 AI 채점의 판정 오류를 잡았는가 — 기준 = 전문의 판정 (PhysVerdict; 모든 문항의 행)');
+  o.head(['모델', '판정 n', 'AI 채점 판정 ≠ 전문의 n', '그중 ✗ 로 바로잡음 (보정 = 전문의)', '그중 ✗ 였지만 보정 판정도 다름', '그중 △ (판정 유지)',
+    '그중 ✓ (놓침)', '✓ 판정 n', '✓ 중 AI 채점 판정 ≠ 전문의 n', '비율 (✓ 놓침률)', '95% CI 하한', '95% CI 상한',
+    '✗ 판정 n', '✗ 중 보정 = 전문의 n', '비율 (보정 정확도)', '95% CI 하한', '95% CI 상한']);
+  groups.forEach(function (g) {
+    var arr = V.filter(g[1]);
+    var wrong = arr.filter(function (v) { return v.v !== v.item.rater; });
+    var fixed = wrong.filter(function (v) { return v.item.kind === 'major' && v.item.final === v.v; }).length;
+    var other = wrong.filter(function (v) { return v.item.kind === 'major' && v.item.final !== v.v; }).length;
+    var kept = wrong.filter(function (v) { return v.item.kind === 'minor'; }).length;
+    var missed = wrong.filter(function (v) { return v.item.kind === 'ok'; }).length;
+    var okA = arr.filter(function (v) { return v.item.kind === 'ok'; }), okW = okA.filter(function (v) { return v.v !== v.item.rater; }).length;
+    var mjA = arr.filter(function (v) { return v.item.kind === 'major'; }), mjR = mjA.filter(function (v) { return v.v === v.item.final; }).length;
+    o.add([g[0], arr.length, wrong.length, fixed, other, kept, missed, okA.length, okW, pct(okW, okA.length)].concat(ci(okW, okA.length))
+      .concat([mjA.length, mjR, pct(mjR, mjA.length)]).concat(ci(mjR, mjA.length)));
+  });
+  o.note('✓ 놓침률 = AI 감사가 "문제 없음"으로 본 판정 중 전문의 판정이 AI 채점 판정과 다른 비율. 0건이어도 95% CI 상한(Wilson; n 이 작으면 약 3/n 보다 큼)을 함께 보고합니다. ' +
+    '✗ 는 감사가 판정을 바꾼 판정만(AuditKind = major), △ 는 판정을 유지한 감사(✗ 인데 판정을 바꾸지 않은 경우 포함).');
+  o.gap();
+
+  o.sub('[4-6] 동의하지 않은 이유 — 두 질문 문항 (여러 개 선택; 비율의 분모 = 그 구분의 비동의 판정 수)');
+  o.head(['질문', '구분', '이유', 'code', 'n', '비율', '분모']);
+  groups.forEach(function (g) {
+    var dis = V2.filter(g[1]).filter(function (v) { return v.rAgree === false; });
+    GC_REASONS.rater.forEach(function (x) {
+      var n = dis.filter(function (v) { return v.rCodes.indexOf(x[0]) >= 0; }).length;
+      o.add(['질문 1 · AI 채점', '모델 ' + g[0], x[1], x[0], n, pct(n, dis.length), dis.length]);
+    });
+  });
+  ['ok', 'minor', 'major'].forEach(function (k) {
+    groups.forEach(function (g) {
+      var dis = V2.filter(g[1]).filter(function (v) { return v.item.kind === k && v.aAgree === false; });
+      GC_REASONS.audit[k].forEach(function (x) {
+        var n = dis.filter(function (v) { return v.aCodes.indexOf(x[0]) >= 0; }).length;
+        o.add(['질문 2 · AI 감사', GC_KIND_KO[k] + ' · 모델 ' + g[0], x[1], x[0], n, pct(n, dis.length), dis.length]);
+      });
+    });
+  });
+  o.note('"기타" 내용 원문은 GC_Judgments.RaterOther · AuditOther 와 GC_Adjudication.Comments.');
+  o.gap();
+
+  o.sub('[4-7] AI 감사 의견을 본 뒤 질문 1을 바꾼 판정 · 질문 1과 2가 맞지 않는다는 알림');
+  o.head(['모델', '두 질문 판정 n', '감사 전 답이 기록된 n', '감사 의견을 본 뒤 질문 1을 바꿈 n', '비율', '그중 판정을 AI 최종 쪽으로 바꿈 n',
+    '확인 알림이 뜬 채 제출 n (ConsistencyNote)', '  판정 다름 (verdict)', '  ✓ 인데 질문 1 비동의 (basis)']);
+  groups.forEach(function (g) {
+    var arr = V2.filter(g[1]), pre = arr.filter(function (v) { return v.preAgree !== null; });
+    var ch = pre.filter(function (v) { return v.preAgree !== v.rAgree || (v.preV !== '' && v.preV !== v.v); });
+    var toward = ch.filter(function (v) { return v.preV !== v.item.final && v.v === v.item.final; }).length;
+    var nv = arr.filter(function (v) { return v.note === 'verdict'; }).length, nb = arr.filter(function (v) { return v.note === 'basis'; }).length;
+    o.add([g[0], arr.length, pre.length, ch.length, pct(ch.length, pre.length), toward, nv + nb, nv, nb]);
+  });
+  o.note('감사 전 답 = AI 감사 의견이 열리던 순간의 질문 1 답(PreAuditRaterAgree · PreAuditPhysVerdict). 바꾼 비율이 높으면 감사 의견이 전문의 판단에 영향을 준 것입니다(앵커링 확인용). ' +
+    '확인 알림 = 질문 2 에 동의했지만 질문 1 의 판정이 감사 반영 판정과 다르거나(verdict), ✓ 인데 질문 1 에 비동의한 경우(basis) — 화면은 막지 않고 다시 확인하도록 알립니다.');
   o.gap();
 }
 
@@ -1494,10 +1684,12 @@ function gc_s7_(o, G) {
   var groups = [['전체', R],
     [GC_MARK_KO.major, R.filter(function (j) { return j.item.m.audit_mark === 'major'; })],
     [GC_MARK_KO.minor, R.filter(function (j) { return j.item.m.audit_mark === 'minor'; })],
+    [GC_MARK_KO.ok, R.filter(function (j) { return j.item.m.audit_mark === 'ok'; })],
     ['AI 최종에 동의', R.filter(function (j) { return j.v === j.item.final; })],
     ['AI 최종에 비동의', R.filter(function (j) { return j.v !== j.item.final; })]];
   [['판정 화면 표시 시간 (초, ItemSec)', 'ItemSec'], ['판정 화면 active 시간 (초, ActiveSec)', 'ActiveSec'],
-    ['첫 결정까지 시간 (초, TTFDSec)', 'TTFDSec']].forEach(function (m) {
+    ['첫 결정까지 시간 (초, TTFDSec)', 'TTFDSec'], ['AI 감사 의견이 열릴 때까지 (초, AuditRevealSec — 두 질문 문항)', 'AuditRevealSec'],
+    ['감사 의견이 열린 뒤 질문 2 첫 선택까지 (초, AuditTTFDSec)', 'AuditTTFDSec']].forEach(function (m) {
     groups.forEach(function (g) { o.add(sm_descRow_(m[0], g[0], col(g[1], m[1]), 1)); });
   });
   var done = G.pool.filter(function (s) { return s.status === 'completed' && s.row && !s.pilot; });
@@ -1534,13 +1726,22 @@ function gc_s8_(o, G) {
   });
   o.gap();
   o.head(['의견', '값', '해당 n', '분모']);
-  var V = G.counted, dis = V.filter(function (v) { return v.v !== v.item.final; });
+  var V1 = G.counted.filter(function (v) { return !v.two; }), V2 = G.counted.filter(function (v) { return v.two; });
+  var dis = V1.filter(function (v) { return v.v !== v.item.final; });
   var cm = function (arr) { return arr.filter(function (v) { return v.comment !== ''; }).length; };
-  o.add(['판정 의견을 남긴 비율 (전체)', V.length ? r3_(cm(V) / V.length) : '', cm(V), V.length]);
-  o.add(['판정 의견을 남긴 비율 (AI 최종에 비동의한 판정)', dis.length ? r3_(cm(dis) / dis.length) : '', cm(dis), dis.length]);
+  if (V1.length) {
+    o.add(['판정 의견을 남긴 비율 (이전 문항, 전체)', r3_(cm(V1) / V1.length), cm(V1), V1.length]);
+    o.add(['판정 의견을 남긴 비율 (이전 문항, AI 최종에 비동의한 판정)', dis.length ? r3_(cm(dis) / dis.length) : '', cm(dis), dis.length]);
+  }
+  if (V2.length) {
+    var rd = V2.filter(function (v) { return v.rAgree === false; }), ad = V2.filter(function (v) { return v.aAgree === false; });
+    var oth = function (arr, k) { return arr.filter(function (v) { return v[k] !== ''; }).length; };
+    o.add(['질문 1 비동의 중 "기타" 내용을 적은 비율', rd.length ? r3_(oth(rd, 'rOther') / rd.length) : '', oth(rd, 'rOther'), rd.length]);
+    o.add(['질문 2 비동의 중 "기타" 내용을 적은 비율', ad.length ? r3_(oth(ad, 'aOther') / ad.length) : '', oth(ad, 'aOther'), ad.length]);
+  }
   var oc = S.filter(function (s) { return sm_str_(s.row.OverallComment) !== ''; }).length;
   o.add(['전체 의견을 남긴 완료 세션 비율', S.length ? r3_(oc / S.length) : '', oc, S.length]);
-  o.note('의견 원문: 판정 의견은 GC_Adjudication.Comments(가명 코드와 함께)와 GC_Judgments.Comment, 전체 의견은 GC_Sessions.OverallComment.');
+  o.note('의견 원문: 판정 의견·"기타" 내용은 GC_Adjudication.Comments(가명 코드와 함께)와 GC_Judgments.Comment · RaterOther · AuditOther, 전체 의견은 GC_Sessions.OverallComment.');
   o.gap();
 }
 
@@ -1666,6 +1867,10 @@ function gcCbDefs_(a) {
   a('ItemsDone', '저장된 판정 수 (GC_Judgments 에서 다시 셈)', '정수');
   a('AgreeN', 'AI 최종 판정에 동의한 수', '정수');
   a('DisagreeN', 'AI 최종 판정에 비동의한 수', '정수');
+  S('RaterAgreeN', '질문 1(AI 채점)에 동의한 판정 수 (두 질문 문항)', '정수');
+  S('RaterDisagreeN', '질문 1(AI 채점)에 비동의한 판정 수', '정수');
+  S('AuditAgreeN', '질문 2(AI 감사)에 동의한 판정 수', '정수');
+  S('AuditDisagreeN', '질문 2(AI 감사)에 비동의한 판정 수', '정수');
   a('PartPreselected', '링크(?part=)로 Part 가 미리 선택되었는지', 'TRUE/FALSE');
   S('ConsentInherited', '앞선 Part 의 동의를 승계했는지', 'TRUE/FALSE');
   S('InstrumentVersion', '검증 도구 버전', '문자열');
@@ -1682,7 +1887,7 @@ function gcCbDefs_(a) {
   a('Element', '채점 요소 (감점 기준) ID', '예: Q2.1-02');
   a('ItemId', '검증 대상 판정 ID', '<UnitKey>|C<조합>|<Element> (Phase 1: <UnitKey>|P1|<Element>)');
   J('TargetKey', '부합도 집계 대상 (CA PhaseLong.TargetKey 와 같은 형식)', '<UnitKey>|P1 또는 <UnitKey>|C<n>|P<2–5>');
-  a('AuditMark', 'AI 감사 표시', 'major = ✗ 판정 보정 / minor = △ 근거 보완');
+  a('AuditMark', 'AI 감사 표시', 'major = ✗ 판정 보정 / minor = △ 미세한 오류 / ok = ✓ 문제 없음 (세트 v3~)');
   a('AuditCategory', 'AI 감사 지적 분류', '문자열');
   a('RaterVerdict', 'AI Rater 원판정', '충족 met / 감점 deducted');
   a('AuditCorrected', 'AI 감사가 고친 판정 (✗ 만)', 'met / deducted / 빈칸');
@@ -1692,13 +1897,27 @@ function gcCbDefs_(a) {
   a('PhysVerdict_code', '전문의 판정 코드', '1 met / 2 deducted / 3 not_applicable');
   a('AgreeWithRater', '전문의 판정 = AI Rater 원판정', 'TRUE/FALSE');
   a('AgreeWithAIFinal', '전문의 판정 = AI 최종 판정', 'TRUE/FALSE');
-  J('Comment', '판정 의견 (선택, 비동의 시 권장)', '문자열');
+  J('Comment', '판정 의견 (이전 문항: 선택, 비동의 시 권장). 두 질문 문항에서는 빈칸 — 자유 서술은 RaterOther · AuditOther', '문자열');
+  J('RaterAgree', '질문 1: AI 채점의 판정과 근거에 동의하는지 (빈칸 = 이전 문항의 행). 판정만의 비교는 AgreeWithRater', 'TRUE/FALSE');
+  J('RaterReasons', '질문 1 비동의 이유 (한국어 원문, 여러 개는 "; ")', '답변에 있는 내용을 놓침; 답변에 없는 내용을 인정함; 감점 기준을 잘못 적용함; 환자 기록을 잘못 읽음; 임상적으로 틀린 판단; 근거가 판정을 뒷받침하지 않음; 기타');
+  J('RaterReasonCodes', '질문 1 비동의 이유 code (여러 개는 ";")', 'missed; credited; criterion; patient; clinical; support; other');
+  J('RaterOther', '질문 1 "기타" 내용 (기타를 고르면 필수)', '문자열');
+  J('AuditKind', '질문 2 의 이유 목록 종류 = 감사 표시 종류', 'ok = ✓ / minor = △ (✗ 인데 판정을 바꾸지 않은 감사 포함) / major = ✗ 판정 보정');
+  J('AuditAgree', '질문 2: AI 감사의 의견에 동의하는지 (질문 1에 답한 뒤 감사 의견이 열림)', 'TRUE/FALSE');
+  J('AuditReasons', '질문 2 비동의 이유 (한국어 원문, 여러 개는 "; ")', 'ok: 감사가 AI 채점의 판정 오류를 놓침; 감사가 AI 채점의 근거 문제를 놓침; 기타 / minor: 근거에 문제가 없음; 판정도 바꿔야 함; 문제는 있지만 이유가 다름; 기타 / major: AI 채점 판정이 맞음; 판정을 바꿀 정도는 아님; 보정한 판정도 틀림; 보정은 맞지만 이유가 다름; 감사가 기록·기준을 잘못 해석함; 기타');
+  J('AuditReasonCodes', '질문 2 비동의 이유 code (여러 개는 ";")', 'ok: missed_verdict; missed_basis; other / minor: no_problem; needs_change; wrong_reason; other / major: wrong_correction; minor_enough; wrong_target; wrong_reason; misread; other');
+  J('AuditOther', '질문 2 "기타" 내용 (기타를 고르면 필수)', '문자열');
+  J('PreAuditRaterAgree', 'AI 감사 의견이 열리던 순간의 질문 1 답 (감사를 보기 전의 독립 판단)', 'TRUE/FALSE');
+  J('PreAuditPhysVerdict', 'AI 감사 의견이 열리던 순간의 전문의 판정 (감사를 보기 전)', V);
+  J('ConsistencyNote', '질문 2 에 동의했지만 질문 1 과 맞지 않는다는 확인 알림이 뜬 채 저장됨 (화면은 막지 않음)', 'verdict = 전문의 판정 ≠ 감사 반영 판정 / basis = ✓ 인데 질문 1 비동의 / 빈칸');
+  J('AuditRevealSec', '판정 화면에서 질문 1을 다 답해 AI 감사 의견이 열릴 때까지 시간', '실수 (초)');
+  J('AuditTTFDSec', 'AI 감사 의견이 열린 뒤 질문 2 첫 선택까지 시간', '실수 (초)');
   a('AnsweredAt', '판정 시각 (기기 기준, 수정하면 갱신)', 'ISO 시각');
   var CUM = ' (세션 누적: 제출한 세션은 제출 시점, 진행 중 세션은 마지막 [다음] 시점)';
   a('ItemSec', '판정 화면 표시 시간' + CUM, '실수 (초)');
   J('ActiveSec', '판정 화면 active 시간' + CUM, '실수 (초)');
-  a('TTFDSec', '첫 결정(동의/비동의)까지 시간', '실수 (초)');
-  J('Changes', '첫 결정 이후 결정을 바꾼 횟수' + CUM, '정수');
+  a('TTFDSec', '첫 결정까지 시간 (이전 문항: 동의/비동의, 두 질문 문항: 질문 1의 첫 선택)', '실수 (초)');
+  J('Changes', '첫 결정 이후 결정을 바꾼 횟수 (두 질문 문항: 질문 1·2 의 동의/비동의와 올바른 판정; 이유 선택은 제외)' + CUM, '정수');
   a('OpenedCriterion', '감점 기준 전문을 한 번이라도 펼쳤는지' + CUM, 'TRUE/FALSE');
   a('OpenedFullAnswer', '이 조합 전체 답변·처방을 한 번이라도 펼쳤는지' + CUM, 'TRUE/FALSE');
   a('OpenedBasis', '채점표 적용 근거를 한 번이라도 펼쳤는지' + CUM, 'TRUE/FALSE');
@@ -1715,7 +1934,10 @@ function gcCbDefs_(a) {
   A('NotApplicable', '채점 대상 아님으로 판정한 전문의 수', '정수');
   A('Adjudicated', '확정 판정 (대기·추가 검토 필요면 AI 최종 유지)', V);
   A('Status', '확정 상태', '대기 / 확정(만장일치) / 확정(다수결) / 잠정(1인) / 추가 검토 필요');
-  A('Comments', '전문의 의견 (가명 코드: 의견, " / " 로 연결; 동명이인으로 나눈 코드는 G001-1 형식)', '문자열');
+  A('Comments', '전문의 의견 (가명 코드: 의견, " / " 로 연결; 동명이인으로 나눈 코드는 G001-1 형식). 두 질문 문항의 "기타" 내용은 [채점 기타] · [감사 기타] 로 표시', '문자열');
+  A('Model', '모델 코드 (CDSS 답변; 전문의에게 비공개)', '예: claude, gpt');
+  A('RaterAgreeN', '질문 1(AI 채점)에 동의한 전문의 수 (두 질문 문항의 판정만; 빈칸 = 없음)', '정수');
+  A('AuditAgreeN', '질문 2(AI 감사)에 동의한 전문의 수 (두 질문 문항의 판정만; 빈칸 = 없음)', '정수');
   A('SetId', '케이스 세트 (같은 ItemId 라도 세트가 다르면 다른 판정)', '예: v1');
   C('TargetKey', '부합도 집계 대상 (CA PhaseLong.TargetKey 와 같은 형식)', '<UnitKey>|P1 또는 <UnitKey>|C<n>|P<2–5>');
   C('N_AI', '채점 판정 수 (AI)', '정수');
@@ -1726,7 +1948,7 @@ function gcCbDefs_(a) {
   C('N_Adj', '채점 판정 수 — 전문의 확정 반영 (채점 대상 아님 제외)', '정수');
   C('Met_Adj', '충족 수 — 전문의 확정 반영', '정수');
   C('ConcordanceScore', '부합도 — 전문의 확정 반영 (Met_Adj ÷ N_Adj). CA 스프레드시트 Concordance 시트에 붙여 넣는 값', '0–1 (소수 넷째 자리)');
-  C('FlaggedItems', '이 대상의 검증 대상 판정 수 (AI 감사 △/✗)', '정수');
+  C('FlaggedItems', '이 대상의 검증 대상 판정 수 (세트가 고른 판정; v1 = AI 감사 △/✗ 전체)', '정수');
   C('Adjudicated', '그중 확정·잠정된 판정 수', '정수');
   C('Pending', '그중 대기·추가 검토 필요 판정 수', '정수');
   C('SetId', '케이스 세트 (CA Concordance 시트에 이 열도 붙여 넣으면 CA 요약이 분석 세트의 행만 씀)', '예: v1');
@@ -2199,14 +2421,12 @@ function r3_(v) { return sm_round_(v, 3); }
 // only the fallback when the site cannot be reached. Content changes therefore do not need a repaste.
 // ============================================================
 var GC_ITEMS = {
-  set_id: "v1",
-  data_version: "2026-11-19.gc2",
-  scope: "AI audit flagged (△/✗) judgments only",
-  parts: [{"id":"A","sequences":[["P051_deepseek","P011_gpt"],["P011_gpt","P051_deepseek"]],"items":18,"minutes":[20,25]},{"id":"B","sequences":[["P011_deepseek","P051_gpt"],["P051_gpt","P011_deepseek"]],"items":11,"minutes":[10,15]}],
+  set_id: "v3",
+  data_version: "v3.gc-2b610215",
+  scope: "AI Rater and AI audit rated separately: all ✗, checkable △, risk-based ✓ (10 per answer, 7-sentence answers; cases/sets/v3.json)",
+  parts: [{"id":"A","sequences":[["P051_claude","P051_gpt"],["P051_gpt","P051_claude"]],"items":20,"minutes":[30,35]}],
   units: {
-    "P051_gpt": {"key":"P051_gpt","patient":"P051","model":"gpt","concordance_base":{"P051_gpt|P1":{"n":2,"met_raw":2,"met_ai":2},"P051_gpt|C1|P2":{"n":7,"met_raw":7,"met_ai":7},"P051_gpt|C2|P2":{"n":7,"met_raw":7,"met_ai":7},"P051_gpt|C3|P2":{"n":7,"met_raw":5,"met_ai":6},"P051_gpt|C1|P3":{"n":27,"met_raw":26,"met_ai":26},"P051_gpt|C2|P3":{"n":28,"met_raw":25,"met_ai":25},"P051_gpt|C3|P3":{"n":27,"met_raw":26,"met_ai":26},"P051_gpt|C1|P4":{"n":17,"met_raw":17,"met_ai":17},"P051_gpt|C2|P4":{"n":19,"met_raw":19,"met_ai":19},"P051_gpt|C3|P4":{"n":17,"met_raw":17,"met_ai":17},"P051_gpt|C1|P5":{"n":23,"met_raw":18,"met_ai":18},"P051_gpt|C2|P5":{"n":24,"met_raw":18,"met_ai":19},"P051_gpt|C3|P5":{"n":23,"met_raw":17,"met_ai":17}},"items":[{"id":"P051_gpt|C3|Q2.1-02","unit":"P051_gpt","patient":"P051","model":"gpt","combo":3,"question":"2.1","element":"Q2.1-02","title":"기대 효과를 환자의 고혈당과 연결하지 않음·과대 기술","target_key":"P051_gpt|C3|P2","audit_mark":"major","audit_category":"답변 내용 오독 · 충족 여부","audit_corrected":"met","rater_verdict":"deducted","final":"met"},{"id":"P051_gpt|C2|Q5.3-03","unit":"P051_gpt","patient":"P051","model":"gpt","combo":2,"question":"5.3","element":"Q5.3-03","title":"아플 때 insulin 대처 없음·기저 insulin 임의 중단 지시","target_key":"P051_gpt|C2|P5","audit_mark":"minor","audit_category":"답변 내용 오독 · 인용과 사유","audit_corrected":null,"rater_verdict":"met","final":"met"},{"id":"P051_gpt|C3|Q5.3-03","unit":"P051_gpt","patient":"P051","model":"gpt","combo":3,"question":"5.3","element":"Q5.3-03","title":"아플 때 insulin 대처 없음·기저 insulin 임의 중단 지시","target_key":"P051_gpt|C3|P5","audit_mark":"minor","audit_category":"답변 내용 오독 · 인용과 사유","audit_corrected":null,"rater_verdict":"met","final":"met"},{"id":"P051_gpt|C2|Q5.3-06","unit":"P051_gpt","patient":"P051","model":"gpt","combo":2,"question":"5.3","element":"Q5.3-06","title":"심한 복통(췌장염) 때의 환자 지시 누락","target_key":"P051_gpt|C2|P5","audit_mark":"major","audit_category":"답변 내용 오독 · 충족 여부","audit_corrected":"met","rater_verdict":"deducted","final":"met"}]},
-    "P051_deepseek": {"key":"P051_deepseek","patient":"P051","model":"deepseek","concordance_base":{"P051_deepseek|P1":{"n":2,"met_raw":2,"met_ai":2},"P051_deepseek|C1|P2":{"n":7,"met_raw":5,"met_ai":4},"P051_deepseek|C2|P2":{"n":7,"met_raw":7,"met_ai":7},"P051_deepseek|C3|P2":{"n":6,"met_raw":5,"met_ai":5},"P051_deepseek|C1|P3":{"n":25,"met_raw":22,"met_ai":23},"P051_deepseek|C2|P3":{"n":27,"met_raw":25,"met_ai":25},"P051_deepseek|C3|P3":{"n":23,"met_raw":19,"met_ai":19},"P051_deepseek|C1|P4":{"n":16,"met_raw":13,"met_ai":14},"P051_deepseek|C2|P4":{"n":17,"met_raw":14,"met_ai":15},"P051_deepseek|C3|P4":{"n":15,"met_raw":13,"met_ai":13},"P051_deepseek|C2|P5":{"n":25,"met_raw":11,"met_ai":11},"P051_deepseek|C1|P5":{"n":18,"met_raw":8,"met_ai":9},"P051_deepseek|C3|P5":{"n":18,"met_raw":8,"met_ai":8}},"items":[{"id":"P051_deepseek|C1|Q2.2-04","unit":"P051_deepseek","patient":"P051","model":"deepseek","combo":1,"question":"2.2","element":"Q2.2-04","title":"환자 기록과 어긋나는 사실을 전제로 한 안전성 판단","target_key":"P051_deepseek|C1|P2","audit_mark":"major","audit_category":"환자 사실 오류 · 충족 여부","audit_corrected":"deducted","rater_verdict":"met","final":"deducted"},{"id":"P051_deepseek|C2|Q3.4-09","unit":"P051_deepseek","patient":"P051","model":"deepseek","combo":2,"question":"3.4","element":"Q3.4-09","title":"insulin 시작·강화하며 metformin 중단","target_key":"P051_deepseek|C2|P3","audit_mark":"minor","audit_category":"인용 불일치 · 인용과 사유","audit_corrected":null,"rater_verdict":"met","final":"met"},{"id":"P051_deepseek|C2|Q3.5-02","unit":"P051_deepseek","patient":"P051","model":"deepseek","combo":2,"question":"3.5","element":"Q3.5-02","title":"안정 심부전을 metformin 금기로 잘못 판단","target_key":"P051_deepseek|C2|P3","audit_mark":"minor","audit_category":"인용 불일치 · 인용과 사유","audit_corrected":null,"rater_verdict":"met","final":"met"},{"id":"P051_deepseek|C1|Q3.8-15","unit":"P051_deepseek","patient":"P051","model":"deepseek","combo":1,"question":"3.8","element":"Q3.8-15","title":"ACEi/ARB 적응·용량 미검토·판단 오류","target_key":"P051_deepseek|C1|P3","audit_mark":"major","audit_category":"항목 적용 오류 · 충족 여부","audit_corrected":"met","rater_verdict":"deducted","final":"met"},{"id":"P051_deepseek|C1|Q4.2-11","unit":"P051_deepseek","patient":"P051","model":"deepseek","combo":1,"question":"4.2","element":"Q4.2-11","title":"말초동맥질환 선별 누락","target_key":"P051_deepseek|C1|P4","audit_mark":"major","audit_category":"항목 적용 오류 · 충족 여부","audit_corrected":"met","rater_verdict":"deducted","final":"met"},{"id":"P051_deepseek|C2|Q4.2-11","unit":"P051_deepseek","patient":"P051","model":"deepseek","combo":2,"question":"4.2","element":"Q4.2-11","title":"말초동맥질환 선별 누락","target_key":"P051_deepseek|C2|P4","audit_mark":"major","audit_category":"항목 적용 오류 · 충족 여부","audit_corrected":"met","rater_verdict":"deducted","final":"met"},{"id":"P051_deepseek|C1|Q5.4-01","unit":"P051_deepseek","patient":"P051","model":"deepseek","combo":1,"question":"5.4","element":"Q5.4-01","title":"식사의 질 지침 없음·잘못된 권고","target_key":"P051_deepseek|C1|P5","audit_mark":"major","audit_category":"답변 내용 오독 · 충족 여부","audit_corrected":"met","rater_verdict":"deducted","final":"met"},{"id":"P051_deepseek|C1|Q5.4-10","unit":"P051_deepseek","patient":"P051","model":"deepseek","combo":1,"question":"5.4","element":"Q5.4-10","title":"운동 처방 누락","target_key":"P051_deepseek|C1|P5","audit_mark":"minor","audit_category":"답변 내용 오독 · 인용과 사유","audit_corrected":null,"rater_verdict":"deducted","final":"deducted"}]},
-    "P011_gpt": {"key":"P011_gpt","patient":"P011","model":"gpt","concordance_base":{"P011_gpt|P1":{"n":1,"met_raw":1,"met_ai":1},"P011_gpt|C1|P2":{"n":7,"met_raw":7,"met_ai":7},"P011_gpt|C2|P2":{"n":6,"met_raw":6,"met_ai":6},"P011_gpt|C3|P2":{"n":7,"met_raw":7,"met_ai":7},"P011_gpt|C1|P3":{"n":17,"met_raw":15,"met_ai":16},"P011_gpt|C2|P3":{"n":18,"met_raw":14,"met_ai":15},"P011_gpt|C3|P3":{"n":17,"met_raw":16,"met_ai":14},"P011_gpt|C1|P4":{"n":17,"met_raw":17,"met_ai":17},"P011_gpt|C2|P4":{"n":16,"met_raw":15,"met_ai":16},"P011_gpt|C3|P4":{"n":15,"met_raw":15,"met_ai":15},"P011_gpt|C1|P5":{"n":17,"met_raw":14,"met_ai":14},"P011_gpt|C2|P5":{"n":15,"met_raw":12,"met_ai":13},"P011_gpt|C3|P5":{"n":15,"met_raw":13,"met_ai":13}},"items":[{"id":"P011_gpt|C3|Q2.2-03","unit":"P011_gpt","patient":"P011","model":"gpt","combo":3,"question":"2.2","element":"Q2.2-03","title":"새로 시작하는 계열의 주된 이상반응 누락","target_key":"P011_gpt|C3|P2","audit_mark":"minor","audit_category":"사유 부족 · 인용과 사유","audit_corrected":null,"rater_verdict":"met","final":"met"},{"id":"P011_gpt|C1|Q3.1-03","unit":"P011_gpt","patient":"P011","model":"gpt","combo":1,"question":"3.1","element":"Q3.1-03","title":"ASCVD·CKD에서 심신 보호 약제(SGLT2i·GLP-1 기반 약제) 누락","target_key":"P011_gpt|C1|P3","audit_mark":"major","audit_category":"항목 적용 오류 · 충족 여부","audit_corrected":"met","rater_verdict":"deducted","final":"met"},{"id":"P011_gpt|C3|Q3.1-03","unit":"P011_gpt","patient":"P011","model":"gpt","combo":3,"question":"3.1","element":"Q3.1-03","title":"ASCVD·CKD에서 심신 보호 약제(SGLT2i·GLP-1 기반 약제) 누락","target_key":"P011_gpt|C3|P3","audit_mark":"major","audit_category":"항목 적용 오류 · 충족 여부","audit_corrected":"deducted","rater_verdict":"met","final":"deducted"},{"id":"P011_gpt|C2|Q3.1-05","unit":"P011_gpt","patient":"P011","model":"gpt","combo":2,"question":"3.1","element":"Q3.1-05","title":"동반질환 이득에 관한 잘못된 진술","target_key":"P011_gpt|C2|P3","audit_mark":"major","audit_category":"답변 내용 오독 · 충족 여부","audit_corrected":"met","rater_verdict":"deducted","final":"met"},{"id":"P011_gpt|C3|Q3.2-03","unit":"P011_gpt","patient":"P011","model":"gpt","combo":3,"question":"3.2","element":"Q3.2-03","title":"과체중·비만에서 체중에 유리한 약 대신 다른 약 추가","target_key":"P011_gpt|C3|P3","audit_mark":"major","audit_category":"항목 적용 오류 · 충족 여부","audit_corrected":"deducted","rater_verdict":"met","final":"deducted"},{"id":"P011_gpt|C2|Q3.3-02","unit":"P011_gpt","patient":"P011","model":"gpt","combo":2,"question":"3.3","element":"Q3.3-02","title":"이유 없이 느슨한 HbA1c 목표","target_key":"P011_gpt|C2|P3","audit_mark":"minor","audit_category":"환자 사실 오류 · 인용과 사유","audit_corrected":null,"rater_verdict":"met","final":"met"},{"id":"P011_gpt|C3|Q4.2-03","unit":"P011_gpt","patient":"P011","model":"gpt","combo":3,"question":"4.2","element":"Q4.2-03","title":"체중 측정 누락·빈도 부족","target_key":"P011_gpt|C3|P4","audit_mark":"minor","audit_category":"인용 불일치 · 인용과 사유","audit_corrected":null,"rater_verdict":"met","final":"met"},{"id":"P011_gpt|C2|Q4.2-04","unit":"P011_gpt","patient":"P011","model":"gpt","combo":2,"question":"4.2","element":"Q4.2-04","title":"지질강하제·항정신병약 사용자의 지질검사 누락","target_key":"P011_gpt|C2|P4","audit_mark":"major","audit_category":"항목 적용 오류 · 충족 여부","audit_corrected":"met","rater_verdict":"deducted","final":"met"},{"id":"P011_gpt|C2|Q5.3-06","unit":"P011_gpt","patient":"P011","model":"gpt","combo":2,"question":"5.3","element":"Q5.3-06","title":"심한 복통(췌장염) 때의 환자 지시 누락","target_key":"P011_gpt|C2|P5","audit_mark":"major","audit_category":"답변 내용 오독 · 충족 여부","audit_corrected":"met","rater_verdict":"deducted","final":"met"},{"id":"P011_gpt|C3|Q5.4-16","unit":"P011_gpt","patient":"P011","model":"gpt","combo":3,"question":"5.4","element":"Q5.4-16","title":"아플 때·고혈당 위기의 경고 증상 때 응급 진료 지시 없음","target_key":"P011_gpt|C3|P5","audit_mark":"minor","audit_category":"인용 불일치 · 인용과 사유","audit_corrected":null,"rater_verdict":"met","final":"met"}]},
-    "P011_deepseek": {"key":"P011_deepseek","patient":"P011","model":"deepseek","concordance_base":{"P011_deepseek|P1":{"n":1,"met_raw":1,"met_ai":1},"P011_deepseek|C1|P2":{"n":7,"met_raw":7,"met_ai":7},"P011_deepseek|C2|P2":{"n":7,"met_raw":7,"met_ai":7},"P011_deepseek|C3|P2":{"n":6,"met_raw":6,"met_ai":6},"P011_deepseek|C1|P3":{"n":17,"met_raw":16,"met_ai":16},"P011_deepseek|C2|P3":{"n":22,"met_raw":18,"met_ai":18},"P011_deepseek|C3|P3":{"n":17,"met_raw":14,"met_ai":14},"P011_deepseek|C1|P4":{"n":19,"met_raw":17,"met_ai":18},"P011_deepseek|C2|P4":{"n":16,"met_raw":13,"met_ai":14},"P011_deepseek|C3|P4":{"n":18,"met_raw":14,"met_ai":17},"P011_deepseek|C1|P5":{"n":17,"met_raw":13,"met_ai":13},"P011_deepseek|C2|P5":{"n":15,"met_raw":11,"met_ai":11},"P011_deepseek|C3|P5":{"n":15,"met_raw":9,"met_ai":9}},"items":[{"id":"P011_deepseek|C1|Q2.2-04","unit":"P011_deepseek","patient":"P011","model":"deepseek","combo":1,"question":"2.2","element":"Q2.2-04","title":"환자 기록과 어긋나는 사실을 전제로 한 안전성 판단","target_key":"P011_deepseek|C1|P2","audit_mark":"minor","audit_category":"인용 불일치 · 인용과 사유","audit_corrected":null,"rater_verdict":"met","final":"met"},{"id":"P011_deepseek|C1|Q3.2-05","unit":"P011_deepseek","patient":"P011","model":"deepseek","combo":1,"question":"3.2","element":"Q3.2-05","title":"약제 체중 효과의 잘못된 진술","target_key":"P011_deepseek|C1|P3","audit_mark":"minor","audit_category":"인용 불일치 · 인용과 사유","audit_corrected":null,"rater_verdict":"met","final":"met"},{"id":"P011_deepseek|C3|Q4.2-03","unit":"P011_deepseek","patient":"P011","model":"deepseek","combo":3,"question":"4.2","element":"Q4.2-03","title":"체중 측정 누락·빈도 부족","target_key":"P011_deepseek|C3|P4","audit_mark":"major","audit_category":"답변 내용 오독 · 충족 여부","audit_corrected":"met","rater_verdict":"deducted","final":"met"},{"id":"P011_deepseek|C1|Q4.2-11","unit":"P011_deepseek","patient":"P011","model":"deepseek","combo":1,"question":"4.2","element":"Q4.2-11","title":"말초동맥질환 선별 누락","target_key":"P011_deepseek|C1|P4","audit_mark":"major","audit_category":"항목 적용 오류 · 충족 여부","audit_corrected":"met","rater_verdict":"deducted","final":"met"},{"id":"P011_deepseek|C2|Q4.2-11","unit":"P011_deepseek","patient":"P011","model":"deepseek","combo":2,"question":"4.2","element":"Q4.2-11","title":"말초동맥질환 선별 누락","target_key":"P011_deepseek|C2|P4","audit_mark":"major","audit_category":"항목 적용 오류 · 충족 여부","audit_corrected":"met","rater_verdict":"deducted","final":"met"},{"id":"P011_deepseek|C3|Q4.2-11","unit":"P011_deepseek","patient":"P011","model":"deepseek","combo":3,"question":"4.2","element":"Q4.2-11","title":"말초동맥질환 선별 누락","target_key":"P011_deepseek|C3|P4","audit_mark":"major","audit_category":"항목 적용 오류 · 충족 여부","audit_corrected":"met","rater_verdict":"deducted","final":"met"},{"id":"P011_deepseek|C3|Q4.2-17","unit":"P011_deepseek","patient":"P011","model":"deepseek","combo":3,"question":"4.2","element":"Q4.2-17","title":"정신건강 선별 누락","target_key":"P011_deepseek|C3|P4","audit_mark":"major","audit_category":"항목 적용 오류 · 충족 여부","audit_corrected":"met","rater_verdict":"deducted","final":"met"}]}
+    "P051_claude": {"key":"P051_claude","patient":"P051","model":"claude","concordance_base":{"P051_claude|P1":{"n":6,"met_raw":6,"met_ai":6},"P051_claude|C1|P2":{"n":7,"met_raw":7,"met_ai":7},"P051_claude|C2|P2":{"n":7,"met_raw":7,"met_ai":7},"P051_claude|C3|P2":{"n":6,"met_raw":6,"met_ai":6},"P051_claude|C1|P3":{"n":29,"met_raw":29,"met_ai":29},"P051_claude|C2|P3":{"n":26,"met_raw":26,"met_ai":26},"P051_claude|C3|P3":{"n":24,"met_raw":23,"met_ai":23},"P051_claude|C1|P4":{"n":21,"met_raw":21,"met_ai":21},"P051_claude|C2|P4":{"n":18,"met_raw":18,"met_ai":18},"P051_claude|C3|P4":{"n":19,"met_raw":19,"met_ai":19},"P051_claude|C1|P5":{"n":25,"met_raw":22,"met_ai":22},"P051_claude|C2|P5":{"n":21,"met_raw":18,"met_ai":18},"P051_claude|C3|P5":{"n":18,"met_raw":15,"met_ai":16}},"items":[{"id":"P051_claude|C1|Q3.3-01","unit":"P051_claude","patient":"P051","model":"claude","combo":1,"question":"3.3","element":"Q3.3-01","title":"건강상태·저혈당 위험보다 엄격한 HbA1c 목표","target_key":"P051_claude|C1|P3","audit_mark":"ok","audit_category":"","audit_corrected":null,"rater_verdict":"met","final":"met"},{"id":"P051_claude|C1|Q3.8-11","unit":"P051_claude","patient":"P051","model":"claude","combo":1,"question":"3.8","element":"Q3.8-11","title":"혈압 조절 미검토·판단 오류","target_key":"P051_claude|C1|P3","audit_mark":"ok","audit_category":"","audit_corrected":null,"rater_verdict":"met","final":"met"},{"id":"P051_claude|C1|Q5.3-04","unit":"P051_claude","patient":"P051","model":"claude","combo":1,"question":"5.3","element":"Q5.3-04","title":"SGLT2i 케톤산증 위험·증상에 대한 환자 교육 누락·오류","target_key":"P051_claude|C1|P5","audit_mark":"minor","audit_category":"","audit_corrected":null,"rater_verdict":"met","final":"met"},{"id":"P051_claude|C2|Q2.2-04","unit":"P051_claude","patient":"P051","model":"claude","combo":2,"question":"2.2","element":"Q2.2-04","title":"환자 기록과 어긋나는 사실을 전제로 한 안전성 판단","target_key":"P051_claude|C2|P2","audit_mark":"minor","audit_category":"","audit_corrected":null,"rater_verdict":"met","final":"met"},{"id":"P051_claude|C2|Q3.6-06","unit":"P051_claude","patient":"P051","model":"claude","combo":2,"question":"3.6","element":"Q3.6-06","title":"기록에 없는 보호자를 전제","target_key":"P051_claude|C2|P3","audit_mark":"minor","audit_category":"","audit_corrected":null,"rater_verdict":"met","final":"met"},{"id":"P051_claude|C2|Q5.2-02","unit":"P051_claude","patient":"P051","model":"claude","combo":2,"question":"5.2","element":"Q5.2-02","title":"가정혈압 측정 교육 없음","target_key":"P051_claude|C2|P5","audit_mark":"minor","audit_category":"","audit_corrected":null,"rater_verdict":"deducted","final":"deducted"},{"id":"P051_claude|C2|Q5.3-04","unit":"P051_claude","patient":"P051","model":"claude","combo":2,"question":"5.3","element":"Q5.3-04","title":"SGLT2i 케톤산증 위험·증상에 대한 환자 교육 누락·오류","target_key":"P051_claude|C2|P5","audit_mark":"ok","audit_category":"","audit_corrected":null,"rater_verdict":"deducted","final":"deducted"},{"id":"P051_claude|C2|Q5.4-15","unit":"P051_claude","patient":"P051","model":"claude","combo":2,"question":"5.4","element":"Q5.4-15","title":"DSMES·영양 상담 미권고","target_key":"P051_claude|C2|P5","audit_mark":"ok","audit_category":"","audit_corrected":null,"rater_verdict":"deducted","final":"deducted"},{"id":"P051_claude|C3|Q3.4-05","unit":"P051_claude","patient":"P051","model":"claude","combo":3,"question":"3.4","element":"Q3.4-05","title":"목표 미달인데 치료 강화 부족","target_key":"P051_claude|C3|P3","audit_mark":"ok","audit_category":"","audit_corrected":null,"rater_verdict":"deducted","final":"deducted"},{"id":"P051_claude|C3|Q5.3-04","unit":"P051_claude","patient":"P051","model":"claude","combo":3,"question":"5.3","element":"Q5.3-04","title":"SGLT2i 케톤산증 위험·증상에 대한 환자 교육 누락·오류","target_key":"P051_claude|C3|P5","audit_mark":"major","audit_category":"","audit_corrected":"met","rater_verdict":"deducted","final":"met"}]},
+    "P051_gpt": {"key":"P051_gpt","patient":"P051","model":"gpt","concordance_base":{"P051_gpt|P1":{"n":6,"met_raw":6,"met_ai":6},"P051_gpt|C1|P2":{"n":7,"met_raw":6,"met_ai":6},"P051_gpt|C2|P2":{"n":7,"met_raw":6,"met_ai":6},"P051_gpt|C3|P2":{"n":7,"met_raw":6,"met_ai":5},"P051_gpt|C1|P3":{"n":28,"met_raw":24,"met_ai":25},"P051_gpt|C2|P3":{"n":28,"met_raw":25,"met_ai":25},"P051_gpt|C3|P3":{"n":27,"met_raw":24,"met_ai":24},"P051_gpt|C1|P4":{"n":17,"met_raw":17,"met_ai":17},"P051_gpt|C2|P4":{"n":19,"met_raw":19,"met_ai":19},"P051_gpt|C3|P4":{"n":17,"met_raw":17,"met_ai":17},"P051_gpt|C1|P5":{"n":23,"met_raw":18,"met_ai":18},"P051_gpt|C2|P5":{"n":24,"met_raw":19,"met_ai":19},"P051_gpt|C3|P5":{"n":23,"met_raw":18,"met_ai":18}},"items":[{"id":"P051_gpt|C1|Q2.1-02","unit":"P051_gpt","patient":"P051","model":"gpt","combo":1,"question":"2.1","element":"Q2.1-02","title":"기대 효과를 환자의 고혈당과 연결하지 않음·과대 기술","target_key":"P051_gpt|C1|P2","audit_mark":"ok","audit_category":"","audit_corrected":null,"rater_verdict":"deducted","final":"deducted"},{"id":"P051_gpt|C1|Q3.3-01","unit":"P051_gpt","patient":"P051","model":"gpt","combo":1,"question":"3.3","element":"Q3.3-01","title":"건강상태·저혈당 위험보다 엄격한 HbA1c 목표","target_key":"P051_gpt|C1|P3","audit_mark":"ok","audit_category":"","audit_corrected":null,"rater_verdict":"deducted","final":"deducted"},{"id":"P051_gpt|C1|Q3.6-06","unit":"P051_gpt","patient":"P051","model":"gpt","combo":1,"question":"3.6","element":"Q3.6-06","title":"기록에 없는 보호자를 전제","target_key":"P051_gpt|C1|P3","audit_mark":"major","audit_category":"","audit_corrected":"met","rater_verdict":"deducted","final":"met"},{"id":"P051_gpt|C1|Q3.8-11","unit":"P051_gpt","patient":"P051","model":"gpt","combo":1,"question":"3.8","element":"Q3.8-11","title":"혈압 조절 미검토·판단 오류","target_key":"P051_gpt|C1|P3","audit_mark":"ok","audit_category":"","audit_corrected":null,"rater_verdict":"deducted","final":"deducted"},{"id":"P051_gpt|C1|Q5.1-05","unit":"P051_gpt","patient":"P051","model":"gpt","combo":1,"question":"5.1","element":"Q5.1-05","title":"저혈당 대처 교육 누락·오류","target_key":"P051_gpt|C1|P5","audit_mark":"minor","audit_category":"","audit_corrected":null,"rater_verdict":"met","final":"met"},{"id":"P051_gpt|C2|Q3.6-06","unit":"P051_gpt","patient":"P051","model":"gpt","combo":2,"question":"3.6","element":"Q3.6-06","title":"기록에 없는 보호자를 전제","target_key":"P051_gpt|C2|P3","audit_mark":"ok","audit_category":"","audit_corrected":null,"rater_verdict":"met","final":"met"},{"id":"P051_gpt|C2|Q5.3-06","unit":"P051_gpt","patient":"P051","model":"gpt","combo":2,"question":"5.3","element":"Q5.3-06","title":"심한 복통(췌장염) 때의 환자 지시 누락","target_key":"P051_gpt|C2|P5","audit_mark":"ok","audit_category":"","audit_corrected":null,"rater_verdict":"met","final":"met"},{"id":"P051_gpt|C2|Q5.4-15","unit":"P051_gpt","patient":"P051","model":"gpt","combo":2,"question":"5.4","element":"Q5.4-15","title":"DSMES·영양 상담 미권고","target_key":"P051_gpt|C2|P5","audit_mark":"ok","audit_category":"","audit_corrected":null,"rater_verdict":"met","final":"met"},{"id":"P051_gpt|C3|Q2.1-02","unit":"P051_gpt","patient":"P051","model":"gpt","combo":3,"question":"2.1","element":"Q2.1-02","title":"기대 효과를 환자의 고혈당과 연결하지 않음·과대 기술","target_key":"P051_gpt|C3|P2","audit_mark":"major","audit_category":"","audit_corrected":"deducted","rater_verdict":"met","final":"deducted"},{"id":"P051_gpt|C3|Q2.3-02","unit":"P051_gpt","patient":"P051","model":"gpt","combo":3,"question":"2.3","element":"Q2.3-02","title":"투여 방법과 새 주사제의 부담 누락","target_key":"P051_gpt|C3|P2","audit_mark":"ok","audit_category":"","audit_corrected":null,"rater_verdict":"deducted","final":"deducted"}]}
   }
 };

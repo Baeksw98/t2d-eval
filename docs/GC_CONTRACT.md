@@ -1,10 +1,56 @@
-# GC track (guideline-concordance physician validation) — data contract v2
+# GC track (guideline-concordance physician validation) — data contract v3
 
 Second track next to clinical acceptability (CA, `https://eval.asclep.org/ca/`). Entry: `https://eval.asclep.org/gc/` (own QR
 `qr/gc.png`, `?src=qr`), or from the landing page `https://eval.asclep.org/` (integrated QR `qr/main.png`), which passes `src`/`site`/`wave` on.
-Endocrinology board-certified specialists (내분비대사내과 분과전문의, self-reported) confirm or overturn the
-**AI Rater judgments that the AI audit flagged** (△ minor error, ✗ major error with a corrected verdict). All other
-AI Rater judgments were confirmed (✓) by the AI audit and are not re-checked: human-in-the-loop on the ambiguous part only.
+Endocrinology board-certified specialists (내분비대사내과 분과전문의, self-reported) check **AI Rater judgments and the AI audit's opinion
+on them**. Which judgments: the case set decides (`cases/sets/<id>.json` `gc.items`). Set v1: every judgment the AI audit flagged (△/✗).
+Set v3 (open since 2026-12-02): P051 × Claude Fable 5.2 / GPT-6.1 Sol, 7-sentence answers (exam `exam_ko_v8_s7`), 10 judgments per answer —
+every ✗, every △ a physician can check on screen, and risk-based ✓ (the manifest's `_comment` and `why` fields give the rules per item).
+
+## Instrument v3 — two questions per judgment (site `gc-v3.0`, backend `2026-12-01.gc-backend-v5`)
+Reading order on every judgment screen: 채점 항목 → **① CDSS 답변** → **② AI 채점** (verdict, 판정 사유, quoted answer text)
+→ **질문 1** → **③ AI 감사 의견** → **질문 2** → (참고) 채점표 적용 근거. ③ is a locked placeholder (`#gcAuditSlot`, "질문 1에 답하시면 AI 감사
+의견이 열립니다") until 질문 1 is answered completely; nothing of the audit (text, mark, ① highlights of its evidence) is in the page before.
+Once opened it stays open for that judgment (also after changing 질문 1 or reloading).
+- **질문 1 · AI 채점** — "AI 채점의 판정과 근거에 동의하십니까?" (근거 = 판정 사유 + 인용한 답변) → 동의 / 비동의. 비동의 → "올바른 판정은
+  무엇입니까?" (one of: `<AI 채점 판정> 그대로` = verdict right, only the support wrong; the two other verdicts of met / deducted /
+  not_applicable) + "동의하지 않는 이유를 모두 골라 주세요" (≥ 1, `GC_CONFIG.RATER_REASONS`): 답변에 있는 내용을 놓침 (`missed`), 답변에 없는
+  내용을 인정함 (`credited`), 감점 기준을 잘못 적용함 (`criterion`), 환자 기록을 잘못 읽음 (`patient`), 임상적으로 틀린 판단 (`clinical`),
+  근거가 판정을 뒷받침하지 않음 (`support`), 기타 (`other`, text required, ≤ 1000 chars).
+- **질문 2 · AI 감사** — "AI 감사의 의견에 동의하십니까?" with the opinion restated (`✓ 문제 없음 판정 X 유지` / `△ 미세한 오류 판정 X 유지` /
+  `✗ 판정 보정 판정 X → Y`) → 동의 / 비동의. 비동의 → reasons (≥ 1) from the list of the audit kind (`GC_CONFIG.AUDIT_REASONS`):
+  ok (✓): 감사가 AI 채점의 판정 오류를 놓침 (`missed_verdict`), 감사가 AI 채점의 근거 문제를 놓침 (`missed_basis`), 기타;
+  minor (△, and ✗ that kept the verdict): 근거에 문제가 없음 (`no_problem`), 판정도 바꿔야 함 (`needs_change`), 문제는 있지만 이유가 다름
+  (`wrong_reason`), 기타; major (✗ that changed the verdict): AI 채점 판정이 맞음 (`wrong_correction`), 판정을 바꿀 정도는 아님 (`minor_enough`),
+  보정한 판정도 틀림 (`wrong_target`), 보정은 맞지만 이유가 다름 (`wrong_reason`), 감사가 기록·기준을 잘못 해석함 (`misread`), 기타.
+- Mark wording (as in the s7 reports): ✓ 문제 없음; △ 미세한 오류 = 판정은 맞지만 AI 채점의 사유나 인용에 작은 오류가 있다는 의견;
+  ✗ 판정 보정 = 판정이 틀렸다고 보고(중대한 오류) 바로잡음.
+- **Consistency note** (does not block): under 질문 2 when 질문 2 = 동의 and the physician's verdict (질문 1) ≠ the final verdict after the
+  audit (`verdict`), or the mark is ✓ and 질문 1 = 비동의 (`basis`). Stored as `consistency_note`.
+- [다음] is enabled when both questions are complete; otherwise it shows the first gap (질문 1, its verdict, its reasons, the 기타 text,
+  질문 2, its reasons) and focuses it. The dock shows "질문 1/2에 답해 주세요 ↑" (jumps there). No per-item free comment (기타 only).
+- Physician verdict = 질문 1 (동의 or 그대로 → AI 채점 verdict, else the chosen verdict). `agree` = that verdict = `ai_final` (same meaning
+  as the one-question instrument). The answer of 질문 1 at the moment ③ opened is kept (`pre_audit_*`: independent judgement before the audit).
+- State key `gc:state:v2` / `gc:draft:v2` (state `v: 2`). Sessions of the one-question instrument (`gc:state:v1`, `gc:draft:v1`) are not
+  resumed into the new questions and are left untouched in the browser; the landing banner reads only the v2 keys.
+
+`judgment` payload (v3) — the v2 fields plus:
+```
+rater_agree (bool), rater_verdict_agree (bool: verdict only), rater_reasons [codes], rater_reasons_ko [Korean labels], rater_other,
+audit_agree (bool), audit_kind ('ok'|'minor'|'major'), audit_reasons [codes], audit_reasons_ko [Korean labels], audit_other,
+pre_audit_rater_agree (bool), pre_audit_phys_verdict, consistency_note (''|'verdict'|'basis'),
+reveal_ms (item time when ③ opened), audit_ttfd_ms (from ③ opening to the first 질문 2 choice); comment = ''
+```
+Columns appended at the right (backend v5; blank = a row of the one-question instrument): GC_Judgments `RaterAgree, RaterReasons,
+RaterReasonCodes, RaterOther, AuditKind, AuditAgree, AuditReasons, AuditReasonCodes, AuditOther, PreAuditRaterAgree, PreAuditPhysVerdict,
+ConsistencyNote, AuditRevealSec, AuditTTFDSec`; GC_Sessions `RaterAgreeN, RaterDisagreeN, AuditAgreeN, AuditDisagreeN`; GC_Adjudication
+`Model, RaterAgreeN, AuditAgreeN` (Comments also carry the 기타 texts as [채점 기타] / [감사 기타]). Reason labels are written by the
+server from its own copy `GC_REASONS` (= gc-config.js, checked by `tools/test_gc.js`); unknown codes are dropped and noted in
+`ClientMismatch`, as is `rater_agree = TRUE` with another verdict. GC_Summary adds, per model and audit mark: [4-4] agreement with
+질문 1 (verdict + support), the verdict alone, 질문 2 and the final verdict (Wilson CI); [4-5] did the audit catch the rater's errors
+(reference = physician verdict; ✓ miss rate with CI, ✗ correction accuracy); [4-6] reason frequencies; [4-7] 질문 1 changed after the
+audit opened and consistency notes. Rates describe the selected judgments (not a random sample).
+**Redeploy:** paste the new `gas/GcCode.gs` into the GC Apps Script project, run `setup()` once, deploy a new version of the same web app.
 
 **Separate evaluation procedure with its own backend (decided 2026-11-19):** GC has its own Apps Script project, its own
 web-app URL and its own Google Sheet. The CA project/spreadsheet is not touched (CA needs no redeploy).
@@ -92,7 +138,7 @@ earlier session did not have (e.g. a session from an older site version) is aske
 (`draft.missing`; the notice names it). A continuation draft saved by the v1 page has no `missing` key: `loadDraft()`
 recomputes it from the stored fields, and `draftError()` adds any unanswered required field it would point at.
 
-## Flow (client)
+## Flow (client) — one-question instrument (v2, set v1 rows); v3 replaces step 3 by the two questions above
 1. Intro: purpose; how it works as two unnumbered lines (AI 채점; AI 감사 marks △/✗), then "선생님께서 하실 일" with the
    ①→④ reading order of the item screen (the only numbered sequence on the page, so ①–④ always mean the item steps),
    △/✗ in plain words (△ 근거 보완 = 판정은 유지하되 근거(인용·사유)에 보완이 필요하다는 의견; ✗ 판정 보정 = 판정이

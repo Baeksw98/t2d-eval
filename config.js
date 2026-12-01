@@ -13,10 +13,10 @@ window.T2D_CONFIG = {
   ENDPOINT: 'https://script.google.com/macros/s/AKfycbxPxzjMttjnyGlgwY_8AYRCMcMGN1_LLGsgShtMg0ZTcSPE3d52m3f4WALNJMuH0S1KUg/exec',
 
   STUDY_ID: 'T2D-CA-2026',
-  APP_VERSION: '2026-11-24.ca-v3.9',
+  APP_VERSION: '2026-12-01.ca-v4.0',
 
   // 연구 메타데이터 (응답과 함께 저장 → 논문 방법 기술·버전별 분석용)
-  INSTRUMENT_VERSION: 'Delphi-final P1–P5 (5-point agreement)',  // 주 평가 문항(Delphi 확정본) 버전
+  INSTRUMENT_VERSION: 'Delphi-final P1–P5 (5-point agreement) + shortcomings when ≤ 3',  // 주 평가 문항(Delphi 확정본) 버전 (+ 2026-12-01 부족한 점)
   CONSENT_VERSION: '2026-11-19-v3',  // 동의 문구를 바꾸면 올려 주세요 (v3: 수집 항목 '직군·연차/경력, AI 사용 빈도')
   IRB_NO: '',                        // IRB 승인번호를 넣으면 동의 문구에 표시됩니다 (예: 'XXXX-2026-0123')
   STUDY_WAVE: 'main',                // 'pilot' 이면 주 분석에서 자동 제외 (링크에 ?wave=pilot 으로도 지정 가능)
@@ -83,6 +83,24 @@ window.T2D_CONFIG = {
         options: ['Never', 'Less than once a week', '1–2 times a week', '3–6 times a week', 'Almost every day']
       }
     }
+  ],
+
+  // ------------------------------------------------------------
+  // Phase 점수가 REASON_MAX_SCORE 이하(1–3점)이면 점수 바로 아래에 '부족한 점'을 묻습니다 (2026-12-01, PI 승인 문구).
+  //  · 여러 개 선택, 하나 이상 필수. '기타'를 고르면 내용(200자 이내) 필수. 4–5점이면 묻지 않습니다(고른 이유는 보내지 않음).
+  //  · Delphi 주 문항(Phase 1–5 문장과 1–5점 척도)은 그대로입니다.
+  //  · 응답: 케이스 items 의 reason_<phase> = 한국어 label('; ' 연결), reason_<phase>_codes = id(';' 연결),
+  //    reason_<phase>_other = 기타 내용 → 응답 시트 Case_reason_p3 / Case_reason_p3_codes / Case_reason_p3_other (백엔드가 열을 자동 추가).
+  //  · id 는 분석 코드이므로 바꾸지 마세요. 문구를 바꿀 때는 새 id 를 씁니다.
+  // ------------------------------------------------------------
+  REASON_MAX_SCORE: 3,
+  PHASE_REASONS: [
+    { id: 'missing', label: '필요한 내용이 빠짐', en: { label: 'Something needed is missing' } },
+    { id: 'incorrect', label: '임상적으로 틀린 내용이 있음', en: { label: 'Contains clinically incorrect content' } },
+    { id: 'not_individualized', label: '이 환자에게 맞지 않음 (개별화 부족)', en: { label: 'Does not fit this patient (not individualized)' } },
+    { id: 'weak_rationale', label: '근거·설명이 부족함', en: { label: 'Insufficient rationale or explanation' } },
+    { id: 'not_actionable', label: '실제 결정에 쓰기 어려움 (모호하거나 장황함)', en: { label: 'Hard to use for the actual decision (vague or verbose)' } },
+    { id: 'other', label: '기타 (직접 입력)', other: true, en: { label: 'Other (please specify)' } }
   ],
 
   // ------------------------------------------------------------

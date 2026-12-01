@@ -8,8 +8,8 @@
  *    links to ca/?restart=1 (index.html), so a click on it always starts over; while an unfinished CA assessment is saved,
  *    the card shows #pcCaRestart ("누르면 처음부터 새로 시작합니다"). app.js does the clearing (a finished session is kept).
  *    The banner is re-read on 'pageshow' (back/forward cache), so it never offers a session that was cleared meanwhile.
- *      GC  'gc:state:v1'            (gc/gc.js: screen starting → eval → final → done)
- *      GC  'gc:draft:v1'            (gc/gc.js: next-Part continuation saved before its session starts; has .linked)
+ *      GC  'gc:state:v2'            (gc/gc.js: screen starting → eval → final → done; v2 = two-question instrument, 2026-12-01)
+ *      GC  'gc:draft:v2'            (gc/gc.js: next-Part continuation saved before its session starts; has .linked)
  * 3) About: highlights the current section in the sticky table of contents. On phones details[data-mobile-closed]
  *    (open in the HTML) start closed; a link into a closed block opens it.
  * 4) Entry referrer: keeps the external origin of this visit ('' = direct) in sessionStorage 't2d:entry_ref', because
@@ -34,8 +34,8 @@
   } catch (_) {}
   var CA_KEY = 't2d-ca:T2D-CA-2026:v3';
   var CA_UNSENT_KEY = CA_KEY + ':unsent';
-  var GC_KEY = 'gc:state:v1';
-  var GC_DRAFT_KEY = 'gc:draft:v1';
+  var GC_KEY = 'gc:state:v2';
+  var GC_DRAFT_KEY = 'gc:draft:v2';
 
   // ---- 5) header controls ----
   if (I && I.bindControls) I.bindControls(document);
@@ -137,7 +137,7 @@
     }
     var gs = read(GC_KEY);
     var gcActive = false;
-    if (gs && gs.v === 1) {
+    if (gs && gs.v === 2) {
       var p = letter(gs.part) ? 'Part ' + letter(gs.part) : '';
       var gUnsent = (gs.outbox && gs.outbox.length) || 0;
       if (gs.screen === 'eval') {

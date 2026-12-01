@@ -184,7 +184,7 @@ def main(argv=None):
         files.update(b.files())
     stamp = None
     if active in builds:
-        act = builds[active].ca_active_files()
+        act = builds[active].ca_active_files(builds.get(gc_active))
         files.update(act)
         pages, stamp = stamp_pages(out_root, active, act)
         files.update(pages)

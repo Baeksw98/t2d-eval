@@ -37,6 +37,12 @@ const HANGUL = /[\uac00-\ud7a3]/;
 // the active case set of this checkout (tools/build_cases.py): payloads carry its set_id
 const ACTIVE_SET = (() => { const w = {}; new Function('window', fs.readFileSync(path.join(__dirname, '..', 'data', 'cases.js'), 'utf8'))(w); return (w.T2D_DATA && w.T2D_DATA.set_id) || 'v1'; })();
 const BLIND = require('./blinding_regex').blindingRegex();
+// Phase score 1–3 → 부족한 점 (config.js PHASE_REASONS, REASON_MAX_SCORE): codes + canonical Korean labels
+const CFG_CA = (() => { const w = {}; new Function('window', fs.readFileSync(path.join(__dirname, '..', 'config.js'), 'utf8'))(w); return w.T2D_CONFIG; })();
+const PR = CFG_CA.PHASE_REASONS, PR_MAX = CFG_CA.REASON_MAX_SCORE;
+const PR_KO = Object.fromEntries(PR.map(r => [r.id, r.label]));
+// deterministic shortcomings per phase score ≤ 3 (p4 = 3: two reasons; p5 = 2: 'other' + text)
+const PLAN_REASONS = { p4: { codes: ['missing', 'weak_rationale'], other: '' }, p5: { codes: ['incorrect', 'other'], other: 'E2E 기타: =SUM(A1) 용량 근거가 없음' } };
 // visible text with Hangul outside case content (patient record / AI output carry lang="ko"), the evaluator's name and inputs
 async function hangulInChrome(page) {
   return page.evaluate(() => {
@@ -138,6 +144,29 @@ async function runRole(browser, { base, outDir, kind, evName, role, studyType, d
 
   // the app ignores next/back for 450 ms after each screen change (double-tap guard) — act like a person
   const clickNext = async () => { await page.waitForTimeout(500); await page.click('[data-act="next"]'); };
+  // [다음] with a missing answer: stays on the step and shows the message
+  const blocked = async (msgKey) => {
+    const before = await page.evaluate(() => window.__T2D_APP__.state().stepIdx);
+    await page.waitForTimeout(500); await page.click('[data-act="next"]', { force: true }); await page.waitForTimeout(150);
+    const after = await page.evaluate(() => ({ st: window.__T2D_APP__.state().stepIdx, toast: (document.getElementById('toast') || {}).hidden ? '' : document.getElementById('toast').textContent }));
+    if (after.st !== before) errors.push('advanced although ' + msgKey);
+    else if (after.toast !== T(lang, msgKey)) errors.push(`toast "${after.toast}" (expected ${T(lang, msgKey)})`);
+  };
+  // pick the shortcomings of a phase with score ≤ 3 (checks the gaps on the first case)
+  const pickReasons = async (k, strict) => {
+    const pl = PLAN_REASONS[k];
+    if (!(await page.$('.ca-rs'))) { errors.push(`${k}: score ≤ ${PR_MAX} but no shortcomings shown`); return; }
+    const chips = await page.$$eval('.ca-rs-chips [data-reason]', bs => bs.map(b => b.getAttribute('data-reason') + ':' + b.textContent.trim()));
+    const want = PR.map(r => r.id + ':' + (lang === 'en' && r.en ? r.en.label : r.label));
+    if (chips.join('|') !== want.join('|')) errors.push(`${k}: shortcoming chips ${chips.join('|')}`);
+    if (strict) await blocked('ca.err.reasons');
+    for (const c of pl.codes) await page.click(`.ca-rs-chips [data-reason="${c}"]`);
+    if (pl.codes.indexOf('other') >= 0) {
+      if (!(await page.evaluate(() => document.activeElement && document.activeElement.id === 'rsOther'))) errors.push(`${k}: '기타' did not focus its text field`);
+      if (strict) await blocked('ca.err.reasonOther');
+      await page.fill('#rsOther', pl.other);
+    }
+  };
   const clickBack = async () => { await page.waitForTimeout(500); await page.click('[data-act="back"]'); };
   let shot = 0;
   const snap = async (label, full = false) => {
@@ -244,7 +273,17 @@ async function runRole(browser, { base, outDir, kind, evName, role, studyType, d
       }
       const score = { p2: 5, p3: 4, p4: 3, p5: 2 }[k];
       await page.click(`.likert button[data-rate="${score}"]`);
+      if (score <= PR_MAX) await pickReasons(k, ci === 0);
+      else if (await page.$('.ca-rs')) errors.push(`${k}: shortcomings shown for score ${score}`);
+      if (ci === 0 && k === 'p3') {   // 2 → shortcomings appear, back to 4 → gone (and not sent)
+        await page.click('.likert button[data-rate="2"]');
+        if (!(await page.$('.ca-rs'))) errors.push('p3: score 2 did not show the shortcomings');
+        await page.click('.ca-rs-chips [data-reason="not_actionable"]');
+        await page.click(`.likert button[data-rate="${score}"]`);
+        if (await page.$('.ca-rs')) errors.push('p3: shortcomings still shown after changing 2 → 4');
+      }
       await checkLang(`case ${ci + 1} ${k}`);
+      if (detail && ci === 0 && k === 'p5') await snap('c1_p5_reasons');
       if (detail && ci === 0 && k === 'p3') {
         // mid-case language switch (and back): same step, same rating, timing keeps running, no new session
         const other = lang === 'en' ? 'ko' : 'en';
@@ -270,8 +309,12 @@ async function runRole(browser, { base, outDir, kind, evName, role, studyType, d
       }
       await clickNext();
     }
-    // comment
-    await page.waitForSelector('#caseComment');
+    // comment: the free comment is folded as 「기타 의견 (선택)」
+    await page.waitForSelector('#caseItems');
+    const fold = await page.evaluate(() => { const d = document.querySelector('details.more-comment'); return d ? { open: d.open, sum: d.querySelector('summary').textContent.trim() } : null; });
+    if (!fold || fold.open || fold.sum !== T(lang, 'ca.wrap.comment')) errors.push('case comment not folded as ' + T(lang, 'ca.wrap.comment') + ': ' + JSON.stringify(fold));
+    const recap = await page.$$eval('.recap-rs', els => els.map(e => e.textContent.trim()));
+    if (recap.length !== 2) errors.push('case recap shows ' + recap.length + ' shortcoming lines (expected p4, p5)');
     // secondary items: case 1 → minor harm in P3+P4, would prescribe with modification
     if (ci === 0) {
       await page.click('#caseItems .seg[data-field="harm"] button >> nth=1');
@@ -283,6 +326,7 @@ async function runRole(browser, { base, outDir, kind, evName, role, studyType, d
       await page.click('#caseItems .seg[data-field="would_prescribe"] button >> nth=0');
     }
     await checkLang(`case ${ci + 1} comment`);
+    await page.click('details.more-comment > summary');
     await page.fill('#caseComment', `케이스 ${ci + 1} 의견: =SUM(A1) 테스트`);
     if (detail && ci === 0) await snap(`c${ci + 1}_comment`);
     if (ci === 0) {
@@ -303,7 +347,14 @@ async function runRole(browser, { base, outDir, kind, evName, role, studyType, d
       await page.waitForTimeout(900);
       for (const k of ['p2', 'p3', 'p4', 'p5']) {
         await page.waitForSelector('.likert button[data-rate]');
-        await page.click(`.likert button[data-rate="${{ p2: 5, p3: 4, p4: 3, p5: 2 }[k]}"]`);
+        const sc = { p2: 5, p3: 4, p4: 3, p5: 2 }[k];
+        await page.click(`.likert button[data-rate="${sc}"]`);
+        // the combo change also cleared the shortcomings (they are about the other regimen's answers): pick them again
+        if (sc <= PR_MAX) {
+          const have = await page.$$eval('.ca-rs-chips [data-reason][aria-pressed="true"]', bs => bs.length);
+          if (have) errors.push(`${k}: shortcomings survived the combo change`);
+          await pickReasons(k, false);
+        }
         await clickNext();
       }
       await page.waitForSelector('#caseComment');
@@ -316,7 +367,10 @@ async function runRole(browser, { base, outDir, kind, evName, role, studyType, d
     }
     await clickNext();
   }
-  await page.waitForSelector('#overallComment');
+  await page.waitForSelector('#submitBtn');
+  const foldF = await page.evaluate(() => { const d = document.querySelector('details.more-comment'); return d ? d.open : null; });
+  if (foldF !== false) errors.push('final comment not folded');
+  await page.click('details.more-comment > summary');
   await snap('final');
   await checkLang('final');
   await page.click('#endItems .seg[data-field="intent_use"] button >> nth=3');
@@ -355,6 +409,21 @@ async function runRole(browser, { base, outDir, kind, evName, role, studyType, d
     if (!c1.harm || c1.harm.value !== '경미한 위해 가능성' || c1.harm.code !== 2) errors.push('payload case 1 harm ' + JSON.stringify(c1.harm));
     if (!c1.would_prescribe || c1.would_prescribe.value !== '일부 수정하여 처방하겠다' || c1.would_prescribe.code !== 2) errors.push('payload case 1 would_prescribe ' + JSON.stringify(c1.would_prescribe));
     if (!c1.harm_phases || c1.harm_phases.value !== 'P3;P4') errors.push('payload harm_phases ' + JSON.stringify(c1.harm_phases));
+    // shortcomings: phases with score ≤ 3 only (p3 was 2 → 4: nothing sent), canonical Korean labels + codes + 기타
+    fin.cases.forEach((cc, i) => {
+      const it = cc.items || {};
+      const got = Object.keys(it).filter(x => /^reason_/.test(x)).sort().join(',');
+      if (got !== 'reason_p4,reason_p4_codes,reason_p5,reason_p5_codes,reason_p5_other') errors.push(`case ${i + 1} reason items [${got}]`);
+      ['p4', 'p5'].forEach(k => {
+        const pl = PLAN_REASONS[k];
+        if (!it['reason_' + k] || it['reason_' + k].value !== pl.codes.map(x => PR_KO[x]).join('; ')) errors.push(`case ${i + 1} reason_${k} ${JSON.stringify(it['reason_' + k])}`);
+        if (!it['reason_' + k + '_codes'] || it['reason_' + k + '_codes'].value !== pl.codes.join(';')) errors.push(`case ${i + 1} reason_${k}_codes ${JSON.stringify(it['reason_' + k + '_codes'])}`);
+        const rs = (cc.reasons || {})[k] || {};
+        if (rs.score !== { p4: 3, p5: 2 }[k] || JSON.stringify(rs.codes) !== JSON.stringify(pl.codes) || rs.other !== pl.other) errors.push(`case ${i + 1} reasons.${k} ${JSON.stringify(rs)}`);
+      });
+      if (!it.reason_p5_other || it.reason_p5_other.value !== PLAN_REASONS.p5.other) errors.push(`case ${i + 1} reason_p5_other ${JSON.stringify(it.reason_p5_other)}`);
+      if ((cc.reasons || {}).p3) errors.push(`case ${i + 1}: p3 (4 points) still sends shortcomings`);
+    });
     const iu = (fin.end_items || {}).intent_use;
     if (!iu || iu.value !== '4 · 그렇다' || iu.code !== 4) errors.push('payload intent_use ' + JSON.stringify(iu));
     // language history: start language, switches (first role switched twice inside case 1), per-case languages
@@ -399,6 +468,13 @@ async function runRole(browser, { base, outDir, kind, evName, role, studyType, d
         if (row[c('Eval_ai_freq')] !== AI_FREQ_LABEL || row[c('Eval_ai_freq_code')] !== AI_FREQ_PICK + 1) errors.push('Sessions Eval_ai_freq row value ' + JSON.stringify([row[c('Eval_ai_freq')], row[c('Eval_ai_freq_code')]]));
         LEGACY_IDS.forEach(id => { if (c('Eval_' + id) >= 0 && row[c('Eval_' + id)] !== '') errors.push('legacy column filled: Eval_' + id); });
         if (row[c('Status')] !== 'completed') errors.push('Sessions Status ' + row[c('Status')]);
+        // the shortcomings land in Case_* columns that the current CA backend adds by itself (no redeploy)
+        const R = sh.Responses || [], RH = R[0] || [], rc = n => RH.indexOf(n);
+        const rows = R.filter(x => x[rc('SessionId')] === st.session_id);
+        const r1 = rows[0] || [];
+        if (rc('Case_reason_p4') < 0 || rc('Case_reason_p5_other') < 0) errors.push('Responses: Case_reason_* columns missing ' + JSON.stringify(RH.filter(h => /reason/.test(h))));
+        else if (r1[rc('Case_reason_p4')] !== PLAN_REASONS.p4.codes.map(x => PR_KO[x]).join('; ') || r1[rc('Case_reason_p5_codes')] !== PLAN_REASONS.p5.codes.join(';') ||
+          r1[rc('Case_reason_p5_other')] !== PLAN_REASONS.p5.other) errors.push('Responses Case_reason_* values ' + JSON.stringify([r1[rc('Case_reason_p4')], r1[rc('Case_reason_p5_codes')], r1[rc('Case_reason_p5_other')]]));
         sheet = 'ok (Status=completed, Eval_ai_freq=' + row[c('Eval_ai_freq')] + '/' + row[c('Eval_ai_freq_code')] + ')';
       }
     }

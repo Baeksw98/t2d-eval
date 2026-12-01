@@ -9,7 +9,7 @@
  *
  * To open an area later: set its flag to true (one line) and push. Nothing else needs to change.
  */
-window.T2D_FEATURES = window.T2D_FEATURES || { gc: false, about: false };
+window.T2D_FEATURES = window.T2D_FEATURES || { gc: true, about: false };   // gc opened 2026-12-02 (set v3, 7-sentence answers)
 
 (function () {
   'use strict';

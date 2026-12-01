@@ -1,5 +1,7 @@
 /* 가이드라인 부합도 검증 (Guideline Concordance · Physician Validation) — app
- * 분과전문의가 AI 감사가 표시한(△/✗) AI 채점 판정만 확인합니다. 계약: docs/GC_CONTRACT.md
+ * 분과전문의가 판정마다 두 질문에 답합니다: 질문 1 = AI 채점(판정·근거)에 동의하는지 → 답하면 AI 감사 의견이 열리고
+ * 질문 2 = AI 감사(✓ 문제 없음 / △ 미세한 오류 / ✗ 판정 보정)의 의견에 동의하는지. 비동의면 이유를 고릅니다(여러 개, '기타'는 직접 적기).
+ * 계약: docs/GC_CONTRACT.md
  * 패턴(보관함·재전송·자동 저장·탭 보호·시간 측정)은 루트 app.js(임상 수용성 평가, /ca/)와 같습니다.
  * 화면 문구: i18n/gc.js (+ 환자 기록·처방·답 이름은 i18n/ca.js) · 언어/테마 런타임: assets/i18n.js
  * 문항 설정: gc-config.js (한국어 = 저장 값, en = 영어 화면 번역). 응답에는 언어와 관계없이 한국어 원문 + code / id 를 저장합니다.
@@ -13,8 +15,9 @@
   var DATA = window.T2D_DATA;
   function setOf(g, d) { return (g && g.set_id) || (d && d.set_id) || 'v1'; }
   var ACTIVE_SET = setOf(G, DATA);
-  var STORE_KEY = 'gc:state:v1';
-  var DRAFT_KEY = 'gc:draft:v1';     // 다른 Part 이어서 하기 시작 화면(세션 시작 전)만 보관
+  // v2 = 두 질문 문항(2026-12-01). 이전 문항(gc:state:v1 / gc:draft:v1)의 진행 상태는 새 문항으로 이어 가지 않으며, 지우지도 않는다.
+  var STORE_KEY = 'gc:state:v2';
+  var DRAFT_KEY = 'gc:draft:v2';     // 다른 Part 이어서 하기 시작 화면(세션 시작 전)만 보관
   var IDLE_MS = 180000;              // 3분 이상 조작이 없으면 idle 로 분류
   var START_TIMEOUT_MS = 15000;      // 순서 배정 요청 대기 한도 (Apps Script 첫 호출 지연 고려)
   var POST_TIMEOUT_MS = 30000;
@@ -60,6 +63,8 @@
   // Study definitions
   // ---------------------------------------------------------------------------
   var VERDICTS = CFG.VERDICTS;
+  var RATER_REASONS = CFG.RATER_REASONS || [];
+  var AUDIT_REASONS = CFG.AUDIT_REASONS || {};
   var PROFILE = CFG.PROFILE_FIELDS || [];
   var END_ITEMS = CFG.END_ITEMS || [];
   var ELIG = CFG.ELIGIBILITY;
@@ -242,7 +247,7 @@
 
   function newState(evaluator, part, linkedSession) {
     return {
-      v: 1,
+      v: 2,
       study_id: CFG.STUDY_ID,
       app_version: CFG.APP_VERSION,
       data_version: G.data_version,
@@ -276,7 +281,7 @@
       var raw = localStorage.getItem(STORE_KEY);
       if (!raw) return null;
       var s = JSON.parse(raw);
-      if (!s || s.v !== 1 || !partById(s.part)) return null;
+      if (!s || s.v !== 2 || !partById(s.part)) return null;
       if (s.order && s.order.some(function (k) { return !G.units[k] || !DATA.outputs[k]; })) return null;
       return s;
     } catch (_) { return null; }
@@ -429,11 +434,18 @@
   function partSeqs() { var p = partById(S && S.part); return p ? p.sequences : PARTS[0].sequences; }
 
   // 판정 1건의 응답·측정값 (item.id 기준)
+  //   질문 1 (AI 채점): r_agree true/false · 비동의면 r_verdict ('same' = 판정은 맞고 근거만 문제, 또는 판정 id) + r_reasons(code) + r_other
+  //   질문 2 (AI 감사): a_agree true/false · 비동의면 a_reasons(code) + a_other
+  //   revealed: 질문 1을 처음 다 답한 순간 AI 감사 의견(③·질문 2)이 열림 (한 번 열리면 계속 열림)
+  //   pre_audit: 감사 의견이 열리던 순간의 질문 1 답 (감사를 보기 전의 독립 판정) · reveal_ms / a_ttfd_ms: 그때까지 / 그 뒤 첫 선택까지의 시간
   function jm(item) {
     var j = S.judgments[item.id];
     if (!j) {
       j = S.judgments[item.id] = {
-        agree: null, alt_verdict: null, comment: '', answered_at: null,
+        r_agree: null, r_verdict: null, r_reasons: [], r_other: '',
+        a_agree: null, a_reasons: [], a_other: '',
+        revealed: false, reveal_ms: null, pre_audit: null, a_ttfd_ms: null, note: '',
+        answered_at: null,
         active_ms: 0, idle_ms: 0, hidden_ms: 0, wall_ms: 0, ttfd_ms: null, changes: 0, visits: 0, history: [],
         opened: { criterion: false, full_answer: false, basis: false, patient: false },
         first_enter: null, sent_sig: null
@@ -441,9 +453,58 @@
     }
     return j;
   }
-  function jComplete(j) { return !!j && (j.agree === true || (j.agree === false && !!j.alt_verdict)); }
-  function physVerdict(item, j) { return j.agree === true ? item.final : (j.agree === false ? (j.alt_verdict || '') : ''); }
-  function jSig(j) { return j.agree === true ? 'agree' : ('disagree|' + (j.alt_verdict || '') + '|' + String(j.comment || '').trim()); }
+  // AI 감사 표시의 종류: ok(✓) · minor(△) · major(✗, 판정을 바꿈). ✗인데 판정을 바꾸지 않은 감사는 minor 와 같이 묻는다.
+  function auditKind(item) {
+    var m = item.audit.mark;
+    return m === 'ok' ? 'ok' : (m === 'major' && changedByAudit(item)) ? 'major' : 'minor';
+  }
+  function raterReasonList(item) { return RATER_REASONS.filter(function (r) { return !r.only || r.only === item.rater.verdict; }); }
+  function auditReasonList(item) { return AUDIT_REASONS[auditKind(item)] || []; }
+  // 고른 이유 code (목록 순서, 목록에 없는 code 는 뺌)
+  function pickedCodes(list, codes) {
+    codes = codes || [];
+    return list.filter(function (r) { return codes.indexOf(r.id) >= 0; }).map(function (r) { return r.id; });
+  }
+  function hasOther(list, codes) { return pickedCodes(list, codes).indexOf('other') >= 0; }
+  // 이유 문항의 빈칸: '' = 됨, 'none' = 하나도 안 고름, 'other' = '기타'를 골랐는데 내용이 없음
+  function reasonGap(list, codes, other) {
+    var c = pickedCodes(list, codes);
+    if (!c.length) return 'none';
+    if (c.indexOf('other') >= 0 && !String(other || '').trim()) return 'other';
+    return '';
+  }
+  function q1Done(item, j) {
+    return !!j && (j.r_agree === true ||
+      (j.r_agree === false && !!j.r_verdict && !reasonGap(raterReasonList(item), j.r_reasons, j.r_other)));
+  }
+  function q2Done(item, j) {
+    return !!j && (j.a_agree === true || (j.a_agree === false && !reasonGap(auditReasonList(item), j.a_reasons, j.a_other)));
+  }
+  function jComplete(item, j) {
+    j = j || (S && S.judgments[item.id]);
+    return !!j && j.revealed && q1Done(item, j) && q2Done(item, j);
+  }
+  // 전문의 판정 = 질문 1의 답 (동의 또는 '그대로' → AI 채점 판정, 아니면 고른 판정)
+  function physVerdict(item, j) {
+    if (!j) return '';
+    if (j.r_agree === true) return item.rater.verdict;
+    if (j.r_agree === false) return j.r_verdict === 'same' ? item.rater.verdict : (j.r_verdict || '');
+    return '';
+  }
+  // 질문 2 동의가 질문 1과 맞지 않는 경우 (막지 않고 다시 확인하도록 알림만):
+  //   verdict = 전문의 판정 ≠ 감사를 반영한 최종 판정 · basis = ✓(문제 없음)인데 질문 1은 비동의
+  function q2Conflict(item, j) {
+    if (!j || j.a_agree !== true || !q1Done(item, j)) return '';
+    var pv = physVerdict(item, j);
+    if (pv && pv !== item.final) return 'verdict';
+    if (item.audit.mark === 'ok' && j.r_agree === false) return 'basis';
+    return '';
+  }
+  function jSig(item, j) {
+    var rl = raterReasonList(item), al = auditReasonList(item);
+    return JSON.stringify([j.r_agree, j.r_agree === false ? [j.r_verdict, pickedCodes(rl, j.r_reasons), hasOther(rl, j.r_reasons) ? String(j.r_other || '').trim() : ''] : 0,
+      j.a_agree, j.a_agree === false ? [pickedCodes(al, j.a_reasons), hasOther(al, j.a_reasons) ? String(j.a_other || '').trim() : ''] : 0]);
+  }
 
   function currentBucket() {
     if (!S) return draft.introBucket;
@@ -550,7 +611,7 @@
   function itemsDone() {
     if (!S || !S.order) return 0;
     var n = 0;
-    S.order.forEach(function (k) { unitItems(k).forEach(function (it) { if (jComplete(S.judgments[it.id]) && S.judgments[it.id].sent_sig) n++; }); });
+    S.order.forEach(function (k) { unitItems(k).forEach(function (it) { if (jComplete(it) && S.judgments[it.id].sent_sig) n++; }); });
     return n;
   }
   var lastProgressAt = 0;
@@ -627,20 +688,38 @@
     if (!obj.ui_langs) obj.ui_langs = [];
     if (obj.ui_langs.indexOf(l) < 0) obj.ui_langs.push(l);
   }
+  // 이유 code → 한국어 원문 (저장 값). 영어 화면에서도 응답에는 한국어 label + code 를 함께 보낸다.
+  function reasonLabelsKo(list, codes) {
+    return pickedCodes(list, codes).map(function (c) { for (var i = 0; i < list.length; i++) if (list[i].id === c) return list[i].label; return c; });
+  }
   function buildJudgment(u, i) {
     var item = unitItems(S.order[u])[i], j = jm(item);
     var o = j.opened || {};
+    var rl = raterReasonList(item), al = auditReasonList(item);
+    var pv = physVerdict(item, j), rDis = j.r_agree === false, aDis = j.a_agree === false;
+    var pre = j.pre_audit || {};
     return {
       item_id: item.id, unit: item.unit, unit_order: u + 1, item_order: itemOrder(u, i),
       patient: item.patient, combo: item.combo, question: item.question, element: item.element, target_key: item.target_key,
       audit_mark: item.audit.mark, audit_category: item.audit.category,
       rater_verdict: item.rater.verdict, audit_corrected: item.audit.corrected, ai_final: item.final,
-      agree: j.agree === true, phys_verdict: physVerdict(item, j),
-      comment: j.agree === false ? String(j.comment || '').trim() : '',
+      // 질문 1 · AI 채점 (rater_verdict_agree = 판정만 비교: 동의 또는 '그대로'면 TRUE)
+      rater_agree: j.r_agree === true, rater_verdict_agree: pv === item.rater.verdict,
+      rater_reasons: rDis ? pickedCodes(rl, j.r_reasons) : [], rater_reasons_ko: rDis ? reasonLabelsKo(rl, j.r_reasons) : [],
+      rater_other: rDis && hasOther(rl, j.r_reasons) ? String(j.r_other || '').trim() : '',
+      // 질문 2 · AI 감사
+      audit_agree: j.a_agree === true, audit_kind: auditKind(item),
+      audit_reasons: aDis ? pickedCodes(al, j.a_reasons) : [], audit_reasons_ko: aDis ? reasonLabelsKo(al, j.a_reasons) : [],
+      audit_other: aDis && hasOther(al, j.a_reasons) ? String(j.a_other || '').trim() : '',
+      // 전문의 판정(질문 1)과 AI 최종 판정(감사 반영)의 비교 — 이전 문항의 agree / phys_verdict 와 같은 뜻
+      agree: !!pv && pv === item.final, phys_verdict: pv, comment: '',
+      // 감사 의견을 보기 전의 질문 1 답 (감사 의견을 본 뒤 질문 1을 바꿨는지 비교용)
+      pre_audit_rater_agree: typeof pre.r_agree === 'boolean' ? pre.r_agree : null, pre_audit_phys_verdict: pre.phys_verdict || '',
+      consistency_note: q2Conflict(item, j),
       answered_at: j.answered_at,
       item_ms: Math.round(j.active_ms + j.idle_ms), active_ms: Math.round(j.active_ms),
-      ttfd_ms: j.ttfd_ms, changes: j.changes, visits: j.visits,
-      // 화면 언어: 마지막으로 동의·판정을 고른 때의 언어 / 이 판정 화면이 보인 언어들 (2개 = 언어를 바꿔 가며 본 판정)
+      ttfd_ms: j.ttfd_ms, reveal_ms: j.reveal_ms, audit_ttfd_ms: j.a_ttfd_ms, changes: j.changes, visits: j.visits,
+      // 화면 언어: 마지막으로 답을 고른 때의 언어 / 이 판정 화면이 보인 언어들 (2개 = 언어를 바꿔 가며 본 판정)
       ui_lang: j.ui_lang || null, ui_langs: (j.ui_langs || []).slice(), ui_lang_mixed: (j.ui_langs || []).length > 1,
       opened: { criterion: !!o.criterion, full_answer: !!o.full_answer, basis: !!o.basis, patient: !!o.patient }
     };
@@ -648,20 +727,24 @@
   function allJudgments() {
     var out = [];
     S.order.forEach(function (k, u) {
-      unitItems(k).forEach(function (it, i) { if (jComplete(S.judgments[it.id])) out.push(buildJudgment(u, i)); });
+      unitItems(k).forEach(function (it, i) { if (jComplete(it)) out.push(buildJudgment(u, i)); });
     });
     return out;
   }
+  // 완료한 판정 수와 질문 1·2의 동의/비동의 수 (agree / disagree = 전문의 판정이 AI 최종 판정과 같은지)
   function counts() {
-    var a = 0, d = 0;
+    var c = { rA: 0, rD: 0, aA: 0, aD: 0, agree: 0, disagree: 0, done: 0, total: totalItems() };
     (S.order || []).forEach(function (k) {
       unitItems(k).forEach(function (it) {
         var j = S.judgments[it.id];
-        if (!jComplete(j)) return;
-        if (j.agree) a++; else d++;
+        if (!jComplete(it, j)) return;
+        c.done++;
+        if (j.r_agree) c.rA++; else c.rD++;
+        if (j.a_agree) c.aA++; else c.aD++;
+        if (physVerdict(it, j) === it.final) c.agree++; else c.disagree++;
       });
     });
-    return { agree: a, disagree: d, done: a + d, total: totalItems() };
+    return c;
   }
   function sessionSummary() {
     var m = S.metrics;
@@ -790,8 +873,8 @@
     var st = curStep(), item = curItem();
     if (!item) return;
     var j = jm(item);
-    if (!jComplete(j)) return;
-    var sig = jSig(j);
+    if (!jComplete(item, j)) return;
+    var sig = jSig(item, j);
     if (j.sent_sig === sig) return;
     j.answered_at = nowIso();
     j.sent_sig = sig;
@@ -817,8 +900,11 @@
       var item = curItem();
       if (item) {
         var j = jm(item);
-        if (!jComplete(j)) {
-          toast(t(j.agree === false ? 'gc.err.alt' : 'gc.err.agree'));
+        maybeReveal(item, j);
+        if (!jComplete(item, j)) {
+          var gap = gapInfo(item, j);
+          toast(t(gap ? gap[0] : 'gc.err.q1'));
+          focusGap(gap);
           return;
         }
         commitCurrent();
@@ -847,7 +933,7 @@
       fp.session = sessionSummary();
       fp.device = S.device;
       // 완료 후에는 같은 판정을 다시 보낼 필요가 없음 (finish 가 전체를 담음)
-      S.order.forEach(function (k) { unitItems(k).forEach(function (it) { var jj = S.judgments[it.id]; if (jj) jj.sent_sig = jSig(jj); }); });
+      S.order.forEach(function (k) { unitItems(k).forEach(function (it) { var jj = S.judgments[it.id]; if (jj) jj.sent_sig = jSig(it, jj); }); });
       save(); render(); window.scrollTo(0, 0); focusTop();
       enqueue(fp);
     }
@@ -871,36 +957,123 @@
   }
 
   function decisionTime(j) { return Math.round(j.active_ms + j.idle_ms); }
-  function setAgree(v) {
-    if (!onItem()) return;
-    tick();
-    var j = jm(curItem());
-    if (j.agree === v) return;
-    if (j.ttfd_ms == null) j.ttfd_ms = decisionTime(j);
-    else if (j.agree !== null) j.changes += 1;
-    j.history.push([v ? 'agree' : 'disagree', decisionTime(j)]);
+  // 답을 고를 때마다: 시간·언어·이력 기록 → 저장 → 그 질문만 다시 그림 (질문 1을 처음 다 답하면 AI 감사 의견을 연다)
+  function noteAnswer(j, ev) {
+    j.history.push([ev, decisionTime(j)]);
     j.ui_lang = uiLang(); noteLang(j);
-    j.agree = v;
-    save();
-    redrawDock('[data-agree="' + (v ? '1' : '0') + '"]');
   }
-  function setAlt(id) {
+  function setQ1(v) {
     if (!onItem()) return;
     tick();
     var item = curItem(), j = jm(item);
-    if (j.agree !== false || id === item.final || !verdictById(id) || j.alt_verdict === id) return;
-    if (j.alt_verdict) j.changes += 1;
-    j.history.push(['verdict:' + id, decisionTime(j)]);
-    j.ui_lang = uiLang(); noteLang(j);
-    j.alt_verdict = id;
+    if (j.r_agree === v) return;
+    if (j.ttfd_ms == null) j.ttfd_ms = decisionTime(j);
+    else if (j.r_agree !== null) j.changes += 1;
+    noteAnswer(j, 'r:' + (v ? 'agree' : 'disagree'));
+    j.r_agree = v;
+    afterAnswer(item, j, 1, '[data-q1="' + (v ? '1' : '0') + '"]');
+  }
+  function setQ1Verdict(id) {
+    if (!onItem()) return;
+    tick();
+    var item = curItem(), j = jm(item);
+    if (j.r_agree !== false || j.r_verdict === id) return;
+    if (id !== 'same' && (!verdictById(id) || id === item.rater.verdict)) return;
+    if (j.r_verdict) j.changes += 1;
+    noteAnswer(j, 'r:verdict:' + id);
+    j.r_verdict = id;
+    afterAnswer(item, j, 1, '[data-q1v="' + id + '"]');
+  }
+  function setQ2(v) {
+    if (!onItem()) return;
+    tick();
+    var item = curItem(), j = jm(item);
+    if (!j.revealed || j.a_agree === v) return;
+    if (j.a_ttfd_ms == null) j.a_ttfd_ms = Math.max(0, decisionTime(j) - (j.reveal_ms || 0));
+    else if (j.a_agree !== null) j.changes += 1;
+    noteAnswer(j, 'a:' + (v ? 'agree' : 'disagree'));
+    j.a_agree = v;
+    afterAnswer(item, j, 2, '[data-q2="' + (v ? '1' : '0') + '"]');
+  }
+  // 이유 고르기/빼기 (여러 개). '기타'를 새로 고르면 내용 칸으로 바로 이동
+  function toggleReason(q, code) {
+    if (!onItem()) return;
+    tick();
+    var item = curItem(), j = jm(item);
+    var list = q === 1 ? raterReasonList(item) : auditReasonList(item), key = q === 1 ? 'r_reasons' : 'a_reasons';
+    if ((q === 1 ? j.r_agree : j.a_agree) !== false || !list.some(function (r) { return r.id === code; })) return;
+    var cur = pickedCodes(list, j[key]), at = cur.indexOf(code);
+    if (at >= 0) cur.splice(at, 1); else cur.push(code);
+    j[key] = pickedCodes(list, cur);
+    noteAnswer(j, (q === 1 ? 'r' : 'a') + ':reason:' + (at >= 0 ? '-' : '+') + code);
+    afterAnswer(item, j, q, '[data-q' + q + 'r="' + code + '"]', code === 'other' && at < 0);
+  }
+  function afterAnswer(item, j, q, focusSel, focusOther) {
     save();
-    redrawDock('[data-alt="' + id + '"]');
-  }
-  function redrawDock(focusSel) {
-    var hadFocus = elDock.contains(document.activeElement);
+    redrawQ(q, focusSel, focusOther);
+    if (q === 1 && j.revealed) redrawQ(2);   // 질문 2의 확인 알림은 질문 1의 답에 따라 달라짐
+    maybeReveal(item, j);
     renderDock();
-    if (hadFocus && focusSel) { var b = elDock.querySelector(focusSel); if (b) b.focus(); }
   }
+  // 질문 1을 처음 다 답한 순간: 감사 보기 전의 답을 남기고 ③ AI 감사 의견 + 질문 2를 연다 (한 번 열리면 계속 열림)
+  function maybeReveal(item, j) {
+    if (j.revealed || !q1Done(item, j)) return false;
+    j.revealed = true;
+    j.reveal_ms = decisionTime(j);
+    j.pre_audit = { r_agree: j.r_agree, phys_verdict: physVerdict(item, j) };
+    j.history.push(['reveal', j.reveal_ms]);
+    save();
+    if (onItem() && curItem() === item) revealAudit(item);
+    return true;
+  }
+  // 화면에서 ③ 자리(잠김)를 감사 의견 + 질문 2로 바꾼다. 감사 근거 인용이 있으면 ① 에도 초록 점선을 더한다.
+  // 위쪽(①) 높이가 바뀌어도 질문 1이 화면의 같은 자리에 있도록 스크롤을 보정한다.
+  function revealAudit(item) {
+    var slot = $('gcAuditSlot');
+    if (!slot) return;
+    var out = DATA.outputs[S.order[curStep().u]];
+    var anchor = $('gcQ1'), top0 = anchor ? anchor.getBoundingClientRect().top : 0;
+    if (evidenceQuotes(item).length && $('gcStep1')) {
+      var det = $('gcStep1').querySelector('details[data-track="full_answer"]'), wasOpen = !!(det && det.open);
+      $('gcStep1').outerHTML = answerStepHTML(item, out, item.combo ? out.combinations[item.combo - 1] : null, true);
+      var d2 = wasOpen && $('gcStep1').querySelector('details[data-track="full_answer"]');
+      if (d2) d2.open = true;
+    }
+    slot.outerHTML = auditStepHTML(item, out) + qBoxHTML(2, item, jm(item));
+    if (anchor) { var dy = anchor.getBoundingClientRect().top - top0; if (Math.abs(dy) > 1) window.scrollBy(0, dy); }
+  }
+  // 아직 답하지 않은 곳: [안내 문구 key, 그 칸의 선택자] (null = 다 답함)
+  function gapInfo(item, j) {
+    if (j.r_agree !== true && j.r_agree !== false) return ['gc.err.q1', '#gcQ1 [data-q1]'];
+    if (j.r_agree === false) {
+      if (!j.r_verdict) return ['gc.err.q1verdict', '#gcQ1 [data-q1v]'];
+      var g1 = reasonGap(raterReasonList(item), j.r_reasons, j.r_other);
+      if (g1) return g1 === 'other' ? ['gc.err.other', '#gcQ1o'] : ['gc.err.q1reason', '#gcQ1 [data-q1r]'];
+    }
+    if (j.a_agree !== true && j.a_agree !== false) return ['gc.err.q2', '#gcQ2 [data-q2]'];
+    if (j.a_agree === false) {
+      var g2 = reasonGap(auditReasonList(item), j.a_reasons, j.a_other);
+      if (g2) return g2 === 'other' ? ['gc.err.other', '#gcQ2o'] : ['gc.err.q2reason', '#gcQ2 [data-q2r]'];
+    }
+    return null;
+  }
+  function focusGap(gap) {
+    var el = gap && elMain.querySelector(gap[1]);
+    if (!el) return;
+    var box = el.closest('.gc-qs') || el;
+    box.scrollIntoView({ block: 'center', behavior: reduceMotion() ? 'auto' : 'smooth' });
+    try { el.focus({ preventScroll: true }); } catch (_) {}
+  }
+  function redrawQ(q, focusSel, focusOther) {
+    var box = $('gcQ' + q);
+    if (!box || !onItem()) return;
+    var hadFocus = box.contains(document.activeElement);
+    box.innerHTML = qSectionHTML(q, curItem(), jm(curItem()));
+    var ta = focusOther && $('gcQ' + q + 'o');
+    if (ta) { try { ta.focus({ preventScroll: true }); } catch (_) {} return; }
+    if (hadFocus && focusSel) { var b = box.querySelector(focusSel); if (b) try { b.focus({ preventScroll: true }); } catch (_) {} }
+  }
+
 
   // ---------------------------------------------------------------------------
   // Drawer (patient info)
@@ -1107,16 +1280,16 @@
     return '<span class="vd v-' + esc(id) + (extra ? ' ' + extra : '') + '">' + esc(vLabel(id)) +
       (extra && extra.indexOf('struck') >= 0 ? '<span class="sr-only">' + esc(t('gc.vd.struckSr')) + '</span>' : '') + '</span>';
   }
-  // AI 감사 표시: △ = 판정은 유지하되 근거 보완이 필요하다는 의견 / ✗ = 판정이 틀렸다고 보고 바로잡음 (문구: gc.instrument.mark.*)
-  var MARK = { minor: { sym: '△', key: 'minor' }, major: { sym: '✗', key: 'major' } };
-  function markOf(mark) { return mark === 'major' ? MARK.major : MARK.minor; }
+  // AI 감사 표시: ✓ = 문제 없음 / △ = 미세한 오류(판정은 맞고 사유·인용에 작은 오류) / ✗ = 중대한 오류(판정이 틀렸다고 보고 바로잡음) (문구: gc.instrument.mark.*)
+  var MARK = { ok: { sym: '✓', key: 'ok' }, minor: { sym: '△', key: 'minor' }, major: { sym: '✗', key: 'major' } };
+  function markOf(mark) { return MARK[mark] || MARK.minor; }
   function markLabel(mark) { return t('gc.instrument.mark.' + markOf(mark).key + '.label'); }
   function markMeaning(mark) { return t('gc.instrument.mark.' + markOf(mark).key + '.meaning'); }
   function mkHTML(mark) {
     var m = markOf(mark);
-    return '<span class="mk ' + (mark === 'major' ? 'major' : 'minor') + '"><span aria-hidden="true">' + m.sym + '</span> ' + esc(markLabel(mark)) + '</span>';
+    return '<span class="mk ' + m.key + '"><span aria-hidden="true">' + m.sym + '</span> ' + esc(markLabel(mark)) + '</span>';
   }
-  // AI 감사가 판정을 바꿨는지 (✗ 의 보정 판정이 AI 채점 판정과 다름) — 화면 ④ 의 '감사에서 바뀜'
+  // AI 감사가 판정을 바꿨는지 (✗ 의 보정 판정이 AI 채점 판정과 다름) — ③ 의 '보정 전 → 보정 후'
   function changedByAudit(item) { return !!item.audit.corrected && item.audit.corrected !== item.rater.verdict; }
   function answerParts(out, combo, q) {
     if (!combo) {
@@ -1199,13 +1372,14 @@
       (ap.text ? '<p lang="ko">' + markHTML(ap.text, rq, aq) + '</p>' : '<p><span class="muted">' + esc(t('gc.ans.none')) + '</span></p>');
   }
 
-  // ---- 판정 화면: 채점 항목(맥락) → ① CDSS 답변 → ② AI 채점 사유 → ③ AI 감사 의견 → ④ 최종 판정 ----
+  // ---- 판정 화면: 채점 항목(맥락) → ① CDSS 답변 → ② AI 채점 → 질문 1 → ③ AI 감사 의견(질문 1 뒤에 열림) → 질문 2 ----
   // 문장 안의 작은 단계 번호 배지 (①–④ 글자 대신: 글꼴과 관계없이 단계 머리의 번호와 같은 모양)
   function nbHTML(n) { return '<span class="gc-nb">' + n + '</span>'; }
-  // 판정 화면을 읽는 순서 (시작 화면·답변 안내 화면에서 같은 모양으로 보여 줌)
+  // 판정 화면을 읽는 순서 (시작 화면·답변 안내 화면에서 같은 모양으로 보여 줌): ① → ② → 질문 1 → ③ → 질문 2
   function readOrderHTML() {
-    return '<ol class="gc-order" aria-label="' + esc(t('gc.order.aria')) + '">' + [1, 2, 3, 4].map(function (i) {
-      return '<li><span class="gc-step-no" aria-hidden="true">' + i + '</span>' + esc(t('gc.order.' + i)) + '</li>';
+    return '<ol class="gc-order" aria-label="' + esc(t('gc.order.aria')) + '">' + ['1', '2', 'q1', '3', 'q2'].map(function (k) {
+      var q = k.charAt(0) === 'q';
+      return '<li' + (q ? ' class="q"' : '') + '>' + (q ? '' : '<span class="gc-step-no" aria-hidden="true">' + k + '</span>') + esc(t('gc.order.' + k)) + '</li>';
     }).join('') + '</ol>';
   }
   // 단계 머리: 번호 배지 + 제목(h2) + 오른쪽 요약 칩. 스크린리더에는 'N단계.' 가 앞에 읽힘
@@ -1250,7 +1424,8 @@
   var TERM_KEYS = {
     '다루지 않음': 'notAddressed', '틀린 권고': 'wrongRec',
     '답변 내용 오독': 'misread', '환자 사실 오류': 'patientFact', '인용 불일치': 'quoteMismatch',
-    '항목 적용 오류': 'misapplied', '사유 부족': 'thinReason', '충족 여부': 'aspectVerdict', '인용과 사유': 'aspectQuotes'
+    '항목 적용 오류': 'misapplied', '사유 부족': 'thinReason', '충족 여부': 'aspectVerdict', '인용과 사유': 'aspectQuotes',
+    '결정을 미룸': 'deferred'
   };
   function trTerm(s) {
     s = String(s == null ? '' : s).trim();
@@ -1309,10 +1484,10 @@
     return '<div class="gc-full"><h3 class="mini">' + esc(t('gc.full.rx', { n: item.combo })) + '</h3>' + rxListHTML(cb.prescription) +
       PHASE_GROUPS.map(function (g) { return '<h3 class="mini">' + esc(phaseName(g[0])) + '</h3>' + g[1].map(row).join(''); }).join('') + '</div>';
   }
-  // ① CDSS 답변: 이 조합의 이 답 (AI 채점 인용 = 노란 표시, AI 감사 근거 = 초록 점선)
+  // ① CDSS 답변: 이 조합의 이 답 (AI 채점 인용 = 노란 표시, AI 감사 근거 = 초록 점선 — 감사 의견이 열린 뒤에만)
   //    + ②·③이 인용한 문장이 같은 조합의 다른 답에 있으면 그 답도 바로 아래에 (표시한 채로)
-  function answerStepHTML(item, out, cb) {
-    var rq = item.rater.quotes, aq = evidenceQuotes(item);
+  function answerStepHTML(item, out, cb, auditOpen) {
+    var rq = item.rater.quotes, aq = auditOpen ? evidenceQuotes(item) : [];
     var ap = answerParts(out, item.combo, item.question);
     var co = citedOtherQs(out, item, rq, aq), others = co.qs;
     var oParts = others.map(function (q) { return answerParts(out, item.combo, q); });
@@ -1326,7 +1501,7 @@
           answerBodyHTML(oParts[i], rq, aq) + '</div>';
       }).join('') + '</div>' : '';
     return stepHTML(1, 'gc-answer', stepHeadHTML(1, esc(t('gc.ans.title')), esc(where)) +
-      // 채점표의 질문은 응답자에게 묻는 말이 아니라 인용임을 분명히 (질문은 아래 dock 의 ④ 하나뿐)
+      // 채점표의 질문은 응답자에게 묻는 말이 아니라 인용임을 분명히 (응답자에게 묻는 것은 질문 1·2뿐)
       (item.question_text ? '<p class="gc-qtext"><span class="gc-qtext-k">' + esc(t('gc.ans.qtextK')) + '</span>' +
         esc(t('gc.ans.quote', { q: '\u0000' })).split('\u0000').join('<span lang="ko">' + esc(item.question_text) + '</span>') + '</p>' : '') +
       (cb ? drugChipsHTML(cb) : '') +
@@ -1351,10 +1526,10 @@
       '<h3 class="mini">' + esc(t('gc.rater.reason')) + '</h3><p class="gc-why" lang="ko">' + esc(screenTerms(r.reason) || '—') + '</p>' +
       '<h3 class="mini">' + esc(t('gc.rater.quotes')) + '</h3>' + quotes);
   }
-  // ③ AI 감사 의견: 표시의 뜻(쉬운 말) + 의견 + 오류 유형 + 근거
+  // ③ AI 감사 의견: 표시의 뜻(쉬운 말) + (✗ 판정 보정이면) 보정 전 → 보정 후 + 의견 + 오류 유형 + 근거
   function auditStepHTML(item, out) {
-    var a = item.audit, major = a.mark === 'major';
-    var meaning = (major && !changedByAudit(item)) ? t('gc.instrument.mark.majorKept') : markMeaning(a.mark);
+    var a = item.audit, k = markOf(a.mark).key, changed = changedByAudit(item);
+    var meaning = (a.mark === 'major' && !changed) ? t('gc.instrument.mark.majorKept') : markMeaning(a.mark);
     var ev = a.evidence.length ? '<h3 class="mini">' + esc(t('gc.audit.evidence')) + '</h3><ul class="gc-evidence">' + a.evidence.map(function (e) {
       var p = parseEvidence(e);
       if (!p.quote) return '<li lang="ko">' + esc(screenTerms(e)) + '</li>';
@@ -1367,23 +1542,91 @@
       return '<li>' + lbl + '<q lang="ko">' + esc(p.quote) + '</q>' +
         (note ? '<span class="qloc' + (other ? ' other' : '') + '">' + note + '</span>' : '') + '</li>';
     }).join('') + '</ul>' : '';
-    return stepHTML(3, 'gc-audit ' + (major ? 'major' : 'minor'), stepHeadHTML(3, esc(t('gc.audit.title')), '', mkHTML(a.mark)) +
-      '<p class="gc-mark-mean">' + esc(meaning) + '</p>' +
-      '<p class="gc-why" lang="ko">' + esc(screenTerms(a.explanation) || '—') + '</p>' +
+    var ba = changed ? '<div class="gc-ba" role="group" aria-label="' + esc(t('gc.audit.baAria')) + '">' +
+        '<div class="gc-ba-from"><small>' + esc(t('gc.audit.from')) + '</small>' + vdHTML(item.rater.verdict, 'struck') + '</div>' +
+        '<span class="gc-ba-arrow" aria-hidden="true">→</span>' +
+        '<div class="gc-ba-to"><small>' + esc(t('gc.audit.to')) + '</small>' + vdHTML(item.final, 'big') + '</div>' +
+      '</div>' : '';
+    var expl = screenTerms(a.explanation).trim();
+    return stepHTML(3, 'gc-audit ' + k, stepHeadHTML(3, esc(t('gc.audit.title')), '', mkHTML(a.mark)) +
+      '<p class="gc-mark-mean">' + esc(meaning) + '</p>' + ba +
+      (expl ? '<p class="gc-why" lang="ko">' + esc(expl) + '</p>' : (k === 'ok' ? '' : '<p class="gc-why">—</p>')) +
       (a.category ? catHTML('gc.audit.category', a.category) : '') + ev);
   }
-  // ④ 그래서 최종 판정: AI 채점 판정 → 감사 반영 후 최종 판정 (전문의가 동의 여부를 고르는 대상)
-  function finalStepHTML(item) {
-    var changed = changedByAudit(item), v = verdictById(item.final);
-    var badge = changed ? '<span class="gc-chg yes">' + esc(t('gc.s4.changed')) + '</span>' : '<span class="gc-chg no">' + esc(t('gc.s4.unchanged')) + '</span>';
-    return stepHTML(4, 'gc-final' + (changed ? ' changed' : ''), stepHeadHTML(4, esc(t('gc.s4.title')), '', badge) +
-      '<div class="gc-ba" role="group" aria-label="' + esc(t('gc.s4.baAria')) + '">' +
-        '<div class="gc-ba-from"><small>' + esc(t('gc.s4.from')) + '</small>' + vdHTML(item.rater.verdict, changed ? 'struck' : '') + '</div>' +
-        '<span class="gc-ba-arrow" aria-hidden="true">→</span>' +
-        '<div class="gc-ba-to"><small>' + esc(t('gc.s4.to')) + '</small>' + vdHTML(item.final, 'big') + '</div>' +
-      '</div>' +
-      (v && v.hint ? '<p class="gc-final-def">' + esc(t('gc.instrument.verdictDef', { label: tr(v, 'label'), hint: tr(v, 'hint') })) + '</p>' : ''));
+  // ③ 자리 (질문 1에 답하기 전): 잠김 안내
+  function lockedAuditHTML() {
+    return '<li class="gc-step gc-s3 gc-locked" id="gcAuditSlot"><div class="card gc-lock">' +
+      '<span class="gc-step-no" aria-hidden="true">3</span><p><b>' + esc(t('gc.audit.title')) + '</b> — ' + esc(t('gc.q2.locked')) + '</p></div></li>';
   }
+
+  // ---- 질문 1 · 질문 2 (판정 화면 본문 안, 해당 단계 바로 아래) ----
+  function choiceHTML(q, v) {
+    return '<div class="gc-choice" role="group" aria-labelledby="gcQ' + q + 'h">' +
+      '<button type="button" class="ch agree" data-q' + q + '="1" aria-pressed="' + (v === true) + '">' + esc(t('gc.instrument.agree')) + '</button>' +
+      '<button type="button" class="ch disagree" data-q' + q + '="0" aria-pressed="' + (v === false) + '">' + esc(t('gc.instrument.disagree')) + '</button>' +
+    '</div>';
+  }
+  // 이유 (여러 개 선택) + '기타'를 고르면 내용 칸
+  function reasonsHTML(q, list, codes, other) {
+    var picked = pickedCodes(list, codes), kid = 'gcQ' + q + 'rK';
+    var html = '<p class="gc-sub-k" id="' + kid + '">' + esc(t('gc.q.reasons')) + '<span class="req" aria-hidden="true">*</span>' +
+        ' <span class="gc-multi">' + esc(t('gc.q.multi')) + '</span></p>' +
+      '<div class="gc-reasons" role="group" aria-labelledby="' + kid + '">' + list.map(function (r) {
+        return '<button type="button" class="ch rs" data-q' + q + 'r="' + esc(r.id) + '" aria-pressed="' + (picked.indexOf(r.id) >= 0) + '">' +
+          '<span class="rs-box" aria-hidden="true"></span><span class="rs-t"><b>' + esc(tr(r, 'label')) + '</b>' +
+          (tr(r, 'hint') ? '<small>' + esc(tr(r, 'hint')) + '</small>' : '') + '</span></button>';
+      }).join('') + '</div>';
+    if (picked.indexOf('other') >= 0) {
+      html += '<label class="sr-only" for="gcQ' + q + 'o">' + esc(t('gc.q.otherLabel')) + '</label>' +
+        '<textarea class="input gc-other" id="gcQ' + q + 'o" data-other="' + q + '" rows="2" maxlength="1000" placeholder="' +
+          esc(t('gc.q.otherPh')) + '">' + esc(other || '') + '</textarea>';
+    }
+    return html;
+  }
+  function q1Inner(item, j) {
+    var rv = item.rater.verdict;
+    var html = '<p class="gc-q-tag">' + esc(t('gc.q1.tag')) + '</p>' +
+      '<h2 class="gc-q-ask" id="gcQ1h">' + esc(t('gc.q1.ask')) + '<span class="req" aria-hidden="true">*</span></h2>' +
+      '<p class="gc-q-sub">' + t('gc.q1.subHtml', { nb: nbHTML(2), vd: vdHTML(rv) }) + '</p>' +
+      choiceHTML(1, j.r_agree);
+    if (j.r_agree === false) {
+      var opts = [{ id: 'same', label: t('gc.q1.same', { v: vLabel(rv) }), hint: t('gc.q1.sameHint') }].concat(
+        VERDICTS.filter(function (v) { return v.id !== rv; }).map(function (v) { return { id: v.id, label: tr(v, 'label'), hint: tr(v, 'hint') }; }));
+      html += '<div class="gc-sub">' +
+        '<p class="gc-sub-k" id="gcQ1vK">' + esc(t('gc.q1.verdict')) + '<span class="req" aria-hidden="true">*</span></p>' +
+        '<div class="gc-choice alt" role="group" aria-labelledby="gcQ1vK">' + opts.map(function (o) {
+          return '<button type="button" class="ch alt v-' + esc(o.id) + '" data-q1v="' + esc(o.id) + '" aria-pressed="' + (j.r_verdict === o.id) + '">' +
+            '<b>' + esc(o.label) + '</b>' + (o.hint ? '<small>' + esc(o.hint) + '</small>' : '') + '</button>';
+        }).join('') + '</div>' +
+        reasonsHTML(1, raterReasonList(item), j.r_reasons, j.r_other) +
+      '</div>';
+    }
+    return html;
+  }
+  // 질문 2의 '감사 의견' 요약: 표시 + 판정 (✓·△ = 유지, ✗ = 보정 전 → 보정 후)
+  function auditOpinionHTML(item) {
+    var rv = item.rater.verdict, a = item.audit;
+    var op = changedByAudit(item) ? t('gc.q2.op.changedHtml', { from: vdHTML(rv), to: vdHTML(item.final) })
+      : t(a.mark === 'major' ? 'gc.q2.op.majorKeptHtml' : 'gc.q2.op.keptHtml', { vd: vdHTML(rv) });
+    return mkHTML(a.mark) + ' ' + op;
+  }
+  function q2Inner(item, j) {
+    var html = '<p class="gc-q-tag">' + esc(t('gc.q2.tag')) + '</p>' +
+      '<h2 class="gc-q-ask" id="gcQ2h">' + esc(t('gc.q2.ask')) + '<span class="req" aria-hidden="true">*</span></h2>' +
+      '<p class="gc-q-sub">' + t('gc.q2.subHtml', { op: auditOpinionHTML(item) }) + '</p>' +
+      choiceHTML(2, j.a_agree);
+    if (j.a_agree === false) html += '<div class="gc-sub">' + reasonsHTML(2, auditReasonList(item), j.a_reasons, j.a_other) + '</div>';
+    var cf = q2Conflict(item, j);
+    if (cf) {
+      html += '<p class="notice warn gc-conflict" role="status">' + (cf === 'verdict'
+        ? t('gc.q.noteVerdictHtml', { pv: vdHTML(physVerdict(item, j)), af: vdHTML(item.final) }) : esc(t('gc.q.noteBasis'))) + '</p>';
+    }
+    return html;
+  }
+  function qSectionHTML(q, item, j) {
+    return '<section class="card gc-qcard q' + q + '" aria-labelledby="gcQ' + q + 'h">' + (q === 1 ? q1Inner : q2Inner)(item, j) + '</section>';
+  }
+  function qBoxHTML(q, item, j) { return '<li class="gc-qs" id="gcQ' + q + '">' + qSectionHTML(q, item, j) + '</li>'; }
   function basisHTML(item) {
     if (!item.basis) return '';
     var notes = [];
@@ -1497,7 +1740,7 @@
     var vm = verdictById('met'), vd = verdictById('deducted');
     var names = missingNames();
     elMain.innerHTML =
-      siteLinksHTML() +   // 시작 화면에만 (판정 중에는 없음). 이어서 하기 정보는 gc:draft:v1 에 남아 있다
+      siteLinksHTML() +   // 시작 화면에만 (판정 중에는 없음). 이어서 하기 정보는 gc:draft:v2 에 남아 있다
       '<section class="card hero">' +
         '<span class="eyebrow">' + esc(t('gc.intro.eyebrow')) + '</span>' +
         '<h1>' + esc(t('gc.intro.title')) + '</h1>' +
@@ -1516,9 +1759,10 @@
           }) + '</li>' +
           '<li>' + t('gc.intro.proc2Html') + '</li>' +
         '</ul>' +
-        '<p class="gc-howto-k gc-todo">' + t('gc.intro.todoHtml', { nb: nbHTML(4) }) + '</p>' +
+        '<p class="gc-howto-k gc-todo">' + t('gc.intro.todoHtml') + '</p>' +
         readOrderHTML() +
         '<div class="gc-legend">' +
+          '<div>' + mkHTML('ok') + '<span>' + esc(markMeaning('ok')) + '</span></div>' +
           '<div>' + mkHTML('minor') + '<span>' + esc(markMeaning('minor')) + '</span></div>' +
           '<div>' + mkHTML('major') + '<span>' + esc(markMeaning('major') + t('gc.instrument.mark.majorChanges')) + '</span></div>' +
         '</div>' +
@@ -1580,7 +1824,7 @@
       '<h1 class="gc-h1">' + esc(t('gc.unit.h1', { n: st.u + 1, k: items.length })) + '</h1>' +
       '<p class="lead">' + t('gc.unit.leadHtml', { p: esc(out.patient), k: items.length }) + '</p>' +
       seenNote(out.patient, st.u) +
-      '<section class="card tight gc-howto"><p class="gc-howto-k">' + t('gc.unit.howtoHtml', { nb: nbHTML(4) }) + '</p>' + readOrderHTML() + '</section>' +
+      '<section class="card tight gc-howto"><p class="gc-howto-k">' + t('gc.unit.howtoHtml') + '</p>' + readOrderHTML() + '</section>' +
       srcNoteHTML() +
       '<section class="card gc-pt">' +
         '<div class="pt-head"><span class="pt-id">' + esc(p.id) + '</span><span class="gc-pt-line">' + patientLine(p) + '</span></div>' +
@@ -1600,10 +1844,11 @@
   }
 
   function renderItemMain() {
-    var st = curStep(), item = curItem(), key = S.order[st.u];
+    var st = curStep(), item = curItem(), key = S.order[st.u], j = jm(item);
     var out = DATA.outputs[key];
     var cb = item.combo ? out.combinations[item.combo - 1] : null;
-    // 위에서 아래로: 채점 항목(맥락) → ① CDSS 답변 → ② AI 채점 사유 → ③ AI 감사 의견 → ④ 최종 판정 → (참고) 채점표 적용 근거
+    if (!j.revealed && q1Done(item, j)) maybeReveal(item, j);   // (안전장치) 질문 1을 다 답했는데 열리지 않은 상태
+    // 위에서 아래로: 채점 항목(맥락) → ① CDSS 답변 → ② AI 채점 → 질문 1 → ③ AI 감사 의견 → 질문 2 → (참고) 채점표 적용 근거
     elMain.innerHTML =
       '<div class="case-head">' +
         '<span class="pill">' + esc(t('gc.item.pillUnit', { u: st.u + 1, p: item.patient })) + '</span>' +
@@ -1611,18 +1856,15 @@
       '</div>' +
       elementCardHTML(item) +
       '<ol class="gc-steps" aria-label="' + esc(t('gc.item.stepsAria')) + '">' +
-        answerStepHTML(item, out, cb) + raterStepHTML(item, out) + auditStepHTML(item, out) + finalStepHTML(item) +
+        answerStepHTML(item, out, cb, j.revealed) + raterStepHTML(item, out) + qBoxHTML(1, item, j) +
+        (j.revealed ? auditStepHTML(item, out) + qBoxHTML(2, item, j) : lockedAuditHTML()) +
       '</ol>' +
       basisHTML(item);
     // 감점 기준이 접힌 줄 수 안에 다 들어가면 '전체 보기' 버튼은 숨김
     var crit = $('gcCrit'), btn = elMain.querySelector('[data-act="crit"]');
     if (crit && btn && !ui.critOpen && crit.scrollHeight <= crit.clientHeight + 2) btn.hidden = true;
   }
-  function scrollToFinal() {
-    var t = $('gcStep4');
-    if (!t) return;
-    t.scrollIntoView({ block: 'start', behavior: reduceMotion() ? 'auto' : 'smooth' });
-  }
+  function pendingQ(item, j) { return (!j.revealed || !q1Done(item, j)) ? 1 : !q2Done(item, j) ? 2 : 0; }
 
   function renderDock() {
     if (!S || S.screen !== 'eval' || staleTab || !S.order) { elDock.innerHTML = ''; return; }
@@ -1639,33 +1881,12 @@
         '<p class="dock-msg">' + t('gc.dock.unitMsgHtml', { k: n }) + '</p>' +
         nav(t('gc.dock.start'), true);
     } else {
-      var item = curItem(), j = jm(item), ord = itemOrder(st.u, st.i), tot = totalItems();
-      var hint = j.agree === null ? t('gc.dock.hintAgree') : (j.agree === false && !j.alt_verdict ? t('gc.dock.hintAlt') : '');
-      html += '<div class="dock-kicker"><span>' + esc(t('gc.dock.kicker', { n: ord, total: tot })) + '</span><span class="req-hint">' + esc(hint) + '</span></div>' +
-        '<p class="dock-statement gc-ask" id="gcAsk">' + t('gc.instrument.askHtml', {
-          step: '<button type="button" class="gc-ask-step" data-act="to-final" title="' + esc(t('gc.dock.toFinal')) + '">' + nbHTML(4) + esc(t('gc.instrument.askStep')) + '</button>',
-          vd: vdHTML(item.final)
-        }) + '</p>' +
-        '<div class="gc-choice" role="group" aria-labelledby="gcAsk">' +
-          '<button type="button" class="ch agree" data-agree="1" aria-pressed="' + (j.agree === true) + '">' + esc(t('gc.instrument.agree')) + '</button>' +
-          '<button type="button" class="ch disagree" data-agree="0" aria-pressed="' + (j.agree === false) + '">' + esc(t('gc.instrument.disagree')) + '</button>' +
-        '</div>';
-      if (j.agree === false) {
-        var alts = VERDICTS.filter(function (v) { return v.id !== item.final; });
-        html += '<div class="gc-alt">' +
-          '<p class="gc-alt-k" id="gcAltK">' + esc(t('gc.instrument.alt')) + '<span class="req">*</span></p>' +
-          '<div class="gc-choice alt" role="group" aria-labelledby="gcAltK">' + alts.map(function (v) {
-            var hint2 = tr(v, 'hint');
-            return '<button type="button" class="ch alt v-' + esc(v.id) + '" data-alt="' + esc(v.id) + '" aria-pressed="' + (j.alt_verdict === v.id) + '">' +
-              '<b>' + esc(tr(v, 'label')) + '</b>' + (hint2 ? '<small>' + esc(hint2) + '</small>' : '') + '</button>';
-          }).join('') + '</div>' +
-          '<label class="gc-alt-k" for="gcComment">' + esc(t('gc.dock.comment')) + ' <span class="muted">' + esc(t('gc.dock.optional')) + '</span></label>' +
-          '<textarea class="input gc-comment" id="gcComment" rows="2" maxlength="2000" placeholder="' +
-            esc(t(shortDock() ? 'gc.dock.phShort' : 'gc.dock.phLong')) + '">' +
-            esc(j.comment || '') + '</textarea>' +
-        '</div>';
-      }
-      html += nav(S.review ? t('gc.dock.saveBack') : t(ord === tot ? 'gc.dock.nextFinal' : 'gc.dock.next'), jComplete(j));
+      // 질문은 본문(② 아래 질문 1, ③ 아래 질문 2)에 있다. 아래 막대 = 진행 + 남은 질문으로 가는 버튼 + 이전/다음
+      var item = curItem(), j = jm(item), ord = itemOrder(st.u, st.i), tot = totalItems(), pq = pendingQ(item, j);
+      html += '<div class="dock-kicker"><span>' + esc(t('gc.dock.kicker', { n: ord, total: tot })) + '</span>' +
+        (pq ? '<button type="button" class="req-hint gc-to-q" data-act="to-q" title="' + esc(t('gc.dock.toQ')) + '">' +
+          esc(t(pq === 1 ? 'gc.dock.hintQ1' : 'gc.dock.hintQ2')) + ' ↑</button>' : '') + '</div>' +
+        nav(S.review ? t('gc.dock.saveBack') : t(ord === tot ? 'gc.dock.nextFinal' : 'gc.dock.next'), jComplete(item, j));
     }
     html += '</div>';
     elDock.innerHTML = html;
@@ -1676,19 +1897,15 @@
     if (!elDrawer.hidden || staleTab) return;
     var b = e.target.closest('button');
     if (!b) return;
-    if (b.hasAttribute('data-agree')) { setAgree(b.getAttribute('data-agree') === '1'); return; }
-    if (b.hasAttribute('data-alt')) { setAlt(b.getAttribute('data-alt')); return; }
     var act = b.getAttribute('data-act');
     if (act === 'next') goNext();
     else if (act === 'back') goBack();
-    else if (act === 'to-final') scrollToFinal();
-  });
-  elDock.addEventListener('input', function (e) {
-    if (e.target.id !== 'gcComment' || !onItem()) return;
-    jm(curItem()).comment = e.target.value;
-    saveSoon();
+    else if (act === 'to-q' && onItem()) { var it = curItem(), jj = jm(it); focusGap(gapInfo(it, jj)); }
   });
 
+  function resHTML(k, ok) {
+    return '<span class="gc-res ' + (ok ? 'agree' : 'disagree') + '">' + esc(t(k)) + ' ' + esc(t(ok ? 'gc.instrument.agree' : 'gc.instrument.disagree')) + '</span>';
+  }
   function recapHTML() {
     var rows = [];
     STEPS.forEach(function (st, idx) {
@@ -1697,9 +1914,10 @@
         return;
       }
       var it = unitItems(S.order[st.u])[st.i], j = S.judgments[it.id];
-      var res = !jComplete(j) ? '<span class="muted">' + esc(t('gc.recap.pending')) + '</span>'
-        : j.agree ? '<span class="gc-res agree">' + esc(t('gc.instrument.agree')) + '</span>' + vdHTML(it.final)
-          : '<span class="gc-res disagree">' + esc(t('gc.instrument.disagree')) + '</span>' + vdHTML(j.alt_verdict);
+      // 질문 1 · 질문 2 결과 + 선생님 판정(질문 1)
+      var res = !jComplete(it, j) ? '<span class="muted">' + esc(t('gc.recap.pending')) + '</span>'
+        : resHTML('gc.recap.r', j.r_agree) + resHTML('gc.recap.a', j.a_agree) +
+          '<span class="gc-r-pv"><small>' + esc(t('gc.recap.yours')) + '</small>' + vdHTML(physVerdict(it, j)) + '</span>';
       rows.push('<li class="gc-recap-row"><span class="gc-r-no">' + itemOrder(st.u, st.i) + '</span>' +
         '<span class="gc-r-t"><b>' + esc(it.element) + '</b> ' + esc(comboName(it.combo)) + ' · <span lang="ko">' + esc(it.title) + '</span></span>' +
         '<span class="gc-r-res">' + res + '</span>' +
@@ -1715,8 +1933,8 @@
         '<h1 class="gc-h1" style="margin-top:6px">' + esc(t('gc.fin.title', { n: c.total })) + '</h1>' +
         '<p class="lead" style="margin-top:6px">' + t('gc.fin.leadHtml') + '</p>' +
         '<div class="stat-row" style="margin-top:14px">' +
-          '<div class="stat"><b>' + c.agree + '</b><span>' + esc(t('gc.instrument.agree')) + '</span></div>' +
-          '<div class="stat"><b>' + c.disagree + '</b><span>' + esc(t('gc.instrument.disagree')) + '</span></div>' +
+          '<div class="stat"><b>' + c.rA + ' · ' + c.rD + '</b><span>' + esc(t('gc.stat.r')) + '</span></div>' +
+          '<div class="stat"><b>' + c.aA + ' · ' + c.aD + '</b><span>' + esc(t('gc.stat.a')) + '</span></div>' +
         '</div></section>' +
       (END_ITEMS.length ? '<section class="card sub-items"><span class="sub-tag">' + esc(t('gc.fin.endTag')) + '</span><div id="endItems" style="margin-top:6px">' +
         END_ITEMS.map(function (f) { return fieldHTML(f, (S.end_items[f.id] || {}).value || '', 'ei_'); }).join('') + '</div></section>' : '') +
@@ -1782,7 +2000,8 @@
       '<section class="card">' + status +
         '<div class="stat-row" style="margin-top:14px">' +
           '<div class="stat"><b>' + c.done + ' / ' + c.total + '</b><span>' + esc(t('gc.done.statItems')) + '</span></div>' +
-          '<div class="stat"><b>' + c.agree + ' · ' + c.disagree + '</b><span>' + esc(t('gc.done.statAD')) + '</span></div>' +
+          '<div class="stat"><b>' + c.rA + ' · ' + c.rD + '</b><span>' + esc(t('gc.stat.r')) + '</span></div>' +
+          '<div class="stat"><b>' + c.aA + ' · ' + c.aD + '</b><span>' + esc(t('gc.stat.a')) + '</span></div>' +
           '<div class="stat"><b>' + esc(fmtMin(sum.total_active_ms + sum.total_idle_ms)) + '</b><span>' + esc(t('gc.done.statTime')) + '</span></div>' +
         '</div>' +
         ((showRetry || showDl) ? '<div class="btn-row" style="margin-top:16px">' +
@@ -1859,10 +2078,6 @@
     elPatientBtn.hidden = !showPatient;
   }
 
-  // gc.css 의 '휴대폰(높이 ≤ 700px)' 규칙과 같은 조건: 의견 칸이 한 줄이라 안내문을 짧게
-  function shortDock() {
-    try { return window.matchMedia('(max-height: 700px) and (max-width: 1023px)').matches; } catch (e) { return false; }
-  }
   function dockIsFixed() { return getComputedStyle(elDock).position === 'fixed'; }
   function updateDockSize() {
     var h = (elDock.innerHTML && dockIsFixed()) ? elDock.offsetHeight : 0;
@@ -1957,6 +2172,11 @@
     if (b.getAttribute('role') === 'radio' && b.parentNode.hasAttribute('data-field')) { pickSeg(b); return; }
     if (b.hasAttribute('data-edit')) { editFromFinal(Number(b.getAttribute('data-edit'))); return; }
     if (b.hasAttribute('data-next-part')) { restart(b.getAttribute('data-next-part')); return; }
+    if (b.hasAttribute('data-q1')) { setQ1(b.getAttribute('data-q1') === '1'); return; }
+    if (b.hasAttribute('data-q1v')) { setQ1Verdict(b.getAttribute('data-q1v')); return; }
+    if (b.hasAttribute('data-q1r')) { toggleReason(1, b.getAttribute('data-q1r')); return; }
+    if (b.hasAttribute('data-q2')) { setQ2(b.getAttribute('data-q2') === '1'); return; }
+    if (b.hasAttribute('data-q2r')) { toggleReason(2, b.getAttribute('data-q2r')); return; }
     var act = b.getAttribute('data-act');
     if (act === 'start') startSession();
     else if (act === 'elig-back') { draft.eligible = ''; render(); window.scrollTo(0, 0); var eb = elMain.querySelector('[data-elig="yes"]'); if (eb) eb.focus(); }
@@ -1988,6 +2208,13 @@
     if (staleTab) return;
     if (t.id === 'evName') { draft.name = t.value; saveDraft(); }
     else if (t.hasAttribute('data-field-text') && !S) { draft.fields[t.getAttribute('data-field-text')] = t.value; saveDraft(); }
+    else if (t.hasAttribute('data-other') && onItem()) {   // '기타' 내용: 저장만 (질문 칸은 다시 그리지 않음 — 입력 중 포커스 유지)
+      var q = t.getAttribute('data-other') === '2' ? 2 : 1, it = curItem(), jj = jm(it);
+      jj[q === 1 ? 'r_other' : 'a_other'] = t.value;
+      saveSoon();
+      if (q === 1) maybeReveal(it, jj);
+      renderDock();
+    }
     else if (t.id === 'overallComment' && S) {
       S.overall_comment = t.value;
       var cc = $('ocCount'); if (cc) cc.textContent = t.value.length + ' / 5000';
@@ -2093,14 +2320,14 @@
     if (!T2 || !T2.t) need.push('../assets/i18n.js');
     var dk = T2 && T2.i18n && T2.i18n.dict && T2.i18n.dict.ko;
     if (!dk || !dk['ca.pt.history']) need.push('../i18n/ca.js');
-    if (!dk || !dk['gc.intro.title']) need.push('../i18n/gc.js');
+    if (!dk || !dk['gc.q1.ask']) need.push('../i18n/gc.js');
     if (!need.length) { cb(); return; }
     loadSeq(need.map(function (u) { return u + '?v=' + encodeURIComponent(CFG.APP_VERSION); }), cb);
   }
   function savedSetId() {
     try {
       var s = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
-      if (s && s.v === 1) return String(s.set_id || 'v1');
+      if (s && s.v === 2) return String(s.set_id || 'v1');
       var d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
       if (d && d.linked) return String(d.set_id || 'v1');
     } catch (_) {}

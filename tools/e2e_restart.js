@@ -75,8 +75,12 @@ const rowsOf = (dump, name) => {   // [{col: value}] from the mock dump (first r
     await page.waitForSelector('.likert button[data-rate]'); await page.click('.likert button[data-rate="4"]'); await next();
     await page.waitForSelector('.combo-card'); await wait(500); await page.click('.combo-card[data-combo="1"] .cc-drugs');
     await page.waitForFunction(() => window.__T2D_APP__.state().stepIdx === 3); await wait(900);
-    for (const s of [5, 4, 3, 2]) { await page.waitForSelector('.likert button[data-rate]'); await page.click(`.likert button[data-rate="${s}"]`); await next(); }
-    await page.waitForSelector('#caseComment');
+    for (const s of [5, 4, 3, 2]) {
+      await page.waitForSelector('.likert button[data-rate]'); await page.click(`.likert button[data-rate="${s}"]`);
+      if (s <= 3) await page.click('.ca-rs-chips [data-reason="missing"]');   // 1–3 points → 부족한 점 (required)
+      await next();
+    }
+    await page.waitForSelector('#caseItems');   // the free comment is folded (기타 의견, 선택)
     await page.click('#caseItems .seg[data-field="harm"] button >> nth=0');
     await page.click('#caseItems .seg[data-field="would_prescribe"] button >> nth=0');
     await next();
@@ -155,6 +159,8 @@ const rowsOf = (dump, name) => {   // [{col: value}] from the mock dump (first r
   // ---- 4. a finished session is kept ----
   await startSession('완료 시험', 'B');
   await doCase(); await doCase();
+  await page.waitForSelector('#submitBtn');
+  await page.click('details.more-comment > summary');   // the overall comment is folded as 기타 의견 (선택)
   await page.waitForSelector('#overallComment');
   await page.click('#endItems .seg[data-field="intent_use"] button >> nth=3');
   await wait(500);

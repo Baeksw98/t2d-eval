@@ -172,6 +172,18 @@ metrics{steps{<step>: {active_ms, idle_ms, hidden_ms, wall_ms, visits, ttfr_ms, 
 scroll_at_fr, drawer_opens, drawer_ms, interruptions}}, combo_resets, case_active_ms, case_idle_ms,
 case_hidden_ms, case_wall_ms, drawer_opens, drawer_ms}`
 
+**Shortcomings when a Phase score is 1–3 (site `ca-v4.0`, 2026-12-01; no backend change):** `config.js REASON_MAX_SCORE = 3`,
+`PHASE_REASONS` (Korean label = stored value, `id` = code): 필요한 내용이 빠짐 (`missing`), 임상적으로 틀린 내용이 있음 (`incorrect`),
+이 환자에게 맞지 않음 (개별화 부족) (`not_individualized`), 근거·설명이 부족함 (`weak_rationale`), 실제 결정에 쓰기 어려움 (모호하거나 장황함)
+(`not_actionable`), 기타 (직접 입력) (`other`, text required, ≤ 200 chars). Shown under the score in the rating panel as soon as 1–3 is chosen;
+[다음] needs ≥ 1 (and the 기타 text). A score of 4–5 asks nothing, and reasons chosen before switching to 4–5 are not sent. A combo change
+clears them with the ratings. The case record adds `reasons{<phase>: {score, codes[], labels_ko[], other}}` and, in `items` (so the existing
+backend writes them as `Case_*` columns, appended automatically): `reason_<phase>` = Korean labels joined by `; `, `reason_<phase>_codes` =
+codes joined by `;`, `reason_<phase>_other` = 기타 text (only for phases with a score of 1–3). The Delphi statements and the 1–5 scale are
+unchanged. Sessions saved by an earlier site have no `reasons`: a 1–3 score of the current step (or of a step the evaluator goes back to) asks
+for them; steps already passed are not re-asked. The free comments (case 「기타 의견 (선택)」 and the final overall comment) are folded in a
+`<details>` (open when text exists).
+
 `session` summary: `started_at, finished_at, total_active_ms, total_idle_ms, total_hidden_ms, total_wall_ms,
 intro_ms, final_ms, resumes, cases_completed, interruptions, send_failures, ui_lang_start, ui_lang_switches, ui_langs[]`
 

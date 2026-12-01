@@ -115,14 +115,24 @@ const SITE_PAGES = ['/', '/about/', '/qr/', '/qr/main/', '/qr/ca/', '/qr/gc/'];
     ok(hrefs.some(h => h === '/about/?src=qr&site=h1&wave=2'), 'About link carries params');
     ok(!(await p.isVisible('#resume')), 'no resume banner without saved state');
     ok((await p.innerText('.pick-card.ca .pc-meta')).trim() === `약 ${ACT_MIN.ca[0]}–${ACT_MIN.ca[1]}분` && (await p.innerText('.pick-card.gc .pc-meta')).trim() === `약 ${ACT_MIN.gc[0]}–${ACT_MIN.gc[1]}분`, 'landing card times (active set ' + ACT.set_id + ')');
-    // GC and About are built but gated (assets/features.js): the card stays visible, a click opens the "disabled" dialog
-    ok(await p.getAttribute('.pick-card.gc', 'data-gated') === 'gc' && await p.isVisible('.pick-card.gc .pc-soon'), 'GC card marked as gated with a "준비 중" badge');
-    await p.click('.pick-card.gc');
-    await p.waitForSelector('.feat-dlg');
-    ok(new URL(p.url()).pathname === '/' && /비활성화/.test(await p.innerText('.feat-dlg h2')), 'clicking GC opens the disabled dialog and stays on the landing page');
-    ok((await p.getAttribute('.feat-dlg [data-feat-ca]', 'href')) === '/ca/?src=qr&site=h1&wave=2', 'dialog offers the CA assessment, carrying src/site/wave');
-    await p.keyboard.press('Escape');
-    ok(!(await p.$('.feat-dlg')), 'Escape closes the dialog');
+    // assets/features.js: a gated area keeps its card visible and a click opens the "disabled" dialog; an open area navigates
+    const flags = await p.evaluate(() => Object.assign({}, window.T2D_FEATURES || {}));
+    if (flags.gc === false) {
+      ok(await p.getAttribute('.pick-card.gc', 'data-gated') === 'gc' && await p.isVisible('.pick-card.gc .pc-soon'), 'GC card marked as gated with a "준비 중" badge');
+      await p.click('.pick-card.gc');
+      await p.waitForSelector('.feat-dlg');
+      ok(new URL(p.url()).pathname === '/' && /비활성화/.test(await p.innerText('.feat-dlg h2')), 'clicking GC opens the disabled dialog and stays on the landing page');
+      ok((await p.getAttribute('.feat-dlg [data-feat-ca]', 'href')) === '/ca/?src=qr&site=h1&wave=2', 'dialog offers the CA assessment, carrying src/site/wave');
+      await p.keyboard.press('Escape');
+      ok(!(await p.$('.feat-dlg')), 'Escape closes the dialog');
+    } else {
+      ok(!(await p.getAttribute('.pick-card.gc', 'data-gated')) && !(await p.isVisible('.pick-card.gc .pc-soon')), 'GC open: card not gated, no "비활성화" badge');
+      await p.click('.pick-card.gc');
+      await p.waitForURL(u => new URL(u).pathname === '/gc/');
+      ok(new URL(p.url()).pathname === '/gc/' && new URL(p.url()).search === '?src=qr&site=h1&wave=2', 'GC open: the card navigates to /gc/ with src/site/wave: ' + p.url());
+      await p.goto(base + '/?src=qr&site=h1&wave=2');
+      await p.waitForSelector('.pick-card.ca');
+    }
     await p.click('.pick-about');
     await p.waitForSelector('.feat-dlg');
     ok(new URL(p.url()).pathname === '/' && /소개/.test(await p.innerText('.feat-dlg h2')), 'About link opens the disabled dialog');
@@ -152,13 +162,16 @@ const SITE_PAGES = ['/', '/about/', '/qr/', '/qr/main/', '/qr/ca/', '/qr/gc/'];
     ['ca-orphans', { [CA + ':unsent']: [{ msg_id: 'm1', action: 'case' }] }, ['전송되지 않은 임상 수용성 평가 응답이 있습니다']],
     ['ca-orphans-empty', { [CA + ':unsent']: [] }, []],
     ['ca-intro', { [CA]: { v: 1, screen: 'intro', study_type: 'A', outbox: [] } }, []],
-    ['gc-eval', { 'gc:state:v1': { v: 1, screen: 'eval', part: 'A', outbox: [] } }, ['진행 중인 가이드라인 부합도 검증이 있습니다', 'Part A']],
-    ['gc-draft', { 'gc:draft:v1': { linked: 'sess', part: 'B', done_parts: ['A'] } }, ['가이드라인 부합도 검증을 이어서 할 수 있습니다', 'Part B 준비됨']],
-    ['gc-draft-unlinked', { 'gc:draft:v1': { part: 'B' } }, []],
-    ['both', { [CA]: { v: 1, screen: 'case', study_type: 'B', order: ['x', 'y'], caseIdx: 0, outbox: [], is_test: true }, 'gc:state:v1': { v: 1, screen: 'final', part: 'B', outbox: [] } }, ['케이스 1/2', '테스트 응답', '가이드라인 부합도 검증 제출만 남았습니다']],
-    ['both-en', { 't2d:lang': 'en', [CA]: { v: 1, screen: 'case', study_type: 'B', order: ['x', 'y'], caseIdx: 0, outbox: [], is_test: true }, 'gc:state:v1': { v: 1, screen: 'final', part: 'B', outbox: [] } },
+    ['gc-eval', { 'gc:state:v2': { v: 2, screen: 'eval', part: 'A', outbox: [] } }, ['진행 중인 가이드라인 부합도 검증이 있습니다', 'Part A']],
+    ['gc-draft', { 'gc:draft:v2': { linked: 'sess', part: 'B', done_parts: ['A'] } }, ['가이드라인 부합도 검증을 이어서 할 수 있습니다', 'Part B 준비됨']],
+    ['gc-draft-unlinked', { 'gc:draft:v2': { part: 'B' } }, []],
+    ['both', { [CA]: { v: 1, screen: 'case', study_type: 'B', order: ['x', 'y'], caseIdx: 0, outbox: [], is_test: true }, 'gc:state:v2': { v: 2, screen: 'final', part: 'B', outbox: [] } }, ['케이스 1/2', '테스트 응답', '가이드라인 부합도 검증 제출만 남았습니다']],
+    ['both-en', { 't2d:lang': 'en', [CA]: { v: 1, screen: 'case', study_type: 'B', order: ['x', 'y'], caseIdx: 0, outbox: [], is_test: true }, 'gc:state:v2': { v: 2, screen: 'final', part: 'B', outbox: [] } },
       ['You have a clinical acceptability assessment in progress', 'Case 1 of 2 in progress', 'test response', 'Your guideline concordance validation only needs submitting']],
-    ['garbage', { [CA]: 'not json{', 'gc:state:v1': '42' }, []],
+    // one-question instrument (gc:state:v1 / gc:draft:v1, before 2026-12-01): never resumed into the two questions → no banner
+    ['gc-old-eval', { 'gc:state:v1': { v: 1, screen: 'eval', part: 'A', outbox: [] } }, []],
+    ['gc-old-draft', { 'gc:draft:v1': { linked: 'sess', part: 'B', done_parts: ['A'] } }, []],
+    ['garbage', { [CA]: 'not json{', 'gc:state:v2': '42' }, []],
   ];
   for (const [name, seed, want] of scen) {
     for (const w of (name === 'both' ? [390, 1440] : [390])) {
@@ -302,8 +315,10 @@ const SITE_PAGES = ['/', '/about/', '/qr/', '/qr/main/', '/qr/ca/', '/qr/gc/'];
     await p.goto(base + '/qr/ca/?mode=poster', { waitUntil: 'networkidle' });
     ok((await p.innerText('.sheet h1')) === '임상 수용성 평가' && await p.evaluate(() => document.documentElement.lang) === 'ko', 'poster defaults to Korean');
     ok(await p.evaluate(() => localStorage.getItem('t2d:lang')) === 'en', 'poster does not overwrite the saved language');
-    await p.goto(base + '/qr/gc/?mode=poster&lang=en&part=B', { waitUntil: 'networkidle' });
-    ok((await p.innerText('.sheet h1')) === 'Guideline concordance validation' && (await p.innerText('.sheet .type')) === 'Part B', 'poster in English with ?lang=en');
+    // a Part of the GC set on the site (data/design.js gc.parts; v1 literals A, B when the file has none)
+    const gcPart = (((ACT && ACT.gc && ACT.gc.parts) || []).map(x => x.id).pop()) || 'B';
+    await p.goto(base + '/qr/gc/?mode=poster&lang=en&part=' + gcPart, { waitUntil: 'networkidle' });
+    ok((await p.innerText('.sheet h1')) === 'Guideline concordance validation' && (await p.innerText('.sheet .type')) === 'Part ' + gcPart, 'poster in English with ?lang=en (Part ' + gcPart + ')');
     await p.goto(base + '/qr/', { waitUntil: 'networkidle' });
     const a4 = await p.$$eval('.qr-card a.btn[target]', as => as.map(a => a.getAttribute('href')));
     // while the guideline concordance validation is disabled (assets/features.js gc:false) the hub shows only the main + CA QR codes
@@ -343,7 +358,7 @@ const SITE_PAGES = ['/', '/about/', '/qr/', '/qr/main/', '/qr/ca/', '/qr/gc/'];
       const m0 = (x.units[0] || {}).model || 'gpt';   // one more patient, no new model
       x.set_id = 'v9'; x.units = (x.units || []).concat([{ key: 'P099_' + m0, patient: 'P099', model: m0 }]);
       x.ca.minutes = [35, 45]; x.ca.types = x.ca.types.concat([{ id: 'Z', label: { ko: 'Type Z', en: 'Type Z' }, sequences: x.ca.types[0].sequences }]);
-      if (!x.gc) x.gc = { parts: [{ id: 'A' }, { id: 'B' }] };   // CA-only active set: give the stand-in set two GC Parts
+      x.gc = Object.assign({}, x.gc || {}, { parts: [{ id: 'A' }, { id: 'B' }] });   // the stand-in set always has two GC Parts
       x.gc.minutes = null; x.gc.parts.forEach((pt, i) => { pt.minutes = i ? [5, 10] : [15, 20]; });
       return 'window.T2D_DESIGN = ' + JSON.stringify(x) + ';';
     });

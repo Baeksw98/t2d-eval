@@ -14,8 +14,8 @@ window.GC_CONFIG = {
   ENDPOINT: 'https://script.google.com/macros/s/AKfycbwTGhPC3QqvnxX0ylB90hFbyMtMtRRKf_HHRflEAWCMLbq5Ztic1gbdC_M0YbHPfE4V/exec',
 
   STUDY_ID: 'T2D-GC-2026',
-  APP_VERSION: '2026-11-24.gc-v2.4',
-  INSTRUMENT_VERSION: 'GC physician validation v2 (audit-flagged judgments)',
+  APP_VERSION: '2026-12-01.gc-v3.0',
+  INSTRUMENT_VERSION: 'GC physician validation v3 (Q1 AI rater, Q2 AI audit; structured reasons)',
   CONSENT_VERSION: 'gc-2026-11-19-v2',
   IRB_NO: '',
   STUDY_WAVE: 'main',
@@ -56,7 +56,7 @@ window.GC_CONFIG = {
       } }
   ],
 
-  // 판정마다: 동의 / 비동의. 비동의면 올바른 판정을 고릅니다. hint 는 비동의 후 고르는 버튼에 함께 보입니다.
+  // 판정 3가지 (질문 1에서 비동의할 때 고르는 '올바른 판정'). hint 는 그 버튼에 함께 보입니다.
   // 채점 요소 제목은 대부분 '… 누락'처럼 결함을 적은 것이므로, 충족 = 감점 사유 없음 임을 분명히 둡니다.
   // 응답에는 id(met / deducted / not_applicable)가 저장됩니다.
   VERDICTS: [
@@ -65,6 +65,60 @@ window.GC_CONFIG = {
     { id: 'not_applicable', label: '채점 대상 아님', hint: '이 환자·조합에는 이 항목을 적용하지 않아야 함',
       en: { label: 'Not applicable', hint: 'This element should not apply to this patient and regimen' } }
   ],
+
+  // ---- 판정마다 두 질문 (v3 문항, 2026-12-01) ----
+  // 질문 1 = AI 채점의 판정과 근거에 동의하는지. 비동의면 ① 올바른 판정(그대로 = 판정은 맞고 근거만 문제) ② 이유(여러 개).
+  // 질문 1에 답하면 AI 감사 의견이 열리고, 질문 2 = AI 감사의 의견에 동의하는지. 비동의면 이유(여러 개, 감사 표시별 목록).
+  // 이유는 하나 이상 필수, '기타'를 고르면 내용(자유 서술) 필수. 응답에는 code(아래 id)와 한국어 label 이 함께 저장됩니다.
+  // id 는 분석 코드이므로 바꾸지 마세요(백엔드 gas/gc/gc.gs GC_REASONS 와 같은 id·label). 문구 = 2026-12-01 PI 승인안(일부 다듬음).
+  RATER_REASONS: [
+    { id: 'missed', label: '답변에 있는 내용을 놓침', hint: '답변에 있는데 없다고 봄',
+      en: { label: 'Missed something the answer says', hint: 'Treated it as absent although the answer has it' } },
+    { id: 'credited', label: '답변에 없는 내용을 인정함', hint: '답변에 없는데 있다고 봄',
+      en: { label: 'Credited something the answer does not say', hint: 'Treated it as present although the answer lacks it' } },
+    { id: 'criterion', label: '감점 기준을 잘못 적용함', hint: '기준의 뜻을 잘못 해석했거나, 이 환자·조합에 맞지 않게 적용함',
+      en: { label: 'Misapplied the deduction criterion', hint: 'Misread what the criterion means, or applied it in a way that does not fit this patient and regimen' } },
+    { id: 'patient', label: '환자 기록을 잘못 읽음', hint: '검사 수치·병력·복용 약 등을 틀리게 보거나 빠뜨림',
+      en: { label: 'Misread the patient record', hint: 'Got labs, history, current medications, etc. wrong or overlooked them' } },
+    { id: 'clinical', label: '임상적으로 틀린 판단', hint: '가이드라인·근거와 다름',
+      en: { label: 'Clinically incorrect judgement', hint: 'Not consistent with the guideline or the evidence' } },
+    { id: 'support', label: '근거가 판정을 뒷받침하지 않음', hint: '판정 사유나 인용한 답변이 판정과 맞지 않거나 부족함',
+      en: { label: 'The support does not back the verdict', hint: 'The reasoning or the quoted answer text does not match the verdict, or falls short' } },
+    { id: 'other', label: '기타', hint: '직접 적기', other: true, en: { label: 'Other', hint: 'Describe below' } }
+  ],
+  // 질문 2 비동의 이유 — AI 감사 표시별 (ok = ✓ 문제 없음, minor = △ 미세한 오류, major = ✗ 판정 보정).
+  // ✗인데 판정을 바꾸지 않은 감사(드묾)는 minor 목록을 씁니다.
+  AUDIT_REASONS: {
+    ok: [
+      { id: 'missed_verdict', label: '감사가 AI 채점의 판정 오류를 놓침', hint: '판정이 틀렸는데 문제없다고 봄',
+        en: { label: 'The audit missed an error in the verdict', hint: 'The verdict is wrong, but the audit found no problem' } },
+      { id: 'missed_basis', label: '감사가 AI 채점의 근거 문제를 놓침', hint: '판정은 맞지만 근거(사유·인용)에 문제가 있음',
+        en: { label: 'The audit missed a problem in the support', hint: 'The verdict is right, but its support (reasoning or quotes) has a problem' } },
+      { id: 'other', label: '기타', hint: '직접 적기', other: true, en: { label: 'Other', hint: 'Describe below' } }
+    ],
+    minor: [
+      { id: 'no_problem', label: '근거에 문제가 없음', hint: '감사의 지적이 틀림 — AI 채점의 사유·인용에 오류가 없음',
+        en: { label: 'The support has no problem', hint: 'The audit’s point is wrong — the AI rater’s reasoning and quotes contain no error' } },
+      { id: 'needs_change', label: '판정도 바꿔야 함', hint: '오류가 더 커서 미세한 오류(△)가 아니라 판정 보정(✗)이 필요함',
+        en: { label: 'The verdict should change too', hint: 'The error is bigger: the verdict needs correcting (✗), not just a minor-error mark (△)' } },
+      { id: 'wrong_reason', label: '문제는 있지만 이유가 다름', hint: '사유나 인용에 오류가 있으나, 감사가 짚은 오류는 맞지 않음',
+        en: { label: 'There is a problem, but for another reason', hint: 'The reasoning or quotes contain an error, but not the one the audit points out' } },
+      { id: 'other', label: '기타', hint: '직접 적기', other: true, en: { label: 'Other', hint: 'Describe below' } }
+    ],
+    major: [
+      { id: 'wrong_correction', label: 'AI 채점 판정이 맞음', hint: '보정이 틀림',
+        en: { label: 'The AI rater’s verdict is right', hint: 'The correction is wrong' } },
+      { id: 'minor_enough', label: '판정을 바꿀 정도는 아님', hint: '미세한 오류(△)가 맞음',
+        en: { label: 'Not enough to change the verdict', hint: '“Minor error” (△) would be right' } },
+      { id: 'wrong_target', label: '보정한 판정도 틀림', hint: '다른 판정이어야 함',
+        en: { label: 'The corrected verdict is also wrong', hint: 'It should be a third verdict' } },
+      { id: 'wrong_reason', label: '보정은 맞지만 이유가 다름', hint: '보정한 판정은 맞으나, 감사가 든 이유는 맞지 않음',
+        en: { label: 'Right correction, wrong reason', hint: 'The corrected verdict is right, but not for the reason the audit gives' } },
+      { id: 'misread', label: '감사가 기록·기준을 잘못 해석함', hint: '환자 기록, CDSS 답변 또는 감점 기준을 잘못 읽음',
+        en: { label: 'The audit misread the record or the criterion', hint: 'Misread the patient record, the CDSS answer or the deduction criterion' } },
+      { id: 'other', label: '기타', hint: '직접 적기', other: true, en: { label: 'Other', hint: 'Describe below' } }
+    ]
+  },
 
   // 마지막 화면 문항 (세션당 1회)
   END_ITEMS: [
@@ -94,5 +148,5 @@ window.GC_CONFIG = {
   ],
 
   // 판정 1건당 예상 시간(분) — 시작 화면의 예상 소요 시간 계산용 (design.js 의 Part minutes 가 있으면 그 값)
-  MINUTES_PER_ITEM: 1.2
+  MINUTES_PER_ITEM: 1.6
 };

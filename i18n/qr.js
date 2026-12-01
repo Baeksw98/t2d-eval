@@ -81,11 +81,14 @@ T2D.i18n.add({
     'qr.gc.vhelp': '보통은 <b>직접 선택</b>으로 두세요. 한 자리에서 Part를 나눠 부탁드릴 때만 지정하면, 시작 화면에서 그 Part가 미리 선택됩니다(바꿀 수 있음).',
     'qr.gc.step2.v': '분과전문의 여부를 확인하고, 성명과 간단한 경력 정보를 입력한 뒤 <b>Part {v}</b>로 시작하세요.',
     'qr.gc.step2.none': '분과전문의 여부를 확인하고, 성명과 간단한 경력 정보를 입력한 뒤 Part {list} 중 하나를 고르세요.',
-    'qr.gc.step3': 'AI 채점 판정 중 <b>AI 감사가 다시 확인이 필요하다고 표시한 판정</b>만 보고, 동의 또는 비동의를 고릅니다 ({gc_time}).',
+    'qr.gc.step2.one': '분과전문의 여부를 확인하고, 성명과 간단한 경력 정보를 입력한 뒤 <b>Part {list}</b>로 시작하세요.',
+    'qr.gc.step3': 'CDSS 답변의 판정마다 <b>질문 2개</b>에 답합니다 — AI 채점에 동의하는지, 이어서 AI 감사의 의견에 동의하는지 ({gc_time}).',
     'qr.gc.foot': '중간에 닫아도 같은 기기·브라우저에서 다시 열면 이어서 진행됩니다.<br>한 Part를 마치면 다른 Part도 이어서 검증할 수 있습니다.',
-    'qr.gc.msg': '[가이드라인 부합도 검증 참여 안내]\n안녕하세요. 내분비대사내과 분과전문의 선생님께 AI 기반 제2형 당뇨병 진료 권고안의 가이드라인 부합도 채점에 대한 전문가 검증을 부탁드립니다.\n\nAI가 CDSS 답변을 가이드라인 기반 채점표로 채점한 판정 가운데, AI 감사가 다시 확인이 필요하다고 표시한 판정만 보여 드립니다. 판정마다 동의 또는 비동의(비동의 시 올바른 판정 선택)를 골라 주시면 됩니다.\n\n• 대상: 내분비대사내과 분과전문의\n• 소요 시간: {gc_time}{vnote}\n• 한 Part를 마치신 뒤 다른 Part도 이어서 검증해 주시면 큰 도움이 됩니다\n• 휴대폰으로 바로 참여할 수 있고, 중간에 닫아도 같은 기기에서 다시 열면 이어서 진행됩니다\n\n▶ 참여 링크: {url}\n\n※ 여러 분이 함께 계신 자리에서도 검증은 각자 독립적으로 해 주세요.',
+    'qr.gc.foot.one': '중간에 닫아도 같은 기기·브라우저에서 다시 열면 이어서 진행됩니다.',
+    'qr.gc.msg': '[가이드라인 부합도 검증 참여 안내]\n안녕하세요. 내분비대사내과 분과전문의 선생님께 AI 기반 제2형 당뇨병 진료 권고안의 가이드라인 부합도 채점에 대한 전문가 검증을 부탁드립니다.\n\nAI가 CDSS 답변을 가이드라인 기반 채점표로 채점했고(AI 채점), 다른 AI가 그 채점을 다시 확인했습니다(AI 감사). 판정마다 AI 채점에 동의하시는지, 이어서 AI 감사의 의견에 동의하시는지 골라 주시면 됩니다. 동의하지 않으시면 이유를 고르시고, 목록에 없으면 ‘기타’에 적어 주세요.\n\n• 대상: 내분비대사내과 분과전문의\n• 소요 시간: {gc_time}{vnote}\n• 한 Part를 마치신 뒤 다른 Part도 이어서 검증해 주시면 큰 도움이 됩니다\n• 휴대폰으로 바로 참여할 수 있고, 중간에 닫아도 같은 기기에서 다시 열면 이어서 진행됩니다\n\n▶ 참여 링크: {url}\n\n※ 여러 분이 함께 계신 자리에서도 검증은 각자 독립적으로 해 주세요.',
     'qr.gc.msg.v': ' (이번 안내: Part {v})',
     'qr.gc.msg.none': ' (시작 화면에서 Part {list} 중 하나 선택)',
+    'qr.gc.msg.one': '[가이드라인 부합도 검증 참여 안내]\n안녕하세요. 내분비대사내과 분과전문의 선생님께 AI 기반 제2형 당뇨병 진료 권고안의 가이드라인 부합도 채점에 대한 전문가 검증을 부탁드립니다.\n\nAI가 CDSS 답변을 가이드라인 기반 채점표로 채점했고(AI 채점), 다른 AI가 그 채점을 다시 확인했습니다(AI 감사). 판정마다 AI 채점에 동의하시는지, 이어서 AI 감사의 의견에 동의하시는지 골라 주시면 됩니다. 동의하지 않으시면 이유를 고르시고, 목록에 없으면 ‘기타’에 적어 주세요.\n\n• 대상: 내분비대사내과 분과전문의\n• 소요 시간: {gc_time}\n• 휴대폰으로 바로 참여할 수 있고, 중간에 닫아도 같은 기기에서 다시 열면 이어서 진행됩니다\n\n▶ 참여 링크: {url}\n\n※ 여러 분이 함께 계신 자리에서도 검증은 각자 독립적으로 해 주세요.',
 
     // shared bits
     'qr.alt': 'QR 코드: {url}',
@@ -140,6 +143,7 @@ T2D.i18n.add({
     'qr.page.how.ca': '평가자는 시작 화면에서 <b>Type {list} 중 하나를 직접</b> 고릅니다. 끝나면 다른 Type도 이어서 평가할 수 있습니다.',
     'qr.page.how.gc1': '<b>대상:</b> 내분비대사내과 분과전문의만 참여합니다. 시작 화면에서 본인이 확인합니다.',
     'qr.page.how.gc2': '검증자는 시작 화면에서 <b>Part {list} 중 하나를 직접</b> 고릅니다. 끝나면 다른 Part도 이어서 검증할 수 있습니다.',
+    'qr.page.how.gc2.one': '검증자는 시작 화면에서 <b>Part {list}</b>로 시작합니다(이 세트의 Part는 하나입니다).',
     'qr.page.how.all': '다른 QR(통합 · 임상 수용성 · 가이드라인 부합도)은 {link}에 있습니다.',
 
     // hub
@@ -234,11 +238,14 @@ T2D.i18n.add({
     'qr.gc.vhelp': 'Usually leave this on <b>Let them choose</b>. Set a Part only when you split one group across Parts: the start screen then preselects it (it can still be changed).',
     'qr.gc.step2.v': 'Confirm your board certification, enter your name and a few career details, then start with <b>Part {v}</b>.',
     'qr.gc.step2.none': 'Confirm your board certification, enter your name and a few career details, then choose Part {list}.',
-    'qr.gc.step3': 'You see only the AI scoring verdicts that <b>the AI audit flagged for another look</b>, and choose agree or disagree ({gc_time}).',
+    'qr.gc.step2.one': 'Confirm your board certification, enter your name and a few career details, then start with <b>Part {list}</b>.',
+    'qr.gc.step3': 'For each verdict on a CDSS answer you answer <b>two questions</b> — whether you agree with the AI rater, then whether you agree with the AI audit’s opinion ({gc_time}).',
     'qr.gc.foot': 'If you close it midway, reopen it in the same browser on the same device to continue.<br>After one Part, you can go on to the other.',
-    'qr.gc.msg': '[Invitation: guideline concordance validation]\nHello. We ask board-certified endocrinologists for an expert validation of how an AI scored the guideline concordance of AI-generated recommendations for type 2 diabetes.\n\nAn AI scored CDSS answers with a guideline-based scoring sheet; you see only the verdicts that an AI audit flagged for another look. For each verdict, choose agree or disagree (if you disagree, choose the correct verdict).\n\n• Who: board-certified endocrinologists\n• Time: {gc_time}{vnote}\n• It helps greatly if, after one Part, you also validate the other\n• You can take part on your phone; if you close it midway, reopen it on the same device to continue\n\n▶ Link: {url}\n\n※ Even when you are with others, please validate independently.',
+    'qr.gc.foot.one': 'If you close it midway, reopen it in the same browser on the same device to continue.',
+    'qr.gc.msg': '[Invitation: guideline concordance validation]\nHello. We ask board-certified endocrinologists for an expert validation of how an AI scored the guideline concordance of AI-generated recommendations for type 2 diabetes.\n\nAn AI scored the CDSS answers with a guideline-based scoring sheet (AI rater), and another AI rechecked that scoring (AI audit). For each verdict, choose whether you agree with the AI rater and then whether you agree with the AI audit’s opinion. If you disagree, select the reasons (use “Other” if none fits).\n\n• Who: board-certified endocrinologists\n• Time: {gc_time}{vnote}\n• It helps greatly if, after one Part, you also validate the other\n• You can take part on your phone; if you close it midway, reopen it on the same device to continue\n\n▶ Link: {url}\n\n※ Even when you are with others, please validate independently.',
     'qr.gc.msg.v': ' (this invitation: Part {v})',
     'qr.gc.msg.none': ' (choose Part {list} on the start screen)',
+    'qr.gc.msg.one': '[Invitation: guideline concordance validation]\nHello. We ask board-certified endocrinologists for an expert validation of how an AI scored the guideline concordance of AI-generated recommendations for type 2 diabetes.\n\nAn AI scored the CDSS answers with a guideline-based scoring sheet (AI rater), and another AI rechecked that scoring (AI audit). For each verdict, choose whether you agree with the AI rater and then whether you agree with the AI audit’s opinion. If you disagree, select the reasons (use “Other” if none fits).\n\n• Who: board-certified endocrinologists\n• Time: {gc_time}\n• You can take part on your phone; if you close it midway, reopen it on the same device to continue\n\n▶ Link: {url}\n\n※ Even when you are with others, please validate independently.',
 
     'qr.alt': 'QR code: {url}',
     'qr.site.line': 'Site/session code: {site}',
@@ -290,6 +297,7 @@ T2D.i18n.add({
     'qr.page.how.ca': 'Raters <b>choose Type {list} themselves</b> on the start screen. Afterwards they can go on to the other Type.',
     'qr.page.how.gc1': '<b>Who:</b> board-certified endocrinologists only. They confirm this on the start screen.',
     'qr.page.how.gc2': 'Validators <b>choose Part {list} themselves</b> on the start screen. Afterwards they can go on to the other Part.',
+    'qr.page.how.gc2.one': 'Physicians start with <b>Part {list}</b> on the start screen (this set has one Part).',
     'qr.page.how.all': 'The other QR codes (all-in-one · clinical acceptability · guideline concordance) are under {link}.',
 
     'qr.hub.h': 'Which QR should I use?',

@@ -21,7 +21,7 @@
 - `/qr/` = QR hub (`qr/index.html`, shared code `qr/qr.js` + `qr/qr.css`, same header as the landing page;
   per-track pages `qr/main/`, `qr/ca/`, `qr/gc/`; images from `tools/make_qr.py` + `tools/render_qr_assets.js`).
   While `T2D_FEATURES.gc` is false the hub shows only the main + CA QR codes and the main card/poster/message use the `qr.main1.*`
-  texts (CA only); `qr/main-*` and `qr/ca-*` were re-rendered that way on 2026-11-24 (re-render `main` again when GC opens).
+  texts (CA only). GC opened 2026-12-02: `qr/main-*` and `qr/gc-*` re-rendered (both evaluations; GC = one Part → the `.one` texts).
   `qr/select.*` is the printed CA QR — never change it (same URL as `qr/main.*`).
 - Home/About links inside an evaluation appear only on its intro screen (never during a case/item, never where leaving loses state).
 - Contracts: `docs/DATA_CONTRACT.md` (CA) and `docs/GC_CONTRACT.md` (GC).
@@ -52,7 +52,7 @@
 - Payload values stay canonical (Korean label + code) in any UI language; every payload carries `ui_lang` and `set_id`.
 
 ## Backends and redeploys
-- `gas/Code.gs` (CA, `BACKEND_VERSION …ca-backend-v6`) and `gas/GcCode.gs` (GC, `GC_BACKEND_VERSION …gc-backend-v4`) are generated with
+- `gas/Code.gs` (CA, `BACKEND_VERSION …ca-backend-v6`) and `gas/GcCode.gs` (GC, `GC_BACKEND_VERSION 2026-12-01.gc-backend-v5`) are generated with
   `python3 tools/build_gas.py` (run by build_cases). The PI pastes a generated file into Apps Script and redeploys it by hand, so always
   say whether a change needs a redeploy:
   - **Content changes (cases, models, sets, switching the active set) need no repaste.** CA reads models from the data; GC fetches each
@@ -71,11 +71,23 @@
 - Theme: `<html data-theme="light|dark">` is always set by i18n.js; dark tokens under `:root[data-theme="dark"]` and under
   `@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { … } }`. Check every page in both themes.
 
-## Current study state (2026-11-24)
-- **Only the clinical acceptability (CA) assessment is open.** `assets/features.js` (`window.T2D_FEATURES = { gc: false, about: false }`)
-  gates every link into `/gc/` and `/about/`: the landing GC card (shown greyed with a "비활성화" badge) and the About links open a
-  "currently disabled" dialog instead of navigating. The pages themselves still exist (their URLs were never shared). To open an
+## Current study state (2026-12-02)
+- **CA and GC are open; About is not.** `assets/features.js` (`window.T2D_FEATURES = { gc: true, about: false }`) gates every link into
+  `/about/` (a "currently disabled" dialog instead of navigating; a gated GC card would show greyed with a "비활성화" badge). To open an
   area, set its flag to `true`. Loaded on the landing, About, QR pages, `/ca/` and `/gc/`.
+- **GC = set v3 (frozen, live 2026-12-02): P051 × Claude Fable 5.2 / GPT-6.1 Sol, 7-sentence answers** (exam `exam_ko_v8_s7`, runs
+  `20261202_len_s7_*`, criteria `scoring_elements_20261202`; PI decision after the 3/5/7/9-sentence sensitivity analysis). These answers are
+  NOT the CA v2 answers: `cases/sources/ca/2026-12-02_E11_P051_s7_2models.md` is made from the two final reports by `tools/report_to_ca.py`
+  (checked word for word against the 채점 결과 files). 10 judgments per answer (all ✗, checkable △, risk-based ✓; `why` per item in
+  `cases/sets/v3.json`), one Part A, both orders, about 30–35 min. Evaluators: several board-certified endocrinologists (one first, then more).
+- **GC instrument v3 (two questions):** ① CDSS 답변 → ② AI 채점 → 질문 1 "AI 채점의 판정과 근거에 동의하십니까?" (비동의 → 올바른 판정 incl.
+  '그대로' + reasons) → ③ AI 감사 의견 (locked until 질문 1 is answered) → 질문 2 "AI 감사의 의견에 동의하십니까?" (비동의 → reasons per mark).
+  Reasons are chips (`GC_CONFIG.RATER_REASONS` / `AUDIT_REASONS`, PI-approved wording; codes never change), free text only via 기타.
+  △ = 미세한 오류 (as in the s7 reports). Contract: `docs/GC_CONTRACT.md` "Instrument v3". GC state keys `gc:state:v2` / `gc:draft:v2`.
+  Backend v5 must be pasted into the GC Apps Script project (+ `setup()`, new deployment version) for the new columns and [4-4]–[4-7].
+- **CA shortcomings (site `ca-v4.0`, no CA backend change):** a Phase score of 1–3 asks 「부족한 점」 chips (`config.js PHASE_REASONS`,
+  ≥ 1, 기타 needs text) under the score; stored as case items `reason_<phase>`, `_codes`, `_other` → `Case_reason_*` columns. The case and
+  overall free comments are folded as 「기타 의견 (선택)」. In-progress sessions keep working (only the current/revisited 1–3 step asks).
 - **Patient record = clinical layout** (`assets/clinical.js`, used by `app.js` and `gc/gc.js`; display only, data unchanged):
   diabetes-related comorbidities first as a 'item | value' grid — `CKD: Stage n` (no eGFR range), `Heart failure` / `ASCVD` / `MASLD`:
   `Yes (detail)` or `No`, `Obesity: Yes` when the current BMI ≥ 25 kg/m² else `No` (the BMI value itself is only in the body-measurement rows), diabetic retinopathy/neuropathy moved here from the other list — then
@@ -84,13 +96,15 @@
   summary (HbA1c, eGFR, BMI, BP, comorbidities, current medications) with the full record behind 「전체 환자 기록 펼치기」.
 - **Active CA set = v2 (live 2026-11-24, frozen):** P051 only × 4 models, CA only (`"gc": false`), source
   `cases/sources/ca/2026-11-24_E11_P051_4models.md` (format B). Type A = `P051_claude` + `P051_deepseek`, Type B = `P051_gpt` + `P051_glm`,
-  each in both presentation orders; 2 answers per session, about 20–30 min. `cases/active.json` = `{ "set": "v2", "gc_set": "v1" }`.
+  each in both presentation orders; 2 answers per session, about 20–30 min. `cases/active.json` = `{ "set": "v2", "gc_set": "v3" }`.
   Model names for analysis: Claude Fable 5.2, GLM-5.3 Flash (PI confirmed 5.3 on 2026-11-24; the old 5.4 aliases were removed).
   The CA Summary analyses the set with the most completed cases: set the script property `SUMMARY_SET=v2` to analyse v2 only.
+  `data/design.js` = the v2 archive + the GC set's Parts (`gc`, `gc_set_id: v3`) so the landing/QR/About show the GC times.
 
 ## Survey UX principle (standing request from the PI)
 Every evaluation screen must let the respondent take in the information quickly and do the required evaluation right away:
-- Show information in the order it is reasoned about. GC example: ① CDSS answer → ② why the AI rater scored it → ③ the AI audit's opinion → ④ the resulting final verdict → the respondent's decision.
+- Show information in the order it is reasoned about. GC example (v3): ① CDSS answer → ② why the AI rater scored it → 질문 1 (the rater) → ③ the AI audit's opinion (incl. ✗ before → after) → 질문 2 (the audit).
+- Prefer tappable reasons over free text: structured options + 「기타」 with a text field (GC questions 1–2, CA scores 1–3).
 - Ask only what the analysis needs. Remove questions that do not fit the respondent group, for example practice-volume questions for trainees.
 - Use short Korean text, a clear hierarchy and one obvious next action. Check every screen on a phone (390px and 320px) and on an iPad.
 

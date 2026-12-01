@@ -70,9 +70,10 @@
 }
 .mk.minor { background: var(--amber-soft); color: var(--amber-ink); border: 1px solid var(--amber-line); }
 .mk.major { background: var(--red); color: #fff; border: 1px solid var(--red); }
+.mk.ok { background: var(--teal-soft); color: var(--teal-soft-ink); border: 1px solid var(--teal-soft-line); }
 
 /* ---------- Intro ---------- */
-/* 판정 화면 읽는 순서 ①→④ (intro, unit intro) */
+/* 판정 화면 읽는 순서 ① → ② → 질문 1 → ③ → 질문 2 (intro, unit intro). 질문 = 진한 칸 */
 .gc-order { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 0; }
 .gc-order li {
   position: relative; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
@@ -81,8 +82,7 @@
 }
 .gc-order li + li { margin-left: 20px; }
 .gc-order li + li::before { content: "→"; position: absolute; left: -16px; color: var(--faint); font-weight: 800; }
-.gc-order li:last-child { background: var(--navy-bg); border-color: var(--navy-bg); color: #fff; }
-.gc-order li:last-child .gc-step-no { background: #fff; color: var(--navy-bg); }
+.gc-order li.q { background: var(--navy-bg); border-color: var(--navy-bg); color: #fff; padding: 3px 11px; }
 .gc-order .gc-step-no { width: 22px; height: 22px; font-size: 12px; }
 .gc-howto-k { font-size: 14.5px; color: var(--navy); }
 /* intro: 진행 과정(번호 없음) → 선생님께서 하실 일 + ①→④ */
@@ -164,14 +164,14 @@
   text-decoration: underline; text-underline-offset: 3px;
 }
 
-/* ---------- Item: ① → ④ steps (numbered cards joined by a connector under the badges) ---------- */
+/* ---------- Item: ① ② 질문 1 ③ 질문 2 (numbered cards joined by a connector under the badges) ---------- */
 .gc-steps { list-style: none; margin-bottom: 0; padding: 0; display: grid; gap: 22px; }   /* margin-top: .content > * + * */
 .gc-step { position: relative; scroll-margin-top: calc(var(--topbar-h) + 12px); }
 /* connector: badge centre = card border 1px + padding 18px + badge 14px */
-.gc-step + .gc-step::before {
+.gc-step + .gc-step::before, .gc-qs + .gc-step::before {
   content: ""; position: absolute; left: 32px; top: -22px; height: 16px; width: 2px; background: var(--connector); border-radius: 1px;
 }
-.gc-step + .gc-step::after {
+.gc-step + .gc-step::after, .gc-qs + .gc-step::after {
   content: ""; position: absolute; left: 28px; top: -8px; width: 0; height: 0;
   border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 6px solid var(--connector);
 }
@@ -185,11 +185,6 @@
 .gc-step-sub { font-size: 13.5px; color: var(--muted); font-weight: 600; margin-top: 1px; }
 .gc-step-aside { padding-top: 2px; display: flex; align-items: center; }
 .gc-step-aside .vd, .gc-step-aside .mk { white-space: nowrap; }
-/* 아주 좁은 화면(≤359px): ④ 제목이 두 줄로 꺾이지 않게 '바뀜/변경 없음' 배지를 제목 아래 줄로 */
-@media (max-width: 359px) {
-  .gc-final .gc-step-head { grid-template-columns: 28px minmax(0, 1fr); }
-  .gc-final .gc-step-aside { grid-column: 2; padding-top: 0; }
-}
 .gc-why { margin-top: 10px; font-size: 16px; line-height: 1.75; color: var(--text); }
 .mini + .gc-why { margin-top: 0; }
 /* 문장 안의 단계 번호 (gc.js nbHTML) */
@@ -267,25 +262,59 @@ details.gc-more[open] > summary::after, details.gc-basis[open] > summary::after 
 .gc-mark-mean { margin-top: 10px; border-radius: 10px; padding: 7px 12px; font-size: 14px; font-weight: 700; line-height: 1.5; }
 .gc-audit.minor .gc-mark-mean { background: var(--amber-soft); color: var(--amber-mean-ink); border: 1px solid var(--amber-line); }
 .gc-audit.major .gc-mark-mean { background: var(--red-soft); color: var(--red-soft-ink); border: 1px solid var(--red-line); }
+.gc-audit.ok .gc-mark-mean { background: var(--teal-soft); color: var(--teal-soft-ink); border: 1px solid var(--teal-soft-line); }
+/* ③ 질문 1에 답하기 전: 잠김 */
+.card.gc-lock { display: flex; align-items: center; gap: 10px; background: var(--surface-3); box-shadow: none; border-style: dashed; }
+.gc-lock .gc-step-no { background: var(--faint); }
+.gc-lock p { margin: 0; font-size: 14.5px; color: var(--muted); }
+.gc-lock b { color: var(--navy); }
 
-/* ---------- Item: ④ 최종 판정 (what the physician agrees with) ---------- */
-.card.gc-final { background: var(--navy-bg); color: #fff; border-color: var(--navy-bg); }
-.gc-final .gc-step-no { background: #fff; color: var(--navy-bg); }
-.gc-final .gc-step-title { color: #fff; }
-.gc-chg { display: inline-flex; align-items: center; font-size: 12.5px; font-weight: 800; border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
-.gc-chg.yes { background: #ffe1cc; color: #7f330b; }
-.gc-chg.no { background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.4); }
+/* ③ ✗ 판정 보정: 보정 전 → 보정 후 */
 .gc-ba {
-  margin-top: 14px; display: grid; grid-template-columns: auto auto minmax(0, auto); align-items: end; gap: 6px 12px;
-  width: fit-content; max-width: 100%;
-  background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); border-radius: 12px; padding: 12px 14px;
+  margin-top: 12px; display: grid; grid-template-columns: auto auto minmax(0, auto); align-items: end; gap: 6px 12px;
+  width: fit-content; max-width: 100%; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px;
 }
 .gc-ba-from, .gc-ba-to { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
-.gc-ba small { font-size: 12px; font-weight: 700; color: rgba(255,255,255,.82); line-height: 1.3; }
-.gc-ba-arrow { font-size: 22px; line-height: 1; font-weight: 800; color: rgba(255,255,255,.6); padding-bottom: 6px; }
-.gc-final.changed .gc-ba-arrow { color: #ffb38a; }
-.gc-final .vd.struck { opacity: .8; }
-.gc-final-def { margin-top: 10px; font-size: 14px; font-weight: 600; color: rgba(255,255,255,.92); }
+.gc-ba small { font-size: 12px; font-weight: 700; color: var(--muted); line-height: 1.3; }
+.gc-ba-arrow { font-size: 22px; line-height: 1; font-weight: 800; color: var(--red-ink); padding-bottom: 6px; }
+
+/* ---------- Item: 질문 1 · 질문 2 (본문 안의 질문 카드) ---------- */
+.gc-qs { position: relative; scroll-margin-top: calc(var(--topbar-h) + 12px); scroll-margin-bottom: calc(var(--dock-h, 0px) + 12px); }
+.card.gc-qcard { border: 2px solid var(--navy-bg); box-shadow: none; }
+.gc-q-tag { display: inline-block; font-size: 12px; font-weight: 800; letter-spacing: .02em; color: #fff; background: var(--navy-bg); border-radius: 6px; padding: 2px 8px; margin: 0; }
+.gc-q-ask { font-size: 17px; font-weight: 800; color: var(--navy); line-height: 1.45; margin: 8px 0 0; }
+.gc-q-ask .req, .gc-sub-k .req { color: var(--orange-ink); margin-left: 2px; }
+.gc-q-sub { font-size: 14px; color: var(--text-2); margin: 4px 0 12px; line-height: 1.6; }
+.gc-q-sub .vd, .gc-q-sub .mk { font-size: 13px; padding: 0 8px; vertical-align: 1px; }
+.gc-sub { display: grid; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line-2); }
+.gc-sub-k { font-size: 14px; font-weight: 800; color: var(--navy); margin: 6px 0 0; }
+.gc-sub-k:first-child { margin-top: 0; }
+.gc-multi { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.gc-choice.alt { grid-template-columns: 1fr; }
+@media (min-width: 640px) { .gc-choice.alt { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.gc-reasons { display: grid; gap: 6px; }
+@media (min-width: 720px) { .gc-reasons { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ch.rs { display: flex; align-items: flex-start; gap: 10px; text-align: left; padding: 8px 12px; font-size: 15px; min-height: 48px; }
+.rs-box {
+  flex: none; width: 20px; height: 20px; margin-top: 1px; border-radius: 5px; border: 2px solid var(--line-hover); background: var(--card);
+  display: inline-grid; place-items: center;
+}
+.ch.rs[aria-pressed="true"] { background: var(--navy-bg); border-color: var(--navy-bg); color: #fff; }
+.ch.rs[aria-pressed="true"] .rs-box { border-color: #fff; background: #fff; }
+.ch.rs[aria-pressed="true"] .rs-box::after {
+  content: ""; width: 10px; height: 6px; border-left: 2.5px solid var(--navy-bg); border-bottom: 2.5px solid var(--navy-bg);
+  transform: translateY(-1px) rotate(-45deg);
+}
+.rs-t { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.rs-t small { font-size: 12.5px; font-weight: 600; color: var(--muted); line-height: 1.35; }
+.ch.rs[aria-pressed="true"] small { color: rgba(255,255,255,.88); }
+textarea.gc-other { min-height: 64px; font-size: 16px; padding: 8px 12px; line-height: 1.5; }
+.gc-conflict { margin-top: 12px; font-size: 14px; }
+.gc-conflict .vd { font-size: 13px; padding: 0 8px; }
+.dock-kicker .gc-to-q {
+  background: none; border: none; padding: 4px 0; min-height: 32px; font: inherit; font-weight: 800; color: var(--orange-ink);
+  cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; touch-action: manipulation;
+}
 
 details.card.gc-basis { background: var(--surface-3); box-shadow: none; }
 .gc-ref { font-size: 11.5px; font-weight: 700; color: var(--muted); background: var(--chip-bg); border-radius: 999px; padding: 1px 8px; }
@@ -295,49 +324,16 @@ details.card.gc-basis { background: var(--surface-3); box-shadow: none; }
 }
 .gc-note > span { display: block; font-size: 11.5px; font-weight: 800; color: var(--muted); }
 
-/* ---------- Decision dock ---------- */
-.gc-ask { font-size: 15px; }
-.gc-ask .vd { font-size: 14px; padding: 1px 8px; vertical-align: 1px; }
-.gc-ask-step {
-  background: none; border: none; padding: 0; font: inherit; font-weight: 800; color: var(--navy); cursor: pointer;
-  text-decoration: underline dotted; text-underline-offset: 3px; touch-action: manipulation;
-}
-.gc-ask-step:hover { color: var(--teal-ink); }
+/* ---------- Decision dock (진행 + 남은 질문 버튼 + 이전/다음) ---------- */
 .ch.agree[aria-pressed="true"] { background: var(--teal-fill); border-color: var(--teal-fill); color: #fff; }
 .ch.disagree[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: #fff; }
-.gc-alt { display: grid; gap: 6px; padding-top: 2px; }
-.gc-alt-k { font-size: 13px; font-weight: 800; color: var(--navy); margin: 0; }
 .ch.alt { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; text-align: left; padding: 6px 12px; }
-.ch.alt small { font-size: 11.5px; font-weight: 600; color: var(--muted); line-height: 1.3; }
+.ch.alt small { font-size: 12px; font-weight: 600; color: var(--muted); line-height: 1.3; }
 .ch.alt[aria-pressed="true"] small { color: rgba(255,255,255,.88); }
-.dock textarea.gc-comment { min-height: 60px; height: 60px; font-size: 16px; padding: 8px 12px; line-height: 1.5; }
-@media (max-width: 1023px) and (min-height: 501px) {
-  .dock { max-height: calc(100vh - var(--topbar-h) - 24px); max-height: calc(100dvh - var(--topbar-h) - 24px); overflow-y: auto; overscroll-behavior: contain; }
-}
-@media (max-height: 760px) and (max-width: 1023px) {
-  .gc-ask { font-size: 14px; }
-  .ch { min-height: 44px; }
-}
-/* 휴대폰(높이 ≤ 700px): 비동의 후에도 답변을 다시 읽을 수 있게 하단 결정 영역을 줄인다.
-   의견 칸은 한 줄로 시작해 누르면 커지고, '의견 (선택)' 제목은 화면에서만 숨긴다(짧은 안내문이 칸 안에 보임, 스크린리더에는 제목이 읽힘). */
-@media (max-height: 700px) and (max-width: 1023px) {
-  .gc-alt label.gc-alt-k { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .ch.alt { padding: 4px 12px; }
-  .gc-alt { gap: 4px; }
-  .dock textarea.gc-comment { min-height: 40px; height: 40px; padding: 7px 12px; }
-  .dock textarea.gc-comment:focus { height: 76px; }
-}
-/* 아주 작은 화면(높이 ≤ 600px: iPhone SE, 가로 모드): 선택지 설명(hint)도 화면에서만 숨긴다
-   (스크린리더에는 읽힘; 판정의 뜻은 본문 'AI 최종 판정' 줄과 시작 화면에도 있음). */
-@media (max-height: 600px) and (max-width: 1023px) {
-  .ch.alt small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-}
 @media (min-width: 1024px) {
   /* card padding 24px → badge centre 39px */
-  .gc-step + .gc-step::before { left: 38px; }
-  .gc-step + .gc-step::after { left: 34px; }
-  .gc-choice.alt { grid-template-columns: 1fr; }
-  .dock textarea.gc-comment { min-height: 96px; height: 96px; }
+  .gc-step + .gc-step::before, .gc-qs + .gc-step::before { left: 38px; }
+  .gc-step + .gc-step::after, .gc-qs + .gc-step::after { left: 34px; }
   .gc-title { font-size: 21px; }
 }
 
@@ -356,6 +352,8 @@ details.card.gc-basis { background: var(--surface-3); box-shadow: none; }
 .gc-r-t b { color: var(--teal-ink); }
 .gc-r-res { grid-area: res; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .gc-r-res .vd { font-size: 12.5px; padding: 0 8px; }
+.gc-r-pv { display: inline-flex; align-items: center; gap: 4px; }
+.gc-r-pv small { font-size: 12px; color: var(--muted); font-weight: 600; }
 .gc-recap-row .link-btn { grid-area: edit; min-height: 44px; min-width: 44px; padding: 0 8px; color: var(--teal-ink); }
 .gc-res { font-weight: 800; font-size: 13px; }
 .gc-res.agree { color: var(--teal-ink); }

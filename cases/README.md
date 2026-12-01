@@ -175,3 +175,15 @@ GC 보고서 형식: `[bad-element]` 채점 항목 줄 형식이 다름 · `[tab
 - `active.json` = `{ "set": "v2", "gc_set": "v1" }`: GC 는 비활성화되어 있고, `/gc/` 화면은 v1 보관본을 그대로 씁니다.
 - 같은 환자가 한 Type 에 두 번 나오므로, 두 번째 답변의 환자 정보는 핵심 요약 + 「전체 환자 기록 펼치기」로 보입니다 (app.js).
 - 분석: 응답 시트의 `SetId` 열로 v1 응답과 구분됩니다. CA 요약을 v2 만으로 보려면 스크립트 속성 `SUMMARY_SET` = `v2`.
+
+## A GC-only set from final scoring reports (e.g. a CDSS re-run with another exam)
+When the GC answers are not the ones of a CA set (set v3: the 7-sentence exam), the CDSS answers come from the final reports themselves:
+
+    python3 tools/report_to_ca.py cases/sources/ca/<date>_E11_<PID>_<tag>.md \
+        cases/sources/gc/<report 1>.md cases/sources/gc/<report 2>.md --check <채점 결과 1>.md <채점 결과 2>.md
+
+It copies the patient record, the prescriptions and every answer (Phase 1 with the referral, Phase 2–5 of the three combinations, 4.1 with
+the next visit) unchanged into a format-B CA source, refuses anything missing or doubled, and with `--check` requires every answer to appear
+word for word in the separate '채점 결과' files of the same runs. Then list that file under `sources.ca` and the reports under `sources.gc`,
+choose the judgments in `gc.items` (ids `<unit>|C<n>|<element>`, in reading order), and build. The landing / QR / About pages take the GC
+Parts and times from the GC set even while `set` (CA) has none: `data/design.js` then also carries `gc`, `gc_set_id`, `gc_data_version`.

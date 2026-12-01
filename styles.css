@@ -703,6 +703,32 @@ details.pt-more > summary::after { content: '▾'; font-size: 13px; transition: 
 details.pt-more[open] > summary { margin-bottom: 12px; }
 details.pt-more[open] > summary::after { transform: rotate(180deg); }
 @media (prefers-reduced-motion: reduce) { details.pt-more > summary::after { transition: none; } }
+/* 「기타 의견 (선택)」: 접어 둔 자유 의견 (케이스 마무리 · 마지막 화면) */
+details.more-comment > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; min-height: 44px;
+  font-weight: 700; font-size: 15px; color: var(--navy); }
+details.more-comment > summary::-webkit-details-marker { display: none; }
+details.more-comment > summary::after { content: '▾'; font-size: 13px; color: var(--muted); transition: transform .2s; }
+details.more-comment[open] > summary { margin-bottom: 8px; }
+details.more-comment[open] > summary::after { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { details.more-comment > summary::after { transition: none; } }
+/* 부족한 점 (Phase 점수 1–3점) — 점수 바로 아래 */
+.ca-rs { display: grid; gap: 6px; padding-top: 6px; border-top: 1px dashed var(--line-2); }
+.ca-rs-k { font-size: 13.5px; font-weight: 800; color: var(--navy); margin: 0; }
+.ca-rs-k .req { color: var(--orange-ink); margin-left: 2px; }
+.ca-rs-k small { font-size: 12px; font-weight: 600; color: var(--muted); }
+.ca-rs-chips { gap: 6px; }
+.ca-rs-chips .chip { min-height: 40px; padding: 5px 12px; font-size: 13.5px; line-height: 1.3; text-align: left; }
+textarea.ca-rs-other { min-height: 42px; height: 42px; font-size: 16px; padding: 8px 12px; line-height: 1.5; }
+textarea.ca-rs-other:focus { height: 72px; }
+.recap-rs { display: block; font-size: 12.5px; color: var(--text-2); margin-top: 2px; }
+/* 휴대폰: 부족한 점이 열려 아래 패널이 길어져도 화면을 넘지 않게 (패널 안에서 스크롤) */
+@media (max-width: 1023px) and (min-height: 501px) {
+  .dock { max-height: calc(100vh - var(--topbar-h) - 24px); max-height: calc(100dvh - var(--topbar-h) - 24px); overflow-y: auto; overscroll-behavior: contain; }
+}
+@media (min-width: 1024px) {
+  .ca-rs-chips { flex-direction: column; align-items: stretch; }
+  .ca-rs-chips .chip { border-radius: 10px; }
+}
 
 .cx-title { font-size: 14px; font-weight: 700; color: var(--muted); margin: 2px 0 8px; }
 .cx { width: 100%; }

@@ -33,11 +33,22 @@ class SetBuild:
         out.update(self.gc_active_files())
         return out
 
-    def ca_active_files(self):
-        """Active files of the CA track (and of the landing / QR pages): data/cases.js, data/design.js."""
+    def ca_active_files(self, gc_build=None):
+        """Active files of the CA track (and of the landing / QR / About pages): data/cases.js, data/design.js.
+
+        gc_build = the GC track's set when it is another set (cases/active.json "gc_set"). If this set has no GC part
+        ("gc": false), data/design.js also carries that set's GC Parts and times (gc, gc_set_id, gc_data_version), so the
+        landing card, the QR posters and About show the GC evaluation that is actually open. The CA app reads only
+        design.ca; the GC page loads its own set's design from the archive."""
+        design = self.design
+        if gc_build is not None and gc_build.id != self.id and not (self.design or {}).get('gc') and (gc_build.design or {}).get('gc'):
+            design = dict(self.design)
+            design['gc'] = gc_build.design['gc']
+            design['gc_set_id'] = gc_build.id
+            design['gc_data_version'] = gc_build.design.get('gc_data_version')
         return {
             'data/cases.js': window_js('T2D_DATA', self.ca_data),
-            'data/design.js': window_js('T2D_DESIGN', self.design),
+            'data/design.js': window_js('T2D_DESIGN', design),
         }
 
     def gc_active_files(self):
@@ -191,9 +202,21 @@ def build_set(sid, models, problems, cases_dir=CASES):
             if u not in units:
                 problems.error(where, '%s 의 채점·감사 검증 보고서("# E11_%s · <모델> 채점·감사 검증 자료")가 sources.gc 파일에 없습니다 [missing-gc-report]' % (u, u.split('_', 1)[0]),
                                'GC 자료가 아직 없으면 매니페스트에 "gc": false 로 두세요 (이 세트는 CA 만)')
+        sel = man['gc'].get('items')
+        if sel:   # explicit selection (✓ · △ · ✗ alike), in the listed order — replaces the default "flagged only"
+            for u in units.values():
+                u['items'] = []
+            for x in sel:
+                key = x['id'].split('|', 1)[0]
+                rec = units[key]['all'].get(x['id']) if key in units else None
+                if rec is None:
+                    problems.error(where, 'gc.items 의 판정 %s 이 보고서에 없거나 채점되지 않은 판정입니다 [unknown-gc-item]' % x['id'],
+                                   'ID 형식: <환자>_<모델>|C<조합> 또는 P1|<항목> (예: P051_claude|C1|Q3.3-01)')
+                    continue
+                units[key]['items'].append(rec)
         for key, u in units.items():
             if not u['items']:
-                problems.warn(u['where'], '%s: AI 감사가 표시한 판정(△/✗)이 없어 GC Part 에서 빠집니다 [no-flagged-items]' % key)
+                problems.warn(u['where'], '%s: 검증할 판정이 없어 GC Part 에서 빠집니다 (기본: AI 감사가 표시한 판정 △/✗) [no-flagged-items]' % key)
             if not u['conc']:
                 problems.error(u['where'], '%s: 채점 판정 표를 하나도 읽지 못했습니다 [no-judgments]' % key,
                                '"**Q2.1-02 제목** — 감점 기준: …" 아래 "| 조합 1 | …" 표 형식이 기존 보고서와 같은지 확인하세요')
@@ -203,7 +226,7 @@ def build_set(sid, models, problems, cases_dir=CASES):
         ordered = [units[k2] for k2 in units]   # source order
         gc_units = {u['key']: gc_parse.unit_record(u) for u in ordered}
         gdv = man['data_version']['gc'] or content_version(sid, 'gc', gc_units)
-        b.gc_data = {'data_version': gdv, 'set_id': sid, 'scope': gc_parse.SCOPE, 'units': gc_units}
+        b.gc_data = {'data_version': gdv, 'set_id': sid, 'scope': man['gc'].get('scope') or gc_parse.SCOPE, 'units': gc_units}
         flagged = [u for u in man['units'] if u in units and units[u]['items']]
         kg = man['gc']['per_session']
         parts = []

@@ -7,41 +7,41 @@
  *
  *   --noendpoint        ENDPOINT emptied (pure test mode: nothing is sent, done screen offers the JSON file)
  *   --live              no ?test=1 (sessions are not marked IsTest; default is test mode)
- *   --no-layout         skip the extra layout probes (Galaxy S8, iPad, iPhone landscape)
+ *   --no-layout         skip the extra layout probes (Galaxy S8, iPad, iPhone landscape, iPhone SE)
  *   --allow-no-backend  do not fail when the backend has no GC sheets (e.g. a server without the GC project)
  *   --lang=en           run the whole flow in English (?lang=en): expected screen texts come from i18n/gc.js + i18n/ca.js and
  *                       gc-config.js `en`; every screen also checks <html lang> and that no Hangul shows outside case content
  *                       ([lang="ko"] = CDSS answers, AI rater/audit texts, patient record; [data-ugc] = the physician's name).
- *                       Default (ko) runs the Korean screens exactly as before.
  * Payloads (both languages): every POST to /gc-exec and every beacon carries ui_lang = the UI language and set_id = the active
- * case set (gc/data/gc_items.js set_id; Parts from data/design.js like the page, else the gc-config.js literals);
- * the backend checks below compare the stored values with the canonical Korean labels + codes, so an English run proves the
- * payload stays language-independent.
+ * case set (gc/data/gc_items.js set_id; Parts from data/design.js like the page, else the gc-config.js literals); reasons are
+ * sent as codes + the Korean labels of gc-config.js, so an English run proves the payload stays language-independent.
+ *
+ * Instrument (2026-12-01): every verdict screen asks two questions in reading order —
+ *   ① CDSS 답변 → ② AI 채점 → 질문 1 (AI 채점의 판정과 근거에 동의?) → ③ AI 감사 의견 (locked until 질문 1 is answered) → 질문 2
+ *   (AI 감사의 의견에 동의?). 비동의 → 질문 1: the correct verdict ('그대로' = verdict right, support wrong) + reasons (several,
+ *   '기타' needs text); 질문 2: reasons from the list of the audit mark (✓ / △ / ✗). Nothing of ③ (text, marks, ① highlights of
+ *   the audit evidence) is in the page before 질문 1 is answered; once opened it stays open. The conflict note under 질문 2 shows
+ *   iff 질문 2 = 동의 and (the physician's verdict ≠ the final verdict after the audit, or ✓ with 질문 1 = 비동의).
  *
  * Runs
- *   1. iPhone 13: intro → eligibility "아니요" → blocked → back → eligible, profile, consent, Part A → all items
- *      (agree / disagree + corrected verdict + comment, an edit via [이전], a reload/resume, a fix from the
- *      final summary) → finish → "다른 Part 이어서" → Part B → finish.
- *   2. Desktop 1366×860: same with ?part=B preselected, then continuation into Part A.
- * Every item: the screen reads as a story in DOM order — 채점 항목 card, then ① CDSS 답변 → ② AI 채점 → ③ AI 감사 →
- * ④ 최종 판정 (numbered <li> steps with h2 headings), then 채점표 적용 근거; no outcome strip above; ④ shows '감사에서 바뀜'
- * (struck AI 채점 verdict) iff audit.corrected differs from the rater verdict, else '변경 없음'; the dock asks about ④.
- * Intro: profile = board_years, setting, ai_freq (5 options, codes 1–5); the ①→④ reading order on intro and unit intro,
- * and no other numbered list there (the process lines are unnumbered, so ①–④ only ever mean the item-screen steps).
- * Item screen also: no '판정 N / M' pill in the case head and no 충족/감점 legend in the 채점 항목 card (topbar, dock and ④
- * carry them); the rubric question is labelled '채점표 질문' and quoted 「…」; ② labels the reason '판정 사유' (③ refers to
- * AI 채점의 「판정 사유」); the word 'Rater' never shows (③ text says 'AI 채점'); a sentence ②/③ quote from another answer
- * of the same combination is shown inside ① (.gc-cited-row, highlighted) — the expected answers are computed here from
- * data/cases.js independently of the page.
- * v1 draft probe: a continuation draft saved by the v1 page (no `missing`, has t2d_volume) asks ai_freq and can start.
- * Layout probes (unless --no-layout): Galaxy S8, iPhone SE (320 px), iPad portrait + landscape, iPhone 13 landscape, and a
- * Phase 1 item (combo 0, injected into the data in the browser only; nothing is sent).
- * Every screen: no horizontal scroll, no model names on the page (pattern built from cases/models.json + the set's run ids,
- * tools/blinding_regex.js). Whole run: no console errors.
- * Backend (GC spreadsheet via /__sheets?app=gc): GC_Sessions / GC_Judgments rows are checked field by field against
- * what was entered (verdicts, agreement flags, timing, Opened*, Eval_*, End_*), then /__gcsummary builds the GC summary
- * and GC_Adjudication / GC_Concordance are re-derived independently from GC_Judgments + gc_items.js (contract rules)
- * and compared; GC_Summary [1]/[4]/[5] are spot-checked. Exit code 1 if anything failed.
+ *   1. iPhone 13: intro → eligibility "아니요" → blocked → back → eligible, profile, consent, first Part → every item
+ *      (both questions; [다음] blocked with the right message at each gap: 질문 1, its verdict, its reasons, '기타' text,
+ *      질문 2, its reasons; an edit via [이전]; a language switch; a reload/resume; a fix from the final summary) → finish →
+ *      "다른 Part 이어서" when the set has another Part (none in a one-Part set such as v3) → that Part → finish.
+ *   2. Desktop 1366×860: same with ?part=<last Part> preselected.
+ * Intro + unit intro: the reading order ① → ② → 질문 1 → ③ → 질문 2 (5 pills), no other numbered list.
+ * Item screen also: no '판정 N / M' pill in the case head; the rubric question is labelled '채점표 질문' and quoted 「…」;
+ * ② labels the reason '판정 사유'; the word 'Rater' never shows; a ② quote (③ quotes once open) from another answer of the same
+ * combination is shown inside ① (.gc-cited-row) — computed here from data/cases.js independently of the page.
+ * Draft probe: a continuation draft without `missing` (fields with t2d_volume) asks ai_freq and can start; a draft under the
+ * old key gc:draft:v1 (one-question instrument) is ignored.
+ * Layout probes (unless --no-layout): Galaxy S8, iPhone SE (320 px, every item of every Part), iPad portrait + landscape,
+ * iPhone 13 landscape, and a Phase 1 item (combo 0, injected into the data in the browser only; nothing is sent).
+ * Every screen: no horizontal scroll, no model names on the page (tools/blinding_regex.js). Whole run: no console errors.
+ * Backend (GC spreadsheet via /__sheets?app=gc): GC_Sessions / GC_Judgments rows are checked field by field against what was
+ * entered (both questions, reasons, '기타' text, pre-audit answer, conflict note, timing, Opened*, Eval_*, End_*), then
+ * /__gcsummary builds the GC summary and GC_Adjudication / GC_Concordance are re-derived independently from GC_Judgments +
+ * gc_items.js (contract rules) and compared; GC_Summary [1]/[4]/[4-4]/[5] are spot-checked. Exit code 1 if anything failed.
  */
 const { chromium, devices } = require('playwright');
 const fs = require('fs');
@@ -103,8 +103,8 @@ function answerText(it, q) {
   const a = out.combinations[it.combo - 1].answers[q];
   return a && typeof a === 'object' ? [a.answer, a.next_visit].join('\n') : String(a == null ? '' : a);
 }
-function expectedCited(it) {
-  const ev = it.audit.evidence.map(e => (String(e).match(/^([^“]*?)\s*:\s*“([\s\S]*)”\s*$/) || [])[2]).filter(Boolean);
+function expectedCited(it, withAudit) {
+  const ev = !withAudit ? [] : it.audit.evidence.map(e => (String(e).match(/^([^“]*?)\s*:\s*“([\s\S]*)”\s*$/) || [])[2]).filter(Boolean);
   const qs = it.combo ? ALL_Q : ['1.1', '1.2'];
   const hit = new Set();
   it.rater.quotes.concat(ev).map(q => String(q || '').trim()).filter(q => q.length >= 2).forEach(q => {
@@ -120,7 +120,7 @@ const VLABEL = Object.fromEntries(GC_CONFIG.VERDICTS.map(v => [v.id, CT(v, 'labe
 const PF = Object.fromEntries(GC_CONFIG.PROFILE_FIELDS.map(f => [f.id, f]));
 const PF_AI_LAST = GC_CONFIG.PROFILE_FIELDS.find(f => f.id === 'ai_freq').options[4];
 const changedByAudit = (it) => !!it.audit.corrected && it.audit.corrected !== it.rater.verdict;
-const storyStats = { items: 0, changed: 0, unchanged: 0, cited: 0 };
+const storyStats = { items: 0, changed: 0, unchanged: 0, cited: 0, notes: 0 };
 const SENT = [];   // every payload sent to /gc-exec (POSTs; beacons added by takeBeacons)
 async function takeBeacons(page) {
   const list = await page.evaluate(() => (window.__beacons || []).splice(0)).catch(() => []);
@@ -232,104 +232,200 @@ function makeRunner(page, kind) {
   return { S, snap, checkLayout, clickNext, clickBack };
 }
 
-// deterministic decisions: item order k → agree, or disagree with one of the two other verdicts (+ comment)
-function plan(k, it, sessionNo) {
-  if ((k + sessionNo) % 3 === 0) {
-    const alts = altsFor(it);
-    const alt = alts[k % alts.length];
-    const comment = k % 2 ? `E2E 비동의 ${k}: 답변에 해당 내용이 있음` : `=SUM(A1) 수식처럼 보이는 의견 ${k}`;
-    return { agree: false, alt, comment };
-  }
-  return { agree: true };
+// ---- the two questions (gc/gc-config.js RATER_REASONS / AUDIT_REASONS) ----
+const RATER_REASONS = GC_CONFIG.RATER_REASONS, AUDIT_REASONS = GC_CONFIG.AUDIT_REASONS;
+const auditKind = (it) => it.audit.mark === 'ok' ? 'ok' : (it.audit.mark === 'major' && changedByAudit(it)) ? 'major' : 'minor';
+const raterReasons = (it) => RATER_REASONS.filter(r => !r.only || r.only === it.rater.verdict);
+const auditReasons = (it) => AUDIT_REASONS[auditKind(it)];
+const q1Alts = (it) => ['same'].concat(GC_CONFIG.VERDICTS.map(v => v.id).filter(v => v !== it.rater.verdict));
+const ordered = (list, codes) => list.filter(r => codes.indexOf(r.id) >= 0).map(r => r.id);
+const labelsKo = (list, codes) => ordered(list, codes).map(c => list.find(r => r.id === c).label);
+const MARK_SYM = { ok: '✓', minor: '△', major: '✗' };
+const MARK_KEY = (m) => (m === 'ok' || m === 'major') ? m : 'minor';
+// what the app stores for a decision e = { r: true | { v, reasons, other }, a: true | { reasons, other } }
+function expectOf(it, e) {
+  const rDis = e.r !== true, aDis = e.a !== true;
+  const phys = !rDis ? it.rater.verdict : (e.r.v === 'same' ? it.rater.verdict : e.r.v);
+  const rc = rDis ? ordered(raterReasons(it), e.r.reasons) : [], ac = aDis ? ordered(auditReasons(it), e.a.reasons) : [];
+  let note = '';
+  if (!aDis) { if (phys !== it.final) note = 'verdict'; else if (it.audit.mark === 'ok' && rDis) note = 'basis'; }
+  return { e, r_agree: !rDis, phys, r_codes: rc, r_other: rc.indexOf('other') >= 0 ? e.r.other : '',
+    a_agree: !aDis, a_codes: ac, a_other: ac.indexOf('other') >= 0 ? e.a.other : '', note };
 }
 
-// item screen = story in DOM order: 채점 항목 → ① CDSS 답변 → ② AI 채점 → ③ AI 감사 → ④ 최종 판정 → 채점표 적용 근거
-async function checkItemScreen(page, kind, it) {
+// deterministic decisions: item order k → 질문 1 동의, or 비동의 (one of the verdicts incl. '그대로' + 1–2 reasons, sometimes
+// '기타' with text); 질문 2 동의, or 비동의 (a reason of the mark's list, sometimes '기타' with a formula-like text)
+function plan(k, it, sessionNo) {
+  const rl = raterReasons(it).filter(r => !r.other), al = auditReasons(it).filter(r => !r.other);
+  const e = { r: true, a: true };
+  if ((k + sessionNo) % 3 === 0) {
+    const alts = q1Alts(it), reasons = [rl[k % rl.length].id];
+    let other = '';
+    if (k % 2) { reasons.push('other'); other = `E2E 기타 ${k}: 답변에 해당 내용이 있음`; }
+    else if (k % 4 === 0) reasons.push(rl[(k + 1) % rl.length].id);
+    e.r = { v: alts[k % alts.length], reasons, other };
+  }
+  if ((k + sessionNo) % 4 === 1) {
+    const reasons = [al[k % al.length].id];
+    let other = '';
+    if (k % 3 === 0) { reasons.push('other'); other = `=SUM(A1) 수식처럼 보이는 기타 ${k}`; }
+    e.a = { reasons, other };
+  }
+  return e;
+}
+
+// item screen before 질문 1: 채점 항목 → ① CDSS 답변 → ② AI 채점 → 질문 1 → ③ (locked) → 채점표 적용 근거; nothing of the audit
+async function checkItemBefore(page, kind, it) {
   const tag = `[${kind}] item ${it.id}`;
-  const changed = changedByAudit(it);
-  const d = await page.evaluate(() => {
+  const d = await page.evaluate((hasBasis) => {
     const q = (s) => document.querySelector(s);
     const txt = (s) => { const e = q(s); return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; };
     const after = (a, b) => !!(a && b && (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING));
-    const steps = [1, 2, 3, 4].map(n => q('#gcStep' + n));
-    const ol = q('ol.gc-steps'), elem = q('.gc-elem'), basis = q('details.gc-basis');
+    const ol = q('ol.gc-steps'), elem = q('.gc-elem'), basis = q('details.gc-basis'), s1 = q('#gcStep1'), s2 = q('#gcStep2');
     return {
-      missing: ['.gc-elem', '.gc-elem .gc-crit #gcCrit', 'ol.gc-steps', 'details.gc-basis'].filter(s => !q(s)),
+      missing: ['.gc-elem', '.gc-elem .gc-crit #gcCrit', 'ol.gc-steps', '#gcStep1', '#gcStep2', '#gcQ1', '#gcAuditSlot'].concat(hasBasis ? ['details.gc-basis'] : []).filter(s => !q(s)),
+      basisShown: !!basis,
       strip: !!q('.gc-path, .gc-compare'),
-      order: steps.every(Boolean) && steps.every((el, i) => i === 0 || after(steps[i - 1], el)),
-      inList: steps.every(el => el && el.tagName === 'LI' && el.parentElement === ol),
-      elemFirst: after(elem, ol), basisAfter: after(steps[3], basis),
-      cls: steps.map(el => (el && el.querySelector(':scope > section') || {}).className || ''),
-      heads: [1, 2, 3, 4].map(n => { const h = q('#gcS' + n + 'h'); return h ? h.tagName + '|' + h.textContent : ''; }),
-      labelled: steps.map((el, i) => !!el && (el.querySelector(':scope > section') || { getAttribute: () => '' }).getAttribute('aria-labelledby') === 'gcS' + (i + 1) + 'h'),
-      badges: steps.map(el => el ? txt('#' + el.id + ' > section > .gc-step-head > .gc-step-no') : ''),
-      h1: txt('h1'),
-      raterChip: txt('#gcStep2 .gc-step-aside'), markChip: txt('#gcStep3 .gc-step-aside'), markMean: txt('#gcStep3 .gc-mark-mean'),
-      why: txt('#gcStep2 .gc-why'), expl: txt('#gcStep3 .gc-why'),
-      badge: txt('#gcStep4 .gc-step-aside'), from: txt('#gcStep4 .gc-ba-from .vd'), struck: !!q('#gcStep4 .gc-ba-from .vd.struck'),
-      to: txt('#gcStep4 .gc-ba-to .vd'),
-      ask: txt('#gcAsk'), askJump: !!q('#gcAsk [data-act="to-final"]'),
+      kids: ol ? Array.from(ol.children).map(li => li.tagName + '#' + li.id).join(',') : '',
+      elemFirst: after(elem, ol), basisAfter: after(q('#gcAuditSlot'), basis),
+      audit: !!(q('#gcStep3') || q('#gcQ2') || q('.gc-audit')), auditHl: document.querySelectorAll('#gcStep1 mark.gc-hl.a').length,
+      cls: [s1, s2].map(el => (el && el.querySelector(':scope > section') || {}).className || ''),
+      heads: [1, 2].map(n => { const h = q('#gcS' + n + 'h'); return h ? h.tagName + '|' + h.textContent : ''; }),
+      labelled: [s1, s2].map((el, i) => !!el && (el.querySelector(':scope > section') || { getAttribute: () => '' }).getAttribute('aria-labelledby') === 'gcS' + (i + 1) + 'h'),
+      badges: [s1, s2].map(el => el ? txt('#' + el.id + ' > section > .gc-step-head > .gc-step-no') : '').join(''),
+      lock: txt('#gcAuditSlot'), q1h: q('#gcQ1h') ? q('#gcQ1h').tagName + '|' + txt('#gcQ1h') : '', q1sub: txt('#gcQ1 .gc-q-sub'),
+      q1btn: Array.from(document.querySelectorAll('#gcQ1 [data-q1]')).map(b => b.getAttribute('data-q1') + ':' + b.getAttribute('aria-pressed')).join(','),
+      q1label: q('#gcQ1 section') ? q('#gcQ1 section').getAttribute('aria-labelledby') : '',
+      h1: txt('h1'), raterChip: txt('#gcStep2 .gc-step-aside'), why: txt('#gcStep2 .gc-why'),
       navyPill: !!q('.case-head .pill.navy'), vkey: !!q('.gc-vkey'),
       qk: txt('#gcStep1 .gc-qtext-k'), qtext: txt('#gcStep1 .gc-qtext'),
       raterMini: Array.from(document.querySelectorAll('#gcStep2 h3.mini')).map(e => e.textContent.trim()),
       cited: Array.from(document.querySelectorAll('#gcStep1 .gc-cited-row')).map(e => e.getAttribute('data-q')),
       citedMarked: Array.from(document.querySelectorAll('#gcStep1 .gc-cited-row')).every(e => !!e.querySelector('mark.gc-hl')),
-      oldLoc: /전체 답변 보기에서 표시/.test(document.body.innerText),
-      rater: /Rater/.test(document.body.innerText)
+      body: document.body.innerText, rater: /Rater/.test(document.body.innerText),
+      hint: txt('#dock [data-act="to-q"]'), next: (q('#dock [data-act="next"]') || { getAttribute: () => '' }).getAttribute('aria-disabled')
     };
-  });
+  }, !!it.basis);
   const bad = [];
   if (d.missing.length) bad.push('missing ' + d.missing.join(', '));
   if (d.strip) bad.push('outcome strip / comparison above the reading flow');
-  if (!d.order) bad.push('steps not in DOM order ① < ② < ③ < ④');
-  if (!d.inList) bad.push('steps are not the <li> of ol.gc-steps');
+  if (d.kids !== 'LI#gcStep1,LI#gcStep2,LI#gcQ1,LI#gcAuditSlot') bad.push(`steps list before 질문 1 = ${d.kids}`);
   if (!d.elemFirst) bad.push('채점 항목 card not before the steps');
-  if (!d.basisAfter) bad.push('채점표 적용 근거 not after ④');
-  ['gc-answer', 'gc-rater', 'gc-audit', 'gc-final'].forEach((c, i) => { if (d.cls[i].split(' ').indexOf(c) < 0) bad.push(`step ${i + 1} is not .${c}`); });
-  const titles = LANG === 'en' ? ['CDSS answer', 'AI rater', 'AI audit', 'final verdict'] : ['CDSS 답변', 'AI 채점', 'AI 감사', '최종 판정'];
+  if (it.basis && !d.basisAfter) bad.push('채점표 적용 근거 not after the steps');
+  if (!it.basis && d.basisShown) bad.push('채점표 적용 근거 shown although the item has none');
+  if (d.audit || d.auditHl) bad.push('AI audit content in the page before 질문 1 is answered');
+  const expl = screenTerms(it.audit.explanation).replace(/\s+/g, ' ').trim();
+  if (expl.length >= 12 && d.body.replace(/\s+/g, ' ').indexOf(expl.slice(0, 24)) >= 0) bad.push('AI audit explanation text visible before 질문 1');
+  ['gc-answer', 'gc-rater'].forEach((c, i) => { if (d.cls[i].split(' ').indexOf(c) < 0) bad.push(`step ${i + 1} is not .${c}`); });
+  const titles = LANG === 'en' ? ['CDSS answer', 'AI rater'] : ['CDSS 답변', 'AI 채점'];
   d.heads.forEach((h, i) => { if (!h.startsWith('H2|') || h.indexOf(titles[i]) < 0) bad.push(`step ${i + 1} heading "${h}"`); });
   if (d.labelled.some(x => !x)) bad.push('step sections not labelled by their headings');
-  if (d.badges.join('') !== '1234') bad.push('step badges ' + d.badges.join(','));
+  if (d.badges !== '12') bad.push('step badges ' + d.badges);
+  if (d.lock.indexOf(T('gc.q2.locked')) < 0) bad.push(`③ placeholder "${d.lock}"`);
+  if (!d.q1h.startsWith('H2|' + T('gc.q1.ask')) || d.q1label !== 'gcQ1h') bad.push(`질문 1 heading "${d.q1h}" (labelled ${d.q1label})`);
+  if (d.q1sub.indexOf(VLABEL[it.rater.verdict]) < 0) bad.push(`질문 1 sub-line lacks the AI rater verdict: "${d.q1sub}"`);
+  if (d.q1btn !== '1:false,0:false') bad.push(`질문 1 buttons ${d.q1btn}`);
+  if (d.hint !== T('gc.dock.hintQ1') + ' ↑') bad.push(`dock hint "${d.hint}"`);
+  if (d.next !== 'true') bad.push('[다음] not marked disabled before any answer');
   if (d.h1 !== it.title) bad.push(`h1 "${d.h1}" ≠ element title`);
   const why = it.rater.verdict === 'deducted' ? T('gc.rater.whyDeducted') : it.rater.verdict === 'met' ? T('gc.rater.whyMet') : '';
   if (why && d.heads[1].indexOf(why) < 0) bad.push(`② heading lacks "${why}"`);
   if (d.raterChip !== VLABEL[it.rater.verdict]) bad.push(`② verdict chip "${d.raterChip}" ≠ ${VLABEL[it.rater.verdict]}`);
   if (it.rater.reason && d.why !== screenTerms(it.rater.reason).replace(/\s+/g, ' ').trim()) bad.push('② reason text differs from rater.reason');
-  if (d.markChip.indexOf(it.audit.mark === 'major' ? '✗' : '△') !== 0) bad.push(`③ mark chip "${d.markChip}"`);
-  if (!d.markMean) bad.push('③ mark meaning missing');
-  if (it.audit.explanation && d.expl !== screenTerms(it.audit.explanation).replace(/\s+/g, ' ').trim()) bad.push('③ explanation text differs');
   if (d.rater) bad.push("the word 'Rater' is visible (the screen calls it AI 채점)");
   if (d.navyPill) bad.push("duplicate '판정 N / M' pill in the case head");
-  if (d.vkey) bad.push('충족/감점 legend still in the 채점 항목 card');
+  if (d.vkey) bad.push('충족/감점 legend in the 채점 항목 card');
   if (it.question_text && (d.qk.indexOf(T('gc.ans.qtextK')) !== 0 || d.qtext.indexOf(T('gc.ans.quote', { q: it.question_text.replace(/\s+/g, ' ').trim() })) < 0)) bad.push(`rubric question not labelled/quoted: "${d.qtext}"`);
   if (d.raterMini[0] !== T('gc.rater.reason')) bad.push(`② first label "${d.raterMini[0]}" (expected ${T('gc.rater.reason')})`);
-  const wantCited = expectedCited(it);
+  const wantCited = expectedCited(it, false);
   if (d.cited.join(',') !== wantCited.join(',')) bad.push(`① cited other answers [${d.cited}] ≠ expected [${wantCited}]`);
   if (d.cited.length && !d.citedMarked) bad.push('① cited other answer shown without its highlight');
-  if (d.oldLoc) bad.push("old location note '전체 답변 보기에서 표시' still shown");
   if (wantCited.length) storyStats.cited++;
-  // ④: '바뀜' iff audit.corrected differs from the rater verdict
-  if ((d.badge === T('gc.s4.changed')) !== changed) bad.push(`④ badge "${d.badge}" but changed = ${changed}`);
-  if (!changed && d.badge !== T('gc.s4.unchanged')) bad.push(`④ badge "${d.badge}" (expected ${T('gc.s4.unchanged')})`);
-  if (d.struck !== changed) bad.push(`④ AI 채점 verdict struck = ${d.struck}, changed = ${changed}`);
-  if (d.from.indexOf(VLABEL[it.rater.verdict]) !== 0) bad.push(`④ from "${d.from}" ≠ ${VLABEL[it.rater.verdict]}`);
-  if (d.to !== VLABEL[it.final]) bad.push(`④ to "${d.to}" ≠ final ${VLABEL[it.final]}`);
-  if (!d.askJump || d.ask.indexOf(T('gc.instrument.askStep')) < 0 || d.ask.indexOf(VLABEL[it.final]) < 0) bad.push(`dock question "${d.ask}" does not point at ④ (${VLABEL[it.final]})`);
-  bad.forEach(b => fail(`${tag}: ${b}`));
-  storyStats.items++; storyStats[changed ? 'changed' : 'unchanged']++;
+  bad.forEach(b => fail(`[${kind}] item ${it.id}: ${b}`));
   return d;
 }
 
-async function decide(page, it, d, expected) {
-  if (d.agree) {
-    await page.click('[data-agree="1"]');
-    expected[it.id] = { agree: true, phys: it.final, comment: '' };
-  } else {
-    await page.click('[data-agree="0"]');
-    await page.click(`[data-alt="${d.alt}"]`);
-    if (d.comment) await page.fill('#gcComment', d.comment);
-    expected[it.id] = { agree: false, phys: d.alt, comment: d.comment || '' };
-  }
+// after 질문 1: ③ AI 감사 의견 (mark ✓/△/✗, meaning, ✗ 판정 보정 → before → after, explanation) + 질문 2 in place of the lock
+async function checkItemAfter(page, kind, it) {
+  const changed = changedByAudit(it), k = MARK_KEY(it.audit.mark);
+  const d = await page.evaluate(() => {
+    const q = (s) => document.querySelector(s);
+    const txt = (s) => { const e = q(s); return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; };
+    const ol = q('ol.gc-steps');
+    return {
+      kids: ol ? Array.from(ol.children).map(li => li.tagName + '#' + li.id).join(',') : '',
+      cls: ((q('#gcStep3') || { querySelector: () => null }).querySelector(':scope > section') || {}).className || '',
+      head: q('#gcS3h') ? q('#gcS3h').tagName + '|' + txt('#gcS3h') : '', badge: txt('#gcStep3 > section > .gc-step-head > .gc-step-no'),
+      chip: txt('#gcStep3 .gc-step-aside'), mean: txt('#gcStep3 .gc-mark-mean'), expl: txt('#gcStep3 .gc-why'),
+      ba: !!q('#gcStep3 .gc-ba'), from: txt('#gcStep3 .gc-ba-from .vd'), struck: !!q('#gcStep3 .gc-ba-from .vd.struck'), to: txt('#gcStep3 .gc-ba-to .vd'),
+      q2h: q('#gcQ2h') ? q('#gcQ2h').tagName + '|' + txt('#gcQ2h') : '', q2sub: txt('#gcQ2 .gc-q-sub'),
+      cited: Array.from(document.querySelectorAll('#gcStep1 .gc-cited-row')).map(e => e.getAttribute('data-q')),
+      rater: /Rater/.test(document.body.innerText)
+    };
+  });
+  const bad = [];
+  if (d.kids !== 'LI#gcStep1,LI#gcStep2,LI#gcQ1,LI#gcStep3,LI#gcQ2') bad.push(`steps list after 질문 1 = ${d.kids}`);
+  if (d.cls.split(' ').indexOf('gc-audit') < 0 || d.cls.split(' ').indexOf(k) < 0) bad.push(`③ class "${d.cls}"`);
+  if (!d.head.startsWith('H2|') || d.head.indexOf(LANG === 'en' ? 'AI audit' : 'AI 감사') < 0 || d.badge !== '3') bad.push(`③ heading "${d.head}" badge ${d.badge}`);
+  if (d.chip.indexOf(MARK_SYM[k]) !== 0 || d.chip.indexOf(T('gc.instrument.mark.' + k + '.label')) < 0) bad.push(`③ mark chip "${d.chip}"`);
+  const mean = (it.audit.mark === 'major' && !changed) ? T('gc.instrument.mark.majorKept') : T('gc.instrument.mark.' + k + '.meaning');
+  if (d.mean !== mean) bad.push(`③ meaning "${d.mean}" ≠ "${mean}"`);
+  const expl = screenTerms(it.audit.explanation).replace(/\s+/g, ' ').trim();
+  if (expl && d.expl !== expl) bad.push('③ explanation text differs');
+  if (!expl && k === 'ok' && d.expl) bad.push(`③ ✓ shows an explanation "${d.expl}"`);
+  if (d.ba !== changed) bad.push(`③ before → after shown = ${d.ba}, changed = ${changed}`);
+  if (changed && (!d.struck || d.from.indexOf(VLABEL[it.rater.verdict]) !== 0 || d.to !== VLABEL[it.final])) bad.push(`③ ${d.from} → ${d.to} (struck ${d.struck})`);
+  if (!d.q2h.startsWith('H2|' + T('gc.q2.ask'))) bad.push(`질문 2 heading "${d.q2h}"`);
+  if (d.q2sub.indexOf(T('gc.instrument.mark.' + k + '.label')) < 0 || d.q2sub.indexOf(VLABEL[it.rater.verdict]) < 0 ||
+    (changed && d.q2sub.indexOf(VLABEL[it.final]) < 0)) bad.push(`질문 2 sub-line "${d.q2sub}"`);
+  const wantCited = expectedCited(it, true);
+  if (d.cited.join(',') !== wantCited.join(',')) bad.push(`① cited other answers after ③ opened [${d.cited}] ≠ [${wantCited}]`);
+  if (d.rater) bad.push("the word 'Rater' is visible");
+  bad.forEach(b => fail(`[${kind}] item ${it.id}: ${b}`));
+  storyStats.items++; storyStats[changed ? 'changed' : 'unchanged']++; storyStats[k] = (storyStats[k] || 0) + 1;
+}
+
+async function answerQ1(page, r) {
+  if (r === true) { await page.click('#gcQ1 [data-q1="1"]'); return; }
+  await page.click('#gcQ1 [data-q1="0"]');
+  await page.click(`#gcQ1 [data-q1v="${r.v}"]`);
+  for (const c of r.reasons) await page.click(`#gcQ1 [data-q1r="${c}"]`);
+  if (r.reasons.indexOf('other') >= 0) await page.fill('#gcQ1o', r.other);
+}
+async function answerQ2(page, a) {
+  if (a === true) { await page.click('#gcQ2 [data-q2="1"]'); return; }
+  await page.click('#gcQ2 [data-q2="0"]');
+  for (const c of a.reasons) await page.click(`#gcQ2 [data-q2r="${c}"]`);
+  if (a.reasons.indexOf('other') >= 0) await page.fill('#gcQ2o', a.other);
+}
+// the conflict note under 질문 2 iff the expected note
+async function checkConflict(page, kind, it, x) {
+  const shown = await page.$('#gcQ2 .gc-conflict');
+  if (!!shown !== !!x.note) fail(`[${kind}] item ${it.id}: conflict note shown = ${!!shown}, expected ${x.note || 'none'}`);
+  else if (x.note) storyStats.notes = (storyStats.notes || 0) + 1;
+}
+async function decide(page, kind, it, e, expected) {
+  await answerQ1(page, e.r);
+  await page.waitForSelector('#gcQ2');
+  await checkItemAfter(page, kind, it);
+  await answerQ2(page, e.a);
+  const x = expectOf(it, e);
+  await checkConflict(page, kind, it, x);
+  expected[it.id] = x;
+}
+// [다음] while something is missing: stays on the item, shows the message of the first gap and focuses that control
+async function blockedNext(page, R, kind, s, msgKey, focusSel) {
+  await sleep(520);
+  await page.click('[data-act="next"]', { force: true });
+  await sleep(150);
+  const st = await R.S();
+  const toast = await page.$eval('#toast', e => (e.hidden ? '' : e.textContent));
+  const foc = await page.evaluate((sel) => { const a = document.activeElement; return !!(a && a.matches && a.matches(sel)); }, focusSel);
+  if (st.stepIdx !== s.stepIdx) fail(`[${kind}] advanced although ${msgKey}`);
+  else if (toast !== T(msgKey)) fail(`[${kind}] toast "${toast}" (expected ${T(msgKey)})`);
+  else if (!foc) fail(`[${kind}] focus not on ${focusSel} after ${msgKey}`);
+  else return true;
+  return false;
 }
 
 async function intro(page, R, kind, firstPart, urlPart) {
@@ -381,8 +477,10 @@ async function intro(page, R, kind, firstPart, urlPart) {
   if (prof.fields.join(',') !== 'board_years,setting,ai_freq') fail(`[${kind}] intro profile fields ${prof.fields.join(',')}`);
   else if (JSON.stringify(prof.ai) !== JSON.stringify(CT(PF.ai_freq, 'options'))) fail(`[${kind}] ai_freq options ${JSON.stringify(prof.ai)}`);
   else ok('intro profile: board_years, setting, ai_freq (5 options in order)');
-  if (prof.order !== 4) fail(`[${kind}] intro reading order shows ${prof.order} steps`);
-  if (prof.otherNumbered) fail(`[${kind}] intro has another numbered list besides the ①→④ reading order`);
+  if (prof.order !== 5) fail(`[${kind}] intro reading order shows ${prof.order} pills (expected ① ② 질문 1 ③ 질문 2)`);
+  if (prof.otherNumbered) fail(`[${kind}] intro has another numbered list besides the reading order`);
+  const legend = await page.$$eval('.gc-legend .mk', els => els.map(e => e.textContent.trim().charAt(0)).join(''));
+  if (legend !== '✓△✗') fail(`[${kind}] intro mark legend "${legend}" (expected ✓ △ ✗)`);
   await page.click('.seg[data-field="board_years"] button >> nth=2');
   await page.click('.seg[data-field="setting"] button >> nth=0');
   await page.click('.seg[data-field="ai_freq"] button >> nth=1');
@@ -410,7 +508,7 @@ async function runItems(page, R, kind, sessionNo, expected, extras) {
       const n = await page.$$eval('.gc-combo', els => els.length);
       if (n !== 3) fail(`[${kind}] unit intro shows ${n} combinations`);
       const nOrder = await page.$$eval('.gc-order li', els => els.length);
-      if (nOrder !== 4) fail(`[${kind}] unit intro reading order shows ${nOrder} steps`);
+      if (nOrder !== 5) fail(`[${kind}] unit intro reading order shows ${nOrder} pills (expected ① ② 질문 1 ③ 질문 2)`);
       await R.checkLayout(`unit ${s.u + 1}`);
       if (extras && s.u === 0) {
         await R.snap(`s${sessionNo}_unit${s.u + 1}`);
@@ -426,109 +524,127 @@ async function runItems(page, R, kind, sessionNo, expected, extras) {
     const it = ITEM[s.itemId];
     const k = s.k;
     await page.waitForSelector('.gc-title');
-    await checkItemScreen(page, kind, it);
+    await checkItemBefore(page, kind, it);
     await R.checkLayout(`item ${k}`);
 
     if (extras && k === 1) {
       await R.snap(`s${sessionNo}_item1`);
       await R.snap(`s${sessionNo}_item1_full`, true);
-      // [다음] without a decision does nothing
-      await sleep(520);
-      await page.click('[data-act="next"]', { force: true });
-      await sleep(120);
-      if ((await R.S()).stepIdx !== s.stepIdx) fail(`[${kind}] advanced without a decision`);
-      // '④ 최종 판정' in the dock question scrolls to step ④
-      await page.click('#gcAsk [data-act="to-final"]');
+      // [다음] without an answer: message + focus on 질문 1
+      if (await blockedNext(page, R, kind, s, 'gc.err.q1', '#gcQ1 [data-q1]')) ok('[다음] without an answer → 질문 1 message + focus');
+      // the dock hint jumps to 질문 1
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.click('#dock [data-act="to-q"]');
       const reached = await page.waitForFunction(() => {
-        const r = document.getElementById('gcStep4').getBoundingClientRect();
-        const bottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
-        return r.top >= 0 && (r.top < 160 || (bottom && r.top < window.innerHeight));
+        const r = document.getElementById('gcQ1').getBoundingClientRect();
+        return r.top < window.innerHeight && r.bottom > 0;
       }, null, { timeout: 3000 }).then(() => true, () => false);
-      if (!reached) fail(`[${kind}] dock '④ 최종 판정' did not scroll to step ④`); else ok('dock question jumps to ④');
+      if (!reached) fail(`[${kind}] dock hint did not scroll to 질문 1`); else ok('dock hint jumps to 질문 1');
       await page.evaluate(() => window.scrollTo(0, 0));
       // expanders → opened flags
       const crit = await page.$('[data-act="crit"]:not([hidden])');
       if (crit) await crit.click();
       await page.click('.gc-answer details.gc-more > summary');
-      await page.click('details.gc-basis > summary');
+      if (it.basis) await page.click('details.gc-basis > summary');
       await page.waitForSelector('.gc-answer details.gc-more[open] .gc-full-row.cur');
-      // agree, then change to disagree (changes ≥ 1), disagree needs a verdict before [다음] works
-      await page.click('[data-agree="1"]');
-      await page.click('[data-agree="0"]');
-      await sleep(520);
-      await page.click('[data-act="next"]', { force: true });
-      await sleep(120);
-      if ((await R.S()).stepIdx !== s.stepIdx) fail(`[${kind}] advanced on 비동의 without a corrected verdict`);
-      const alt = altsFor(it)[1];
-      await page.click(`[data-alt="${alt}"]`);
-      await page.fill('#gcComment', 'E2E 첫 판정: 동의 → 비동의로 변경');
-      expected[it.id] = { agree: false, phys: alt, comment: 'E2E 첫 판정: 동의 → 비동의로 변경' };
+      // 질문 1 동의 → ③ opens (snapshot of the answer before the audit), then 비동의: every gap blocks [다음] with its message
+      await page.click('#gcQ1 [data-q1="1"]');
+      await page.waitForSelector('#gcQ2');
+      await checkItemAfter(page, kind, it);
+      const j0 = (await R.S()).judgments[it.id];
+      if (!(j0.revealed && j0.pre_audit && j0.pre_audit.r_agree === true && j0.pre_audit.phys_verdict === it.rater.verdict && j0.reveal_ms != null))
+        fail(`[${kind}] reveal not recorded: ${JSON.stringify({ r: j0.revealed, p: j0.pre_audit, ms: j0.reveal_ms })}`);
+      else ok('질문 1 answered → ③ + 질문 2 open; pre-audit answer and reveal time recorded');
+      await R.snap(`s${sessionNo}_item1_open`, true);
+      await page.click('#gcQ1 [data-q1="0"]');
+      if (!(await page.$('#gcStep3'))) fail(`[${kind}] ③ closed again after changing 질문 1`);
+      await blockedNext(page, R, kind, s, 'gc.err.q1verdict', '#gcQ1 [data-q1v]');
+      const v = q1Alts(it)[1];
+      await page.click(`#gcQ1 [data-q1v="${v}"]`);
+      await blockedNext(page, R, kind, s, 'gc.err.q1reason', '#gcQ1 [data-q1r]');
+      await page.click('#gcQ1 [data-q1r="other"]');
+      if (!(await page.evaluate(() => document.activeElement && document.activeElement.id === 'gcQ1o'))) fail(`[${kind}] '기타' did not move the focus to its text field`);
+      await blockedNext(page, R, kind, s, 'gc.err.other', '#gcQ1o');
+      await page.fill('#gcQ1o', 'E2E 첫 판정: 동의 → 비동의로 변경');
+      await blockedNext(page, R, kind, s, 'gc.err.q2', '#gcQ2 [data-q2]');
+      await page.click('#gcQ2 [data-q2="0"]');
+      await blockedNext(page, R, kind, s, 'gc.err.q2reason', '#gcQ2 [data-q2r]');
+      const ar = auditReasons(it)[0].id;
+      await page.click(`#gcQ2 [data-q2r="${ar}"]`);
+      const e1 = { r: { v, reasons: ['other'], other: 'E2E 첫 판정: 동의 → 비동의로 변경' }, a: { reasons: [ar], other: '' } };
+      expected[it.id] = expectOf(it, e1);
+      await checkConflict(page, kind, it, expected[it.id]);
       await R.checkLayout('item 1 disagree');
-      await R.snap(`s${sessionNo}_item1_disagree`);
+      await R.snap(`s${sessionNo}_item1_disagree`, true);
       const j = (await R.S()).judgments[it.id];
-      if (!(j.changes >= 1 && j.ttfd_ms != null)) fail(`[${kind}] changes/ttfd not recorded: ${JSON.stringify({ c: j.changes, t: j.ttfd_ms })}`);
-      if (!(j.opened.full_answer && j.opened.basis && (j.opened.criterion || !crit))) fail(`[${kind}] opened flags not recorded: ${JSON.stringify(j.opened)}`);
+      if (!(j.changes >= 1 && j.ttfd_ms != null && j.a_ttfd_ms != null)) fail(`[${kind}] changes/ttfd not recorded: ${JSON.stringify({ c: j.changes, t: j.ttfd_ms, a: j.a_ttfd_ms })}`);
+      if (!(j.opened.full_answer && (j.opened.basis || !it.basis) && (j.opened.criterion || !crit))) fail(`[${kind}] opened flags not recorded: ${JSON.stringify(j.opened)}`);
       else ok('opened flags + ttfd + changes recorded');
+      const hint = await page.$('#dock [data-act="to-q"]');
+      if (hint) fail(`[${kind}] dock hint still shown after both questions were answered`);
     } else if (extras && k === 2) {
       await page.click('#patientBtn');
       await page.waitForSelector('#drawer:not([hidden])');
       await page.keyboard.press('Escape');
       await page.waitForSelector('#drawer', { state: 'hidden' });
-      await decide(page, it, plan(k, it, sessionNo), expected);
+      await decide(page, kind, it, plan(k, it, sessionNo), expected);
       if (!(await R.S()).judgments[it.id].opened.patient) fail(`[${kind}] opened.patient not recorded`);
     } else {
-      await decide(page, it, plan(k, it, sessionNo), expected);
+      await decide(page, kind, it, plan(k, it, sessionNo), expected);
     }
 
     if (extras && k === 3) {
-      // go back one item, change that judgment, come forward again (re-sent as an upsert)
+      // go back one item: both answers restored and ③ already open; change 질문 1 (re-sent as an upsert)
       await R.clickBack();
       let prev = await R.S(), hops = 1;
-      // a unit with fewer than 3 items (other case sets): one step back is the next unit's intro → one more step to its last item
       if (!prev.itemId) { await R.clickBack(); prev = await R.S(); hops = 2; }
       const pit = ITEM[prev.itemId];
       const was = expected[pit.id];
-      const pressed = await page.$eval(was.agree ? '[data-agree="1"]' : '[data-agree="0"]', b => b.getAttribute('aria-pressed'));
-      if (pressed !== 'true') fail(`[${kind}] previous decision not restored on [이전]`);
-      if (was.agree) {
-        await page.click('[data-agree="0"]');
-        await page.click(`[data-alt="${altsFor(pit)[0]}"]`);
-        await page.fill('#gcComment', 'E2E 이전으로 돌아가 수정');
-        expected[pit.id] = { agree: false, phys: altsFor(pit)[0], comment: 'E2E 이전으로 돌아가 수정' };
+      const pressed = await page.evaluate(() => ({
+        q1: (document.querySelector('#gcQ1 [aria-pressed="true"][data-q1]') || {}).getAttribute ? document.querySelector('#gcQ1 [aria-pressed="true"][data-q1]').getAttribute('data-q1') : '',
+        q2: (document.querySelector('#gcQ2 [aria-pressed="true"][data-q2]') || {}).getAttribute ? document.querySelector('#gcQ2 [aria-pressed="true"][data-q2]').getAttribute('data-q2') : ''
+      }));
+      if (pressed.q1 !== (was.r_agree ? '1' : '0') || pressed.q2 !== (was.a_agree ? '1' : '0')) fail(`[${kind}] previous answers not restored on [이전]: ${JSON.stringify(pressed)}`);
+      const e2 = { r: was.r_agree ? { v: 'same', reasons: [raterReasons(pit)[0].id], other: '' } : true, a: was.e.a };
+      if (was.r_agree) {
+        await page.click('#gcQ1 [data-q1="0"]');
+        await page.click('#gcQ1 [data-q1v="same"]');
+        await page.click(`#gcQ1 [data-q1r="${raterReasons(pit)[0].id}"]`);
       } else {
-        await page.click('[data-agree="1"]');
-        expected[pit.id] = { agree: true, phys: pit.final, comment: '' };
+        await page.click('#gcQ1 [data-q1="1"]');
       }
+      expected[pit.id] = expectOf(pit, e2);
+      await checkConflict(page, kind, pit, expected[pit.id]);
       for (let h = 0; h < hops; h++) await R.clickNext();
       if ((await R.S()).itemId !== it.id) fail(`[${kind}] did not come back to the item after editing the previous one`);
       ok('edited a previous judgment via [이전]' + (hops > 1 ? ' (across a unit intro)' : ''));
     }
     if (extras && k === 4) {
-      // mid-item language switch (and back): same item, same decision, dock re-rendered in the other language
+      // mid-item language switch (and back): same item, same answers, questions re-rendered in the other language
       const other = LANG === 'en' ? 'ko' : 'en';
       const before = await R.S();
       await page.click(`#topbar .prefs [data-lang="${other}"]`);
       await page.waitForFunction(l => document.documentElement.lang === l, other);
       const mid = await R.S();
-      const ask = await page.$eval('#gcAsk', e => e.textContent);
-      const otherAsk = String(DICT[other]['gc.instrument.askStep']);
-      if (mid.stepIdx !== before.stepIdx || JSON.stringify(mid.judgments[it.id].agree) !== JSON.stringify(before.judgments[it.id].agree) ||
-        mid.session_id !== before.session_id) fail(`[${kind}] language switch changed the state`);
-      if (ask.indexOf(otherAsk) < 0) fail(`[${kind}] dock not re-rendered in ${other}: "${ask}"`);
-      await R.snap(`s${sessionNo}_item${k}_lang_${other}`);
+      const heads = await page.evaluate(() => [(document.getElementById('gcQ1h') || {}).textContent || '', (document.getElementById('gcQ2h') || {}).textContent || '']);
+      const pick = (j) => JSON.stringify([j.r_agree, j.r_verdict, j.r_reasons, j.a_agree, j.a_reasons]);
+      if (mid.stepIdx !== before.stepIdx || pick(mid.judgments[it.id]) !== pick(before.judgments[it.id]) || mid.session_id !== before.session_id) fail(`[${kind}] language switch changed the state`);
+      if (heads[0].indexOf(String(DICT[other]['gc.q1.ask'])) !== 0 || heads[1].indexOf(String(DICT[other]['gc.q2.ask'])) !== 0) fail(`[${kind}] questions not re-rendered in ${other}: ${JSON.stringify(heads)}`);
+      await R.snap(`s${sessionNo}_item${k}_lang_${other}`, true);
       await page.click(`#topbar .prefs [data-lang="${LANG}"]`);
       await page.waitForFunction(l => document.documentElement.lang === l, LANG);
-      await checkItemScreen(page, kind, it);
-      ok(`language switch ${LANG} → ${other} → ${LANG} keeps the item and the decision`);
+      await checkItemAfter(page, kind, it);
+      ok(`language switch ${LANG} → ${other} → ${LANG} keeps the item and both answers`);
     }
     if (extras && k === Math.min(5, s.nItems)) {   // 5th item, or the last one in a small Part
-      // reload mid-item → resume with the decision kept
+      // reload mid-item → resume with both answers and ③ open
       await takeBeacons(page);
       await page.reload();
       await page.waitForSelector('.gc-title');
       const r = await R.S();
-      if (r.resumes < 1 || r.itemId !== it.id) fail(`[${kind}] resume failed (${r.resumes}, ${r.itemId})`);
-      else ok('reload resumes on the same item');
+      const open = !!(await page.$('#gcStep3')) && !!(await page.$('#gcQ2 [data-q2][aria-pressed="true"]'));
+      if (r.resumes < 1 || r.itemId !== it.id || !open) fail(`[${kind}] resume failed (${r.resumes}, ${r.itemId}, ③ open ${open})`);
+      else ok('reload resumes on the same item with both answers');
     }
     await R.clickNext();
   }
@@ -536,9 +652,19 @@ async function runItems(page, R, kind, sessionNo, expected, extras) {
   return s0;
 }
 
+function tally(expected) {
+  const x = Object.values(expected);
+  return { rA: x.filter(e => e.r_agree).length, rD: x.filter(e => !e.r_agree).length, aA: x.filter(e => e.a_agree).length, aD: x.filter(e => !e.a_agree).length };
+}
+
 async function finalAndSubmit(page, R, kind, sessionNo, expected, extras) {
   await page.waitForSelector('#submitBtn');
   await R.checkLayout('final');
+  const stats = await page.$$eval('.stat-row .stat b', els => els.map(e => e.textContent.trim()));
+  const c = tally(expected);
+  if (stats.join('|') !== `${c.rA} · ${c.rD}|${c.aA} · ${c.aD}`) fail(`[${kind}] final stats ${stats.join('|')} ≠ ${c.rA} · ${c.rD}|${c.aA} · ${c.aD}`);
+  const rows = await page.$$eval('.gc-recap-row .gc-r-res', els => els.map(e => e.textContent.replace(/\s+/g, ' ').trim()));
+  if (rows.length !== Object.keys(expected).length || rows.some(t => t.indexOf(T('gc.recap.r')) < 0 || t.indexOf(T('gc.recap.a')) < 0)) fail(`[${kind}] recap rows: ${rows.slice(0, 2).join(' | ')}`);
   if (extras) {
     await R.snap(`s${sessionNo}_final`, true);
     // submit without the required end items → stays
@@ -546,26 +672,21 @@ async function finalAndSubmit(page, R, kind, sessionNo, expected, extras) {
     await page.click('#submitBtn');
     await sleep(150);
     if ((await R.S()).screen !== 'final') fail(`[${kind}] submitted without end items`);
-    // fix one judgment from the summary list → back to the summary
+    // fix one judgment from the summary list (질문 2) → back to the summary
     await page.click('.gc-recap [data-edit] >> nth=1');
     await page.waitForSelector('.gc-title');
     const s = await R.S();
     if (!s.review || (await page.$('[data-act="back"]'))) fail(`[${kind}] review mode not shown`);
+    if (!(await page.$('#gcStep3'))) fail(`[${kind}] ③ not open when fixing an answered judgment`);
     const it = ITEM[s.itemId];
     const was = expected[it.id];
-    if (was.agree) {
-      await page.click('[data-agree="0"]');
-      await page.click(`[data-alt="${altsFor(it)[1]}"]`);
-      // a comment typed earlier for this item (before switching to 동의) comes back in the textarea and is sent
-      const kept = (await page.$eval('#gcComment', t => t.value)).trim();
-      expected[it.id] = { agree: false, phys: altsFor(it)[1], comment: kept };
-    } else {
-      await page.click('[data-agree="1"]');
-      expected[it.id] = { agree: true, phys: it.final, comment: '' };
-    }
+    const e3 = { r: was.e.r, a: was.a_agree ? { reasons: [auditReasons(it)[0].id], other: '' } : true };
+    await answerQ2(page, e3.a);
+    expected[it.id] = expectOf(it, e3);
+    await checkConflict(page, kind, it, expected[it.id]);
     await R.clickNext();
     await page.waitForSelector('#submitBtn');
-    ok('fixed a judgment from the final summary');
+    ok('fixed a judgment (질문 2) from the final summary');
   }
   await page.click('.seg[data-field="info_sufficient"] button >> nth=3');
   await page.click('.seg[data-field="hitl_acceptable"] button >> nth=' + (sessionNo % 2 ? 4 : 2));
@@ -578,12 +699,15 @@ async function finalAndSubmit(page, R, kind, sessionNo, expected, extras) {
   await R.checkLayout('done');
   const st = await R.S();
   const status = await page.$eval('.status-line', e => e.className.replace('status-line', '').trim());
+  const done = await page.$$eval('.stat-row .stat b', els => els.map(e => e.textContent.trim()));
+  const c2 = tally(expected), n = Object.keys(expected).length;
+  if (done.slice(0, 3).join('|') !== `${n} / ${n}|${c2.rA} · ${c2.rD}|${c2.aA} · ${c2.aD}`) fail(`[${kind}] done stats ${done.join('|')}`);
   if (extras) await R.snap(`s${sessionNo}_done`);
   return { st, status };
 }
 
 async function runFlow(browser, kind, firstPart, urlPart) {
-  console.log(`\n=== ${kind}: Part ${firstPart} → continuation ===`);
+  console.log(`\n=== ${kind}: Part ${firstPart}${PARTS.length > 1 ? ' → continuation' : ''} ===`);
   const { ctx, page } = await newPage(browser, kind);
   const R = makeRunner(page, kind);
   const sessions = [];
@@ -602,41 +726,45 @@ async function runFlow(browser, kind, firstPart, urlPart) {
     else ok('JSON backup downloads with all judgments');
   }
 
-  // continuation into the other Part
   const other = PARTS.map(p => p.id).find(p => p !== firstPart);
-  await page.click(`[data-next-part="${other}"]`);
-  await page.waitForSelector('#evaluatorCard');
-  if (await page.$('#evConsent')) fail(`[${kind}] continuation asks for consent again`);
-  if (await page.$('#evName')) fail(`[${kind}] continuation asks for the profile again`);
-  if ((await page.$eval(`[data-part="${firstPart}"]`, b => b.disabled)) !== true) fail(`[${kind}] finished Part still selectable`);
-  if ((await page.$eval(`[data-part="${other}"]`, b => b.getAttribute('aria-pressed'))) !== 'true') fail(`[${kind}] other Part not preselected`);
-  await R.checkLayout('continuation intro');
-  await R.snap('continuation_intro');
-  await page.click('#startBtn');
-  await page.waitForFunction(() => window.__GC_APP__.state() && window.__GC_APP__.state().screen === 'eval', null, { timeout: 20000 });
-  const s2 = await R.S();
-  if (s2.session_ordinal !== 2) fail(`[${kind}] session_ordinal ${s2.session_ordinal}`);
-  if (s2.linked !== s1.session_id) fail(`[${kind}] linked_session_id ${s2.linked} ≠ ${s1.session_id}`);
-  if (s2.evaluator_id !== s1.evaluator_id) fail(`[${kind}] evaluator_id changed in continuation`);
-  if (!s2.consent.inherited) fail(`[${kind}] consent not marked inherited`);
-  if (s2.part !== other) fail(`[${kind}] continuation part ${s2.part}`);
-  ok(`session 2 Part ${s2.part}, ordinal 2, linked to session 1, same evaluator_id`);
-  const expected2 = {};
-  await runItems(page, R, kind, 2, expected2, false);
-  const d2 = await finalAndSubmit(page, R, kind, 2, expected2, false);
-  sessions.push({ ...d2.st, expected: expected2, status: d2.status, part: other });
-  // finished two Parts → continuation offered only for the Parts still left (none in a 2-Part set such as v1)
-  const left = PARTS.map(p => p.id).filter(p => p !== firstPart && p !== other);
-  const offered = await page.$$eval('[data-next-part]', bs => bs.map(b => b.getAttribute('data-next-part')));
-  if (offered.sort().join(',') !== left.sort().join(',')) fail(`[${kind}] continuation offered [${offered}] after Parts ${firstPart}+${other} (expected [${left}])`);
+  if (!other) {
+    const offered = await page.$$eval('[data-next-part]', bs => bs.map(b => b.getAttribute('data-next-part')));
+    if (offered.length) fail(`[${kind}] one-Part set: continuation offered [${offered}]`);
+    else ok('one-Part set: no continuation offered on the done screen');
+  } else {
+    // continuation into the other Part
+    await page.click(`[data-next-part="${other}"]`);
+    await page.waitForSelector('#evaluatorCard');
+    if (await page.$('#evConsent')) fail(`[${kind}] continuation asks for consent again`);
+    if (await page.$('#evName')) fail(`[${kind}] continuation asks for the profile again`);
+    if ((await page.$eval(`[data-part="${firstPart}"]`, b => b.disabled)) !== true) fail(`[${kind}] finished Part still selectable`);
+    if ((await page.$eval(`[data-part="${other}"]`, b => b.getAttribute('aria-pressed'))) !== 'true') fail(`[${kind}] other Part not preselected`);
+    await R.checkLayout('continuation intro');
+    await R.snap('continuation_intro');
+    await page.click('#startBtn');
+    await page.waitForFunction(() => window.__GC_APP__.state() && window.__GC_APP__.state().screen === 'eval', null, { timeout: 20000 });
+    const s2 = await R.S();
+    if (s2.session_ordinal !== 2) fail(`[${kind}] session_ordinal ${s2.session_ordinal}`);
+    if (s2.linked !== s1.session_id) fail(`[${kind}] linked_session_id ${s2.linked} ≠ ${s1.session_id}`);
+    if (s2.evaluator_id !== s1.evaluator_id) fail(`[${kind}] evaluator_id changed in continuation`);
+    if (!s2.consent.inherited) fail(`[${kind}] consent not marked inherited`);
+    if (s2.part !== other) fail(`[${kind}] continuation part ${s2.part}`);
+    ok(`session 2 Part ${s2.part}, ordinal 2, linked to session 1, same evaluator_id`);
+    const expected2 = {};
+    await runItems(page, R, kind, 2, expected2, false);
+    const d2 = await finalAndSubmit(page, R, kind, 2, expected2, false);
+    sessions.push({ ...d2.st, expected: expected2, status: d2.status, part: other });
+    const left = PARTS.map(p => p.id).filter(p => p !== firstPart && p !== other);
+    const offered = await page.$$eval('[data-next-part]', bs => bs.map(b => b.getAttribute('data-next-part')));
+    if (offered.sort().join(',') !== left.sort().join(',')) fail(`[${kind}] continuation offered [${offered}] after Parts ${firstPart}+${other} (expected [${left}])`);
+  }
   for (const s of sessions) {
     const n = Object.keys(s.expected).length, want = partItems(s.part);
     if (n !== want) fail(`[${kind}] Part ${s.part}: ${n} judgments entered, expected ${want}`);
-    const judg = s.judgments;
     Object.keys(s.expected).forEach(id => {
-      const j = judg[id], e = s.expected[id];
-      if (!j || j.agree !== e.agree) fail(`[${kind}] state ${id}: agree ${j && j.agree} ≠ ${e.agree}`);
-      if (j && !(j.active_ms > 0) ) fail(`[${kind}] state ${id}: no active time`);
+      const j = s.judgments[id], e = s.expected[id];
+      if (!j || j.r_agree !== e.r_agree || j.a_agree !== e.a_agree) fail(`[${kind}] state ${id}: answers ${j && [j.r_agree, j.a_agree]} ≠ ${[e.r_agree, e.a_agree]}`);
+      if (j && !(j.active_ms > 0)) fail(`[${kind}] state ${id}: no active time`);
     });
     console.log(`  · Part ${s.part}: ${n} judgments, send status "${s.status}", outbox ${s.outbox}, net ${s.net.status}${s.net.last_error ? ' (' + s.net.last_error + ')' : ''}`);
   }
@@ -644,12 +772,13 @@ async function runFlow(browser, kind, firstPart, urlPart) {
   return sessions;
 }
 
-// a continuation draft saved by the v1 page (gc:draft:v1 without `missing`, fields with t2d_volume) → ai_freq is asked
-async function v1DraftProbe(browser) {
-  console.log('\n=== v1 continuation draft ===');
+// continuation drafts: one without `missing` (fields with t2d_volume, as an older page saved it) → ai_freq is asked;
+// one under the old key gc:draft:v1 (one-question instrument) → ignored (fresh intro, nothing taken over)
+async function draftProbe(browser) {
+  console.log('\n=== continuation drafts ===');
   const kind = 'iPhone 13';
   const { ctx, page } = await newPage(browser, kind);
-  // that draft belongs to set v1, and the continuation must run on v1 (its archive) whatever set is active. When another set is
+  // a draft without set_id belongs to set v1 and continues on v1 (its archive) whatever set is active. When another set is
   // active, nothing is sent from this probe (ENDPOINT emptied), so the backend / summary checks below stay about the active set.
   if (ACTIVE_SET !== 'v1') {
     await ctx.route('**/gc/gc-config.js*', async (route) => {
@@ -661,37 +790,54 @@ async function v1DraftProbe(browser) {
   const q = new URLSearchParams({ src: 'e2e-layout', test: '1', lang: LANG });
   await page.goto(`${BASE}/gc/?reset=1&${q}`);
   await page.waitForSelector('#eligCard');
-  const v1draft = {
-    eligible: 'yes', name: 'E2E 구버전', fields: { board_years: '10–19년', setting: '상급종합병원', t2d_volume: '월 100–299명' },
+  const draft = {
+    eligible: 'yes', name: 'E2E 이전 초안', fields: { board_years: '10–19년', setting: '상급종합병원', t2d_volume: '월 100–299명' },
     part: 'B', consent: true, consent_at: new Date().toISOString(), consent_inherited: true,
     linked: '11111111-2222-4333-8444-555555555555', done_parts: ['A'], evaluator_id: 'e2e-v1-draft', prev_patients: [], pending: [],
     introBucket: { active_ms: 0, idle_ms: 0, hidden_ms: 0, wall_ms: 0 }
   };
-  await page.evaluate(d => { localStorage.removeItem('gc:state:v1'); localStorage.setItem('gc:draft:v1', JSON.stringify(d)); }, v1draft);
+  // old key: ignored
+  await page.evaluate(d => { localStorage.removeItem('gc:state:v2'); localStorage.removeItem('gc:draft:v2'); localStorage.setItem('gc:draft:v1', JSON.stringify(d)); }, draft);
+  await page.goto(`${BASE}/gc/?${q}`);
+  await page.waitForSelector('#eligCard, #evaluatorCard');
+  const old = await page.evaluate(() => ({ cont: !document.getElementById('eligCard') || !!document.querySelector('#main .notice.info, main .notice.info'),
+    kept: localStorage.getItem('gc:draft:v1') !== null }));
+  if (old.cont) fail('[draft] a gc:draft:v1 draft (one-question instrument) was taken over');
+  else if (!old.kept) fail('[draft] the old gc:draft:v1 draft was deleted (it must stay untouched)');
+  else ok('old gc:draft:v1 draft ignored (and left untouched)');
+  // current key without `missing`
+  await page.evaluate(d => { localStorage.removeItem('gc:draft:v1'); localStorage.setItem('gc:draft:v2', JSON.stringify(d)); }, draft);
   await page.goto(`${BASE}/gc/?${q}`);
   await page.waitForSelector('#evaluatorCard');
   const info = await page.evaluate(() => ({
     ask: Array.from(document.querySelectorAll('#evaluatorCard [data-field]')).map(e => e.getAttribute('data-field')),
     notice: (document.querySelector('.notice.info') || {}).textContent || ''
   }));
-  if (info.ask.join(',') !== 'ai_freq') fail(`[v1 draft] continuation asks [${info.ask}] (expected ai_freq)`);
-  if (info.notice.indexOf(CT(PF.ai_freq, 'short')) < 0) fail(`[v1 draft] notice does not name the new question: "${info.notice}"`);
+  if (info.ask.join(',') !== 'ai_freq') fail(`[draft] continuation asks [${info.ask}] (expected ai_freq)`);
+  if (info.notice.indexOf(CT(PF.ai_freq, 'short')) < 0) fail(`[draft] notice does not name the new question: "${info.notice}"`);
   await page.click('.seg[data-field="ai_freq"] button >> nth=4');
   await page.click('#startBtn');
   const started = await page.waitForFunction(() => window.__GC_APP__.state() && window.__GC_APP__.state().screen === 'eval', null, { timeout: 20000 }).then(() => true, () => false);
-  if (!started) fail('[v1 draft] session did not start after answering ai_freq');
+  if (!started) fail('[draft] session did not start after answering ai_freq');
   else {
     const st = await page.evaluate(() => { const s = window.__GC_APP__.state(); return { f: s.evaluator.fields, c: s.evaluator.codes, l: s.linked_session_id, p: s.part, set: s.set_id, data: (window.GC_DATA || {}).set_id }; });
-    if (st.set !== 'v1' || st.data !== 'v1') fail(`[v1 draft] continuation not on set v1: state ${st.set}, data ${st.data} (active ${ACTIVE_SET})`);
-    if (st.f.ai_freq !== PF_AI_LAST || st.c.ai_freq !== 5 || 't2d_volume' in st.f || st.l !== v1draft.linked || st.p !== 'B') fail(`[v1 draft] session evaluator ${JSON.stringify(st)}`);
-    else ok(`v1 draft: ai_freq asked, session B starts linked with {${Object.keys(st.f).join(', ')}}`);
+    if (st.set !== 'v1' || st.data !== 'v1') fail(`[draft] continuation not on set v1: state ${st.set}, data ${st.data} (active ${ACTIVE_SET})`);
+    if (st.f.ai_freq !== PF_AI_LAST || st.c.ai_freq !== 5 || 't2d_volume' in st.f || st.l !== draft.linked || st.p !== 'B') fail(`[draft] session evaluator ${JSON.stringify(st)}`);
+    else ok(`draft without "missing": ai_freq asked, set v1 Part B starts linked with {${Object.keys(st.f).join(', ')}}`);
+    // the v1 archive (△/✗ only) works with the two questions
+    await sleep(520);
+    await page.click('[data-act="next"]');
+    await page.waitForSelector('#gcQ1');
+    await page.click('#gcQ1 [data-q1="1"]');
+    if (!(await page.waitForSelector('#gcQ2', { timeout: 3000 }).then(() => true, () => false))) fail('[draft] v1 item: ③ / 질문 2 did not open');
+    else ok('set v1 item: 질문 1 → ③ + 질문 2 open');
   }
   await ctx.close();
 }
 
-// short layout probes on other form factors (no horizontal scroll on intro, unit intro, item + disagree dock).
-// allItems: also walk every item of the Part (agree) and check the ①→④ structure and the width on each.
-async function layoutProbe(browser, kind, part = 'A', allItems = false) {
+// short layout probes on other form factors (no horizontal scroll on intro, unit intro, item with both questions open).
+// allItems: also walk every item of the Part (both questions 동의) and check the structure and the width on each.
+async function layoutProbe(browser, kind, part = PARTS[0].id, allItems = false) {
   const { ctx, page } = await newPage(browser, kind);
   const R = makeRunner(page, kind);
   const q = new URLSearchParams({ reset: '1', src: 'e2e-layout', test: '1', lang: LANG });
@@ -709,19 +855,36 @@ async function layoutProbe(browser, kind, part = 'A', allItems = false) {
   await R.checkLayout('unit');
   await R.clickNext();
   await page.waitForSelector('.gc-title');
-  // expander first: on short screens (iPhone SE) the 비동의 dock is tall and a centred element would sit behind it
   await page.click('.gc-answer details.gc-more > summary');
-  await page.click('[data-agree="0"]');
-  await R.checkLayout('item + disagree');
-  // the decision buttons must stay reachable on screen (unless the dock follows the content, as on landscape phones)
+  // the widest state: 질문 1 비동의 with every reason incl. 기타, 질문 2 비동의 with 기타
+  const it0 = ITEM[(await R.S()).itemId];
+  await page.click('#gcQ1 [data-q1="0"]');
+  await page.click(`#gcQ1 [data-q1v="${q1Alts(it0)[2]}"]`);
+  for (const r of raterReasons(it0)) await page.click(`#gcQ1 [data-q1r="${r.id}"]`);
+  await page.fill('#gcQ1o', 'E2E 레이아웃 기타 — 긴 내용이 칸을 넘지 않는지 확인합니다');
+  await page.waitForSelector('#gcQ2');
+  await page.click('#gcQ2 [data-q2="0"]');
+  await page.click('#gcQ2 [data-q2r="other"]');
+  await page.fill('#gcQ2o', 'E2E 레이아웃');
+  await R.checkLayout('item, both questions 비동의');
+  // [다음] stays reachable on screen (unless the dock follows the content, as on landscape phones)
   const box = await page.$eval('[data-act="next"]', b => {
     const r = b.getBoundingClientRect();
     return { b: r.bottom, h: window.innerHeight, pos: getComputedStyle(document.getElementById('dock')).position };
   });
   if (box.b > box.h + 1 && box.pos !== 'static') fail(`[${kind}] [다음] below the viewport`);
-  await R.snap(`probe_${part}_item`);
+  // a question scrolled into view is not hidden behind the fixed dock
+  const hidden = await page.evaluate(() => {
+    const el = document.querySelector('#gcQ2 [data-q2="1"]');
+    el.scrollIntoView({ block: 'center' });
+    const r = el.getBoundingClientRect(), dock = document.getElementById('dock'), dr = dock.getBoundingClientRect();
+    return getComputedStyle(dock).position === 'fixed' && r.bottom > dr.top + 1;
+  });
+  if (hidden) fail(`[${kind}] 질문 2 buttons behind the fixed dock`);
+  await R.snap(`probe_${part}_item`, true);
   if (allItems) {
-    await page.click('[data-agree="1"]');
+    await page.click('#gcQ1 [data-q1="1"]');
+    await page.click('#gcQ2 [data-q2="1"]');
     let n = 0;
     for (;;) {
       await R.clickNext();
@@ -730,24 +893,28 @@ async function layoutProbe(browser, kind, part = 'A', allItems = false) {
       if (s.i < 0) { await R.checkLayout(`unit ${s.u + 1}`); continue; }
       await page.waitForSelector('.gc-title');
       await page.click('.gc-answer details.gc-more > summary');
-      await checkItemScreen(page, kind, ITEM[s.itemId]);
+      const it = ITEM[s.itemId];
+      await checkItemBefore(page, kind, it);
+      await page.click('#gcQ1 [data-q1="1"]');
+      await page.waitForSelector('#gcQ2');
+      await checkItemAfter(page, kind, it);
       await R.checkLayout(`item ${s.k} (${s.itemId})`);
-      await page.click('[data-agree="1"]');
+      await page.click('#gcQ2 [data-q2="1"]');
       n++;
     }
-    ok(`${kind}: Part ${part} — all ${n + 1} items: ①→④ structure and no horizontal scroll`);
+    ok(`${kind}: Part ${part} — all ${n + 1} items: structure, ③ after 질문 1, no horizontal scroll`);
   }
   ok(`${kind}: layout ok`);
   await ctx.close();
 }
 
 // Phase 1 item (combo 0): the current data has none, so one is injected into GC_DATA in the browser only
-// (ENDPOINT emptied for this page: nothing is sent). Checks the ①→④ story, the Phase 1 answer and its expander.
+// (ENDPOINT emptied for this page: nothing is sent). Checks the story, the Phase 1 answer and its expander.
 async function phase1Probe(browser, kind) {
   const ctx = await browser.newContext({ ...devices[kind], locale: 'ko-KR' });
   await ctx.addInitScript((l) => { try { localStorage.setItem('t2d:lang', l); } catch (_) {} }, LANG);
   const CASES = loadWindowScript('data/sets/' + ACTIVE_SET + '/cases.js').T2D_DATA;
-  const unit = PARTS.find(p => p.id === 'A').sequences[0][0];
+  const unit = PARTS[0].sequences[0][0];
   const p1 = (CASES.outputs[unit].phase_1 || {})['1.1'] || {};
   const tpl = GC_DATA.units[unit].items.find(it => it.audit.mark === 'major') || GC_DATA.units[unit].items[0];
   const quote = String(p1.answer || '').slice(0, 24);
@@ -773,11 +940,10 @@ async function phase1Probe(browser, kind) {
   await page.click('[data-elig="yes"]');
   await page.fill('#evName', 'E2E Phase 1');
   for (const f of GC_CONFIG.PROFILE_FIELDS.map(x => x.id)) await page.click(`.seg[data-field="${f}"] button >> nth=0`);
-  await page.click('[data-part="A"]');
+  await page.click(`[data-part="${PARTS[0].id}"]`);
   await page.check('#evConsent');
   await page.click('#startBtn');
   await page.waitForFunction(() => window.__GC_APP__.state() && window.__GC_APP__.state().screen === 'eval', null, { timeout: 20000 });
-  // jump to the injected item (the saved position is restored on reload)
   const found = await page.evaluate((id) => {
     const s = window.__GC_APP__.state(), steps = window.__GC_APP__.steps();
     const idx = steps.findIndex(st => st.i >= 0 && window.GC_DATA.units[s.order[st.u]].items[st.i].id === id);
@@ -789,7 +955,7 @@ async function phase1Probe(browser, kind) {
   await page.reload();
   await page.waitForSelector('.gc-title');
   if ((await R.S()).itemId !== item.id) { fail(`[${tag}] did not open the injected item`); await ctx.close(); return; }
-  await checkItemScreen(page, tag, item);
+  await checkItemBefore(page, tag, item);
   const p = await page.evaluate(() => ({
     sub: (document.querySelector('#gcStep1 .gc-step-sub') || {}).textContent || '',
     chips: !!document.querySelector('#gcStep1 .cc-drugs'),
@@ -804,12 +970,12 @@ async function phase1Probe(browser, kind) {
   const rows = await page.$$eval('.gc-answer .gc-full-row', els => els.length);
   if (rows !== 2) fail(`[${tag}] Phase 1 full answer shows ${rows} rows`);
   await R.checkLayout('Phase 1 item');
-  await page.click('[data-agree="0"]');
-  await page.click(`[data-alt="${altsFor(item)[0]}"]`);
+  const e = { r: { v: q1Alts(item)[1], reasons: [raterReasons(item)[0].id], other: '' }, a: true };
+  await decide(page, tag, item, e, {});
   const j = (await R.S()).judgments[item.id];
-  if (!j || j.agree !== false || j.alt_verdict !== altsFor(item)[0] || !j.opened.full_answer) fail(`[${tag}] decision not recorded: ${JSON.stringify(j && { a: j.agree, v: j.alt_verdict, o: j.opened })}`);
+  if (!j || j.r_agree !== false || j.r_verdict !== e.r.v || j.a_agree !== true || !j.opened.full_answer) fail(`[${tag}] decision not recorded: ${JSON.stringify(j && { r: j.r_agree, v: j.r_verdict, a: j.a_agree, o: j.opened })}`);
   await R.snap('phase1_item', true);
-  ok(`${tag}: ①→④ story, Phase 1 answer + expander, decision recorded`);
+  ok(`${tag}: story, Phase 1 answer + expander, both questions recorded`);
   await ctx.close();
 }
 
@@ -821,12 +987,25 @@ function checkPayloads(allSessions) {
   const mine = SENT.filter(p => p.action === 'view' || ids.has(p.session_id));
   const acts = new Set(mine.map(p => p.action));
   ['view', 'gc_start', 'gc_judgment', 'gc_finish'].forEach(a => { if (!acts.has(a)) fail(`no ${a} payload captured`); });
-  // a judgment re-rendered after a language switch keeps ui_lang of the moment it was sent; only switches inside runItems k=4
   const badLang = mine.filter(p => p.ui_lang !== LANG);
   if (badLang.length) fail(`${badLang.length} payload(s) with ui_lang ≠ ${LANG}: ${badLang.slice(0, 3).map(p => p.action + ':' + p.ui_lang).join(', ')}`);
   const badSet = mine.filter(p => p.set_id !== ACTIVE_SET);
   if (badSet.length) fail(`${badSet.length} payload(s) with set_id ≠ ${ACTIVE_SET}`);
   const opts = (f) => GC_CONFIG.PROFILE_FIELDS.find(x => x.id === f).options;
+  const checkJ = (j, where) => {
+    const it = ITEM[j.item_id];
+    if (!it) { fail(`${where}: unknown item ${j.item_id}`); return; }
+    if (['met', 'deducted', 'not_applicable'].indexOf(j.phys_verdict) < 0) fail(`${where} ${j.item_id}: phys_verdict ${j.phys_verdict}`);
+    if (typeof j.rater_agree !== 'boolean' || typeof j.audit_agree !== 'boolean') fail(`${where} ${j.item_id}: rater_agree/audit_agree not boolean`);
+    if (j.audit_kind !== auditKind(it)) fail(`${where} ${j.item_id}: audit_kind ${j.audit_kind} ≠ ${auditKind(it)}`);
+    const rl = raterReasons(it), al = auditReasons(it);
+    if (JSON.stringify(j.rater_reasons_ko) !== JSON.stringify(labelsKo(rl, j.rater_reasons)) || j.rater_reasons.some(c => !rl.some(r => r.id === c))) fail(`${where} ${j.item_id}: rater reasons ${JSON.stringify([j.rater_reasons, j.rater_reasons_ko])} not canonical`);
+    if (JSON.stringify(j.audit_reasons_ko) !== JSON.stringify(labelsKo(al, j.audit_reasons)) || j.audit_reasons.some(c => !al.some(r => r.id === c))) fail(`${where} ${j.item_id}: audit reasons ${JSON.stringify([j.audit_reasons, j.audit_reasons_ko])} not canonical`);
+    if (j.rater_agree && (j.rater_reasons.length || j.phys_verdict !== it.rater.verdict)) fail(`${where} ${j.item_id}: 질문 1 동의 with reasons or another verdict`);
+    if (j.agree !== (j.phys_verdict === it.final)) fail(`${where} ${j.item_id}: agree ${j.agree} ≠ (phys = final)`);
+    if (j.comment !== '') fail(`${where} ${j.item_id}: free comment "${j.comment}" (the two-question screen has none)`);
+  };
+  mine.filter(p => p.action === 'gc_judgment').forEach(p => checkJ(p.judgment, 'gc_judgment'));
   mine.filter(p => p.action === 'gc_finish').forEach(p => {
     const f = p.evaluator.fields || {};
     Object.keys(f).forEach(k => { if (opts(k).indexOf(f[k]) < 0) fail(`gc_finish evaluator.${k} = ${f[k]} is not a canonical option`); });
@@ -834,9 +1013,9 @@ function checkPayloads(allSessions) {
       const it = GC_CONFIG.END_ITEMS.find(x => x.id === k), v = p.end_items[k];
       if (!it || it.options.indexOf(v.value) !== v.code - 1) fail(`gc_finish end_items.${k} = ${JSON.stringify(v)} not canonical`);
     });
-    (p.judgments || []).forEach(j => { if (['met', 'deducted', 'not_applicable'].indexOf(j.phys_verdict) < 0) fail(`judgment ${j.item_id} phys_verdict ${j.phys_verdict}`); });
+    (p.judgments || []).forEach(j => checkJ(j, 'gc_finish'));
   });
-  if (!errors.some(e => /payload|canonical|phys_verdict/.test(e))) ok(`${mine.length} payloads (${[...acts].sort().join(', ')}): ui_lang = ${LANG}, set_id = ${ACTIVE_SET}, canonical values`);
+  if (!errors.some(e => /payload|canonical|phys_verdict|gc_judgment|gc_finish/.test(e))) ok(`${mine.length} payloads (${[...acts].sort().join(', ')}): ui_lang = ${LANG}, set_id = ${ACTIVE_SET}, canonical values + reason codes/labels`);
 }
 
 async function checkBackend(allSessions) {
@@ -866,27 +1045,24 @@ async function checkBackend(allSessions) {
     if (rows.length !== 1) { fail(`${tag}: ${rows.length} GC_Sessions rows`); return; }
     const r = rows[0];
     const exp = s.expected, ids = Object.keys(exp);
-    const nAgree = ids.filter(id => exp[id].agree).length;
+    const nAgree = ids.filter(id => exp[id].phys === ITEM[id].final).length, c = tally(exp);
     const want = {
       Part: s.part, Status: 'completed', IsTest: !!(TEST), ItemsTotal: ids.length, ItemsDone: ids.length,
-      AgreeN: nAgree, DisagreeN: ids.length - nAgree, SessionOrdinal: s.session_ordinal,
+      AgreeN: nAgree, DisagreeN: ids.length - nAgree, RaterAgreeN: c.rA, RaterDisagreeN: c.rD, AuditAgreeN: c.aA, AuditDisagreeN: c.aD,
+      SessionOrdinal: s.session_ordinal, InstrumentVersion: GC_CONFIG.INSTRUMENT_VERSION,
       LinkedSessionId: s.linked || '', EvaluatorId: s.evaluator_id, SeqSource: s.seq_source, SequenceIndex: s.seq_index,
       Src: 'e2e', ConsentInherited: !!s.consent.inherited, ConsentVersion: GC_CONFIG.CONSENT_VERSION,
-      // profile entered on the intro (continuation inherits it): board_years nth=2, setting nth=0, ai_freq nth=1
       Eval_board_years: PF.board_years.options[2], Eval_board_years_code: 3,
       Eval_setting: PF.setting.options[0], Eval_setting_code: 1,
       Eval_ai_freq: PF.ai_freq.options[1], Eval_ai_freq_code: 2,
-      // end items: info_sufficient nth=3; hitl_acceptable nth=4 (session 1) / nth=2 (session 2)
       End_info_sufficient: GC_CONFIG.END_ITEMS[0].options[3], End_info_sufficient_code: 4,
       End_hitl_acceptable: GC_CONFIG.END_ITEMS[1].options[s.session_ordinal === 1 ? 4 : 2], End_hitl_acceptable_code: s.session_ordinal === 1 ? 5 : 3,
       Resumes: s.resumes
     };
     Object.keys(want).forEach(k => { if (r[k] !== want[k]) fail(`${tag}: GC_Sessions.${k} = ${JSON.stringify(r[k])}, expected ${JSON.stringify(want[k])}`); });
-    if (Object.keys(r).some(c => /t2d_volume/.test(c))) fail(`${tag}: GC_Sessions still has a t2d_volume column`);
+    if (Object.keys(r).some(cn => /t2d_volume/.test(cn))) fail(`${tag}: GC_Sessions still has a t2d_volume column`);
     if (!/^GT?\d{3}$/.test(String(r.EvaluatorCode))) fail(`${tag}: EvaluatorCode ${r.EvaluatorCode}`);
-    // the mid-session reload fires a gc_progress beacon (pagehide) → drop-off point recorded
     if (s.reloaded && !(Number(r.FurthestUnit) >= 1 && Number(r.FurthestItem) >= 1)) fail(`${tag}: FurthestUnit/FurthestItem not recorded (${r.FurthestUnit}/${r.FurthestItem})`);
-    if (!r.End_info_sufficient || !r.End_hitl_acceptable) fail(`${tag}: End_* items missing`);
     if (!String(r.OverallComment).startsWith('E2E 전체 의견')) fail(`${tag}: OverallComment ${r.OverallComment}`);
     if (!(Number(r.TotalActiveMin) >= 0) || r.FinishedAt === '') fail(`${tag}: session timing missing`);
     const jr = J.filter(x => x.SessionId === s.session_id);
@@ -894,33 +1070,38 @@ async function checkBackend(allSessions) {
     jr.forEach(x => {
       const e = exp[x.ItemId], it = ITEM[x.ItemId];
       if (!e || !it) { fail(`${tag}: unexpected judgment row ${x.ItemId}`); return; }
+      const rl = raterReasons(it), al = auditReasons(it);
+      const cj = (s.judgments || {})[x.ItemId] || {}, pre = cj.pre_audit || {};
       const w = {
-        Agree: e.agree, PhysVerdict: e.phys, PhysVerdict_code: GC_CONFIG.VERDICTS.findIndex(v => v.id === e.phys) + 1,
-        Comment: e.comment, AIFinal: it.final, RaterVerdict: it.rater.verdict, AuditMark: it.audit.mark,
+        Agree: e.phys === it.final, PhysVerdict: e.phys, PhysVerdict_code: GC_CONFIG.VERDICTS.findIndex(v => v.id === e.phys) + 1,
+        Comment: '', AIFinal: it.final, RaterVerdict: it.rater.verdict, AuditMark: it.audit.mark,
         TargetKey: it.target_key, Part: s.part, SessionOrdinal: s.session_ordinal, IsTest: !!TEST,
-        AgreeWithAIFinal: e.phys === it.final, AgreeWithRater: e.phys === it.rater.verdict
+        AgreeWithAIFinal: e.phys === it.final, AgreeWithRater: e.phys === it.rater.verdict,
+        RaterAgree: e.r_agree, RaterReasonCodes: e.r_codes.join(';'), RaterReasons: labelsKo(rl, e.r_codes).join('; '), RaterOther: e.r_other,
+        AuditKind: auditKind(it), AuditAgree: e.a_agree, AuditReasonCodes: e.a_codes.join(';'), AuditReasons: labelsKo(al, e.a_codes).join('; '),
+        AuditOther: e.a_other, ConsistencyNote: e.note, PreAuditRaterAgree: pre.r_agree, PreAuditPhysVerdict: pre.phys_verdict,
+        ClientMismatch: ''
       };
-      // timing + opened flags = what the client sent with the latest change of this judgment (client state at the end)
-      const cj = (s.judgments || {})[x.ItemId] || {};
       const sec = ms => Math.round(Math.round(ms) / 100) / 10;
-      cj.item_ms = (cj.active_ms || 0) + (cj.idle_ms || 0);   // client payload item_ms = active + idle (visible)
+      cj.item_ms = (cj.active_ms || 0) + (cj.idle_ms || 0);
       w.Changes = cj.changes;
       w.OpenedCriterion = !!(cj.opened || {}).criterion; w.OpenedFullAnswer = !!(cj.opened || {}).full_answer;
       w.OpenedBasis = !!(cj.opened || {}).basis; w.OpenedPatient = !!(cj.opened || {}).patient;
+      w.AuditRevealSec = sec(cj.reveal_ms); w.AuditTTFDSec = sec(cj.a_ttfd_ms);
       Object.keys(w).forEach(k => { if (x[k] !== w[k]) fail(`${tag}: ${x.ItemId} ${k} = ${JSON.stringify(x[k])}, expected ${JSON.stringify(w[k])}`); });
       if (!(Number(x.ItemSec) > 0)) fail(`${tag}: ${x.ItemId} ItemSec ${x.ItemSec}`);
       if (x.TTFDSec === '' || x.TTFDSec == null) fail(`${tag}: ${x.ItemId} TTFDSec empty`);
-      // the server keeps the timing sent with the last CHANGE of a judgment (an unchanged re-send is skipped), so the
-      // stored values never exceed the client's final totals and match them for items that were not revisited
       if (!(x.ItemSec <= sec(cj.item_ms) + 0.05 && x.ActiveSec <= sec(cj.active_ms) + 0.05 && x.ActiveSec <= x.ItemSec + 0.05 &&
-        x.TTFDSec <= x.ItemSec + 0.05)) fail(`${tag}: ${x.ItemId} timing ${x.ItemSec}/${x.ActiveSec}/${x.TTFDSec} vs client ${sec(cj.item_ms)}/${sec(cj.active_ms)}/${sec(cj.ttfd_ms)}`);
+        x.TTFDSec <= x.ItemSec + 0.05 && x.AuditRevealSec <= x.ItemSec + 0.05)) fail(`${tag}: ${x.ItemId} timing ${x.ItemSec}/${x.ActiveSec}/${x.TTFDSec}/${x.AuditRevealSec} vs client ${sec(cj.item_ms)}/${sec(cj.active_ms)}/${sec(cj.ttfd_ms)}`);
       if (x.TTFDSec !== sec(cj.ttfd_ms)) fail(`${tag}: ${x.ItemId} TTFDSec ${x.TTFDSec} ≠ client ${sec(cj.ttfd_ms)}`);
       if (x.ItemSec === sec(cj.item_ms)) timingExact++;
     });
-    if (!errors.some(e => e.startsWith(tag))) ok(`${tag}: GC_Sessions row + ${jr.length} GC_Judgments rows match`);
+    if (!errors.some(er => er.startsWith(tag))) ok(`${tag}: GC_Sessions row + ${jr.length} GC_Judgments rows match (both questions, reasons, 기타, pre-audit answer, note)`);
   });
   const nJ = J.filter(x => allSessions.some(s => s.session_id === x.SessionId)).length;
-  ok(`timing columns (ItemSec/ActiveSec/TTFDSec) consistent; ItemSec equal to the client total for ${timingExact}/${nJ} judgments (the rest were revisited after the last change)`);
+  ok(`timing columns consistent; ItemSec equal to the client total for ${timingExact}/${nJ} judgments (the rest were revisited after the last change)`);
+  const formula = J.filter(x => /^=SUM\(A1\)/.test(String(x.AuditOther)));
+  if (allSessions.some(s => Object.values(s.expected).some(e => /^=SUM/.test(e.a_other))) && !formula.length) fail('formula-like 기타 text not stored verbatim');
   const opened = J.filter(x => allSessions.some(s => s.session_id === x.SessionId) && (x.OpenedCriterion === true || x.OpenedFullAnswer === true || x.OpenedBasis === true)).length;
   if (!opened) fail('no Opened* flags stored'); else ok(`Opened* flags stored (${opened} rows)`);
   const visits = V.filter(v => v.Src === 'e2e' && /gc/i.test(String(v.AppVersion)));
@@ -993,6 +1174,15 @@ async function checkSummary(J, S, V) {
   // GC_Summary spot checks
   const section = (n) => { const i = SUM.findIndex(r => String(r[0]).startsWith('[' + n + ']')); const j = SUM.findIndex((r, k) => k > i && /^\[\d+\]/.test(String(r[0]))); return i < 0 ? [] : SUM.slice(i, j < 0 ? SUM.length : j); };
   for (let i = 0; i <= 8; i++) if (!section(i).length) fail(`GC_Summary: section [${i}] missing`);
+  ['4-4', '4-5', '4-6', '4-7'].forEach(n => { if (!SUM.some(r => String(r[0]).startsWith('[' + n + ']'))) fail(`GC_Summary: section [${n}] missing`); });
+  // [4-4]: 질문 1 / 질문 2 agreement from the same counted votes (two-question rows), all models together
+  const vlist = Object.values(votes).reduce((a, v) => a.concat(Object.values(v)), []).filter(x => x.RaterAgree === true || x.RaterAgree === false);
+  const models = [...new Set(allItems.map(it => GC_DATA.units[it.unit].model || ''))];
+  const i44 = SUM.findIndex(r => String(r[0]).startsWith('[4-4]'));
+  const r44 = SUM.slice(i44).find(r => r[0] === (models.length > 1 ? '전체' : (models[0] || '(없음)')) && r[1] === '전체') || [];
+  const q1a = vlist.filter(x => x.RaterAgree === true).length, q2a = vlist.filter(x => x.AuditAgree === true).length;
+  if (r44[2] !== vlist.length || r44[3] !== q1a || r44[9] !== q2a) fail(`GC_Summary [4-4] n/질문 1/질문 2 ${r44[2]}/${r44[3]}/${r44[9]} ≠ ${vlist.length}/${q1a}/${q2a}`);
+  else ok(`GC_Summary [4-4]: ${vlist.length} two-question votes, 질문 1 동의 ${q1a}, 질문 2 동의 ${q2a} (models: ${models.join(', ')})`);
   const pool2 = S.filter(r => TEST || r.IsTest !== true);
   const s1 = section(1).find(r => r[0] === '전체') || [];
   const completed = pool2.filter(r => r.Status === 'completed').length;
@@ -1017,30 +1207,30 @@ async function checkSummary(J, S, V) {
   const leak = ['GC_Summary', 'GC_Adjudication', 'GC_Concordance'].some(n => out[n].some(r => r.some(v => names.indexOf(String(v)) >= 0)));
   if (leak) fail('physician names appear in the GC summary sheets');
   if (!out.GC_Codebook.length || out.GC_Codebook.slice(1).some(r => String(r[2]).indexOf('설명 없음') >= 0)) fail('GC_Codebook missing or has undocumented columns');
-  ok(`GC_Summary: [0]–[8] present; [1] ${pool2.length} sessions / ${completed} completed; [4] AI final agreement ${nAgreeFinal}/${nVotes}, raw Rater ${nAgreeRater}/${nVotes}; [4-3] by ai_freq; [5] κ ` +
+  ok(`GC_Summary: [0]–[8] + [4-4]–[4-7] present; [1] ${pool2.length} sessions / ${completed} completed; [4] AI final agreement ${nAgreeFinal}/${nVotes}, raw Rater ${nAgreeRater}/${nVotes}; [4-3] by ai_freq; [5] κ ` +
     (s5.filter(x => /^Part/.test(x[0])).map(x => x[0] + ' ' + (x[6] === '' ? '—' : x[6])).join(', ')) + '; no names; GC_Codebook complete');
 }
 
 (async () => {
-  console.log(`GC e2e → ${BASE}/gc/  (${NO_ENDPOINT ? 'no ENDPOINT' : 'ENDPOINT ' + BASE + '/exec'}, ${TEST ? 'test sessions' : 'live sessions'}), screenshots: ${OUT}`);
+  console.log(`GC e2e → ${BASE}/gc/  (${NO_ENDPOINT ? 'no ENDPOINT' : 'ENDPOINT ' + BASE + '/gc-exec'}, ${TEST ? 'test sessions' : 'live sessions'}), set ${ACTIVE_SET} (Parts ${PARTS.map(p => p.id).join(', ')}), screenshots: ${OUT}`);
   const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
   const browser = await chromium.launch(proxy ? { proxy: { server: proxy, bypass: 'localhost,127.0.0.1' } } : {});
   const all = [];
-  all.push(...await runFlow(browser, 'iPhone 13', 'A', ''));
-  all.push(...await runFlow(browser, 'desktop', 'B', 'B'));
+  const P0 = PARTS[0].id, PL = PARTS[PARTS.length - 1].id;
+  all.push(...await runFlow(browser, 'iPhone 13', P0, ''));
+  all.push(...await runFlow(browser, 'desktop', PL, PL));
   if (LAYOUT) {
     console.log('\n=== layout probes ===');
     for (const k of ['Galaxy S8', 'iPad (gen 7)', 'iPad (gen 7) landscape', 'iPhone 13 landscape']) await layoutProbe(browser, k);
-    await layoutProbe(browser, 'iPhone SE', 'A', true);   // 320 px: every item of both Parts
-    await layoutProbe(browser, 'iPhone SE', 'B', true);
+    for (const p of PARTS) await layoutProbe(browser, 'iPhone SE', p.id, true);   // 320 px: every item of every Part
     await phase1Probe(browser, 'iPhone 13');
   }
-  await v1DraftProbe(browser);
+  await draftProbe(browser);
   await sleep(800);   // let the last beacons land
   checkPayloads(all);
   await checkBackend(all);
   await browser.close();
-  console.log(`\nitem screens checked (①→④ order, ④ 바뀜 iff corrected ≠ rater): ${storyStats.items} (바뀜 ${storyStats.changed}, 변경 없음 ${storyStats.unchanged}, with cited other answers ${storyStats.cited})`);
+  console.log(`\nitem screens checked (① ② 질문 1 → ③ + 질문 2; ✗ before → after iff corrected ≠ rater): ${storyStats.items} (✓ ${storyStats.ok || 0}, △ ${storyStats.minor || 0}, ✗ ${storyStats.major || 0}; 바뀜 ${storyStats.changed}, 변경 없음 ${storyStats.unchanged}; cited other answers ${storyStats.cited}; conflict notes ${storyStats.notes})`);
   console.log(`\n${errors.length ? 'FAILED' : 'PASSED'}: ${errors.length} problem(s)${notes.length ? ' · ' + notes.join('; ') : ''}`);
   if (errors.length) { errors.forEach(e => console.log(' - ' + e)); process.exit(1); }
 })().catch(e => { console.error(e); process.exit(1); });

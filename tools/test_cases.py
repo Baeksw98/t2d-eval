@@ -171,12 +171,20 @@ if ACTIVE:
     ok('active set %s builds (GC track: %s)' % (ACTIVE, GC_ACTIVE), ba is not None and bg is not None)
     ok('GC track set %s has GC data' % GC_ACTIVE, bg is not None and bg.gc_data is not None)
     if ba and bg:
-        act = dict(ba.ca_active_files()); act.update(bg.gc_active_files())
+        act = dict(ba.ca_active_files(bg)); act.update(bg.gc_active_files())
         for relp, text in act.items():
             fp = ROOT / relp
             ok('committed %s is up to date (CA %s · GC %s)' % (relp, ACTIVE, GC_ACTIVE), fp.exists() and fp.read_text(encoding='utf-8') == text)
         for relp, sid in (('data/cases.js', ACTIVE), ('data/design.js', ACTIVE), ('gc/data/gc_items.js', GC_ACTIVE)):
             arch = relp.replace('data/', 'data/sets/%s/' % sid, 1) if relp.startswith('data/') else 'gc/data/sets/%s/gc_items.js' % sid
+            if relp == 'data/design.js' and GC_ACTIVE != ACTIVE and not (ba.design or {}).get('gc'):
+                # CA-only active set: data/design.js = its archive + the GC set's Parts (gc, gc_set_id, gc_data_version)
+                cur = common.read_window_js(ROOT / relp, 'T2D_DESIGN')
+                base_d = common.read_window_js(ROOT / arch, 'T2D_DESIGN')
+                g = dict(cur); gcpart = g.pop('gc'); gsid = g.pop('gc_set_id', None); g['gc'] = None; g['gc_data_version'] = base_d.get('gc_data_version')
+                ok('active data/design.js = archive %s + GC Parts of set %s' % (arch, GC_ACTIVE),
+                   g == base_d and gsid == GC_ACTIVE and gcpart == bg.design['gc'] and cur.get('gc_data_version') == bg.design.get('gc_data_version'))
+                continue
             ok('active %s = archive %s' % (relp, arch), (ROOT / relp).read_text(encoding='utf-8') == (ROOT / arch).read_text(encoding='utf-8'))
         gp = (ROOT / 'gc/index.html').read_text(encoding='utf-8')
         ok('the GC page loads the GC set %s from its archive' % GC_ACTIVE,

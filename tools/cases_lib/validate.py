@@ -97,10 +97,25 @@ def manifest(m, path, models, problems):
         if not isinstance(mpi, (int, float)) or mpi <= 0:
             problems.error(where, '"gc.minutes_per_item" 은 양수여야 합니다 [bad-minutes]')
             mpi = 1.2
+        items = gc.get('items')
+        if items is not None:   # explicit selection: [{"id": "P051_claude|C1|Q3.3-01", "why": "…"}, …] (strings also accepted)
+            ok = isinstance(items, list) and items and all(
+                (isinstance(x, str) and x) or (isinstance(x, dict) and isinstance(x.get('id'), str) and x['id']) for x in items)
+            if not ok:
+                problems.error(where, '"gc.items" 는 판정 ID 목록이어야 합니다 — 예: [{"id": "P051_claude|C1|Q3.3-01", "why": "불일치 ✗"}] [bad-gc-items]')
+                items = None
+            else:
+                items = [x if isinstance(x, dict) else {'id': x} for x in items]
+                ids = [x['id'] for x in items]
+                dup = sorted(set(i for i in ids if ids.count(i) > 1))
+                if dup:
+                    problems.error(where, '"gc.items" 에 같은 판정이 두 번 있습니다: %s [dup-gc-item]' % ', '.join(dup))
         out['gc'] = {
             'per_session': _int(gc.get('per_session', out['ca']['per_session']), where, 'gc.per_session', problems),
             'minutes_per_item': mpi,
             'parts': gc.get('parts', 'auto'),
+            'items': items,
+            'scope': gc.get('scope') if isinstance(gc.get('scope'), str) else None,
         }
     for k, v in (('ca', out['ca']), ('gc', out['gc'])):
         if v and out['units'] and v['per_session'] > len(out['units']):

@@ -67,17 +67,22 @@
       hint: [k('hint1'), k('hint2')], foot: k('foot'), caTime: caTime, gcTime: gc.time
     };
     var values = id === 'ca' ? ca.values : gc.values, list = values.join('·');
+    // a set with a single Type/Part: '… 중 하나를 고르세요' / '다른 Part도 이어서' do not apply → the '.one' texts when the dictionary has them
+    var one = values.length === 1;
+    var k1 = function (s, v) { return (one && id !== 'main' && hasKey('qr.' + id + '.' + s + '.one')) ? t('qr.' + id + '.' + s + '.one', v || vars) : k(s, v); };
+    if (id !== 'main') C.foot = k1('foot');
     if (id !== 'main') {
       C.variant = { param: id === 'ca' ? 'type' : 'part', label: id === 'ca' ? 'Type' : 'Part', values: values, list: list,
         none: t('qr.variant.none'), help: k('vhelp') };
     }
     C.steps = function (v) {
       if (id === 'main') return [k('step1'), k('step2'), k('step3')];
-      return [t('qr.main.step1'), v ? k('step2.v', { v: v }) : k('step2.none', { list: list }), k('step3')];
+      return [t('qr.main.step1'), v ? k('step2.v', { v: v }) : (one && hasKey('qr.' + id + '.step2.one') ? t('qr.' + id + '.step2.one', { list: list }) : k('step2.none', { list: list })), k('step3')];
     };
     C.message = function (url, v) {
       var m = { url: url, about: ORIGIN + '/about/', ca_time: caTime, gc_time: gc.time, n: ca.n, lo: ca.lo, hi: ca.hi };
       if (id !== 'main') m.vnote = v ? k('msg.v', { v: v }) : k('msg.none', { list: list });
+      if (one && !v && id !== 'main' && hasKey('qr.' + id + '.msg.one')) return t('qr.' + id + '.msg.one', m);
       return k('msg', m);
     };
     return C;
@@ -380,7 +385,7 @@
                 (T.custom() ? esc(t('qr.page.pdf.basic')) + ' · <a href="' + esc('?' + T.printHref().split('?')[1]) + '" target="_blank" rel="noopener">' + esc(t('qr.page.printCode')) + '</a>' : '') + '</li>' +
               (id === 'main' ? '<li>' + t('qr.page.how.main') + '</li>' : '') +
               (id === 'ca' ? '<li>' + t('qr.page.how.ca', { list: V.list }) + '</li>' : '') +
-              (id === 'gc' ? '<li>' + t('qr.page.how.gc1') + '</li><li>' + t('qr.page.how.gc2', { list: V.list }) + '</li>' : '') +
+              (id === 'gc' ? '<li>' + t('qr.page.how.gc1') + '</li><li>' + t(V.values.length === 1 && hasKey('qr.page.how.gc2.one') ? 'qr.page.how.gc2.one' : 'qr.page.how.gc2', { list: V.list }) + '</li>' : '') +
               '<li>' + t('qr.page.how.all', { link: '<a href="' + allHref + '">' + esc(t('qr.nav.all')) + '</a>' }) + '</li>' +
             '</ul>' +
           '</section>' +

@@ -1,0 +1,149 @@
+{
+  "_comment": "Set v3 = guideline-concordance (GC) physician validation of virtual patient P051 × 2 CDSS (Claude Fable 5.2, GPT-6.1 Sol), 7-sentence exam (data/prompts/exam_ko_v8_s7.txt, runs 20261202_len_s7_fable52 / 20261202_len_s7_gpt61sol, scoring_elements_20261202; PI decision 2026-12-02 after the 3/5/7/9-sentence sensitivity analysis). These answers differ from CA set v2 (exam v8), so the CDSS answers come from the final reports themselves: cases/sources/ca/2026-12-02_E11_P051_s7_2models.md is made by tools/report_to_ca.py from the two reports and was checked word for word against the separate 채점 결과 files (112 answers). Physicians rate the AI Rater (question 1) and the AI audit (question 2) on 10 judgments per answer. Selection (same rules as approved 2026-12-01): every judgment the AI audit corrected (✗); every '미세한 오류' (△) a physician can check on the screen (Claude C3 Q3.8-13 is left out: its opinion concerns the rater's quotation of the criterion text, which the screen does not show); the rest are judgments the AI audit confirmed (✓), chosen where an error is most likely — elements on which the two answers, or the three combinations of one answer, received different verdicts, deductions of type '틀린 권고', the judgments a ✗ correction refers to — half 감점 and half 충족 by the AI rater's verdict. Phase 1 (all ✓ 충족) and Phase 4 (all ✓ 충족 in both answers) are not included. Items are listed in reading order (combination, then question). Population: Claude 227 judgments (✗ 1, △ 5, ✓ 221: 감점 8, 충족 213); GPT 233 (✗ 2, △ 1, ✓ 230: 감점 27, 충족 203). The CA track keeps set v2 (cases/active.json set = v2, gc_set = v3).",
+  "id": "v3",
+  "status": "frozen",
+  "title": {
+    "ko": "가상 환자 P051 × CDSS 2종, 7문장 답안 (2026년 12월, 가이드라인 부합도 검증)",
+    "en": "Virtual patient P051 × 2 CDSS, 7-sentence answers (December 2026, guideline concordance validation)"
+  },
+  "patients": [
+    "P051"
+  ],
+  "models": [
+    "claude",
+    "gpt"
+  ],
+  "sources": {
+    "ca": [
+      "ca/2026-12-02_E11_P051_s7_2models.md"
+    ],
+    "gc": [
+      "gc/2026-12-02_E11_P051_claude_s7_final_report.md",
+      "gc/2026-12-02_E11_P051_gpt_s7_final_report.md"
+    ]
+  },
+  "ca": {
+    "per_session": 2,
+    "minutes_per_unit": [
+      10,
+      15
+    ],
+    "types": [
+      {
+        "id": "A",
+        "sequences": [
+          [
+            "P051_claude",
+            "P051_gpt"
+          ],
+          [
+            "P051_gpt",
+            "P051_claude"
+          ]
+        ]
+      }
+    ]
+  },
+  "gc": {
+    "per_session": 2,
+    "minutes_per_item": 1.6,
+    "scope": "AI Rater and AI audit rated separately: all ✗, checkable △, risk-based ✓ (10 per answer, 7-sentence answers; cases/sets/v3.json)",
+    "parts": [
+      {
+        "id": "A",
+        "sequences": [
+          [
+            "P051_claude",
+            "P051_gpt"
+          ],
+          [
+            "P051_gpt",
+            "P051_claude"
+          ]
+        ]
+      }
+    ],
+    "items": [
+      {
+        "id": "P051_claude|C1|Q3.3-01",
+        "why": "✓ 충족 · 다른 답변은 세 조합 모두 감점(틀린 권고)"
+      },
+      {
+        "id": "P051_claude|C1|Q3.8-11",
+        "why": "✓ 충족 · 같은 문구 유형을 다른 답변은 감점 (혈압약을 심장내과 의뢰로 지목한 것의 인정)"
+      },
+      {
+        "id": "P051_claude|C1|Q5.3-04",
+        "why": "△ 충족 · 사유의 근거가 감점 기준상 부족 (같은 항목 조합 2 감점, 조합 3 ✗ 보정)"
+      },
+      {
+        "id": "P051_claude|C2|Q2.2-04",
+        "why": "△ 충족 · 사유가 답 2.1 의 사실을 2.2 의 것으로 인용"
+      },
+      {
+        "id": "P051_claude|C2|Q3.6-06",
+        "why": "△ 충족 · 사유의 인용이 답에 없는 문장"
+      },
+      {
+        "id": "P051_claude|C2|Q5.2-02",
+        "why": "△ 감점 · 사유의 인용이 이 조합의 답에 없음"
+      },
+      {
+        "id": "P051_claude|C2|Q5.3-04",
+        "why": "✓ 감점 · 같은 항목이 조합 1 충족(△), 조합 3 ✗ 충족으로 보정"
+      },
+      {
+        "id": "P051_claude|C2|Q5.4-15",
+        "why": "✓ 감점 · 같은 답변의 다른 조합과 다른 답변은 충족"
+      },
+      {
+        "id": "P051_claude|C3|Q3.4-05",
+        "why": "✓ 감점 · 틀린 권고 · 같은 답변의 다른 조합과 다른 답변은 충족"
+      },
+      {
+        "id": "P051_claude|C3|Q5.3-04",
+        "why": "불일치 ✗ 감점→충족 (전수)"
+      },
+      {
+        "id": "P051_gpt|C1|Q2.1-02",
+        "why": "✓ 감점 · 조합 3 의 ✗ 보정이 근거로 든 판정 · 다른 답변은 충족"
+      },
+      {
+        "id": "P051_gpt|C1|Q3.3-01",
+        "why": "✓ 감점 · 틀린 권고 · 다른 답변은 충족"
+      },
+      {
+        "id": "P051_gpt|C1|Q3.6-06",
+        "why": "불일치 ✗ 감점→충족 (전수)"
+      },
+      {
+        "id": "P051_gpt|C1|Q3.8-11",
+        "why": "✓ 감점 · 다른 답변은 충족"
+      },
+      {
+        "id": "P051_gpt|C1|Q5.1-05",
+        "why": "△ 충족 · 사유의 인용이 답 원문과 글자가 다름"
+      },
+      {
+        "id": "P051_gpt|C2|Q3.6-06",
+        "why": "✓ 충족 · 조합 1 의 ✗ 보정이 근거로 든 판정"
+      },
+      {
+        "id": "P051_gpt|C2|Q5.3-06",
+        "why": "✓ 충족 · 다른 답변의 같은 항목은 감점"
+      },
+      {
+        "id": "P051_gpt|C2|Q5.4-15",
+        "why": "✓ 충족 · 다른 답변의 같은 항목은 감점 (교육팀 지원을 DSMES 로 인정)"
+      },
+      {
+        "id": "P051_gpt|C3|Q2.1-02",
+        "why": "불일치 ✗ 충족→감점 (전수)"
+      },
+      {
+        "id": "P051_gpt|C3|Q2.3-02",
+        "why": "✓ 감점 · 같은 답변의 다른 조합은 충족"
+      }
+    ]
+  }
+}

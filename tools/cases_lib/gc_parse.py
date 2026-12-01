@@ -1,12 +1,17 @@
 """GC sources: 채점·감사 검증 reports → the judgments physicians re-check (refactor of tools/build_gc_data.py).
 
-Source format (unchanged): one report per patient × model, starting with
-    # E11_<PID> · <model alias> 채점·감사 검증 자료
-(the model alias is looked up in cases/models.json). Several reports may share a file.
+Two source formats, one report per patient × model (several reports may share a file; the model alias is looked up in
+cases/models.json):
+  1. "# E11_<PID> · <model alias> 채점·감사 검증 자료" (set v1): judgment rows of 8 cells
+     (단위 | 판정 | 유형 | 답 인용 | Rater 사유 | 감사 | 채점표 적용 근거 | 의사 검증); a △/✗ audit cell carries "[오류 유형]" and 〔근거〕.
+  2. "# E11_<PID> 최종 채점 보고" + a line "실행 `<run>` · CDSS <model alias> · 시험지 …" (set v3 and later): rows of 6 cells
+     (단위 | 판정 | 유형 | 답 인용 | Rater 사유 | 감사); the audit cell is "✓", "△ <의견>" or "✗ → 충족|감점 <의견>" (오류 유형 optional).
 
-Only judgments the AI audit flagged (△ minor / ✗ major) are exported: the AI Rater's other judgments were confirmed by
-the audit and are not re-checked by physicians (human-in-the-loop on the ambiguous part only). Every judgment row still
-counts toward concordance_base (n, met_raw, met_ai per TargetKey).
+Every scored judgment is read into unit['all'] (✓ = audit mark 'ok') and counts toward concordance_base (n, met_raw, met_ai per
+TargetKey). Which judgments physicians check is the set's choice (cases/sets/<id>.json):
+  - default (set v1): only the judgments the AI audit flagged (△ minor / ✗ major) = unit['items'];
+  - "gc": {"items": [{"id": …, "why": …}, …]}: exactly the listed judgments, in that order (✓, △ and ✗ alike), e.g. all ✗,
+    the clinically meaningful △ and a risk-based sample of ✓ judgments, so physicians rate the AI Rater and the AI audit separately.
 """
 import re
 
@@ -14,6 +19,8 @@ from .common import PATIENT_RE, rel
 
 SCOPE = 'AI audit flagged (△/✗) judgments only'
 _HEAD = re.compile(r'^# E11_(%s) · (.+?) 채점·감사 검증 자료' % PATIENT_RE)
+_HEAD2 = re.compile(r'^# E11_(%s) 최종 채점 보고\s*$' % PATIENT_RE)
+_CDSS = re.compile(r'(?:^|·)\s*CDSS (.+?)\s*·\s*시험지')
 
 # The audit / rubric notes are written against the scoring pipeline's internal record (field names, rule numbers).
 # Physicians see these texts as they are (감사 의견, 감사 근거, 채점표 적용 근거, 채점표 감사 메모), so internal names
@@ -65,7 +72,8 @@ MAX_COMBOS = 3          # candidate regimens per CDSS answer (Phase 2 summary al
 _ROW = re.compile(r'^\| (조합 (\d)|Phase 1) \|')
 _TABLE_HEAD = '| 단위 | 판정 |'
 _AUDIT_FIX = re.compile(r'^[✗✘]\s*(?:→|->)\s*(충족|감점)')
-ROW_CELLS = 8   # 단위 | 판정 | 유형 | 답 인용 | Rater 사유 | 감사 | 채점표 적용 근거 | 의사 검증
+ROW_CELLS = 8   # format 1: 단위 | 판정 | 유형 | 답 인용 | Rater 사유 | 감사 | 채점표 적용 근거 | 의사 검증
+ROW_CELLS2 = 6  # format 2: 단위 | 판정 | 유형 | 답 인용 | Rater 사유 | 감사
 
 
 def _verdict(cell):
@@ -96,6 +104,27 @@ def parse(path, models, problems):
     in_table = False
     where = lambda n: '%s:%d' % (rel(path), n)
     for ln_no, ln in enumerate(lines, 1):
+        m2 = _HEAD2.match(ln)
+        if m2:   # format 2: the model is named on the "실행 … · CDSS <alias> · 시험지 …" line that follows
+            in_table = False
+            cur = {'patient': m2.group(1), 'model': None, 'run': None, 'items': [], 'all': {}, 'conc': {}, 'fmt': 2,
+                   'where': where(ln_no), 'lines': {}}
+            units.append(cur)
+            elem = None
+            question = None
+            qseen = {}
+            continue
+        if cur and cur.get('fmt') == 2 and cur['model'] is None and ln.startswith('실행 '):
+            mc = _CDSS.search(ln)
+            code = models.code_of(mc.group(1)) if mc else None
+            if not code:
+                problems.error(where(ln_no), '보고서 머리의 CDSS 모델 "%s" 을 cases/models.json 에서 찾을 수 없습니다 [unknown-model]' %
+                               (mc.group(1) if mc else ln[:60]), 'cases/models.json 의 해당 모델 aliases 에 넣으세요')
+                units.remove(cur)
+                cur = None
+                continue
+            cur['model'] = code
+            cur['key'] = cur['patient'] + '_' + code
         m = _HEAD.match(ln)
         if m:
             code = models.code_of(m.group(2))
@@ -105,7 +134,7 @@ def parse(path, models, problems):
                                'cases/models.json 의 해당 모델 aliases 에 "%s" 를 넣으세요' % m.group(2))
                 cur = None
                 continue
-            cur = {'patient': m.group(1), 'model': code, 'run': None, 'items': [], 'conc': {},
+            cur = {'patient': m.group(1), 'model': code, 'run': None, 'items': [], 'all': {}, 'conc': {}, 'fmt': 1,
                    'where': where(ln_no), 'lines': {}}
             cur['key'] = cur['patient'] + '_' + cur['model']
             units.append(cur)
@@ -114,6 +143,11 @@ def parse(path, models, problems):
             qseen = {}
             continue
         if not cur:
+            continue
+        if cur['model'] is None and (ln.startswith('**Q') or ln.startswith('| ')):
+            problems.error(where(ln_no), '보고서 머리에 "실행 `…` · CDSS <모델> · 시험지 …" 줄이 없어 모델을 알 수 없습니다 [no-model-line]')
+            units.remove(cur)
+            cur = None
             continue
         if not ln.startswith('|'):
             in_table = False
@@ -176,11 +210,18 @@ def parse(path, models, problems):
             problems.error(where(ln_no), '판정 표의 행을 읽을 수 없습니다 — 첫 칸은 "조합 1"–"조합 %d" 또는 "Phase 1" 이어야 합니다: "%s" [bad-row]'
                            % (3, ln[:50]), '판정 표의 열: 단위 | 판정 | 유형 | 답 인용 | Rater 사유 | 감사 | 채점표 적용 근거 | 의사 검증')
             continue
-        if len(cells) != ROW_CELLS:
-            problems.error(where(ln_no), '판정 표의 행이 %d칸입니다 (%d칸이어야 함) [bad-row]' % (len(cells), ROW_CELLS),
-                           '열: 단위 | 판정 | 유형 | 답 인용 | Rater 사유 | 감사 | 채점표 적용 근거 | 의사 검증 — 칸 안의 "|" 는 지우거나 다른 기호로 바꾸세요')
+        want = ROW_CELLS2 if cur['fmt'] == 2 else ROW_CELLS
+        if len(cells) != want:
+            problems.error(where(ln_no), '판정 표의 행이 %d칸입니다 (%d칸이어야 함) [bad-row]' % (len(cells), want),
+                           ('열: 단위 | 판정 | 유형 | 답 인용 | Rater 사유 | 감사' if cur['fmt'] == 2 else
+                            '열: 단위 | 판정 | 유형 | 답 인용 | Rater 사유 | 감사 | 채점표 적용 근거 | 의사 검증') +
+                           ' — 칸 안의 "|" 는 지우거나 다른 기호로 바꾸세요')
             continue
-        unit_label, verdict, typ, quotes, reason, audit, basis, _phys = cells
+        if cur['fmt'] == 2:
+            unit_label, verdict, typ, quotes, reason, audit = cells
+            basis = ''
+        else:
+            unit_label, verdict, typ, quotes, reason, audit, basis, _phys = cells
         combo = int(m.group(2)) if m.group(2) else 0
         if (combo == 0) != (elem['id'][1] == '1'):
             problems.error(where(ln_no), '%s 행이 %s 항목 아래에 있습니다 — Phase 1 항목(Q1.x)에는 "Phase 1" 행만, Phase 2–5 항목에는 "조합 N" 행만 [phase-mismatch]'
@@ -219,17 +260,23 @@ def parse(path, models, problems):
         b['n'] += 1
         b['met_raw'] += 1 if v == 'met' else 0
         b['met_ai'] += 1 if (corrected or v) == 'met' else 0
-        if not a or a[0] not in '△✗':
-            continue
-        mark = 'major' if a[0] == '✗' else 'minor'
-        body = re.sub(r'^(△|[✗✘]\s*(?:→|->)\s*(충족|감점))\s*', '', a)
-        cm = re.match(r'^\[([^\]]+)\]\s*', body)
-        category = cm.group(1) if cm else ''
-        if not category:
-            problems.error(where(ln_no), '감사 표시(%s) 뒤에 오류 유형 "[…]" 이 없습니다 [no-category]' % a[:1],
-                           '형식: "△ [근거 불충분] 설명 〔근거〕" 또는 "✗ → 충족 [답변 내용 오독] 설명 〔근거〕"')
-            continue
-        body = body[cm.end():]
+        flagged = bool(a) and a[0] in '△✗'
+        if flagged:
+            mark = 'major' if a[0] == '✗' else 'minor'
+            body = re.sub(r'^(△|[✗✘]\s*(?:→|->)\s*(충족|감점))\s*', '', a)
+            cm = re.match(r'^\[([^\]]+)\]\s*', body)
+            category = cm.group(1) if cm else ''
+            if not category and cur['fmt'] == 1:
+                problems.error(where(ln_no), '감사 표시(%s) 뒤에 오류 유형 "[…]" 이 없습니다 [no-category]' % a[:1],
+                               '형식: "△ [근거 불충분] 설명 〔근거〕" 또는 "✗ → 충족 [답변 내용 오독] 설명 〔근거〕"')
+                continue
+            if cm:
+                body = body[cm.end():]
+            if cur['fmt'] == 2 and not body.strip():
+                problems.error(where(ln_no), '감사 표시(%s) 뒤에 감사 의견이 없습니다 [no-audit-text]' % a[:1])
+                continue
+        else:
+            mark, category, body = 'ok', '', ''
         # split audit explanation and its 〔evidence〕 quotes
         ev = re.findall(r'〔([^〕]+)〕', body)
         expl = humanize(re.sub(r'\s*〔[^〕]+〕', '', body).strip())
@@ -238,7 +285,7 @@ def parse(path, models, problems):
         item_id = '%s|%s|%s' % (cur['key'], ('C%d' % combo) if combo else 'P1', elem['id'])
         qrec = qseen.get(qid)
         cur['lines'][item_id] = {'row': ln_no, 'element': elem['line'], 'question': qrec['line'] if qrec else elem['line']}
-        cur['items'].append({
+        rec = {
             'id': item_id,
             'unit': cur['key'],
             'patient': cur['patient'],
@@ -265,9 +312,12 @@ def parse(path, models, problems):
             'final': corrected or v,
             'target_key': tkey,
             'basis': humanize(basis),
-        })
+        }
+        cur['all'][item_id] = rec
+        if flagged:
+            cur['items'].append(rec)
     if not units:
-        problems.warn(rel(path), '보고서 제목 줄을 찾지 못했습니다 — 형식: "# E11_P052 · <모델 별칭> 채점·감사 검증 자료" (가운뎃점 · ) [no-report-title]',
+        problems.warn(rel(path), '보고서 제목 줄을 찾지 못했습니다 — 형식: "# E11_P052 · <모델 별칭> 채점·감사 검증 자료" (가운뎃점 · ) 또는 "# E11_P052 최종 채점 보고" [no-report-title]',
                       '이 파일의 판정은 하나도 읽지 않았습니다')
     return units
 
