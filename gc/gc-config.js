@@ -9,12 +9,12 @@
  *   · en: { label, options, … } = 영어 화면에서만 보이는 번역 (같은 순서). 응답에는 항상 한국어 값 + code 가 저장됩니다.
  */
 window.GC_CONFIG = {
-  // GC 웹 앱 URL (…/exec, gas/GcCode.gs 를 배포한 별도 Apps Script 프로젝트, 2026-11-22 연결).
-  // 비우면 테스트 모드(응답은 이 기기에만 저장되고 서버로 보내지 않음).
-  ENDPOINT: 'https://script.google.com/macros/s/AKfycbwTGhPC3QqvnxX0ylB90hFbyMtMtRRKf_HHRflEAWCMLbq5Ztic1gbdC_M0YbHPfE4V/exec',
+  // GC 웹 앱 URL (…/exec, gas/GcCode.gs 를 배포한 별도 Apps Script 프로젝트). 2026-12-02: 백엔드 v5 배포(버전 2)로 바꿈
+  // (이전 주소 …AKfycbwTGhPC3…/exec 는 v4 로 남아 있으며 더 이상 쓰지 않음). 비우면 테스트 모드(응답은 이 기기에만 저장).
+  ENDPOINT: 'https://script.google.com/macros/s/AKfycbxOt_v1HSggbixpV5jTVluytf_NfOWZWLVYNX0jQfCLjWhAKPdczQLePmEd7Rn8dfJ0hQ/exec',
 
   STUDY_ID: 'T2D-GC-2026',
-  APP_VERSION: '2026-12-01.gc-v3.0',
+  APP_VERSION: '2026-12-02.gc-v3.0.1',
   INSTRUMENT_VERSION: 'GC physician validation v3 (Q1 AI rater, Q2 AI audit; structured reasons)',
   CONSENT_VERSION: 'gc-2026-11-19-v2',
   IRB_NO: '',
