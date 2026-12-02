@@ -947,7 +947,7 @@
         toast(t(gap === 'none' ? 'ca.err.reasons' : gap === 'other' ? 'ca.err.reasonOther' : st0 === 'combo' ? 'ca.err.combo' : st0 === 'comment' ? 'ca.err.caseItems' : 'ca.err.rating'));
         if (gap) {
           var tg = gap === 'other' ? $('rsOther') : elDock.querySelector('[data-reason]');
-          if (tg) { try { tg.focus({ preventScroll: true }); } catch (_) {} tg.scrollIntoView({ block: 'nearest' }); }
+          if (tg) { try { tg.focus({ preventScroll: true }); } catch (_) {} revealInDock(tg); }
         }
         return;
       }
@@ -1012,11 +1012,20 @@
     m.ui_lang = uiLang(); noteLang(m);
     c.ratings[key] = v;
     save();
-    var hadFocus = elDock.contains(document.activeElement);
+    var hadFocus = elDock.contains(document.activeElement), dockTop = elDock.scrollTop;
     renderDock();
+    elDock.scrollTop = dockTop;   // 같은 단계: 패널 안 스크롤 위치 유지
     if (hadFocus) { var b = elDock.querySelector('[data-rate="' + v + '"]'); if (b) b.focus(); }
   }
 
+  // 아래 패널 안의 요소가 고정된 [이전]/[다음] 위로 보이도록 패널만 스크롤 (휴대폰에서 패널이 안에서 스크롤될 때)
+  function revealInDock(el) {
+    if (!el || !elDock.contains(el)) return;
+    var r = el.getBoundingClientRect(), d = elDock.getBoundingClientRect(), nav = elDock.querySelector('.dock-nav');
+    var bottom = (nav && getComputedStyle(nav).position === 'sticky') ? nav.getBoundingClientRect().top - 8 : d.bottom - 8;
+    if (r.bottom > bottom) elDock.scrollTop += r.bottom - bottom;
+    else if (r.top < d.top + 8) elDock.scrollTop -= (d.top + 8) - r.top;
+  }
   function toggleReason(code) {
     if (staleTab) return;
     var c = curCase(), k = curStep();
@@ -1029,10 +1038,11 @@
     m.history.push(['reason:' + (at >= 0 ? '-' : '+') + code, Math.round(m.active_ms + m.idle_ms)]);
     m.ui_lang = uiLang(); noteLang(m);
     save();
-    var hadFocus = elDock.contains(document.activeElement);
+    var hadFocus = elDock.contains(document.activeElement), dockTop = elDock.scrollTop;
     renderDock();
+    elDock.scrollTop = dockTop;   // 칩을 누를 때 패널이 맨 위로 튀지 않게
     var ta = (code === 'other' && at < 0) ? $('rsOther') : null;
-    if (ta) { try { ta.focus({ preventScroll: true }); } catch (_) {} }
+    if (ta) { try { ta.focus({ preventScroll: true }); } catch (_) {} revealInDock(ta); }
     else if (hadFocus) { var b = elDock.querySelector('[data-reason="' + code + '"]'); if (b) b.focus(); }
   }
   // 기타 내용 입력: 저장 + [다음]·안내만 갱신 (입력 칸은 다시 그리지 않음 — 포커스 유지)
@@ -1852,8 +1862,9 @@
   }
 
   function renderDock() {
-    if (!S || S.screen !== 'case') { elDock.innerHTML = ''; return; }
+    if (!S || S.screen !== 'case') { elDock.innerHTML = ''; elDock.classList.remove('has-rs'); return; }
     var c = curCase(), st = curStep();
+    elDock.classList.toggle('has-rs', !!(PHASES[st] && needReasons(c, st)));   // 부족한 점이 열린 패널 (styles.css: 휴대폰 높이 제한)
     var back = S.stepIdx > 0 ? '<button type="button" class="btn btn-ghost" data-act="back">' + esc(t('ca.dock.back')) + '</button>' : '';
     var nav = function (label, enabled, accent) {
       return '<div class="dock-nav' + (back ? '' : ' single') + '">' + back +

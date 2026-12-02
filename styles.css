@@ -630,6 +630,12 @@ ul.clean li + li { margin-top: 4px; }
   .likert.combo-pick button { justify-content: center; }
   .likert-anchors { display: none; }
   .dock-nav { grid-template-columns: auto 1fr; }
+  /* 부족한 점이 열려 옆 패널이 화면보다 길어지면(가로 iPad·작은 노트북) [이전]/[다음]을 패널 아래에 고정 */
+  .dock.has-rs { padding-bottom: 0; }
+  .dock.has-rs .dock-nav {
+    position: sticky; bottom: 0; z-index: 1; background: var(--card);
+    padding: 10px 0 16px; box-shadow: 0 -10px 12px -10px rgba(0, 0, 0, .18);
+  }
   .card { padding: 22px 24px; }
   .item { padding: 16px 20px; }
   /* combination step: full width, three boxes side by side, inline toolbar instead of the side panel */
@@ -724,6 +730,18 @@ textarea.ca-rs-other:focus { height: 72px; }
 /* 휴대폰: 부족한 점이 열려 아래 패널이 길어져도 화면을 넘지 않게 (패널 안에서 스크롤) */
 @media (max-width: 1023px) and (min-height: 501px) {
   .dock { max-height: calc(100vh - var(--topbar-h) - 24px); max-height: calc(100dvh - var(--topbar-h) - 24px); overflow-y: auto; overscroll-behavior: contain; }
+  /* 부족한 점이 열린 패널(app.js .has-rs): 화면의 70% 까지만 → 위쪽 답변이 계속 보이고, 패널은 안에서 스크롤.
+     [이전]/[다음]은 패널 아래에 고정되어 늘 보인다 */
+  .dock.has-rs { max-height: 70vh; max-height: 70dvh; padding-bottom: 0; }
+  .dock.has-rs .dock-nav {
+    position: sticky; bottom: 0; z-index: 1; background: var(--card);
+    padding: 7px 0 calc(9px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 12px -10px rgba(0, 0, 0, .18);
+  }
+}
+/* 키가 작은 휴대폰: 부족한 점 칩을 조금 작게 (한 줄에 더 들어가게) */
+@media (max-height: 760px) and (max-width: 1023px) {
+  .ca-rs-chips .chip { min-height: 36px; padding: 4px 10px; font-size: 13px; }
+  .ca-rs-k { font-size: 13px; }
 }
 @media (min-width: 1024px) {
   .ca-rs-chips { flex-direction: column; align-items: stretch; }
