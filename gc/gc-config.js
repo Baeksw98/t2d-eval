@@ -14,8 +14,13 @@ window.GC_CONFIG = {
   ENDPOINT: 'https://script.google.com/macros/s/AKfycbxOt_v1HSggbixpV5jTVluytf_NfOWZWLVYNX0jQfCLjWhAKPdczQLePmEd7Rn8dfJ0hQ/exec',
 
   STUDY_ID: 'T2D-GC-2026',
-  APP_VERSION: '2026-12-02.gc-v3.0.1',
+  APP_VERSION: '2026-12-03.gc-v4.0',
+  // 응답의 instrument_version: 세트의 AI 감사 수로 고릅니다 (감사 1개 = v3 문항, 감사 2개 = v4 문항). 없으면 INSTRUMENT_VERSION.
   INSTRUMENT_VERSION: 'GC physician validation v3 (Q1 AI rater, Q2 AI audit; structured reasons)',
+  INSTRUMENT_VERSIONS: {
+    '1': 'GC physician validation v3 (Q1 AI rater, Q2 AI audit; structured reasons)',
+    '2': 'GC physician validation v4 (Q1 AI rater, Q2 AI audit 1, Q3 AI audit 2; references; structured reasons)'
+  },
   CONSENT_VERSION: 'gc-2026-11-19-v2',
   IRB_NO: '',
   STUDY_WAVE: 'main',
@@ -65,8 +70,18 @@ window.GC_CONFIG = {
     { id: 'not_applicable', label: '채점 대상 아님', hint: '이 환자·조합에는 이 항목을 적용하지 않아야 함',
       en: { label: 'Not applicable', hint: 'This element should not apply to this patient and regimen' } }
   ],
+  // 세트의 verdict_style 별 판정 이름 (id·저장 값은 그대로, 화면 이름만). 'criterion' = 보고서 문구(set v4~):
+  // '감점 기준 Met (−1)' = 답이 감점 기준에 들어맞음 → 1점 감점(id deducted) · 'Not met (0)' = 들어맞지 않음 → 감점 없음(id met)
+  VERDICT_STYLES: {
+    criterion: {
+      met: { label: 'Not met (0)', hint: '감점 기준에 해당하지 않음 · 감점 없음',
+        en: { label: 'Not met (0)', hint: 'The deduction criterion does not apply · no deduction' } },
+      deducted: { label: 'Met (−1)', hint: '감점 기준에 해당함 · 1점 감점',
+        en: { label: 'Met (−1)', hint: 'The deduction criterion applies · 1 point deducted' } }
+    }
+  },
 
-  // ---- 판정마다 두 질문 (v3 문항, 2026-12-01) ----
+  // ---- 판정마다 질문 (v3 문항 2026-12-01: 질문 2개 · v4 문항 2026-12-03: AI 감사가 둘인 세트는 질문 3개, 감사마다 아래 목록) ----
   // 질문 1 = AI 채점의 판정과 근거에 동의하는지. 비동의면 ① 올바른 판정(그대로 = 판정은 맞고 근거만 문제) ② 이유(여러 개).
   // 질문 1에 답하면 AI 감사 의견이 열리고, 질문 2 = AI 감사의 의견에 동의하는지. 비동의면 이유(여러 개, 감사 표시별 목록).
   // 이유는 하나 이상 필수, '기타'를 고르면 내용(자유 서술) 필수. 응답에는 code(아래 id)와 한국어 label 이 함께 저장됩니다.

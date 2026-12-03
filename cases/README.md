@@ -53,6 +53,15 @@ Claude Example 1.0 P052                 ← "<모델 별칭> <환자>" 순서도
 보고서 형식은 기존 보고서와 같아야 합니다: 채점 항목 줄 `**Q2.1-02 제목** — 감점 기준: …`(굵게, em dash `—`), 바로 아래 판정 표
 `| 단위 | 판정 | 유형 | 답 인용 | Rater 사유 | 감사 | 채점표 적용 근거 | 의사 검증 |` (8칸), 판정 `○ 충족` / `−1 감점` / `채점하지 않음`,
 감사 `✓` / `△ […] …` / `✗ → 충족 …` / `✗ → 감점 …`. 한 곳이라도 다르면 그 파일:줄을 오류로 알려 줍니다(조용히 건너뛰지 않음).
+형식은 세 가지이고 첫 줄로 알아봅니다(`tools/cases_lib/gc_parse.py` 머리말): ① `# E11_<PID> · <별칭> 채점·감사 검증 자료`(v1, 8칸),
+② `# E11_<PID> 최종 채점 보고`(v3, 6칸), ③ **Part 문서** `# Part X: …` 안에 블록 `## 블록 n/N · E11_<PID> · CDSS <별칭>`(v4) —
+채점 항목 줄 끝에 `— 출처: <가이드라인> “<원문>”`, 판정 `Met (−1)` / `Not met (0)`, 9칸
+`| 단위 | 판정 | 유형 | 답 인용 | Rater reference | Rater 사유 | 감사 1 | 감사 2 | 의사 검증 |`, reference 는 `〔label〕 “인용”`.
+보고서가 스스로 원문에서 찾지 못했다고 표시한 인용(`(원문에서 찾지 못함)`)은 그대로 기록됩니다(`nf`).
+**어떤 판정을 전문의가 볼지**: v1 = 감사가 △/✗ 로 표시한 판정 전부, v3 = 매니페스트 `gc.items` 에 손으로 고른 판정,
+v4 = `gc.sampling` 규칙으로 `python3 tools/select_gc_items.py --set v4 --write` 가 고른 판정(층화 무작위, seed 고정 — 같은 원본이면
+늘 같은 결과; `tools/test_cases.py` 가 매니페스트와 도구의 결과가 같은지 확인). 판정 이름은 `gc.verdict_style` 이 정합니다
+(`"criterion"` = Met (−1) / Not met (0); 저장 코드는 늘 `deducted` / `met`).
 
 **블라인딩** — 평가자 화면에 보이는 글(CA: 환자 기록·출력 전체, GC: 채점 항목·질문·AI 채점 사유·인용·감사 의견·근거·적용 근거)에
 `models.json` 의 모델 이름·별칭·code 나 GC 실행 ID 가 있으면 오류(`[model-name-in-text]`, `[run-id-in-text]`)로 멈춥니다.
@@ -121,6 +130,7 @@ python3 tools/build_cases.py
 ### Apps Script 를 다시 붙여넣어야 하는 경우 (드뭄)
 - 백엔드 코드(`gas/src/*.gs`, `gas/gc/*.gs`)를 고쳤을 때
 - 이번 단계의 첫 배포 한 번: CA `ca-backend-v6`(UiLang·SetId 열, 모델 자동 인식), GC `gc-backend-v4`(사이트에서 세트 읽기 — 새 권한 「외부 서비스에 연결」)
+- AI 감사가 둘인 세트(v4~)를 GC 에 처음 쓸 때 한 번: GC `gc-backend-v6`(질문 3 · 감사 2 · 층화 표본 열, 요약 [4-8]–[4-12]). v5 그대로면 질문 3 답은 `GC_Raw` 에만 남습니다.
 
 ---
 
@@ -169,12 +179,17 @@ GC 보고서 형식: `[bad-element]` 채점 항목 줄 형식이 다름 · `[tab
    (3 patients × 3 fictional models) in `tools/fixtures/cases/`. `tools/parse_md.py`, `build_data.py`, `build_gc_data.py` are legacy wrappers.
 
 
-## 지금 평가 중인 세트 — v2: P051 × 모델 4종 (임상 수용성 평가만, 2026-11-24 시작)
-- 원본: `sources/ca/2026-11-24_E11_P051_4models.md`(형식 B). 매니페스트 `sets/v2.json` — 동결(`"status": "frozen"`, `data_version` 고정).
-- Type A = `P051_claude` + `P051_deepseek`, Type B = `P051_gpt` + `P051_glm` (두 제시 순서 모두), 세션당 2건, 약 20–30분.
-- `active.json` = `{ "set": "v2", "gc_set": "v1" }`: GC 는 비활성화되어 있고, `/gc/` 화면은 v1 보관본을 그대로 씁니다.
-- 같은 환자가 한 Type 에 두 번 나오므로, 두 번째 답변의 환자 정보는 핵심 요약 + 「전체 환자 기록 펼치기」로 보입니다 (app.js).
-- 분석: 응답 시트의 `SetId` 열로 v1 응답과 구분됩니다. CA 요약을 v2 만으로 보려면 스크립트 속성 `SUMMARY_SET` = `v2`.
+## 지금 평가 중인 세트 (2026-12-03) — CA v4, GC v3 (v4 준비 완료)
+- `active.json` = `{ "set": "v4", "gc_set": "v3" }`. 세트 v2(P051 × 4모델, CA 만)·v3(P051 × 2모델, 7문장 GC)은 동결·보관본으로 남고,
+  v2 로 시작한 평가자는 v2 로 끝까지 진행하며 다른 Type 도 v2 의 Type 으로 이어집니다.
+- **CA v4** — 본 실행 `20261202_ko_profile12_s7`(7문장 답안), 원본 `sources/ca/2026-12-03_E11_P011_s7_4models.md`,
+  `…_P051_s7_4models.md`(형식 B, `tools/report_to_ca.py --patient` 로 Part 문서에서 만듦). Type A–D = 환자 P011 과 P051 의 답변을
+  closed 1 · open 1 모델로 교차 배치(A: P011 Claude + P051 GLM, B: P011 DeepSeek + P051 Claude, C: P011 GLM + P051 GPT,
+  D: P011 GPT + P051 DeepSeek), 두 제시 순서 모두, 세션당 2건, 약 20–30분. 매니페스트 `sets/v4.json` — 동결.
+- **GC v4** — `sources/gc/2026-12-03_PartA_s7_report.md`, `…_PartB_s7_report.md`(형식 ③, AI 감사 2개). Part A/B 각 4블록 × 5판정
+  (층 F 2 · M 1 · N 2, `eligible: full_refs`), 질문 3개, 약 40–45분. **GC 백엔드 v6 를 붙여 넣은 뒤** `gc_set` 을 `v4` 로 바꾸고 다시 빌드합니다
+  (`gc/index.html` 의 og:description 시간도 Part당 약 40–45분으로).
+- 분석: 응답 시트의 `SetId` 열로 세트를 구분합니다. CA 요약을 v4 만으로 보려면 스크립트 속성 `SUMMARY_SET` = `v4`.
 
 ## A GC-only set from final scoring reports (e.g. a CDSS re-run with another exam)
 When the GC answers are not the ones of a CA set (set v3: the 7-sentence exam), the CDSS answers come from the final reports themselves:

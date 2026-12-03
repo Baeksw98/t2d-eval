@@ -23,6 +23,10 @@
  *   the audit evidence) is in the page before 질문 1 is answered; once opened it stays open. The conflict note under 질문 2 shows
  *   iff 질문 2 = 동의 and (the physician's verdict ≠ the final verdict after the audit, or ✓ with 질문 1 = 비동의).
  *
+ * Instrument v4 (2026-12-03, sets with two AI audits such as v4): ③ AI 감사 1 → 질문 2, then ④ AI 감사 2 (locked until 질문 2 is
+ * answered) → 질문 3; each audit has its own reasons list (by its mark), conflict note and pre-answer snapshot (pre_audit2 = 질문 1·2
+ * when ④ opened). The verdict names follow the set's verdict_style ('criterion': 감점 기준 Met (−1) / Not met (0)); ② and the audits
+ * list their references. Every check below runs per audit; a one-audit set (v1, v3) is checked exactly as before.
  * Runs
  *   1. iPhone 13: intro → eligibility "아니요" → blocked → back → eligible, profile, consent, first Part → every item
  *      (both questions; [다음] blocked with the right message at each gap: 질문 1, its verdict, its reasons, '기타' text,
@@ -93,6 +97,26 @@ const BLIND = require('./blinding_regex').blindingRegex();
 const T2D_DATA = loadWindowScript('data/sets/' + ACTIVE_SET + '/cases.js').T2D_DATA;
 const ITEM = {};
 Object.values(GC_DATA.units).forEach(u => u.items.forEach(it => { ITEM[it.id] = it; }));
+// AI audits of an item: item.audits (v4~, two) or item.audit (v1–v3, one); audit n = 1, 2 (question n + 1)
+const AUDS = (it) => (it.audits && it.audits.length) ? it.audits : [it.audit];
+const NAUD = (it) => AUDS(it).length;
+const MULTI = Object.values(GC_DATA.units).some(u => u.items.some(it => NAUD(it) > 1));
+const finalOf = (it, n = 1) => n === 1 ? it.final : ((it.finals || [])[n - 1] || AUDS(it)[n - 1].corrected || it.rater.verdict);
+const VSTYLE = ((GC_CONFIG.VERDICT_STYLES || {})[GC_DATA.verdict_style || '']) || {};
+const CRIT = GC_DATA.verdict_style === 'criterion';
+// the quotes an audit cites (v4~: refs; earlier sets: the evidence strings 'label: “quote”')
+const refQuotes = (a) => Array.isArray(a.refs) ? a.refs.map(x => x.quote).filter(Boolean)
+  : (a.evidence || []).map(e => (String(e).match(/^([^“]*?)\s*:\s*“([\s\S]*)”\s*$/) || [])[2]).filter(Boolean);
+// the AI rater's quotes the page marks in ①: its quotes + its references that are CDSS answer sentences
+const raterQuotes = (it) => it.rater.quotes.concat((it.rater.refs || []).filter(x => /^CDSS 답변/.test(x.label || '')).map(x => x.quote));
+const fmt = (str, vars) => String(str).replace(/\{(\w+)\}/g, (m, n) => (vars && n in vars ? vars[n] : m));
+// texts that differ between one- and two-audit sets
+const lockText = (n) => MULTI ? T('gc.qa.locked', { p: n, n }) : T('gc.q2.locked');
+const qaAsk = (n, lang) => MULTI ? fmt(DICT[lang || LANG]['gc.qa.ask'], { q: n + 1, n }) : String(DICT[lang || LANG]['gc.q2.ask']);
+const auditTitleText = (n) => MULTI ? T('gc.audit.titleN', { n }) : T('gc.audit.title');
+const auditNameText = (n) => MULTI ? T('gc.audit.nameN', { n }) : T('gc.recap.a');
+const ORDER_PILLS = MULTI ? 7 : 5;
+const INSTRUMENT = (GC_CONFIG.INSTRUMENT_VERSIONS && GC_CONFIG.INSTRUMENT_VERSIONS[String(MULTI ? 2 : 1)]) || GC_CONFIG.INSTRUMENT_VERSION;
 // what the page shows for ③ (and ②): the data's 'Rater' in the screen's term 'AI 채점'
 const screenTerms = (s) => String(s == null ? '' : s).replace(/Rater(는|가)?/g, (_, p) => 'AI 채점' + (p === '는' ? '은' : p === '가' ? '이' : ''));
 // answers of the same combination (or Phase 1) — other than the item's own — that contain a ②/③ quote, in answer order
@@ -103,11 +127,12 @@ function answerText(it, q) {
   const a = out.combinations[it.combo - 1].answers[q];
   return a && typeof a === 'object' ? [a.answer, a.next_visit].join('\n') : String(a == null ? '' : a);
 }
-function expectedCited(it, withAudit) {
-  const ev = !withAudit ? [] : it.audit.evidence.map(e => (String(e).match(/^([^“]*?)\s*:\s*“([\s\S]*)”\s*$/) || [])[2]).filter(Boolean);
+function expectedCited(it, nOpen) {   // nOpen = number of audits whose opinion is open (0 before 질문 1)
+  const ev = [];
+  for (let n = 1; n <= (nOpen === true ? 1 : Number(nOpen) || 0); n++) ev.push(...refQuotes(AUDS(it)[n - 1]));
   const qs = it.combo ? ALL_Q : ['1.1', '1.2'];
   const hit = new Set();
-  it.rater.quotes.concat(ev).map(q => String(q || '').trim()).filter(q => q.length >= 2).forEach(q => {
+  raterQuotes(it).concat(ev).map(q => String(q || '').trim()).filter(q => q.length >= 2).forEach(q => {
     if (answerText(it, it.question).indexOf(q) >= 0) return;
     const o = qs.find(x => x !== it.question && answerText(it, x).indexOf(q) >= 0);
     if (o) hit.add(o);
@@ -116,10 +141,10 @@ function expectedCited(it, withAudit) {
 }
 const partItems = (pid) => PARTS.find(p => p.id === pid).sequences[0].reduce((a, k) => a + GC_DATA.units[k].items.length, 0);
 const altsFor = (it) => GC_CONFIG.VERDICTS.map(v => v.id).filter(v => v !== it.final);
-const VLABEL = Object.fromEntries(GC_CONFIG.VERDICTS.map(v => [v.id, CT(v, 'label')]));
+const VLABEL = Object.fromEntries(GC_CONFIG.VERDICTS.map(v => [v.id, VSTYLE[v.id] ? CT(VSTYLE[v.id], 'label') : CT(v, 'label')]));
 const PF = Object.fromEntries(GC_CONFIG.PROFILE_FIELDS.map(f => [f.id, f]));
 const PF_AI_LAST = GC_CONFIG.PROFILE_FIELDS.find(f => f.id === 'ai_freq').options[4];
-const changedByAudit = (it) => !!it.audit.corrected && it.audit.corrected !== it.rater.verdict;
+const changedByAudit = (it, n = 1) => !!AUDS(it)[n - 1].corrected && AUDS(it)[n - 1].corrected !== it.rater.verdict;
 const storyStats = { items: 0, changed: 0, unchanged: 0, cited: 0, notes: 0 };
 const SENT = [];   // every payload sent to /gc-exec (POSTs; beacons added by takeBeacons)
 async function takeBeacons(page) {
@@ -234,30 +259,36 @@ function makeRunner(page, kind) {
 
 // ---- the two questions (gc/gc-config.js RATER_REASONS / AUDIT_REASONS) ----
 const RATER_REASONS = GC_CONFIG.RATER_REASONS, AUDIT_REASONS = GC_CONFIG.AUDIT_REASONS;
-const auditKind = (it) => it.audit.mark === 'ok' ? 'ok' : (it.audit.mark === 'major' && changedByAudit(it)) ? 'major' : 'minor';
+const auditKind = (it, n = 1) => { const m = AUDS(it)[n - 1].mark; return m === 'ok' ? 'ok' : (m === 'major' && changedByAudit(it, n)) ? 'major' : 'minor'; };
 const raterReasons = (it) => RATER_REASONS.filter(r => !r.only || r.only === it.rater.verdict);
-const auditReasons = (it) => AUDIT_REASONS[auditKind(it)];
+const auditReasons = (it, n = 1) => AUDIT_REASONS[auditKind(it, n)];
 const q1Alts = (it) => ['same'].concat(GC_CONFIG.VERDICTS.map(v => v.id).filter(v => v !== it.rater.verdict));
 const ordered = (list, codes) => list.filter(r => codes.indexOf(r.id) >= 0).map(r => r.id);
 const labelsKo = (list, codes) => ordered(list, codes).map(c => list.find(r => r.id === c).label);
 const MARK_SYM = { ok: '✓', minor: '△', major: '✗' };
 const MARK_KEY = (m) => (m === 'ok' || m === 'major') ? m : 'minor';
-// what the app stores for a decision e = { r: true | { v, reasons, other }, a: true | { reasons, other } }
+// what the app stores for a decision e = { r: true | { v, reasons, other }, a: [audit 1, audit 2 …] each true | { reasons, other } }
+// (aud[n-1] = the answer to audit n; a_* / note = audit 1, as before)
 function expectOf(it, e) {
-  const rDis = e.r !== true, aDis = e.a !== true;
+  const rDis = e.r !== true;
   const phys = !rDis ? it.rater.verdict : (e.r.v === 'same' ? it.rater.verdict : e.r.v);
-  const rc = rDis ? ordered(raterReasons(it), e.r.reasons) : [], ac = aDis ? ordered(auditReasons(it), e.a.reasons) : [];
-  let note = '';
-  if (!aDis) { if (phys !== it.final) note = 'verdict'; else if (it.audit.mark === 'ok' && rDis) note = 'basis'; }
+  const rc = rDis ? ordered(raterReasons(it), e.r.reasons) : [];
+  const aud = AUDS(it).map((au, i) => {
+    const n = i + 1, a = e.a[i], dis = a !== true;
+    const codes = dis ? ordered(auditReasons(it, n), a.reasons) : [];
+    let note = '';
+    if (!dis) { if (phys !== finalOf(it, n)) note = 'verdict'; else if (au.mark === 'ok' && rDis) note = 'basis'; }
+    return { agree: !dis, codes, other: codes.indexOf('other') >= 0 ? a.other : '', note };
+  });
   return { e, r_agree: !rDis, phys, r_codes: rc, r_other: rc.indexOf('other') >= 0 ? e.r.other : '',
-    a_agree: !aDis, a_codes: ac, a_other: ac.indexOf('other') >= 0 ? e.a.other : '', note };
+    a_agree: aud[0].agree, a_codes: aud[0].codes, a_other: aud[0].other, note: aud[0].note, aud };
 }
 
 // deterministic decisions: item order k → 질문 1 동의, or 비동의 (one of the verdicts incl. '그대로' + 1–2 reasons, sometimes
 // '기타' with text); 질문 2 동의, or 비동의 (a reason of the mark's list, sometimes '기타' with a formula-like text)
 function plan(k, it, sessionNo) {
   const rl = raterReasons(it).filter(r => !r.other), al = auditReasons(it).filter(r => !r.other);
-  const e = { r: true, a: true };
+  const e = { r: true, a: AUDS(it).map(() => true) };
   if ((k + sessionNo) % 3 === 0) {
     const alts = q1Alts(it), reasons = [rl[k % rl.length].id];
     let other = '';
@@ -269,7 +300,13 @@ function plan(k, it, sessionNo) {
     const reasons = [al[k % al.length].id];
     let other = '';
     if (k % 3 === 0) { reasons.push('other'); other = `=SUM(A1) 수식처럼 보이는 기타 ${k}`; }
-    e.a = { reasons, other };
+    e.a[0] = { reasons, other };
+  }
+  if (NAUD(it) > 1 && (k + sessionNo) % 5 === 2) {   // audit 2: disagree with a reason of its own mark's list, sometimes '기타'
+    const l2 = auditReasons(it, 2).filter(r => !r.other), reasons = [l2[k % l2.length].id];
+    let other = '';
+    if (k % 2 === 0) { reasons.push('other'); other = `E2E 감사 2 기타 ${k}`; }
+    e.a[1] = { reasons, other };
   }
   return e;
 }
@@ -314,21 +351,23 @@ async function checkItemBefore(page, kind, it) {
   if (it.basis && !d.basisAfter) bad.push('채점표 적용 근거 not after the steps');
   if (!it.basis && d.basisShown) bad.push('채점표 적용 근거 shown although the item has none');
   if (d.audit || d.auditHl) bad.push('AI audit content in the page before 질문 1 is answered');
-  const expl = screenTerms(it.audit.explanation).replace(/\s+/g, ' ').trim();
-  if (expl.length >= 12 && d.body.replace(/\s+/g, ' ').indexOf(expl.slice(0, 24)) >= 0) bad.push('AI audit explanation text visible before 질문 1');
+  AUDS(it).forEach((au, i) => {
+    const expl = screenTerms(au.explanation).replace(/\s+/g, ' ').trim();
+    if (expl.length >= 12 && d.body.replace(/\s+/g, ' ').indexOf(expl.slice(0, 24)) >= 0) bad.push(`AI audit ${i + 1} explanation text visible before 질문 1`);
+  });
   ['gc-answer', 'gc-rater'].forEach((c, i) => { if (d.cls[i].split(' ').indexOf(c) < 0) bad.push(`step ${i + 1} is not .${c}`); });
   const titles = LANG === 'en' ? ['CDSS answer', 'AI rater'] : ['CDSS 답변', 'AI 채점'];
   d.heads.forEach((h, i) => { if (!h.startsWith('H2|') || h.indexOf(titles[i]) < 0) bad.push(`step ${i + 1} heading "${h}"`); });
   if (d.labelled.some(x => !x)) bad.push('step sections not labelled by their headings');
   if (d.badges !== '12') bad.push('step badges ' + d.badges);
-  if (d.lock.indexOf(T('gc.q2.locked')) < 0) bad.push(`③ placeholder "${d.lock}"`);
+  if (d.lock.indexOf(lockText(1)) < 0 || d.lock.indexOf(auditTitleText(1)) < 0) bad.push(`③ placeholder "${d.lock}"`);
   if (!d.q1h.startsWith('H2|' + T('gc.q1.ask')) || d.q1label !== 'gcQ1h') bad.push(`질문 1 heading "${d.q1h}" (labelled ${d.q1label})`);
   if (d.q1sub.indexOf(VLABEL[it.rater.verdict]) < 0) bad.push(`질문 1 sub-line lacks the AI rater verdict: "${d.q1sub}"`);
   if (d.q1btn !== '1:false,0:false') bad.push(`질문 1 buttons ${d.q1btn}`);
   if (d.hint !== T('gc.dock.hintQ1') + ' ↑') bad.push(`dock hint "${d.hint}"`);
   if (d.next !== 'true') bad.push('[다음] not marked disabled before any answer');
   if (d.h1 !== it.title) bad.push(`h1 "${d.h1}" ≠ element title`);
-  const why = it.rater.verdict === 'deducted' ? T('gc.rater.whyDeducted') : it.rater.verdict === 'met' ? T('gc.rater.whyMet') : '';
+  const why = it.rater.verdict === 'deducted' ? T(CRIT ? 'gc.rater.whyDeductedC' : 'gc.rater.whyDeducted') : it.rater.verdict === 'met' ? T(CRIT ? 'gc.rater.whyMetC' : 'gc.rater.whyMet') : '';
   if (why && d.heads[1].indexOf(why) < 0) bad.push(`② heading lacks "${why}"`);
   if (d.raterChip !== VLABEL[it.rater.verdict]) bad.push(`② verdict chip "${d.raterChip}" ≠ ${VLABEL[it.rater.verdict]}`);
   if (it.rater.reason && d.why !== screenTerms(it.rater.reason).replace(/\s+/g, ' ').trim()) bad.push('② reason text differs from rater.reason');
@@ -337,52 +376,71 @@ async function checkItemBefore(page, kind, it) {
   if (d.vkey) bad.push('충족/감점 legend in the 채점 항목 card');
   if (it.question_text && (d.qk.indexOf(T('gc.ans.qtextK')) !== 0 || d.qtext.indexOf(T('gc.ans.quote', { q: it.question_text.replace(/\s+/g, ' ').trim() })) < 0)) bad.push(`rubric question not labelled/quoted: "${d.qtext}"`);
   if (d.raterMini[0] !== T('gc.rater.reason')) bad.push(`② first label "${d.raterMini[0]}" (expected ${T('gc.rater.reason')})`);
-  const wantCited = expectedCited(it, false);
+  const wantCited = expectedCited(it, 0);
   if (d.cited.join(',') !== wantCited.join(',')) bad.push(`① cited other answers [${d.cited}] ≠ expected [${wantCited}]`);
+  // references (v4~): ② lists the AI rater's references; the 채점 항목 card shows the guideline source
+  if (Array.isArray(it.rater.refs)) {
+    const nr = await page.$$eval('#gcStep2 ul.gc-refs.r > li', els => els.length);
+    if (nr !== it.rater.refs.length) bad.push(`② shows ${nr} references, the data has ${it.rater.refs.length}`);
+  }
+  if (it.source && it.source.label) {
+    const src = await page.$eval('.gc-elem', el => ({ l: (el.querySelector('.gc-src-l') || {}).textContent || '', q: !!el.querySelector('details.gc-src-q') }));
+    if (src.l !== it.source.label || src.q !== !!it.source.quote) bad.push(`guideline source "${src.l}" (quote ${src.q})`);
+  }
   if (d.cited.length && !d.citedMarked) bad.push('① cited other answer shown without its highlight');
   if (wantCited.length) storyStats.cited++;
   bad.forEach(b => fail(`[${kind}] item ${it.id}: ${b}`));
   return d;
 }
 
-// after 질문 1: ③ AI 감사 의견 (mark ✓/△/✗, meaning, ✗ 판정 보정 → before → after, explanation) + 질문 2 in place of the lock
-async function checkItemAfter(page, kind, it) {
-  const changed = changedByAudit(it), k = MARK_KEY(it.audit.mark);
-  const d = await page.evaluate(() => {
+// after the question before audit n (질문 1 for audit 1, 질문 2 for audit 2): step n+2 = AI 감사 n 의견 (mark ✓/△/✗, meaning,
+// ✗ 판정 보정 → before → after, explanation, references) + 질문 n+1 in place of its lock; the next audit (if any) still locked
+const lockIdOf = (n) => n === 1 ? 'gcAuditSlot' : 'gcAudit' + n + 'Slot';
+async function checkItemAfter(page, kind, it, n = 1, open = n) {   // open = audits open on the page (≥ n)
+  const au = AUDS(it)[n - 1], changed = changedByAudit(it, n), k = MARK_KEY(au.mark), st = n + 2, qn = n + 1, ci = n === 1 ? '③' : '④';
+  const d = await page.evaluate(([st, qn, nextLock]) => {
     const q = (s) => document.querySelector(s);
     const txt = (s) => { const e = q(s); return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; };
-    const ol = q('ol.gc-steps');
+    const ol = q('ol.gc-steps'), S = '#gcStep' + st;
     return {
       kids: ol ? Array.from(ol.children).map(li => li.tagName + '#' + li.id).join(',') : '',
-      cls: ((q('#gcStep3') || { querySelector: () => null }).querySelector(':scope > section') || {}).className || '',
-      head: q('#gcS3h') ? q('#gcS3h').tagName + '|' + txt('#gcS3h') : '', badge: txt('#gcStep3 > section > .gc-step-head > .gc-step-no'),
-      chip: txt('#gcStep3 .gc-step-aside'), mean: txt('#gcStep3 .gc-mark-mean'), expl: txt('#gcStep3 .gc-why'),
-      ba: !!q('#gcStep3 .gc-ba'), from: txt('#gcStep3 .gc-ba-from .vd'), struck: !!q('#gcStep3 .gc-ba-from .vd.struck'), to: txt('#gcStep3 .gc-ba-to .vd'),
-      q2h: q('#gcQ2h') ? q('#gcQ2h').tagName + '|' + txt('#gcQ2h') : '', q2sub: txt('#gcQ2 .gc-q-sub'),
+      cls: ((q(S) || { querySelector: () => null }).querySelector(':scope > section') || {}).className || '',
+      head: q('#gcS' + st + 'h') ? q('#gcS' + st + 'h').tagName + '|' + txt('#gcS' + st + 'h') : '', badge: txt(S + ' > section > .gc-step-head > .gc-step-no'),
+      chip: txt(S + ' .gc-step-aside'), mean: txt(S + ' .gc-mark-mean'), expl: txt(S + ' .gc-why'),
+      ba: !!q(S + ' .gc-ba'), from: txt(S + ' .gc-ba-from .vd'), struck: !!q(S + ' .gc-ba-from .vd.struck'), to: txt(S + ' .gc-ba-to .vd'),
+      nrefs: document.querySelectorAll(S + ' ul.gc-refs > li').length,
+      qh: q('#gcQ' + qn + 'h') ? q('#gcQ' + qn + 'h').tagName + '|' + txt('#gcQ' + qn + 'h') : '', qsub: txt('#gcQ' + qn + ' .gc-q-sub'),
+      lock: nextLock ? txt('#' + nextLock) : '',
       cited: Array.from(document.querySelectorAll('#gcStep1 .gc-cited-row')).map(e => e.getAttribute('data-q')),
       rater: /Rater/.test(document.body.innerText)
     };
-  });
+  }, [st, qn, open < NAUD(it) ? lockIdOf(open + 1) : '']);
   const bad = [];
-  if (d.kids !== 'LI#gcStep1,LI#gcStep2,LI#gcQ1,LI#gcStep3,LI#gcQ2') bad.push(`steps list after 질문 1 = ${d.kids}`);
-  if (d.cls.split(' ').indexOf('gc-audit') < 0 || d.cls.split(' ').indexOf(k) < 0) bad.push(`③ class "${d.cls}"`);
-  if (!d.head.startsWith('H2|') || d.head.indexOf(LANG === 'en' ? 'AI audit' : 'AI 감사') < 0 || d.badge !== '3') bad.push(`③ heading "${d.head}" badge ${d.badge}`);
-  if (d.chip.indexOf(MARK_SYM[k]) !== 0 || d.chip.indexOf(T('gc.instrument.mark.' + k + '.label')) < 0) bad.push(`③ mark chip "${d.chip}"`);
-  const mean = (it.audit.mark === 'major' && !changed) ? T('gc.instrument.mark.majorKept') : T('gc.instrument.mark.' + k + '.meaning');
-  if (d.mean !== mean) bad.push(`③ meaning "${d.mean}" ≠ "${mean}"`);
-  const expl = screenTerms(it.audit.explanation).replace(/\s+/g, ' ').trim();
-  if (expl && d.expl !== expl) bad.push('③ explanation text differs');
-  if (!expl && k === 'ok' && d.expl) bad.push(`③ ✓ shows an explanation "${d.expl}"`);
-  if (d.ba !== changed) bad.push(`③ before → after shown = ${d.ba}, changed = ${changed}`);
-  if (changed && (!d.struck || d.from.indexOf(VLABEL[it.rater.verdict]) !== 0 || d.to !== VLABEL[it.final])) bad.push(`③ ${d.from} → ${d.to} (struck ${d.struck})`);
-  if (!d.q2h.startsWith('H2|' + T('gc.q2.ask'))) bad.push(`질문 2 heading "${d.q2h}"`);
-  if (d.q2sub.indexOf(T('gc.instrument.mark.' + k + '.label')) < 0 || d.q2sub.indexOf(VLABEL[it.rater.verdict]) < 0 ||
-    (changed && d.q2sub.indexOf(VLABEL[it.final]) < 0)) bad.push(`질문 2 sub-line "${d.q2sub}"`);
-  const wantCited = expectedCited(it, true);
-  if (d.cited.join(',') !== wantCited.join(',')) bad.push(`① cited other answers after ③ opened [${d.cited}] ≠ [${wantCited}]`);
+  let want = 'LI#gcStep1,LI#gcStep2,LI#gcQ1';
+  for (let m = 1; m <= open; m++) want += `,LI#gcStep${m + 2},LI#gcQ${m + 1}`;
+  if (open < NAUD(it)) want += ',LI#' + lockIdOf(open + 1);
+  if (d.kids !== want) bad.push(`steps list after 질문 ${n} = ${d.kids} (expected ${want})`);
+  if (d.cls.split(' ').indexOf('gc-audit') < 0 || d.cls.split(' ').indexOf(k) < 0) bad.push(`${ci} class "${d.cls}"`);
+  if (!d.head.startsWith('H2|') || d.head.indexOf(auditTitleText(n)) < 0 || d.badge !== String(st)) bad.push(`${ci} heading "${d.head}" badge ${d.badge}`);
+  if (d.chip.indexOf(MARK_SYM[k]) !== 0 || d.chip.indexOf(T('gc.instrument.mark.' + k + '.label')) < 0) bad.push(`${ci} mark chip "${d.chip}"`);
+  const mean = (au.mark === 'major' && !changed) ? T('gc.instrument.mark.majorKept') : T('gc.instrument.mark.' + k + '.meaning');
+  if (d.mean !== mean) bad.push(`${ci} meaning "${d.mean}" ≠ "${mean}"`);
+  const expl = screenTerms(au.explanation).replace(/\s+/g, ' ').trim();
+  if (expl && d.expl !== expl) bad.push(`${ci} explanation text differs`);
+  if (!expl && k === 'ok' && d.expl) bad.push(`${ci} ✓ shows an explanation "${d.expl}"`);
+  if (d.ba !== changed) bad.push(`${ci} before → after shown = ${d.ba}, changed = ${changed}`);
+  if (changed && (!d.struck || d.from.indexOf(VLABEL[it.rater.verdict]) !== 0 || d.to !== VLABEL[finalOf(it, n)])) bad.push(`${ci} ${d.from} → ${d.to} (struck ${d.struck})`);
+  if (Array.isArray(au.refs) && d.nrefs !== au.refs.length) bad.push(`${ci} shows ${d.nrefs} references, the data has ${au.refs.length}`);
+  if (!d.qh.startsWith('H2|' + qaAsk(n))) bad.push(`질문 ${qn} heading "${d.qh}"`);
+  if (d.qsub.indexOf(T('gc.instrument.mark.' + k + '.label')) < 0 || d.qsub.indexOf(VLABEL[it.rater.verdict]) < 0 ||
+    (changed && d.qsub.indexOf(VLABEL[finalOf(it, n)]) < 0)) bad.push(`질문 ${qn} sub-line "${d.qsub}"`);
+  if (open < NAUD(it) && (d.lock.indexOf(lockText(open + 1)) < 0 || d.lock.indexOf(auditTitleText(open + 1)) < 0)) bad.push(`audit ${open + 1} placeholder "${d.lock}"`);
+  const wantCited = expectedCited(it, open);
+  if (d.cited.join(',') !== wantCited.join(',')) bad.push(`① cited other answers after ${ci} opened [${d.cited}] ≠ [${wantCited}]`);
   if (d.rater) bad.push("the word 'Rater' is visible");
   bad.forEach(b => fail(`[${kind}] item ${it.id}: ${b}`));
-  storyStats.items++; storyStats[changed ? 'changed' : 'unchanged']++; storyStats[k] = (storyStats[k] || 0) + 1;
+  if (n === 1) { storyStats.items++; storyStats[changed ? 'changed' : 'unchanged']++; }
+  storyStats[k] = (storyStats[k] || 0) + 1;
 }
 
 async function answerQ1(page, r) {
@@ -392,38 +450,46 @@ async function answerQ1(page, r) {
   for (const c of r.reasons) await page.click(`#gcQ1 [data-q1r="${c}"]`);
   if (r.reasons.indexOf('other') >= 0) await page.fill('#gcQ1o', r.other);
 }
-async function answerQ2(page, a) {
-  if (a === true) { await page.click('#gcQ2 [data-q2="1"]'); return; }
-  await page.click('#gcQ2 [data-q2="0"]');
-  for (const c of a.reasons) await page.click(`#gcQ2 [data-q2r="${c}"]`);
-  if (a.reasons.indexOf('other') >= 0) await page.fill('#gcQ2o', a.other);
+// the question about audit n (질문 n+1)
+async function answerQA(page, n, a) {
+  const q = n + 1;
+  if (a === true) { await page.click(`#gcQ${q} [data-q${q}="1"]`); return; }
+  await page.click(`#gcQ${q} [data-q${q}="0"]`);
+  for (const c of a.reasons) await page.click(`#gcQ${q} [data-q${q}r="${c}"]`);
+  if (a.reasons.indexOf('other') >= 0) await page.fill(`#gcQ${q}o`, a.other);
 }
-// the conflict note under 질문 2 iff the expected note
+const answerQ2 = (page, a) => answerQA(page, 1, a);
+// the conflict note under each audit question iff the expected note
 async function checkConflict(page, kind, it, x) {
-  const shown = await page.$('#gcQ2 .gc-conflict');
-  if (!!shown !== !!x.note) fail(`[${kind}] item ${it.id}: conflict note shown = ${!!shown}, expected ${x.note || 'none'}`);
-  else if (x.note) storyStats.notes = (storyStats.notes || 0) + 1;
+  for (let n = 1; n <= NAUD(it); n++) {
+    const shown = await page.$(`#gcQ${n + 1} .gc-conflict`), want = x.aud[n - 1].note;
+    if (!!shown !== !!want) fail(`[${kind}] item ${it.id}: conflict note under 질문 ${n + 1} shown = ${!!shown}, expected ${want || 'none'}`);
+    else if (want) storyStats.notes = (storyStats.notes || 0) + 1;
+  }
 }
 async function decide(page, kind, it, e, expected) {
   await answerQ1(page, e.r);
-  await page.waitForSelector('#gcQ2');
-  await checkItemAfter(page, kind, it);
-  await answerQ2(page, e.a);
+  for (let n = 1; n <= NAUD(it); n++) {
+    await page.waitForSelector(`#gcQ${n + 1}`);
+    await checkItemAfter(page, kind, it, n);
+    await answerQA(page, n, e.a[n - 1]);
+  }
   const x = expectOf(it, e);
   await checkConflict(page, kind, it, x);
   expected[it.id] = x;
 }
 // [다음] while something is missing: stays on the item, shows the message of the first gap and focuses that control
-async function blockedNext(page, R, kind, s, msgKey, focusSel) {
+async function blockedNext(page, R, kind, s, msgKey, focusSel) {   // msgKey = key or [key, vars]
+  const [mk, mv] = Array.isArray(msgKey) ? msgKey : [msgKey, null];
   await sleep(520);
   await page.click('[data-act="next"]', { force: true });
   await sleep(150);
   const st = await R.S();
   const toast = await page.$eval('#toast', e => (e.hidden ? '' : e.textContent));
   const foc = await page.evaluate((sel) => { const a = document.activeElement; return !!(a && a.matches && a.matches(sel)); }, focusSel);
-  if (st.stepIdx !== s.stepIdx) fail(`[${kind}] advanced although ${msgKey}`);
-  else if (toast !== T(msgKey)) fail(`[${kind}] toast "${toast}" (expected ${T(msgKey)})`);
-  else if (!foc) fail(`[${kind}] focus not on ${focusSel} after ${msgKey}`);
+  if (st.stepIdx !== s.stepIdx) fail(`[${kind}] advanced although ${mk}`);
+  else if (toast !== T(mk, mv)) fail(`[${kind}] toast "${toast}" (expected ${T(mk, mv)})`);
+  else if (!foc) fail(`[${kind}] focus not on ${focusSel} after ${mk}`);
   else return true;
   return false;
 }
@@ -477,7 +543,7 @@ async function intro(page, R, kind, firstPart, urlPart) {
   if (prof.fields.join(',') !== 'board_years,setting,ai_freq') fail(`[${kind}] intro profile fields ${prof.fields.join(',')}`);
   else if (JSON.stringify(prof.ai) !== JSON.stringify(CT(PF.ai_freq, 'options'))) fail(`[${kind}] ai_freq options ${JSON.stringify(prof.ai)}`);
   else ok('intro profile: board_years, setting, ai_freq (5 options in order)');
-  if (prof.order !== 5) fail(`[${kind}] intro reading order shows ${prof.order} pills (expected ① ② 질문 1 ③ 질문 2)`);
+  if (prof.order !== ORDER_PILLS) fail(`[${kind}] intro reading order shows ${prof.order} pills (expected ${ORDER_PILLS}: ① ② 질문 1 ③ 질문 2${MULTI ? ' ④ 질문 3' : ''})`);
   if (prof.otherNumbered) fail(`[${kind}] intro has another numbered list besides the reading order`);
   const legend = await page.$$eval('.gc-legend .mk', els => els.map(e => e.textContent.trim().charAt(0)).join(''));
   if (legend !== '✓△✗') fail(`[${kind}] intro mark legend "${legend}" (expected ✓ △ ✗)`);
@@ -508,7 +574,7 @@ async function runItems(page, R, kind, sessionNo, expected, extras) {
       const n = await page.$$eval('.gc-combo', els => els.length);
       if (n !== 3) fail(`[${kind}] unit intro shows ${n} combinations`);
       const nOrder = await page.$$eval('.gc-order li', els => els.length);
-      if (nOrder !== 5) fail(`[${kind}] unit intro reading order shows ${nOrder} pills (expected ① ② 질문 1 ③ 질문 2)`);
+      if (nOrder !== ORDER_PILLS) fail(`[${kind}] unit intro reading order shows ${nOrder} pills (expected ${ORDER_PILLS})`);
       await R.checkLayout(`unit ${s.u + 1}`);
       if (extras && s.u === 0) {
         await R.snap(`s${sessionNo}_unit${s.u + 1}`);
@@ -566,12 +632,27 @@ async function runItems(page, R, kind, sessionNo, expected, extras) {
       if (!(await page.evaluate(() => document.activeElement && document.activeElement.id === 'gcQ1o'))) fail(`[${kind}] '기타' did not move the focus to its text field`);
       await blockedNext(page, R, kind, s, 'gc.err.other', '#gcQ1o');
       await page.fill('#gcQ1o', 'E2E 첫 판정: 동의 → 비동의로 변경');
-      await blockedNext(page, R, kind, s, 'gc.err.q2', '#gcQ2 [data-q2]');
-      await page.click('#gcQ2 [data-q2="0"]');
-      await blockedNext(page, R, kind, s, 'gc.err.q2reason', '#gcQ2 [data-q2r]');
-      const ar = auditReasons(it)[0].id;
-      await page.click(`#gcQ2 [data-q2r="${ar}"]`);
-      const e1 = { r: { v, reasons: ['other'], other: 'E2E 첫 판정: 동의 → 비동의로 변경' }, a: { reasons: [ar], other: '' } };
+      const e1 = { r: { v, reasons: ['other'], other: 'E2E 첫 판정: 동의 → 비동의로 변경' }, a: [] };
+      for (let n = 1; n <= NAUD(it); n++) {   // every audit question: no answer → its message; 비동의 without a reason → its message
+        const q = n + 1, vars = { q, n };
+        if (n > 1) {
+          await page.waitForSelector(`#gcQ${q}`);
+          await checkItemAfter(page, kind, it, n);
+        }
+        await blockedNext(page, R, kind, s, MULTI ? ['gc.err.qa', vars] : 'gc.err.q2', `#gcQ${q} [data-q${q}]`);
+        await page.click(`#gcQ${q} [data-q${q}="0"]`);
+        await blockedNext(page, R, kind, s, MULTI ? ['gc.err.qareason', vars] : 'gc.err.q2reason', `#gcQ${q} [data-q${q}r]`);
+        const ar = auditReasons(it, n)[0].id;
+        await page.click(`#gcQ${q} [data-q${q}r="${ar}"]`);
+        e1.a.push({ reasons: [ar], other: '' });
+      }
+      if (NAUD(it) > 1) {
+        const j2 = (await R.S()).judgments[it.id], p2 = j2.pre_audit2 || {};
+        const pv = v === 'same' ? it.rater.verdict : v;
+        if (!(j2.revealed2 && p2.r_agree === false && p2.phys_verdict === pv && p2.a_agree === false && j2.reveal2_ms != null && j2.a2_ttfd_ms != null))
+          fail(`[${kind}] audit 2 reveal not recorded: ${JSON.stringify({ r: j2.revealed2, p: p2, ms: j2.reveal2_ms, t: j2.a2_ttfd_ms })}`);
+        else ok('질문 2 answered → ④ AI 감사 2 + 질문 3 open; answers before ④ (질문 1·2) and its reveal time recorded');
+      }
       expected[it.id] = expectOf(it, e1);
       await checkConflict(page, kind, it, expected[it.id]);
       await R.checkLayout('item 1 disagree');
@@ -600,11 +681,14 @@ async function runItems(page, R, kind, sessionNo, expected, extras) {
       if (!prev.itemId) { await R.clickBack(); prev = await R.S(); hops = 2; }
       const pit = ITEM[prev.itemId];
       const was = expected[pit.id];
-      const pressed = await page.evaluate(() => ({
-        q1: (document.querySelector('#gcQ1 [aria-pressed="true"][data-q1]') || {}).getAttribute ? document.querySelector('#gcQ1 [aria-pressed="true"][data-q1]').getAttribute('data-q1') : '',
-        q2: (document.querySelector('#gcQ2 [aria-pressed="true"][data-q2]') || {}).getAttribute ? document.querySelector('#gcQ2 [aria-pressed="true"][data-q2]').getAttribute('data-q2') : ''
-      }));
-      if (pressed.q1 !== (was.r_agree ? '1' : '0') || pressed.q2 !== (was.a_agree ? '1' : '0')) fail(`[${kind}] previous answers not restored on [이전]: ${JSON.stringify(pressed)}`);
+      const pressed = await page.evaluate((nq) => {
+        const o = {};
+        for (let q = 1; q <= nq; q++) { const b = document.querySelector(`#gcQ${q} [aria-pressed="true"][data-q${q}]`); o['q' + q] = b ? b.getAttribute('data-q' + q) : ''; }
+        return o;
+      }, NAUD(pit) + 1);
+      const wantP = { q1: was.r_agree ? '1' : '0' };
+      was.aud.forEach((a, i) => { wantP['q' + (i + 2)] = a.agree ? '1' : '0'; });
+      if (JSON.stringify(pressed) !== JSON.stringify(wantP)) fail(`[${kind}] previous answers not restored on [이전]: ${JSON.stringify(pressed)} ≠ ${JSON.stringify(wantP)}`);
       const e2 = { r: was.r_agree ? { v: 'same', reasons: [raterReasons(pit)[0].id], other: '' } : true, a: was.e.a };
       if (was.r_agree) {
         await page.click('#gcQ1 [data-q1="0"]');
@@ -626,15 +710,15 @@ async function runItems(page, R, kind, sessionNo, expected, extras) {
       await page.click(`#topbar .prefs [data-lang="${other}"]`);
       await page.waitForFunction(l => document.documentElement.lang === l, other);
       const mid = await R.S();
-      const heads = await page.evaluate(() => [(document.getElementById('gcQ1h') || {}).textContent || '', (document.getElementById('gcQ2h') || {}).textContent || '']);
-      const pick = (j) => JSON.stringify([j.r_agree, j.r_verdict, j.r_reasons, j.a_agree, j.a_reasons]);
+      const heads = await page.evaluate((nq) => Array.from({ length: nq }, (_, i) => (document.getElementById('gcQ' + (i + 1) + 'h') || {}).textContent || ''), NAUD(it) + 1);
+      const pick = (j) => JSON.stringify([j.r_agree, j.r_verdict, j.r_reasons, j.a_agree, j.a_reasons, j.a2_agree, j.a2_reasons]);
       if (mid.stepIdx !== before.stepIdx || pick(mid.judgments[it.id]) !== pick(before.judgments[it.id]) || mid.session_id !== before.session_id) fail(`[${kind}] language switch changed the state`);
-      if (heads[0].indexOf(String(DICT[other]['gc.q1.ask'])) !== 0 || heads[1].indexOf(String(DICT[other]['gc.q2.ask'])) !== 0) fail(`[${kind}] questions not re-rendered in ${other}: ${JSON.stringify(heads)}`);
+      if (heads[0].indexOf(String(DICT[other]['gc.q1.ask'])) !== 0 || heads.slice(1).some((h, i) => h.indexOf(qaAsk(i + 1, other)) !== 0)) fail(`[${kind}] questions not re-rendered in ${other}: ${JSON.stringify(heads)}`);
       await R.snap(`s${sessionNo}_item${k}_lang_${other}`, true);
       await page.click(`#topbar .prefs [data-lang="${LANG}"]`);
       await page.waitForFunction(l => document.documentElement.lang === l, LANG);
-      await checkItemAfter(page, kind, it);
-      ok(`language switch ${LANG} → ${other} → ${LANG} keeps the item and both answers`);
+      for (let n = 1; n <= NAUD(it); n++) await checkItemAfter(page, kind, it, n, NAUD(it));
+      ok(`language switch ${LANG} → ${other} → ${LANG} keeps the item and all ${NAUD(it) + 1} answers`);
     }
     if (extras && k === Math.min(5, s.nItems)) {   // 5th item, or the last one in a small Part
       // reload mid-item → resume with both answers and ③ open
@@ -642,9 +726,10 @@ async function runItems(page, R, kind, sessionNo, expected, extras) {
       await page.reload();
       await page.waitForSelector('.gc-title');
       const r = await R.S();
-      const open = !!(await page.$('#gcStep3')) && !!(await page.$('#gcQ2 [data-q2][aria-pressed="true"]'));
-      if (r.resumes < 1 || r.itemId !== it.id || !open) fail(`[${kind}] resume failed (${r.resumes}, ${r.itemId}, ③ open ${open})`);
-      else ok('reload resumes on the same item with both answers');
+      let open = true;
+      for (let n = 1; n <= NAUD(it); n++) open = open && !!(await page.$(`#gcStep${n + 2}`)) && !!(await page.$(`#gcQ${n + 1} [data-q${n + 1}][aria-pressed="true"]`));
+      if (r.resumes < 1 || r.itemId !== it.id || !open) fail(`[${kind}] resume failed (${r.resumes}, ${r.itemId}, audits open ${open})`);
+      else ok(`reload resumes on the same item with all answers and ${NAUD(it) > 1 ? '③ + ④' : '③'} open`);
     }
     await R.clickNext();
   }
@@ -654,17 +739,21 @@ async function runItems(page, R, kind, sessionNo, expected, extras) {
 
 function tally(expected) {
   const x = Object.values(expected);
-  return { rA: x.filter(e => e.r_agree).length, rD: x.filter(e => !e.r_agree).length, aA: x.filter(e => e.a_agree).length, aD: x.filter(e => !e.a_agree).length };
+  const two = x.filter(e => e.aud.length > 1);
+  return { rA: x.filter(e => e.r_agree).length, rD: x.filter(e => !e.r_agree).length, aA: x.filter(e => e.a_agree).length, aD: x.filter(e => !e.a_agree).length,
+    a2A: two.filter(e => e.aud[1].agree).length, a2D: two.filter(e => !e.aud[1].agree).length };
 }
+const statsText = (c) => `${c.rA} · ${c.rD}|${c.aA} · ${c.aD}` + (MULTI ? `|${c.a2A} · ${c.a2D}` : '');
 
 async function finalAndSubmit(page, R, kind, sessionNo, expected, extras) {
   await page.waitForSelector('#submitBtn');
   await R.checkLayout('final');
   const stats = await page.$$eval('.stat-row .stat b', els => els.map(e => e.textContent.trim()));
   const c = tally(expected);
-  if (stats.join('|') !== `${c.rA} · ${c.rD}|${c.aA} · ${c.aD}`) fail(`[${kind}] final stats ${stats.join('|')} ≠ ${c.rA} · ${c.rD}|${c.aA} · ${c.aD}`);
+  if (stats.join('|') !== statsText(c)) fail(`[${kind}] final stats ${stats.join('|')} ≠ ${statsText(c)}`);
   const rows = await page.$$eval('.gc-recap-row .gc-r-res', els => els.map(e => e.textContent.replace(/\s+/g, ' ').trim()));
-  if (rows.length !== Object.keys(expected).length || rows.some(t => t.indexOf(T('gc.recap.r')) < 0 || t.indexOf(T('gc.recap.a')) < 0)) fail(`[${kind}] recap rows: ${rows.slice(0, 2).join(' | ')}`);
+  const names = [1].concat(MULTI ? [2] : []).map(auditNameText);
+  if (rows.length !== Object.keys(expected).length || rows.some(t => t.indexOf(T('gc.recap.r')) < 0 || names.some(nm => t.indexOf(nm) < 0))) fail(`[${kind}] recap rows: ${rows.slice(0, 2).join(' | ')}`);
   if (extras) {
     await R.snap(`s${sessionNo}_final`, true);
     // submit without the required end items → stays
@@ -680,8 +769,8 @@ async function finalAndSubmit(page, R, kind, sessionNo, expected, extras) {
     if (!(await page.$('#gcStep3'))) fail(`[${kind}] ③ not open when fixing an answered judgment`);
     const it = ITEM[s.itemId];
     const was = expected[it.id];
-    const e3 = { r: was.e.r, a: was.a_agree ? { reasons: [auditReasons(it)[0].id], other: '' } : true };
-    await answerQ2(page, e3.a);
+    const e3 = { r: was.e.r, a: [was.a_agree ? { reasons: [auditReasons(it)[0].id], other: '' } : true].concat(was.e.a.slice(1)) };
+    await answerQ2(page, e3.a[0]);
     expected[it.id] = expectOf(it, e3);
     await checkConflict(page, kind, it, expected[it.id]);
     await R.clickNext();
@@ -701,7 +790,7 @@ async function finalAndSubmit(page, R, kind, sessionNo, expected, extras) {
   const status = await page.$eval('.status-line', e => e.className.replace('status-line', '').trim());
   const done = await page.$$eval('.stat-row .stat b', els => els.map(e => e.textContent.trim()));
   const c2 = tally(expected), n = Object.keys(expected).length;
-  if (done.slice(0, 3).join('|') !== `${n} / ${n}|${c2.rA} · ${c2.rD}|${c2.aA} · ${c2.aD}`) fail(`[${kind}] done stats ${done.join('|')}`);
+  if (done.slice(0, MULTI ? 4 : 3).join('|') !== `${n} / ${n}|` + statsText(c2)) fail(`[${kind}] done stats ${done.join('|')} ≠ ${n} / ${n}|${statsText(c2)}`);
   if (extras) await R.snap(`s${sessionNo}_done`);
   return { st, status };
 }
@@ -763,7 +852,8 @@ async function runFlow(browser, kind, firstPart, urlPart) {
     if (n !== want) fail(`[${kind}] Part ${s.part}: ${n} judgments entered, expected ${want}`);
     Object.keys(s.expected).forEach(id => {
       const j = s.judgments[id], e = s.expected[id];
-      if (!j || j.r_agree !== e.r_agree || j.a_agree !== e.a_agree) fail(`[${kind}] state ${id}: answers ${j && [j.r_agree, j.a_agree]} ≠ ${[e.r_agree, e.a_agree]}`);
+      if (!j || j.r_agree !== e.r_agree || j.a_agree !== e.a_agree || (e.aud.length > 1 && j.a2_agree !== e.aud[1].agree))
+        fail(`[${kind}] state ${id}: answers ${j && [j.r_agree, j.a_agree, j.a2_agree]} ≠ ${[e.r_agree, e.a_agree].concat(e.aud.slice(1).map(a => a.agree))}`);
       if (j && !(j.active_ms > 0)) fail(`[${kind}] state ${id}: no active time`);
     });
     console.log(`  · Part ${s.part}: ${n} judgments, send status "${s.status}", outbox ${s.outbox}, net ${s.net.status}${s.net.last_error ? ' (' + s.net.last_error + ')' : ''}`);
@@ -862,11 +952,14 @@ async function layoutProbe(browser, kind, part = PARTS[0].id, allItems = false) 
   await page.click(`#gcQ1 [data-q1v="${q1Alts(it0)[2]}"]`);
   for (const r of raterReasons(it0)) await page.click(`#gcQ1 [data-q1r="${r.id}"]`);
   await page.fill('#gcQ1o', 'E2E 레이아웃 기타 — 긴 내용이 칸을 넘지 않는지 확인합니다');
-  await page.waitForSelector('#gcQ2');
-  await page.click('#gcQ2 [data-q2="0"]');
-  await page.click('#gcQ2 [data-q2r="other"]');
-  await page.fill('#gcQ2o', 'E2E 레이아웃');
-  await R.checkLayout('item, both questions 비동의');
+  for (let n = 1; n <= NAUD(it0); n++) {   // every audit question 비동의 + 기타
+    const q = n + 1;
+    await page.waitForSelector(`#gcQ${q}`);
+    await page.click(`#gcQ${q} [data-q${q}="0"]`);
+    await page.click(`#gcQ${q} [data-q${q}r="other"]`);
+    await page.fill(`#gcQ${q}o`, 'E2E 레이아웃');
+  }
+  await R.checkLayout('item, all questions 비동의');
   // [다음] stays reachable on screen (unless the dock follows the content, as on landscape phones)
   const box = await page.$eval('[data-act="next"]', b => {
     const r = b.getBoundingClientRect();
@@ -884,7 +977,7 @@ async function layoutProbe(browser, kind, part = PARTS[0].id, allItems = false) 
   await R.snap(`probe_${part}_item`, true);
   if (allItems) {
     await page.click('#gcQ1 [data-q1="1"]');
-    await page.click('#gcQ2 [data-q2="1"]');
+    for (let a = 1; a <= NAUD(it0); a++) await page.click(`#gcQ${a + 1} [data-q${a + 1}="1"]`);
     let n = 0;
     for (;;) {
       await R.clickNext();
@@ -896,13 +989,15 @@ async function layoutProbe(browser, kind, part = PARTS[0].id, allItems = false) 
       const it = ITEM[s.itemId];
       await checkItemBefore(page, kind, it);
       await page.click('#gcQ1 [data-q1="1"]');
-      await page.waitForSelector('#gcQ2');
-      await checkItemAfter(page, kind, it);
-      await R.checkLayout(`item ${s.k} (${s.itemId})`);
-      await page.click('#gcQ2 [data-q2="1"]');
+      for (let a = 1; a <= NAUD(it); a++) {
+        await page.waitForSelector(`#gcQ${a + 1}`);
+        await checkItemAfter(page, kind, it, a);
+        await R.checkLayout(`item ${s.k} (${s.itemId}) audit ${a}`);
+        await page.click(`#gcQ${a + 1} [data-q${a + 1}="1"]`);
+      }
       n++;
     }
-    ok(`${kind}: Part ${part} — all ${n + 1} items: structure, ③ after 질문 1, no horizontal scroll`);
+    ok(`${kind}: Part ${part} — all ${n + 1} items: structure, ③ after 질문 1${MULTI ? ', ④ after 질문 2' : ''}, no horizontal scroll`);
   }
   ok(`${kind}: layout ok`);
   await ctx.close();
@@ -970,12 +1065,12 @@ async function phase1Probe(browser, kind) {
   const rows = await page.$$eval('.gc-answer .gc-full-row', els => els.length);
   if (rows !== 2) fail(`[${tag}] Phase 1 full answer shows ${rows} rows`);
   await R.checkLayout('Phase 1 item');
-  const e = { r: { v: q1Alts(item)[1], reasons: [raterReasons(item)[0].id], other: '' }, a: true };
+  const e = { r: { v: q1Alts(item)[1], reasons: [raterReasons(item)[0].id], other: '' }, a: AUDS(item).map(() => true) };
   await decide(page, tag, item, e, {});
   const j = (await R.S()).judgments[item.id];
   if (!j || j.r_agree !== false || j.r_verdict !== e.r.v || j.a_agree !== true || !j.opened.full_answer) fail(`[${tag}] decision not recorded: ${JSON.stringify(j && { r: j.r_agree, v: j.r_verdict, a: j.a_agree, o: j.opened })}`);
   await R.snap('phase1_item', true);
-  ok(`${tag}: story, Phase 1 answer + expander, both questions recorded`);
+  ok(`${tag}: story, Phase 1 answer + expander, all ${NAUD(item) + 1} questions recorded`);
   await ctx.close();
 }
 
@@ -1004,6 +1099,14 @@ function checkPayloads(allSessions) {
     if (j.rater_agree && (j.rater_reasons.length || j.phys_verdict !== it.rater.verdict)) fail(`${where} ${j.item_id}: 질문 1 동의 with reasons or another verdict`);
     if (j.agree !== (j.phys_verdict === it.final)) fail(`${where} ${j.item_id}: agree ${j.agree} ≠ (phys = final)`);
     if (j.comment !== '') fail(`${where} ${j.item_id}: free comment "${j.comment}" (the two-question screen has none)`);
+    if (NAUD(it) > 1) {   // audit 2 = question 3 (set v4~), and the stratified-sample fields
+      const l2 = auditReasons(it, 2);
+      if (j.n_audits !== 2 || typeof j.audit2_agree !== 'boolean' || j.audit2_kind !== auditKind(it, 2) || j.audit2_mark !== AUDS(it)[1].mark ||
+        j.ai_final2 !== finalOf(it, 2) || j.agree2 !== (j.phys_verdict === finalOf(it, 2))) fail(`${where} ${j.item_id}: audit-2 fields ${JSON.stringify([j.n_audits, j.audit2_agree, j.audit2_kind, j.audit2_mark, j.ai_final2, j.agree2])}`);
+      if (JSON.stringify(j.audit2_reasons_ko) !== JSON.stringify(labelsKo(l2, j.audit2_reasons)) || j.audit2_reasons.some(c => !l2.some(r => r.id === c))) fail(`${where} ${j.item_id}: audit 2 reasons ${JSON.stringify([j.audit2_reasons, j.audit2_reasons_ko])} not canonical`);
+      if (j.audit2_agree && j.audit2_reasons.length) fail(`${where} ${j.item_id}: 질문 3 동의 with reasons`);
+    }
+    if (it.stratum && (j.stratum !== it.stratum || j.stratum_N !== it.stratum_N || j.stratum_n !== it.stratum_n)) fail(`${where} ${j.item_id}: stratum ${JSON.stringify([j.stratum, j.stratum_N, j.stratum_n])}`);
   };
   mine.filter(p => p.action === 'gc_judgment').forEach(p => checkJ(p.judgment, 'gc_judgment'));
   mine.filter(p => p.action === 'gc_finish').forEach(p => {
@@ -1049,7 +1152,7 @@ async function checkBackend(allSessions) {
     const want = {
       Part: s.part, Status: 'completed', IsTest: !!(TEST), ItemsTotal: ids.length, ItemsDone: ids.length,
       AgreeN: nAgree, DisagreeN: ids.length - nAgree, RaterAgreeN: c.rA, RaterDisagreeN: c.rD, AuditAgreeN: c.aA, AuditDisagreeN: c.aD,
-      SessionOrdinal: s.session_ordinal, InstrumentVersion: GC_CONFIG.INSTRUMENT_VERSION,
+      SessionOrdinal: s.session_ordinal, InstrumentVersion: INSTRUMENT,
       LinkedSessionId: s.linked || '', EvaluatorId: s.evaluator_id, SeqSource: s.seq_source, SequenceIndex: s.seq_index,
       Src: 'e2e', ConsentInherited: !!s.consent.inherited, ConsentVersion: GC_CONFIG.CONSENT_VERSION,
       Eval_board_years: PF.board_years.options[2], Eval_board_years_code: 3,
@@ -1059,6 +1162,7 @@ async function checkBackend(allSessions) {
       End_hitl_acceptable: GC_CONFIG.END_ITEMS[1].options[s.session_ordinal === 1 ? 4 : 2], End_hitl_acceptable_code: s.session_ordinal === 1 ? 5 : 3,
       Resumes: s.resumes
     };
+    if (MULTI) Object.assign(want, { Audit2AgreeN: c.a2A, Audit2DisagreeN: c.a2D });
     Object.keys(want).forEach(k => { if (r[k] !== want[k]) fail(`${tag}: GC_Sessions.${k} = ${JSON.stringify(r[k])}, expected ${JSON.stringify(want[k])}`); });
     if (Object.keys(r).some(cn => /t2d_volume/.test(cn))) fail(`${tag}: GC_Sessions still has a t2d_volume column`);
     if (!/^GT?\d{3}$/.test(String(r.EvaluatorCode))) fail(`${tag}: EvaluatorCode ${r.EvaluatorCode}`);
@@ -1088,6 +1192,17 @@ async function checkBackend(allSessions) {
       w.OpenedCriterion = !!(cj.opened || {}).criterion; w.OpenedFullAnswer = !!(cj.opened || {}).full_answer;
       w.OpenedBasis = !!(cj.opened || {}).basis; w.OpenedPatient = !!(cj.opened || {}).patient;
       w.AuditRevealSec = sec(cj.reveal_ms); w.AuditTTFDSec = sec(cj.a_ttfd_ms);
+      if (NAUD(it) > 1) {   // audit 2 · 질문 3, guideline source opened, stratified sample (set v4~)
+        const a2 = e.aud[1], l2 = auditReasons(it, 2), pre2 = cj.pre_audit2 || {}, m2 = AUDS(it)[1];
+        Object.assign(w, {
+          NAudits: 2, Audit2Mark: m2.mark, Audit2Category: m2.category || '', Audit2Corrected: m2.corrected || '', AIFinal2: finalOf(it, 2),
+          Audit2Kind: auditKind(it, 2), Audit2Agree: a2.agree, Audit2ReasonCodes: a2.codes.join(';'), Audit2Reasons: labelsKo(l2, a2.codes).join('; '),
+          Audit2Other: a2.other, AgreeWithAIFinal2: e.phys === finalOf(it, 2), ConsistencyNote2: a2.note,
+          PreAudit2RaterAgree: pre2.r_agree, PreAudit2PhysVerdict: pre2.phys_verdict, PreAudit2AuditAgree: pre2.a_agree,
+          Audit2RevealSec: sec(cj.reveal2_ms), Audit2TTFDSec: sec(cj.a2_ttfd_ms), OpenedSource: !!(cj.opened || {}).source
+        });
+      }
+      if (it.stratum) Object.assign(w, { Stratum: it.stratum, StratumN: it.stratum_N, StratumSampled: it.stratum_n, SampleWeight: Math.round(it.stratum_N / it.stratum_n * 10000) / 10000 });
       Object.keys(w).forEach(k => { if (x[k] !== w[k]) fail(`${tag}: ${x.ItemId} ${k} = ${JSON.stringify(x[k])}, expected ${JSON.stringify(w[k])}`); });
       if (!(Number(x.ItemSec) > 0)) fail(`${tag}: ${x.ItemId} ItemSec ${x.ItemSec}`);
       if (x.TTFDSec === '' || x.TTFDSec == null) fail(`${tag}: ${x.ItemId} TTFDSec empty`);
@@ -1096,7 +1211,7 @@ async function checkBackend(allSessions) {
       if (x.TTFDSec !== sec(cj.ttfd_ms)) fail(`${tag}: ${x.ItemId} TTFDSec ${x.TTFDSec} ≠ client ${sec(cj.ttfd_ms)}`);
       if (x.ItemSec === sec(cj.item_ms)) timingExact++;
     });
-    if (!errors.some(er => er.startsWith(tag))) ok(`${tag}: GC_Sessions row + ${jr.length} GC_Judgments rows match (both questions, reasons, 기타, pre-audit answer, note)`);
+    if (!errors.some(er => er.startsWith(tag))) ok(`${tag}: GC_Sessions row + ${jr.length} GC_Judgments rows match (${MULTI ? 'all three questions' : 'both questions'}, reasons, 기타, pre-audit answer${MULTI ? 's' : ''}, note${MULTI ? 's, strata' : ''})`);
   });
   const nJ = J.filter(x => allSessions.some(s => s.session_id === x.SessionId)).length;
   ok(`timing columns consistent; ItemSec equal to the client total for ${timingExact}/${nJ} judgments (the rest were revisited after the last change)`);
@@ -1113,6 +1228,7 @@ async function checkBackend(allSessions) {
  * buildGcSummary on the GC backend (/__gcsummary), then an independent re-derivation of GC_Adjudication and
  * GC_Concordance from GC_Judgments + gc_items.js with the contract rules (docs/GC_CONTRACT.md), plus spot checks of GC_Summary.
  */
+function allItemsHaveStrata() { return Object.values(GC_DATA.units).every(u => u.items.every(it => !!it.stratum)); }
 async function checkSummary(J, S, V) {
   console.log('\n=== GC summary (buildGcSummary' + (TEST ? 'IncludingTests' : '') + ') ===');
   let out;
@@ -1174,7 +1290,21 @@ async function checkSummary(J, S, V) {
   // GC_Summary spot checks
   const section = (n) => { const i = SUM.findIndex(r => String(r[0]).startsWith('[' + n + ']')); const j = SUM.findIndex((r, k) => k > i && /^\[\d+\]/.test(String(r[0]))); return i < 0 ? [] : SUM.slice(i, j < 0 ? SUM.length : j); };
   for (let i = 0; i <= 8; i++) if (!section(i).length) fail(`GC_Summary: section [${i}] missing`);
-  ['4-4', '4-5', '4-6', '4-7'].forEach(n => { if (!SUM.some(r => String(r[0]).startsWith('[' + n + ']'))) fail(`GC_Summary: section [${n}] missing`); });
+  ['4-4', '4-5', '4-6', '4-7'].concat(MULTI ? ['4-8', '4-9', '4-10', '4-11'] : []).concat(allItemsHaveStrata() ? ['4-12'] : [])
+    .forEach(n => { if (!SUM.some(r => String(r[0]).startsWith('[' + n + ']'))) fail(`GC_Summary: section [${n}] missing`); });
+  if (MULTI) {   // audit 2: GC_Adjudication.Audit2AgreeN / AIFinal2 and GC_Concordance.Met_AI2 from the data
+    allItems.forEach(it => {
+      const row = ADJ.find(r => r.ItemId === it.id) || {};
+      const a2n = Object.values(votes[it.id] || {}).filter(x => x.Audit2Agree === true).length;
+      if (row.AIFinal2 !== finalOf(it, 2) || row.Audit2Mark !== AUDS(it)[1].mark || Number(row.Audit2AgreeN) !== a2n)
+        fail(`GC_Adjudication ${it.id}: audit 2 ${[row.Audit2Mark, row.AIFinal2, row.Audit2AgreeN].join('|')} ≠ ${[AUDS(it)[1].mark, finalOf(it, 2), a2n].join('|')}`);
+    });
+    Object.values(GC_DATA.units).forEach(u => Object.keys(u.concordance_base).forEach(k => {
+      const b = u.concordance_base[k], row = CONC.find(r => r.TargetKey === k) || {};
+      if (b.met_ai2 !== undefined && Number(row.Met_AI2) !== b.met_ai2) fail(`GC_Concordance ${k}: Met_AI2 ${row.Met_AI2} ≠ ${b.met_ai2}`);
+    }));
+    ok('GC_Adjudication audit-2 columns and GC_Concordance Met_AI2 match the data; [4-8]–[4-11] present');
+  }
   // [4-4]: 질문 1 / 질문 2 agreement from the same counted votes (two-question rows), all models together
   const vlist = Object.values(votes).reduce((a, v) => a.concat(Object.values(v)), []).filter(x => x.RaterAgree === true || x.RaterAgree === false);
   const models = [...new Set(allItems.map(it => GC_DATA.units[it.unit].model || ''))];

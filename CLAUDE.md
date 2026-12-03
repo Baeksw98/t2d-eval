@@ -52,7 +52,7 @@
 - Payload values stay canonical (Korean label + code) in any UI language; every payload carries `ui_lang` and `set_id`.
 
 ## Backends and redeploys
-- `gas/Code.gs` (CA, `BACKEND_VERSION …ca-backend-v6`) and `gas/GcCode.gs` (GC, `GC_BACKEND_VERSION 2026-12-01.gc-backend-v5`) are generated with
+- `gas/Code.gs` (CA, `BACKEND_VERSION …ca-backend-v6`) and `gas/GcCode.gs` (GC, `GC_BACKEND_VERSION 2026-12-03.gc-backend-v6`) are generated with
   `python3 tools/build_gas.py` (run by build_cases). The PI pastes a generated file into Apps Script and redeploys it by hand, so always
   say whether a change needs a redeploy:
   - **Content changes (cases, models, sets, switching the active set) need no repaste.** CA reads models from the data; GC fetches each
@@ -71,7 +71,7 @@
 - Theme: `<html data-theme="light|dark">` is always set by i18n.js; dark tokens under `:root[data-theme="dark"]` and under
   `@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { … } }`. Check every page in both themes.
 
-## Current study state (2026-12-02)
+## Current study state (2026-12-03)
 - **CA and GC are open; About is not.** `assets/features.js` (`window.T2D_FEATURES = { gc: true, about: false }`) gates every link into
   `/about/` (a "currently disabled" dialog instead of navigating; a gated GC card would show greyed with a "비활성화" badge). To open an
   area, set its flag to `true`. Loaded on the landing, About, QR pages, `/ca/` and `/gc/`.
@@ -80,11 +80,20 @@
   NOT the CA v2 answers: `cases/sources/ca/2026-12-02_E11_P051_s7_2models.md` is made from the two final reports by `tools/report_to_ca.py`
   (checked word for word against the 채점 결과 files). 10 judgments per answer (all ✗, checkable △, risk-based ✓; `why` per item in
   `cases/sets/v3.json`), one Part A, both orders, about 30–35 min. Evaluators: several board-certified endocrinologists (one first, then more).
+- **GC set v4 (built + frozen 2026-12-03, NOT live yet):** main run `20261202_ko_profile12_s7`, the PI's Part A/B documents (GC format 3:
+  `# Part X` + `## 블록 n/N`, two AI audits, references, verdicts Met (−1) / Not met (0) = codes `deducted` / `met`). Part A = P011 Claude,
+  P011 DeepSeek, P051 GPT, P051 GLM; Part B = the other four blocks; 5 judgments per block by `tools/select_gc_items.py` (seeded
+  stratified: F 2 · M 1 · N 2, `eligible: full_refs`; N/n per stratum in `gc.sampling.strata`); 4 orders per Part (Latin square,
+  patients kept together); about 40–45 min per Part. **Instrument v4:** 질문 1 Rater → ③ AI 감사 1 → 질문 2 → ④ AI 감사 2 → 질문 3, each
+  audit locked until the previous question is answered (`docs/GC_CONTRACT.md` "Instrument v4"). Go-live order: the PI pastes backend
+  v6 (+ `setup()`, new version of the same deployment) → `cases/active.json` `gc_set` = `v4` → build → also set the `/gc/` og:description
+  time (static in `gc/index.html`). With backend v5, v4 rows keep 질문 3 only in `GC_Raw`.
 - **GC instrument v3 (two questions):** ① CDSS 답변 → ② AI 채점 → 질문 1 "AI 채점의 판정과 근거에 동의하십니까?" (비동의 → 올바른 판정 incl.
   '그대로' + reasons) → ③ AI 감사 의견 (locked until 질문 1 is answered) → 질문 2 "AI 감사의 의견에 동의하십니까?" (비동의 → reasons per mark).
   Reasons are chips (`GC_CONFIG.RATER_REASONS` / `AUDIT_REASONS`, PI-approved wording; codes never change), free text only via 기타.
   △ = 미세한 오류 (as in the s7 reports). Contract: `docs/GC_CONTRACT.md` "Instrument v3". GC state keys `gc:state:v2` / `gc:draft:v2`.
-  Backend v5 must be pasted into the GC Apps Script project (+ `setup()`, new deployment version) for the new columns and [4-4]–[4-7].
+  Backend v5 (pasted 2026-12-02) stores it; v6 (2026-12-03) keeps every v5 column and appends the audit-2 / stratum columns and
+  summary [4-8]–[4-12] (weighted N/n estimates), used only by sets with two audits.
 - **CA shortcomings (site `ca-v4.0`, no CA backend change):** a Phase score of 1–3 asks 「부족한 점」 chips (`config.js PHASE_REASONS`,
   ≥ 1, 기타 needs text) under the score; stored as case items `reason_<phase>`, `_codes`, `_other` → `Case_reason_*` columns. The case and
   overall free comments are folded as 「기타 의견 (선택)」. In-progress sessions keep working (only the current/revisited 1–3 step asks).
@@ -94,12 +103,16 @@
   the other (non-diabetes) comorbidities without the BMI line; the separate "현재 신체검사" chips are gone and the lab table starts
   with the body-measurement/BP rows, then blood tests. A patient already seen in the session (or in the previous Type) gets a key
   summary (HbA1c, eGFR, BMI, BP, comorbidities, current medications) with the full record behind 「전체 환자 기록 펼치기」.
-- **Active CA set = v2 (live 2026-11-24, frozen):** P051 only × 4 models, CA only (`"gc": false`), source
-  `cases/sources/ca/2026-11-24_E11_P051_4models.md` (format B). Type A = `P051_claude` + `P051_deepseek`, Type B = `P051_gpt` + `P051_glm`,
-  each in both presentation orders; 2 answers per session, about 20–30 min. `cases/active.json` = `{ "set": "v2", "gc_set": "v3" }`.
-  Model names for analysis: Claude Fable 5.2, GLM-5.3 Flash (PI confirmed 5.3 on 2026-11-24; the old 5.4 aliases were removed).
-  The CA Summary analyses the set with the most completed cases: set the script property `SUMMARY_SET=v2` to analyse v2 only.
-  `data/design.js` = the v2 archive + the GC set's Parts (`gc`, `gc_set_id: v3`) so the landing/QR/About show the GC times.
+- **Active CA set = v4 (live 2026-12-03, frozen):** P011 + P051 × 4 models, 7-sentence answers of the main run, sources
+  `cases/sources/ca/2026-12-03_E11_{P011,P051}_s7_4models.md` (format B, made from the Part documents by `tools/report_to_ca.py --patient`).
+  Types A–D (the PI's "Part A–D", labelled Type), each = one closed + one open model, one per patient, crossed: A = P011 Claude + P051 GLM,
+  B = P011 DeepSeek + P051 Claude, C = P011 GLM + P051 GPT, D = P011 GPT + P051 DeepSeek; both orders; 2 answers, about 20–30 min.
+  `cases/active.json` = `{ "set": "v4", "gc_set": "v3" }`. Set v2 (P051 × 4 models, Types A/B, live 2026-11-24) is archived: sessions
+  started on v2 finish on v2 and continue into v2's other Type (`node tools/e2e_set_switch.js` checks this against `origin/main`).
+  Model names for analysis: Claude Fable 5.2, GPT-6.1 Sol (closed), DeepSeek-V4.1-Flash, GLM-5.3 Flash (open).
+  The CA Summary analyses the set with the most completed cases: set the script property `SUMMARY_SET=v4` to analyse v4 only.
+  `data/design.js` = the CA set's archive + the GC set's Parts (`gc`, `gc_set_id`, `gc_data_version`) whenever `gc_set` ≠ `set`, so the
+  landing/QR/About show the live GC times.
 
 ## Survey UX principle (standing request from the PI)
 Every evaluation screen must let the respondent take in the information quickly and do the required evaluation right away:
@@ -114,5 +127,6 @@ Every evaluation screen must let the respondent take in the information quickly 
 - Tests: `python3 tools/test_cases.py`, `node tools/test_summary.js`, `node tools/test_gc.js` (runs test_summary too), mock backend
   `node tools/mock_gas_server.js <port>` (serves the site; UrlFetchApp serves repository files), and the e2e suites `tools/e2e.js`
   (site root → `/ca/`) and `tools/e2e_gc.js`; landing redirects/resume banner: `node tools/test_site.js <mock url>`; CA resume/restart
-  flow: `node tools/e2e_restart.js <mock url>`.
+  flow: `node tools/e2e_restart.js <mock url>`; CA set switch (a session started on the live set resumes on it):
+  `node tools/e2e_set_switch.js <mock url> [live rev = origin/main]` — run it before deploying any change of `cases/active.json` `set`.
 - The landing banner (`assets/site.js`) hardcodes the CA key `t2d-ca:T2D-CA-2026:v3`: change it there too if `STUDY_ID` or the key suffix changes.

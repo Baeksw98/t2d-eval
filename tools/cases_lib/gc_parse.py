@@ -4,8 +4,13 @@ Two source formats, one report per patient × model (several reports may share a
 cases/models.json):
   1. "# E11_<PID> · <model alias> 채점·감사 검증 자료" (set v1): judgment rows of 8 cells
      (단위 | 판정 | 유형 | 답 인용 | Rater 사유 | 감사 | 채점표 적용 근거 | 의사 검증); a △/✗ audit cell carries "[오류 유형]" and 〔근거〕.
-  2. "# E11_<PID> 최종 채점 보고" + a line "실행 `<run>` · CDSS <model alias> · 시험지 …" (set v3 and later): rows of 6 cells
+  2. "# E11_<PID> 최종 채점 보고" + a line "실행 `<run>` · CDSS <model alias> · 시험지 …" (set v3): rows of 6 cells
      (단위 | 판정 | 유형 | 답 인용 | Rater 사유 | 감사); the audit cell is "✓", "△ <의견>" or "✗ → 충족|감점 <의견>" (오류 유형 optional).
+  3. "# Part X: …" holding blocks "## 블록 n/N · E11_<PID> · CDSS <model alias>" (set v4; parse_part): the same layout one heading
+     level deeper, the element line ends with "— 출처: <guideline> “<원문>”", verdicts are "Met (−1)" (감점 기준에 들어맞음 = 감점) /
+     "Not met (0)" (= 감점 없음, the code 'met' of formats 1–2), and rows have 9 cells (단위 | 판정 | 유형 | 답 인용 | Rater reference |
+     Rater 사유 | 감사 1 | 감사 2 | 의사 검증) with two AI audits. References are "〔label〕 “quote”" pairs; a quote the report's code could not
+     find in its source is marked "(원문에서 찾지 못함)" / "(답안 원문에서 찾지 못함)" and the record keeps that in 'nf'.
 
 Every scored judgment is read into unit['all'] (✓ = audit mark 'ok') and counts toward concordance_base (n, met_raw, met_ai per
 TargetKey). Which judgments physicians check is the set's choice (cases/sets/<id>.json):
@@ -88,6 +93,250 @@ def _verdict(cell):
     return ''
 
 
+_PART = re.compile(r'^# Part [A-Z]+\b')
+_BLOCK = re.compile(r'^## 블록 (\d+)/(\d+) · E11_(%s) · CDSS (.+?)\s*$' % PATIENT_RE)
+_REF = re.compile(r'〔([^〕]+)〕\s*“([^”]*)”(\s*\((?:답안 )?원문에서 찾지 못함\))?')
+_NF = re.compile(r'\((?:답안 )?원문에서 찾지 못함\)')
+_V3 = {'Not met (0)': 'met', 'Met (−1)': 'deducted', 'Met (-1)': 'deducted', 'Met (–1)': 'deducted'}
+ROW_CELLS3 = 9   # format 3: 단위 | 판정 | 유형 | 답 인용 | Rater reference | Rater 사유 | 감사 1 | 감사 2 | 의사 검증
+N_AUDITS3 = 2
+
+
+def ref_label(lab):
+    """A reference label as shown on screen: the Rater's bare '감점 기준' / '지침 기준' / 'standard' name the element's texts;
+    'CDSS 답변 2/5.4', '… 3/Q2.1', '… 조합 1 2.2' → 'CDSS 답변 조합 N, x.y'; 'CDSS 답변 Phase 1 1.2' → 'CDSS 답변 1.2'; 'ADA …' → '가이드라인 ADA …'."""
+    lab = re.sub(r'\s+', ' ', lab).strip()
+    if lab == '감점 기준':
+        return '채점 항목 감점 기준'
+    if lab in ('지침 기준', 'standard'):
+        return '채점 항목 지침 기준'
+    m = re.match(r'^CDSS 답변 (?:조합 )?(\d),? ?/?Q?(\d\.\d)$', lab)
+    if m:
+        return 'CDSS 답변 조합 %s, %s' % (m.group(1), m.group(2))
+    m = re.match(r'^CDSS 답변 Phase 1,? (1\.\d)$', lab)
+    if m:
+        return 'CDSS 답변 ' + m.group(1)
+    if re.match(r'^(ADA|KDA|EASD|HIRA)\b', lab):
+        lab = '가이드라인 ' + lab
+    return humanize_evidence(lab)
+
+
+def parse_refs(cell):
+    """'〔label〕 “quote” (원문에서 찾지 못함) …' → ([{label, quote, nf}], leftover text). leftover = what is not a reference."""
+    refs = [{'label': ref_label(m.group(1)), 'quote': m.group(2).strip(), 'nf': bool(m.group(3))} for m in _REF.finditer(cell)]
+    return refs, _REF.sub('', cell).strip()
+
+
+def parse_audit3(cell):
+    """One audit cell of format 3 → (audit dict, error text or '')."""
+    a = cell.strip()
+    if a[:1] == '✘':
+        a = '✗' + a[1:]
+    if not a or a[0] not in '✓△✗':
+        return None, '감사 칸 "%s" 을 읽을 수 없습니다 — "✓ …", "△ […] …", "✗ → Met (−1) …", "✗ → Not met (0) …" 중 하나 [bad-audit]' % a[:24]
+    mark = {'✓': 'ok', '△': 'minor', '✗': 'major'}[a[0]]
+    corrected = None
+    body = a[1:].strip()
+    if mark == 'major':
+        m = re.match(r'^(?:→|->)\s*(Met \([−\-–]1\)|Not met \(0\))\s*', body)
+        if not m:
+            return None, '감사 칸 "%s" — 판정을 바꾸는 ✗ 는 "✗ → Met (−1)" 또는 "✗ → Not met (0)" 으로 시작해야 합니다 [bad-audit]' % a[:24]
+        corrected = 'met' if m.group(1).startswith('Not') else 'deducted'
+        body = body[m.end():]
+    cm = re.match(r'^\[([^\]]+)\]\s*', body)
+    category = cm.group(1).strip() if cm else ''
+    if cm:
+        body = body[cm.end():]
+    k = body.find('〔')
+    expl, tail = (body[:k], body[k:]) if k >= 0 else (body, '')
+    refs, left = parse_refs(tail)
+    if left:
+        return None, '감사 칸의 reference 를 읽을 수 없습니다: "%s" — 형식 〔출처〕 “인용” [bad-ref]' % left[:40]
+    expl = humanize(expl.strip())
+    if mark != 'ok' and not expl:
+        return None, '감사 표시(%s) 뒤에 감사 의견이 없습니다 [no-audit-text]' % a[:1]
+    return {'mark': mark, 'corrected': corrected, 'category': category, 'explanation': expl, 'refs': refs,
+            'evidence': ['%s: “%s”' % (r['label'], r['quote']) for r in refs]}, ''
+
+
+def parse_part(path, lines, models, problems):
+    """Format 3 (a Part document): one unit per block. See the module docstring."""
+    units, cur, elem, question, qseen, in_table = [], None, None, None, {}, False
+    where = lambda n: '%s:%d' % (rel(path), n)
+    for ln_no, ln in enumerate(lines, 1):
+        m = _BLOCK.match(ln)
+        if ln.startswith('## 블록 ') and not m:
+            problems.error(where(ln_no), '블록 머리 줄을 읽을 수 없습니다: "%s" [bad-block]' % ln[:60],
+                           '형식: ## 블록 1/4 · E11_P011 · CDSS <모델 별칭>')
+            cur = None
+            continue
+        if m:
+            code = models.code_of(m.group(4))
+            in_table, elem, question, qseen = False, None, None, {}
+            if not code:
+                problems.error(where(ln_no), '블록 머리의 CDSS 모델 "%s" 을 cases/models.json 에서 찾을 수 없습니다 [unknown-model]' % m.group(4),
+                               'cases/models.json 의 해당 모델 aliases 에 넣으세요')
+                cur = None
+                continue
+            cur = {'patient': m.group(3), 'model': code, 'run': None, 'items': [], 'all': {}, 'conc': {}, 'fmt': 3,
+                   'where': where(ln_no), 'lines': {}, 'block': int(m.group(1))}
+            cur['key'] = cur['patient'] + '_' + code
+            units.append(cur)
+            continue
+        if not cur:
+            continue
+        if not ln.startswith('|'):
+            in_table = False
+        if cur['run'] is None and ln.startswith('실행 '):
+            mr = re.match(r'^실행 `([^`]+)`', ln)
+            mc = _CDSS.search(ln)
+            if not mr or not mc or models.code_of(mc.group(1)) != cur['model']:
+                problems.error(where(ln_no), '블록의 "실행 `…` · CDSS <모델> · 시험지 …" 줄이 블록 머리의 모델과 맞지 않습니다 [no-model-line]')
+                units.remove(cur)
+                cur = None
+                continue
+            cur['run'] = mr.group(1)
+            continue
+        if ln.startswith('#'):
+            elem = None
+        m = re.match(r'^#### (\d\.\d) (.+)$', ln) or re.match(r'^\*\*(1\.\d) (.+)\*\*$', ln)
+        if m:
+            question = {'id': m.group(1), 'text': m.group(2).strip(), 'line': ln_no}
+            qseen[question['id']] = question
+            elem = None
+            continue
+        m = _ELEM.match(ln)
+        if m:
+            crit = m.group(3).strip()
+            k = crit.rfind(' — 출처: ')
+            if k < 0:
+                problems.error(where(ln_no), '채점 항목 %s 에 "— 출처: <가이드라인> “원문”" 이 없습니다 [no-source]' % m.group(1))
+                elem = None
+                continue
+            src = crit[k + len(' — 출처: '):].strip()
+            crit = crit[:k].strip()
+            ms = re.match(r'^([^“]+?)\s*“(.*)”\s*$', src)   # the guideline text may quote words itself (“Multiple” means …)
+            if not ms:
+                problems.error(where(ln_no), '채점 항목 %s 의 출처를 읽을 수 없습니다 — 형식 "출처: <가이드라인> “원문”" [bad-source]' % m.group(1))
+                elem = None
+                continue
+            elem = {'id': m.group(1), 'title': m.group(2).strip(), 'criterion': crit, 'line': ln_no, 'tables': 0, 'seen': set(),
+                    'source': {'label': humanize_evidence(ms.group(1).strip()), 'quote': ms.group(2).strip()}}
+            qid = elem['id'][1:4]
+            if (qid not in qseen) if qid.startswith('1.') else (not question or question['id'] != qid):
+                problems.error(where(ln_no), '채점 항목 %s 위에 같은 번호의 질문 머리 줄이 없습니다 [no-question]' % elem['id'],
+                               'Phase 2–5 항목은 "#### %s 질문 제목", Phase 1 항목은 "**%s 질문 제목**" 줄 아래에 두세요' % (qid, qid))
+                elem = None
+            continue
+        if ln.startswith('**Q'):
+            elem = None
+            problems.error(where(ln_no), '채점 항목 제목 줄을 읽을 수 없습니다: "%s" [bad-element]' % ln[:60],
+                           '형식: **Q2.1-02 제목** — 감점 기준: … — 출처: … “…”')
+            continue
+        if ln.startswith(_TABLE_HEAD):
+            if elem is None or elem['tables']:
+                problems.error(where(ln_no), '판정 표 위에 이 표의 채점 항목 제목 줄이 없습니다 [table-without-element]')
+                in_table, elem = False, None
+                continue
+            cells = [c.strip() for c in ln.strip().strip('|').split(' | ')]
+            if len(cells) != ROW_CELLS3:
+                problems.error(where(ln_no), '판정 표 머리 줄이 %d칸입니다 (%d칸이어야 함) [bad-row]' % (len(cells), ROW_CELLS3))
+                in_table, elem = False, None
+                continue
+            elem['tables'] += 1
+            in_table = True
+            continue
+        if not in_table:
+            if elem is not None and _ROW.match(ln):
+                problems.error(where(ln_no), '%s 의 판정 행이 판정 표 밖에 있습니다 [bad-table]' % elem['id'])
+            continue
+        if re.match(r'^\|\s*:?-', ln):
+            continue
+        m = _ROW.match(ln)
+        cells = [c.strip() for c in ln.strip().strip('|').split(' | ')]
+        if not m:
+            problems.error(where(ln_no), '판정 표의 행을 읽을 수 없습니다 — 첫 칸은 "조합 1"–"조합 3" 또는 "Phase 1": "%s" [bad-row]' % ln[:50])
+            continue
+        if len(cells) != ROW_CELLS3:
+            problems.error(where(ln_no), '판정 표의 행이 %d칸입니다 (%d칸이어야 함) [bad-row]' % (len(cells), ROW_CELLS3),
+                           '열: 단위 | 판정 | 유형 | 답 인용 | Rater reference | Rater 사유 | 감사 1 | 감사 2 | 의사 검증')
+            continue
+        unit_label, verdict, typ, quotes, rref, reason, a1, a2, _phys = cells
+        combo = int(m.group(2)) if m.group(2) else 0
+        if (combo == 0) != (elem['id'][1] == '1'):
+            problems.error(where(ln_no), '%s 행이 %s 항목 아래에 있습니다 [phase-mismatch]' % (unit_label, elem['id']))
+            continue
+        if combo > MAX_COMBOS or combo in elem['seen']:
+            problems.error(where(ln_no), '%s 의 판정 표에 "%s" 행이 잘못되었습니다 (조합 번호가 크거나 두 번 있음) [dup-row]' % (elem['id'], unit_label))
+            continue
+        elem['seen'].add(combo)
+        if verdict.startswith('채점하지 않음'):
+            continue
+        v = _V3.get(verdict)
+        if v is None:
+            problems.error(where(ln_no), '판정 "%s" 을 읽을 수 없습니다 — "Met (−1)", "Not met (0)", "채점하지 않음" 중 하나 [bad-verdict]' % verdict[:20])
+            continue
+        audits, bad = [], ''
+        for cell in (a1, a2):
+            au, err = parse_audit3(cell)
+            if err:
+                bad = err
+                break
+            audits.append(au)
+        if bad:
+            problems.error(where(ln_no), bad)
+            continue
+        if rref in ('', '–', '-'):
+            rrefs = []
+        else:
+            rrefs, left = parse_refs(rref)
+            if left or not rrefs:
+                problems.error(where(ln_no), 'Rater reference 칸을 읽을 수 없습니다: "%s" — 형식 〔출처〕 “인용” [bad-ref]' % (left or rref)[:40])
+                continue
+        nf = []
+        if _NF.search(quotes):
+            nf.append('quotes')
+        if any(r['nf'] for r in rrefs):
+            nf.append('rater')
+        for i, au in enumerate(audits):
+            if any(r['nf'] for r in au['refs']):
+                nf.append('audit%d' % (i + 1))
+        phase = 'P1' if combo == 0 else 'P' + elem['id'][1]
+        tkey = cur['key'] + '|' + (phase if combo == 0 else 'C%d|%s' % (combo, phase))
+        finals = [au['corrected'] or v for au in audits]
+        b = cur['conc'].setdefault(tkey, {'n': 0, 'met_raw': 0, 'met_ai': 0, 'met_ai2': 0})
+        b['n'] += 1
+        b['met_raw'] += 1 if v == 'met' else 0
+        b['met_ai'] += 1 if finals[0] == 'met' else 0
+        b['met_ai2'] += 1 if finals[1] == 'met' else 0
+        qid = elem['id'][1:4]
+        qrec = qseen.get(qid)
+        item_id = '%s|%s|%s' % (cur['key'], ('C%d' % combo) if combo else 'P1', elem['id'])
+        cur['lines'][item_id] = {'row': ln_no, 'element': elem['line'], 'question': qrec['line'] if qrec else elem['line']}
+        rec = {
+            'id': item_id, 'unit': cur['key'], 'patient': cur['patient'], 'combo': combo, 'question': qid,
+            'question_text': qrec['text'] if qrec else '', 'element': elem['id'], 'title': elem['title'],
+            'criterion': elem['criterion'], 'source': elem['source'],
+            'rater': {
+                'verdict': v, 'type': '' if typ in ('', '–') else typ,
+                'quotes': [] if quotes in ('', '–') else re.findall(r'“([^”]*)”(?:\s*\((?:답안 )?원문에서 찾지 못함\))?', quotes),
+                'quotes_raw': '' if quotes in ('', '–') else quotes,
+                'reason': humanize(reason),
+                'refs': rrefs,
+            },
+            'audit': audits[0], 'audits': audits,
+            'final': finals[0], 'finals': finals,
+            'target_key': tkey, 'basis': '', 'nf': nf,
+        }
+        cur['all'][item_id] = rec
+        if any(au['mark'] != 'ok' for au in audits):
+            cur['items'].append(rec)       # default selection (no gc.items): judgments either audit flagged
+    for u in units:
+        if u['run'] is None:
+            problems.error(u['where'], '%s 블록에 "실행 `…` · CDSS …" 줄이 없습니다 [no-model-line]' % u['key'])
+    return [u for u in units if u['run'] is not None]
+
+
 def parse(path, models, problems):
     """Parse one report file. Returns [unit] with unit = {key, patient, model, run, items, conc, where, lines}.
 
@@ -99,6 +348,8 @@ def parse(path, models, problems):
     The element is reset at every heading and question header, so rows never attach to an earlier element.
     """
     lines = path.read_text(encoding='utf-8').split('\n')
+    if lines and _PART.match(lines[0]):
+        return parse_part(path, lines, models, problems)
     units, cur, elem, question = [], None, None, None
     qseen = {}
     in_table = False
@@ -336,12 +587,20 @@ def compact(gc_data, parts):
         items = []
         for it in u['items']:
             au, ra = it.get('audit') or {}, it.get('rater') or {}
-            items.append({
+            rec = {
                 'id': it['id'], 'unit': it['unit'], 'patient': it['patient'], 'model': u['model'], 'combo': it['combo'],
                 'question': it['question'], 'element': it['element'], 'title': it['title'], 'target_key': it['target_key'],
                 'audit_mark': au.get('mark'), 'audit_category': au.get('category', ''), 'audit_corrected': au.get('corrected'),
                 'rater_verdict': ra.get('verdict'), 'final': it['final'],
-            })
+            }
+            audits = it.get('audits') or []
+            if len(audits) > 1:   # format 3: the second AI audit and the selection stratum
+                a2 = audits[1]
+                rec.update({'n_audits': len(audits), 'audit2_mark': a2.get('mark'), 'audit2_category': a2.get('category', ''),
+                            'audit2_corrected': a2.get('corrected'), 'final2': it['finals'][1]})
+            if it.get('stratum'):
+                rec.update({'stratum': it['stratum'], 'stratum_N': it.get('stratum_N'), 'stratum_n': it.get('stratum_n')})
+            items.append(rec)
         units[key] = {'key': u['key'], 'patient': u['patient'], 'model': u['model'],
                       'concordance_base': u['concordance_base'], 'items': items}
     return {

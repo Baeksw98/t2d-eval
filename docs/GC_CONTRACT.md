@@ -1,4 +1,4 @@
-# GC track (guideline-concordance physician validation) — data contract v3
+# GC track (guideline-concordance physician validation) — data contract v4
 
 Second track next to clinical acceptability (CA, `https://eval.asclep.org/ca/`). Entry: `https://eval.asclep.org/gc/` (own QR
 `qr/gc.png`, `?src=qr`), or from the landing page `https://eval.asclep.org/` (integrated QR `qr/main.png`), which passes `src`/`site`/`wave` on.
@@ -6,6 +6,60 @@ Endocrinology board-certified specialists (내분비대사내과 분과전문의
 on them**. Which judgments: the case set decides (`cases/sets/<id>.json` `gc.items`). Set v1: every judgment the AI audit flagged (△/✗).
 Set v3 (open since 2026-12-02): P051 × Claude Fable 5.2 / GPT-6.1 Sol, 7-sentence answers (exam `exam_ko_v8_s7`), 10 judgments per answer —
 every ✗, every △ a physician can check on screen, and risk-based ✓ (the manifest's `_comment` and `why` fields give the rules per item).
+Set v4 (built 2026-12-03, frozen; goes live when `cases/active.json` `gc_set` = `v4`, after backend v6 is pasted): the main run
+`20261202_ko_profile12_s7`, P011 + P051 × 4 CDSS, the PI's two Part documents (format 3), **two AI audits** and references, Parts A/B of
+4 blocks × 5 judgments each, chosen by seeded stratified random selection (below).
+
+## Instrument v4 — three questions per judgment (site `gc-v4.0`, backend `2026-12-03.gc-backend-v6`; sets with two AI audits)
+Used whenever an item has `audits` with two entries (set v4); a set with one audit (v1, v3) keeps instrument v3 below, unchanged.
+`session.instrument_version` = `GC_CONFIG.INSTRUMENT_VERSIONS['2']`.
+Reading order: 채점 항목 (+ **가이드라인 출처**: name always shown, 원문 folded, `opened.source`) → **① CDSS 답변** → **② AI 채점**
+(verdict, 판정 사유, **Reference (판정 근거)**: `〔label〕 “quote”` list) → **질문 1** → **③ AI 감사 1의 의견** (mark, opinion, its
+references) → **질문 2** → **④ AI 감사 2의 의견** → **질문 3**. ③ opens when 질문 1 is complete; ④ opens when 질문 1 and 2 are complete
+(locked placeholder "질문 {p}에 답하시면 AI 감사 {n}의 의견이 열립니다"; nothing of a locked audit is in the page). Once open, stays open.
+- Verdict wording (`verdict_style: "criterion"`, `GC_CONFIG.VERDICT_STYLES`): **Met (−1)** = 감점 기준에 해당함 · 1점 감점 (code
+  `deducted`), **Not met (0)** = 감점 기준에 해당하지 않음 · 감점 없음 (code `met`). Codes never change; only labels follow the set.
+- 질문 1 = instrument v3 질문 1 (same reasons). 질문 2 / 질문 3 = instrument v3 질문 2 asked once per audit ("AI 감사 {n}의 의견에
+  동의하십니까?"), each with the reason list of that audit's own kind (ok / minor / major, same codes). Consistency notes per audit.
+- A quote the report's own check could not find in its source is shown with "보고서의 자동 대조에서 원문을 찾지 못한 인용"
+  (set v4 selects only judgments without such quotes; see eligibility).
+- The physician verdict (질문 1) and `agree` / `ai_final` / `ConcordanceScore` refer to **audit 1**, as in v3; audit 2 is recorded
+  next to it. `ai_final2` = audit 2's corrected verdict when it marks ✗, else the Rater verdict. Like `ai_final` for audit 1, it is a
+  hypothetical "if the ✗ correction were accepted": the reports keep the Rater's score (audits are opinions).
+
+`judgment` payload (v4) — the v3 fields plus (only when the item has two audits; one-audit sets send exactly the v3 payload):
+```
+n_audits (2), opened.source (bool), stratum ('F'|'M'|'N'), stratum_N, stratum_n,
+audit2_mark, audit2_category, audit2_corrected, ai_final2, audit2_agree (bool), audit2_kind, audit2_reasons [codes],
+audit2_reasons_ko, audit2_other, agree2 (physician verdict = ai_final2), consistency_note2,
+pre_audit2_rater_agree, pre_audit2_phys_verdict, pre_audit2_audit_agree (질문 1·2 at the moment ④ opened),
+reveal2_ms (item time when ④ opened), audit2_ttfd_ms (from ④ opening to the first 질문 3 choice)
+```
+Columns appended at the right (backend v6; blank = a row of a one-audit set; the `Audit*` columns before them = audit 1):
+GC_Judgments `NAudits, Audit2Mark, Audit2Category, Audit2Corrected, AIFinal2, Audit2Kind, Audit2Agree, Audit2Reasons, Audit2ReasonCodes,
+Audit2Other, AgreeWithAIFinal2, PreAudit2RaterAgree, PreAudit2PhysVerdict, PreAudit2AuditAgree, ConsistencyNote2, Audit2RevealSec,
+Audit2TTFDSec, OpenedSource, Stratum, StratumN, StratumSampled, SampleWeight` (weight = N/n); GC_Sessions `Audit2AgreeN, Audit2DisagreeN`;
+GC_Adjudication `Audit2Mark, Audit2Category, AIFinal2, Audit2AgreeN, Stratum, StratumN, StratumSampled, SampleWeight`; GC_Concordance
+`Met_AI2, Score_AI2` (concordance if audit 2's corrections were applied). The server takes marks, finals and strata from its copy of the
+set (`gc/data/sets/v4.json`) and notes a differing client value in `ClientMismatch`. GC_Summary adds (only when a set has two audits):
+[4-8] agreement with 질문 2 and 질문 3 per model and audit-2 mark (Wilson CI) and how often the two audits gave the same mark; [4-9] did
+the two audits catch the Rater's errors (reference = physician verdict: caught by audit 1 / 2 / both, missed by both ✓); [4-10] 질문 3
+reasons; [4-11] 질문 1·2 changed after ④ opened, consistency notes of audit 2; [4-12] **weighted estimates** for the eligible population
+(weight N/n per physician × judgment): Rater correct, audit-1 final correct, audit-2 final correct, agreement with 질문 1–3.
+[4-8]–[4-11] count only rows whose 질문 3 answer is in the sheet (a v4 row stored by backend v5 keeps it only in `GC_Raw.Payload`;
+the summary says how many such rows it left out).
+- **Backend v5 with the v4 site:** accepted, rows written with the v5 columns; 질문 3 and the audit-2 fields stay only in `GC_Raw`
+  (`tools/test_gc.js` checks it). So paste v6 **before** switching `gc_set` to v4.
+**Redeploy (v5 → v6):** paste the new `gas/GcCode.gs`, save, run `setup()` once (appends the columns), then 배포 → 배포 관리 → ✏️ → 버전
+「새 버전」 → 배포. The web-app URL stays the same.
+
+**Selection of set v4 (`tools/select_gc_items.py`, rule in `cases/sets/v4.json` `gc.sampling`):** per block (patient × model) 5 judgments,
+quota F 2 · M 1 · N 2 in that fill order — F = at least one audit △/✗; M = both audits ✓ and the Rater deducted (Met); N = both ✓ and no
+deduction (Not met). Eligible (`"eligible": "full_refs"`): the Rater and both audits each gave ≥ 1 reference and no quote of the row is
+marked as not found in its source. A stratum short of its quota passes the rest to the next stratum (F → M → N). Inside a stratum:
+rank by sha256(`"<seed>|<judgment id>"`), take the first. `gc.sampling.strata` keeps N (eligible) and n (selected) per block × stratum.
+Consequences of `full_refs` (PI to confirm): judgments without references never enter (no Phase 1 judgment, few Phase 2/4); the weighted
+estimates describe the eligible population, not every scored judgment. `"eligible": "all"` would sample every judgment.
 
 ## Instrument v3 — two questions per judgment (site `gc-v3.0`, backend `2026-12-01.gc-backend-v5`)
 Reading order on every judgment screen: 채점 항목 → **① CDSS 답변** → **② AI 채점** (verdict, 판정 사유, quoted answer text)
@@ -85,12 +139,13 @@ web-app URL and its own Google Sheet. The CA project/spreadsheet is not touched 
 | file | role |
 |---|---|
 | `gc/index.html`, `gc/gc.js`, `gc/gc.css` | GC site (vanilla JS, reuses `../styles.css` tokens/components) |
-| `gc/gc-config.js` | `window.GC_CONFIG` (ENDPOINT, STUDY_ID `T2D-GC-2026`, APP_VERSION `2026-11-19.gc-v2`, PARTS, PROFILE_FIELDS, VERDICTS, END_ITEMS …) |
+| `gc/gc-config.js` | `window.GC_CONFIG` (ENDPOINT, STUDY_ID `T2D-GC-2026`, APP_VERSION `2026-12-03.gc-v4.0`, INSTRUMENT_VERSIONS (by number of audits), PARTS, PROFILE_FIELDS, VERDICTS, VERDICT_STYLES, RATER_REASONS, AUDIT_REASONS, END_ITEMS …) |
 | `gc/data/gc_items.js` | `window.GC_DATA` of the active case set, generated by `tools/build_cases.py` from `cases/sources/gc/*.md` (archives `gc/data/sets/<id>/gc_items.js`) |
 | `gc/data/sets/<id>.json` | the backend copy of a set (compact items + `concordance_base` + `parts`), fetched by the GC Apps Script; `gc/data/sets/index.json` = `{active, sets}` |
 | `../data/design.js` | `window.T2D_DESIGN` — `gc.parts[{id, label, sequences, items, minutes}]` of the active set (fallback: `GC_CONFIG.PARTS`) |
 | `../data/cases.js` | `window.T2D_DATA` (patients + CDSS outputs, shared with CA) — answers/prescriptions shown for context |
 | `gas/gc/*.gs` | GC backend (actions, `GC_*` sheets, `buildGcSummary`, entry points) → `gas/GcCode.gs` via `tools/build_gas.py` |
+| `tools/select_gc_items.py` | seeded stratified selection of the judgments (set v4~; `--write` fills `gc.items` + `gc.sampling.strata` of the manifest) |
 
 ## GC_DATA (gc/data/gc_items.js)
 ```

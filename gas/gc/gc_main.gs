@@ -33,6 +33,10 @@
  *  · v3 → v4 로 바꿀 때 (한 번만): 붙여넣기 → 저장 → setup 실행 → 새 권한 「외부 서비스에 연결」 허용 → [배포 관리] → 새 버전.
  *    setup 실행 로그에 '✅ 사이트 케이스 세트 자료 읽기 확인' 이 보이면 됩니다. 그 뒤로는 케이스·모델·세트를 바꿔도(사이트에 올리기만 하면)
  *    다시 붙여넣을 필요가 없습니다. 사이트를 읽지 못할 때는 이 파일 끝에 내장된 세트(GC_ITEMS)로 동작합니다.
+ *  · v5 → v6 로 바꿀 때 (세트 v4: AI 감사 2개 · 질문 3개, 2026-12-03): 이 파일 전체를 붙여넣기 → 저장 → setup 실행 → [배포 관리] → ✏️ →
+ *    버전: '새 버전' → [배포] (웹 앱 URL 이 그대로라 사이트 설정은 바꾸지 않아도 됩니다). setup 은 GC_Sessions · GC_Judgments 오른쪽 끝에
+ *    새 열(Audit2*, NAudits, OpenedSource, Stratum* · SampleWeight 등)만 덧붙이고, 기존 응답·열 위치는 그대로 둡니다.
+ *    v6 를 붙여 넣기 전에 사이트가 세트 v4 로 바뀌면 판정은 저장되지만 질문 3(AI 감사 2)의 답은 GC_Raw 에만 남습니다.
  *  · 이미 만들어 둔 GC 전용 빈 스프레드시트를 쓰려면 아래 GC_SPREADSHEET_ID 에 시트 주소의 /d/ 와 /edit 사이 ID 를 넣고 저장하세요
  *    (주소 전체를 붙여넣어도 ID 만 골라 씁니다).
  *    임상 수용성 평가(CA) 응답 스프레드시트의 ID 는 절대 넣지 마세요 (두 평가의 Visits 가 섞입니다). 넣으면 오류로 멈춥니다.
@@ -41,7 +45,7 @@
  * ── 시트 구성 ─────────────────────────────────────────────────────────────────────
  *   Visits          GC 소개 화면 방문 1건당 1행 (참여 흐름 분모)
  *   GC_Sessions     검증 세션(Part 1개) 1건당 1행: 전문의 정보(Eval_*), 진행 상태, 소요 시간, 마지막 문항(End_*)
- *   GC_Judgments    세션 × 검증 대상 판정 1행: 동의/비동의, 전문의 판정, 판정별 시간
+ *   GC_Judgments    세션 × 검증 대상 판정 1행: 질문 1–3 의 답·이유, 전문의 판정, 판정별 시간, 층화 표본 가중치(세트 v4~)
  *   GC_Raw          받은 요청 원문 (감사 추적용)
  *   GC_Adjudication · GC_Concordance · GC_Summary · GC_Codebook  — buildGcSummary 가 만드는 요약 (docs/GC_CONTRACT.md)
  */
@@ -52,7 +56,7 @@
 // GC 응답 스프레드시트 ID. 비워 두면 setup 이 새 스프레드시트를 만들고 그 ID 를 스크립트 속성(GC_SPREADSHEET_ID)에 저장합니다.
 var GC_SPREADSHEET_ID = "";
 var GC_SPREADSHEET_NAME = '가이드라인 부합도 검증 (GC) 응답';
-var GC_BACKEND_VERSION = '2026-12-01.gc-backend-v5';
+var GC_BACKEND_VERSION = '2026-12-03.gc-backend-v6';
 
 // ============================================================
 // HTTP ENTRY POINTS

@@ -36,12 +36,12 @@ class SetBuild:
     def ca_active_files(self, gc_build=None):
         """Active files of the CA track (and of the landing / QR / About pages): data/cases.js, data/design.js.
 
-        gc_build = the GC track's set when it is another set (cases/active.json "gc_set"). If this set has no GC part
-        ("gc": false), data/design.js also carries that set's GC Parts and times (gc, gc_set_id, gc_data_version), so the
-        landing card, the QR posters and About show the GC evaluation that is actually open. The CA app reads only
-        design.ca; the GC page loads its own set's design from the archive."""
+        gc_build = the GC track's set when it is another set (cases/active.json "gc_set"). Then data/design.js carries that
+        set's GC Parts and times (gc, gc_set_id, gc_data_version) instead of this set's own (if any), so the landing card,
+        the QR posters and About show the GC evaluation that is actually open (e.g. CA set v4 live while /gc/ still runs v3).
+        The CA app reads only design.ca; the GC page loads its own set's design from the archive."""
         design = self.design
-        if gc_build is not None and gc_build.id != self.id and not (self.design or {}).get('gc') and (gc_build.design or {}).get('gc'):
+        if gc_build is not None and gc_build.id != self.id and (gc_build.design or {}).get('gc'):
             design = dict(self.design)
             design['gc'] = gc_build.design['gc']
             design['gc_set_id'] = gc_build.id
@@ -213,6 +213,9 @@ def build_set(sid, models, problems, cases_dir=CASES):
                     problems.error(where, 'gc.items 의 판정 %s 이 보고서에 없거나 채점되지 않은 판정입니다 [unknown-gc-item]' % x['id'],
                                    'ID 형식: <환자>_<모델>|C<조합> 또는 P1|<항목> (예: P051_claude|C1|Q3.3-01)')
                     continue
+                if x.get('stratum'):   # seeded stratified selection: stratum and its size (eligible N, selected n) for N/n weights
+                    st = (((man['gc'].get('sampling') or {}).get('strata') or {}).get(key) or {}).get(x['stratum']) or {}
+                    rec = dict(rec, stratum=x['stratum'], stratum_N=st.get('N'), stratum_n=st.get('n'))
                 units[key]['items'].append(rec)
         for key, u in units.items():
             if not u['items']:
@@ -227,6 +230,8 @@ def build_set(sid, models, problems, cases_dir=CASES):
         gc_units = {u['key']: gc_parse.unit_record(u) for u in ordered}
         gdv = man['data_version']['gc'] or content_version(sid, 'gc', gc_units)
         b.gc_data = {'data_version': gdv, 'set_id': sid, 'scope': man['gc'].get('scope') or gc_parse.SCOPE, 'units': gc_units}
+        if man['gc'].get('verdict_style'):
+            b.gc_data['verdict_style'] = man['gc']['verdict_style']
         flagged = [u for u in man['units'] if u in units and units[u]['items']]
         kg = man['gc']['per_session']
         parts = []

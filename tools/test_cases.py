@@ -177,11 +177,14 @@ if ACTIVE:
             ok('committed %s is up to date (CA %s · GC %s)' % (relp, ACTIVE, GC_ACTIVE), fp.exists() and fp.read_text(encoding='utf-8') == text)
         for relp, sid in (('data/cases.js', ACTIVE), ('data/design.js', ACTIVE), ('gc/data/gc_items.js', GC_ACTIVE)):
             arch = relp.replace('data/', 'data/sets/%s/' % sid, 1) if relp.startswith('data/') else 'gc/data/sets/%s/gc_items.js' % sid
-            if relp == 'data/design.js' and GC_ACTIVE != ACTIVE and not (ba.design or {}).get('gc'):
-                # CA-only active set: data/design.js = its archive + the GC set's Parts (gc, gc_set_id, gc_data_version)
+            if relp == 'data/design.js' and GC_ACTIVE != ACTIVE:
+                # GC track on another set: data/design.js = the CA set's archive with the GC set's Parts (gc, gc_set_id,
+                # gc_data_version), whether or not the CA set has GC data of its own (the landing/QR show the live GC times)
                 cur = common.read_window_js(ROOT / relp, 'T2D_DESIGN')
                 base_d = common.read_window_js(ROOT / arch, 'T2D_DESIGN')
-                g = dict(cur); gcpart = g.pop('gc'); gsid = g.pop('gc_set_id', None); g['gc'] = None; g['gc_data_version'] = base_d.get('gc_data_version')
+                g = dict(cur); gcpart = g.pop('gc'); gsid = g.pop('gc_set_id', None)
+                g['gc'] = base_d.get('gc'); g['gc_data_version'] = base_d.get('gc_data_version')
+                if 'gc_set_id' in base_d: g['gc_set_id'] = base_d['gc_set_id']
                 ok('active data/design.js = archive %s + GC Parts of set %s' % (arch, GC_ACTIVE),
                    g == base_d and gsid == GC_ACTIVE and gcpart == bg.design['gc'] and cur.get('gc_data_version') == bg.design.get('gc_data_version'))
                 continue
@@ -543,6 +546,53 @@ try:
 finally:
     build.GC_CACHE_MAX_CHARS = _lim
 ok('GC backend JSON over the cache limit → [gc-json-large] warning, set still builds', b_big is not None and P_big.ok() and '[gc-json-large]' in P_big.report(), P_big.report())
+
+# =====================================================================
+# Set v4 (Dec 2026 main evaluation): CA Types A–D crossed closed × open, GC Parts A/B with a seeded stratified sample
+# =====================================================================
+import select_gc_items  # noqa: E402
+b4, P4 = build_in(common.CASES, 'v4')
+ok('v4 builds without errors', b4 is not None and P4.ok(), P4.report())
+if b4:
+    man4 = json.loads((common.CASES / 'sets' / 'v4.json').read_text(encoding='utf-8'))
+    CLOSED, OPEN = {'claude', 'gpt'}, {'deepseek', 'glm'}   # PI 2026-12-03: one closed-source and one open-source model per Type
+    types = b4.design['ca']['types']
+    eq('v4 CA: Types A–D, labelled "Type X"', [(t['id'], t['label']['ko']) for t in types], [(x, 'Type ' + x) for x in 'ABCD'])
+    firsts = [t['sequences'][0] for t in types]
+    ok('v4 CA: each Type = P011 and P051, one closed and one open model',
+       all(sorted(u.split('_')[0] for u in f) == ['P011', 'P051'] and {u.split('_')[1] for u in f} & CLOSED and {u.split('_')[1] for u in f} & OPEN
+           and len({u.split('_')[1] for u in f}) == 2 for f in firsts), firsts)
+    eq('v4 CA: every one of the 8 answers in exactly one Type', sorted(u for f in firsts for u in f), sorted('%s_%s' % (p, m) for p in ('P011', 'P051') for m in CLOSED | OPEN))
+    pairs = sorted(tuple(sorted(u.split('_')[1] for u in f)) for f in firsts)
+    eq('v4 CA: crossed — every closed model meets every open model once', pairs, sorted(tuple(sorted((c, o))) for c in CLOSED for o in OPEN))
+    ok('v4 CA: both presentation orders per Type', all(len(t['sequences']) == 2 and t['sequences'][1] == t['sequences'][0][::-1] for t in types))
+    # GC: the manifest's selection = the seeded tool's output (reproducible), 5 per block, every selected judgment eligible
+    units4 = {}
+    Pp = common.Problems()
+    mods = common.load_models(Pp)
+    for f in man4['sources']['gc']:
+        for u in gc_parse.parse(common.CASES / 'sources' / f, mods, Pp):
+            units4[u['key']] = u
+    items_t, strata_t, _notes = select_gc_items.select(man4, units4)
+    eq('v4 GC: gc.items = tools/select_gc_items.py output (seed %r)' % man4['gc']['sampling']['seed'], man4['gc']['items'], items_t)
+    eq('v4 GC: gc.sampling.strata = tool output (eligible N, selected n)', man4['gc']['sampling']['strata'], strata_t)
+    per_unit = {}
+    for it in man4['gc']['items']:
+        per_unit[it['id'].split('|')[0]] = per_unit.get(it['id'].split('|')[0], 0) + 1
+    eq('v4 GC: 5 judgments in each of the 8 blocks', sorted(per_unit.values()), [5] * 8)
+    rule = man4['gc']['sampling']['eligible']
+    ok('v4 GC: every selected judgment meets the eligibility rule (%s)' % rule,
+       all(select_gc_items.eligible(units4[i['id'].split('|')[0]]['all'][i['id']], rule) for i in man4['gc']['items']))
+    ok('v4 GC: every selected judgment is in its recorded stratum',
+       all(select_gc_items.stratum(units4[i['id'].split('|')[0]]['all'][i['id']]) == i['stratum'] for i in man4['gc']['items']))
+    gc4 = json.loads((ROOT / 'gc/data/sets/v4.json').read_text(encoding='utf-8'))
+    recs = [m for u in gc4['units'].values() for m in u['items']]
+    ok('v4 GC backend data: two audits, stratum N/n on every judgment', len(recs) == 40 and all(m['n_audits'] == 2 and m['stratum'] in 'FMN' and m['stratum_n'] >= 1 and m['stratum_N'] >= m['stratum_n'] for m in recs))
+    eq('v4 GC parts: A and B, 4 orders each, 4 blocks per order', [(p['id'], len(p['sequences']), {len(s) for s in p['sequences']}) for p in gc4['parts']], [('A', 4, {4}), ('B', 4, {4})])
+    ok('v4 GC parts: every block in every position once (Latin square)', all(
+        all(len({s[i] for s in p['sequences']}) == 4 for i in range(4)) for p in gc4['parts']))
+    ok('v4 GC parts: the two answers of a patient stay together', all(
+        s[0].split('_')[0] == s[1].split('_')[0] and s[2].split('_')[0] == s[3].split('_')[0] for p in gc4['parts'] for s in p['sequences']))
 
 shutil.rmtree(SCRATCH, ignore_errors=True)
 print('\n%d passed, %d failed' % (passed, failed))

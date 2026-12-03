@@ -159,6 +159,18 @@
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
 }
 .gc-clamp.open { display: block; -webkit-line-clamp: unset; overflow: visible; }
+/* 채점 항목의 가이드라인 출처 (v4~): 출처 이름은 늘 보이고 원문은 접힘 */
+.gc-src { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line-2); }
+.gc-src-l { margin: 0; font-size: 14px; font-weight: 700; color: var(--text); line-height: 1.55; overflow-wrap: anywhere; }
+details.gc-src-q > summary {
+  cursor: pointer; list-style: none; font-weight: 700; color: var(--teal-ink); font-size: 14.5px; min-height: 40px;
+  display: flex; align-items: center; gap: 6px; text-decoration: underline; text-underline-offset: 3px;
+}
+details.gc-src-q > summary::-webkit-details-marker { display: none; }
+details.gc-src-q > blockquote {
+  margin: 4px 0 0; padding: 8px 12px; border-left: 3px solid var(--line-2); background: var(--surface-4); border-radius: 0 10px 10px 0;
+  font-size: 13.5px; line-height: 1.65; color: var(--text-2); overflow-wrap: anywhere;
+}
 .gc-more-btn {
   background: none; border: none; padding: 4px 0 0; min-height: 40px; color: var(--teal-ink); font-weight: 700; font-size: 14.5px;
   text-decoration: underline; text-underline-offset: 3px;
@@ -259,6 +271,9 @@ details.gc-more[open] > summary::after, details.gc-basis[open] > summary::after 
 .qloc.miss { color: var(--red-ink); font-weight: 700; }
 .qloc.other { color: var(--other-ink); font-weight: 700; }
 .ev-src { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 3px; }
+/* ② AI 채점의 reference = 채점 색(노랑), ③·④ 감사의 reference = 감사 색(초록) */
+.gc-refs.r q { border-left-color: var(--hl-r-line); background: var(--quote-r-bg); }
+.gc-refs .ev-src { overflow-wrap: anywhere; }
 .gc-mark-mean { margin-top: 10px; border-radius: 10px; padding: 7px 12px; font-size: 14px; font-weight: 700; line-height: 1.5; }
 .gc-audit.minor .gc-mark-mean { background: var(--amber-soft); color: var(--amber-mean-ink); border: 1px solid var(--amber-line); }
 .gc-audit.major .gc-mark-mean { background: var(--red-soft); color: var(--red-soft-ink); border: 1px solid var(--red-line); }

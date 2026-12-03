@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
-"""Final scoring reports ('# E11_<PID> 최종 채점 보고') → one CA source document in format B (tools/cases_lib/ca_parse.py).
+"""Final scoring reports → one CA source document in format B (tools/cases_lib/ca_parse.py).
 
-    python3 tools/report_to_ca.py OUT.md REPORT.md [REPORT.md ...] [--check RESULTS.md ...]
+    python3 tools/report_to_ca.py OUT.md REPORT.md [REPORT.md ...] [--patient P011] [--check RESULTS.md ...]
+
+A REPORT is either one final report ('# E11_<PID> 최종 채점 보고', set v3) or a Part document ('# Part A: 가이드라인 부합성 …',
+set v4) holding several blocks '## 블록 n/N · E11_<PID> · CDSS <model>', each laid out like a final report one heading level
+deeper. Format B holds one patient: with Part documents (two patients), --patient picks the blocks of one patient.
 
 Why: a GC-only case set (e.g. a re-run of the CDSS with another exam) has no separate 'CDSS 답안' export, but every final
 report already holds what the GC screen shows as ① CDSS 답변 — the patient record as the CDSS received it (section 2), the
@@ -39,22 +43,61 @@ def question_text(line):
     return m.group(1), m.group(2)
 
 
-def parse_report(path):
+class Src:
+    """Where a report came from: name = file name (+ ' 블록 n'), str() = path for messages."""
+    def __init__(self, name, where):
+        self.name, self.where = name, where
+
+    def __str__(self):
+        return self.where
+
+
+_BLOCK = re.compile(r'^## 블록 (\d+)/(\d+) · E11_(P\d{3}) · CDSS (.+?)\s*$')
+
+
+def parse_file(path):
+    """[report] of one file: a final report (one) or a Part document (one per block, in block order)."""
     lines = path.read_text(encoding='utf-8').split('\n')
-    head = lines[0]
-    m = re.match(r'^# E11_(P\d{3}) 최종 채점 보고\s*$', head)
-    if not m:
-        raise Bad('%s: 첫 줄이 "# E11_<PID> 최종 채점 보고" 가 아닙니다' % path)
-    pid = m.group(1)
+    if re.match(r'^# E11_(P\d{3}) 최종 채점 보고\s*$', lines[0]):
+        return [parse_report(path, lines, re.match(r'^# E11_(P\d{3})', lines[0]).group(1), 2, '')]
+    if not re.match(r'^# Part [A-Z]+\b', lines[0]):
+        raise Bad('%s: 첫 줄이 "# E11_<PID> 최종 채점 보고" 도 "# Part X: …" 도 아닙니다' % path)
+    starts = [(i, _BLOCK.match(l)) for i, l in enumerate(lines) if l.startswith('## 블록 ')]
+    if not starts:
+        raise Bad('%s: "## 블록 n/N · E11_<PID> · CDSS <모델>" 블록이 없습니다' % path)
+    out, total = [], None
+    for j, (i, m) in enumerate(starts):
+        if not m:
+            raise Bad('%s:%d: 블록 머리 줄을 읽지 못했습니다: %s' % (path, i + 1, lines[i][:60]))
+        n, tot = int(m.group(1)), int(m.group(2))
+        total = total or tot
+        if n != j + 1 or tot != total:
+            raise Bad('%s:%d: 블록 번호가 %d/%d 이어야 합니다' % (path, i + 1, j + 1, total))
+        end = starts[j + 1][0] if j + 1 < len(starts) else len(lines)
+        r = parse_report(path, lines[i:end], m.group(3), 3, ' 블록 %d' % n)
+        if r['model'] != m.group(4):
+            raise Bad('%s 블록 %d: 머리 줄의 모델(%s)과 실행 줄의 모델(%s)이 다릅니다' % (path, n, m.group(4), r['model']))
+        r['block'] = n
+        out.append(r)
+    if len(out) != total:
+        raise Bad('%s: 블록이 %d개인데 머리 줄은 %d개라고 합니다' % (path, len(out), total))
+    return out
+
+
+def parse_report(path, lines, pid, depth, label):
+    """One report (depth 2: '## 2. 환자 기록', '### 조합 1:', '### 2.1'; depth 3 = a Part block, one level deeper)."""
+    where = '%s%s' % (path, label)
+    H, H1 = '#' * depth, '#' * (depth + 1)
     run_line = next((l for l in lines[1:8] if l.startswith('실행 ')), '')
     m = re.search(r'실행 `([^`]+)` · CDSS (.+?) · 시험지 `([^`]+)`', run_line)
     if not m:
-        raise Bad('%s: "실행 `…` · CDSS <모델> · 시험지 `…`" 줄이 없습니다' % path)
+        raise Bad('%s: "실행 `…` · CDSS <모델> · 시험지 `…`" 줄이 없습니다' % where)
     run, model, exam = m.group(1), m.group(2), m.group(3)
+    path = Src(path.name + label, where)
     sec = {}
     cur = None
     for i, l in enumerate(lines):
-        m = re.match(r'^## (\d)\. ', l)
+        m = re.match(r'^' + H + r' (\d)\. ', l)
         if m:
             cur = int(m.group(1))
             sec[cur] = [i, len(lines)]
@@ -73,7 +116,7 @@ def parse_report(path):
     combos = {}
     cn = None
     for l in lines[sec[3][0] + 1:sec[3][1]]:
-        m = re.match(r'^### 조합 (\d+)\s*[:：]\s*(.+?)\s*$', l)
+        m = re.match(r'^' + H1 + r' 조합 (\d+)\s*[:：]\s*(.+?)\s*$', l)
         if m:
             cn = int(m.group(1))
             if cn in combos:
@@ -113,7 +156,7 @@ def parse_report(path):
     q = None
     last = None
     for l in lines[sec[5][0] + 1:sec[5][1]]:
-        m = re.match(r'^### (\d\.\d) ', l)
+        m = re.match(r'^' + H1 + r' (\d\.\d) ', l)
         if m:
             q, qt = question_text(l)
             qtext[q] = qt
@@ -197,6 +240,11 @@ def check_results(reports, results):
 
 
 def main(argv):
+    patient = None
+    if '--patient' in argv:
+        k = argv.index('--patient')
+        patient = argv[k + 1]
+        argv = argv[:k] + argv[k + 2:]
     args = [a for a in argv if not a.startswith('--')]
     if '--check' in argv:
         k = argv.index('--check')
@@ -211,10 +259,17 @@ def main(argv):
     probs = common.Problems()
     models = common.load_models(probs)
     try:
-        parsed = [parse_report(p) for p in reports]
+        everything = [r for p in reports for r in parse_file(p)]
+        order = []                       # models in order of first appearance over all files (same order for each patient)
+        for r in everything:
+            if r['model'] not in order:
+                order.append(r['model'])
+        parsed = sorted([r for r in everything if not patient or r['pid'] == patient], key=lambda r: order.index(r['model']))
+        if not parsed:
+            raise Bad('환자 %s 의 보고서(블록)가 없습니다' % patient)
         pids = set(r['pid'] for r in parsed)
         if len(pids) != 1:
-            raise Bad('보고서의 환자가 여러 명입니다: %s' % sorted(pids))
+            raise Bad('보고서의 환자가 여러 명입니다: %s — --patient 로 한 명을 고르세요' % sorted(pids))
         if len(set(re.sub(r'\s+', ' ', r['record']) for r in parsed)) != 1:
             raise Bad('보고서마다 환자 기록이 다릅니다')
         codes = []

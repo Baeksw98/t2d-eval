@@ -33,6 +33,9 @@ GC_FIELDS = [
     (('rater', 'type'), 'AI 채점 유형', 'row'), (('rater', 'quotes'), 'AI 채점 인용', 'row'), (('rater', 'quotes_raw'), 'AI 채점 인용', 'row'),
     (('rater', 'reason'), 'AI 채점 판정 사유', 'row'), (('audit', 'category'), 'AI 감사 분류', 'row'),
     (('audit', 'explanation'), 'AI 감사 의견', 'row'), (('audit', 'evidence'), 'AI 감사 근거', 'row'), (('basis',), '채점표 적용 근거', 'row'),
+    # format 3 (set v4): the element's guideline source, the Rater's references and the second AI audit (all shown on screen)
+    (('source',), '채점 항목 가이드라인 출처', 'element'), (('rater', 'refs'), 'AI 채점 reference', 'row'),
+    (('audits',), 'AI 감사 1·2 (의견·분류·reference)', 'row'),
 ]
 
 
@@ -218,7 +221,10 @@ def check(models, problems, ca_outputs=None, ca_patients=None, ca_loc=None, gc_u
             base = u['where'].rpartition(':')[0]
             for keys, label, which in GC_FIELDS:
                 v = _get(it, keys)
-                vals = v if isinstance(v, list) else [v]
+                if isinstance(v, dict) or (isinstance(v, list) and any(isinstance(x, (dict, list)) for x in v)):
+                    vals = [x for _, x in _strings(v)]     # nested records (references, audits): every string in them
+                else:
+                    vals = v if isinstance(v, list) else [v]
                 for s in vals:
                     for h in mt.hits(s):
                         where = '%s:%s' % (base, ln.get(which)) if ln.get(which) else u['where']

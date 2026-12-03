@@ -1,6 +1,9 @@
 /* 가이드라인 부합도 검증 (Guideline Concordance · Physician Validation) — app
- * 분과전문의가 판정마다 두 질문에 답합니다: 질문 1 = AI 채점(판정·근거)에 동의하는지 → 답하면 AI 감사 의견이 열리고
+ * 분과전문의가 판정마다 질문에 답합니다: 질문 1 = AI 채점(판정·근거)에 동의하는지 → 답하면 AI 감사 의견이 열리고
  * 질문 2 = AI 감사(✓ 문제 없음 / △ 미세한 오류 / ✗ 판정 보정)의 의견에 동의하는지. 비동의면 이유를 고릅니다(여러 개, '기타'는 직접 적기).
+ * 감사가 둘인 세트(v4~, item.audits)는 질문 2 = AI 감사 1, 질문 3 = AI 감사 2 (앞 질문에 답해야 다음 감사 의견이 열림).
+ * 그런 세트는 AI 채점·감사마다 reference(〔출처〕 “인용”)와 채점 항목의 가이드라인 출처를 함께 보여 줍니다.
+ * 판정 이름은 세트의 verdict_style 을 따릅니다 ('' = 충족 / 감점, 'criterion' = 감점 기준 Not met (0) / Met (−1)). code 는 같음.
  * 계약: docs/GC_CONTRACT.md
  * 패턴(보관함·재전송·자동 저장·탭 보호·시간 측정)은 루트 app.js(임상 수용성 평가, /ca/)와 같습니다.
  * 화면 문구: i18n/gc.js (+ 환자 기록·처방·답 이름은 i18n/ca.js) · 언어/테마 런타임: assets/i18n.js
@@ -97,8 +100,47 @@
   var PARTS = resolveParts();
   function partById(id) { for (var i = 0; i < PARTS.length; i++) if (PARTS[i].id === id) return PARTS[i]; return null; }
   function partLabel(p) { return p ? pick(p.label) : ''; }
-  function verdictById(id) { for (var i = 0; i < VERDICTS.length; i++) if (VERDICTS[i].id === id) return VERDICTS[i]; return null; }
+  // 판정 이름: 세트의 verdict_style 이 있으면 gc-config.js VERDICT_STYLES 의 이름·설명으로 (id 는 그대로)
+  function vStyle() { return (G && G.verdict_style) || ''; }
+  function verdictById(id) {
+    for (var i = 0; i < VERDICTS.length; i++) {
+      if (VERDICTS[i].id !== id) continue;
+      var v = VERDICTS[i], o = ((CFG.VERDICT_STYLES || {})[vStyle()] || {})[id];
+      if (!o) return v;
+      return { id: v.id, label: o.label || v.label, hint: o.hint || v.hint,
+        en: { label: (o.en && o.en.label) || (v.en && v.en.label), hint: (o.en && o.en.hint) || (v.en && v.en.hint) } };
+    }
+    return null;
+  }
+  function verdictList() { return VERDICTS.map(function (v) { return verdictById(v.id); }); }
   function vLabel(id) { var v = verdictById(id); return v ? tr(v, 'label') : String(id || ''); }
+  // AI 감사: item.audits (v4~, 감사 n개) 또는 item.audit (v1–v3, 1개). n = 1, 2, … (질문 번호 = n + 1)
+  function auditsOf(item) { return (item && item.audits && item.audits.length) ? item.audits : [item.audit]; }
+  function auditOf(item, n) { return auditsOf(item)[(n || 1) - 1]; }
+  function nAudItem(item) { return auditsOf(item).length; }
+  // 감사 n을 반영한 판정 (감사 1 = item.final, 그 밖 = item.finals[n-1])
+  function finalOf(item, n) {
+    n = n || 1;
+    if (n === 1) return item.final;
+    var f = (item.finals || [])[n - 1];
+    if (f) return f;
+    var a = auditOf(item, n);
+    return (a && a.corrected) || item.rater.verdict;
+  }
+  // 세트(G)의 감사 수 (화면 안내·읽는 순서용): 판정 하나라도 감사가 2개면 2
+  function nAud() {
+    var mx = 1;
+    Object.keys((G && G.units) || {}).forEach(function (k) {
+      (G.units[k].items || []).forEach(function (it) { var n = nAudItem(it); if (n > mx) mx = n; });
+    });
+    return mx;
+  }
+  function multiAud() { return nAud() > 1; }
+  function auditName(n) { return multiAud() ? t('gc.audit.nameN', { n: n }) : t('gc.audit.name'); }
+  function instrumentVersion() {
+    var v = CFG.INSTRUMENT_VERSIONS && CFG.INSTRUMENT_VERSIONS[String(nAud())];
+    return v || CFG.INSTRUMENT_VERSION || '';
+  }
   function unitItems(k) { return (G.units[k] && G.units[k].items) || []; }
   function partItemCount(p) { return p.sequences[0].reduce(function (a, k) { return a + unitItems(k).length; }, 0); }
   // 한 Part 의 답변 수·환자 수 (안내 문구용; 세트마다 다를 수 있음)
@@ -438,6 +480,13 @@
   //   질문 2 (AI 감사): a_agree true/false · 비동의면 a_reasons(code) + a_other
   //   revealed: 질문 1을 처음 다 답한 순간 AI 감사 의견(③·질문 2)이 열림 (한 번 열리면 계속 열림)
   //   pre_audit: 감사 의견이 열리던 순간의 질문 1 답 (감사를 보기 전의 독립 판정) · reveal_ms / a_ttfd_ms: 그때까지 / 그 뒤 첫 선택까지의 시간
+  //   감사 2 (v4~): 질문 3 = a2_agree · a2_reasons · a2_other. 질문 2까지 다 답한 순간 ④ AI 감사 2 의견이 열림 (revealed2, reveal2_ms,
+  //   pre_audit2 = 그때의 질문 1·2 답, a2_ttfd_ms). 키 이름은 AK(n, …) / RK(n, …) 로 만든다 (감사 1 = 이전 문항과 같은 키).
+  function AK(n, f) { return (n === 1 ? 'a_' : 'a' + n + '_') + f; }
+  function RK(n, f) { return n === 1 ? f : (f === 'revealed' ? 'revealed' + n : f === 'reveal_ms' ? 'reveal' + n + '_ms' : f + n); }
+  function aAgree(j, n) { var v = j && j[AK(n, 'agree')]; return v === true || v === false ? v : null; }
+  function isRevealed(j, n) { return !!(j && j[RK(n, 'revealed')]); }
+  function nRevealed(item, j) { var k = 0; for (var n = 1; n <= nAudItem(item); n++) if (isRevealed(j, n)) k = n; else break; return k; }
   function jm(item) {
     var j = S.judgments[item.id];
     if (!j) {
@@ -445,21 +494,22 @@
         r_agree: null, r_verdict: null, r_reasons: [], r_other: '',
         a_agree: null, a_reasons: [], a_other: '',
         revealed: false, reveal_ms: null, pre_audit: null, a_ttfd_ms: null, note: '',
+        a2_agree: null, a2_reasons: [], a2_other: '', revealed2: false, reveal2_ms: null, pre_audit2: null, a2_ttfd_ms: null,
         answered_at: null,
         active_ms: 0, idle_ms: 0, hidden_ms: 0, wall_ms: 0, ttfd_ms: null, changes: 0, visits: 0, history: [],
-        opened: { criterion: false, full_answer: false, basis: false, patient: false },
+        opened: { criterion: false, full_answer: false, basis: false, patient: false, source: false },
         first_enter: null, sent_sig: null
       };
     }
     return j;
   }
   // AI 감사 표시의 종류: ok(✓) · minor(△) · major(✗, 판정을 바꿈). ✗인데 판정을 바꾸지 않은 감사는 minor 와 같이 묻는다.
-  function auditKind(item) {
-    var m = item.audit.mark;
-    return m === 'ok' ? 'ok' : (m === 'major' && changedByAudit(item)) ? 'major' : 'minor';
+  function auditKind(item, n) {
+    var m = auditOf(item, n).mark;
+    return m === 'ok' ? 'ok' : (m === 'major' && changedByAudit(item, n)) ? 'major' : 'minor';
   }
   function raterReasonList(item) { return RATER_REASONS.filter(function (r) { return !r.only || r.only === item.rater.verdict; }); }
-  function auditReasonList(item) { return AUDIT_REASONS[auditKind(item)] || []; }
+  function auditReasonList(item, n) { return AUDIT_REASONS[auditKind(item, n)] || []; }
   // 고른 이유 code (목록 순서, 목록에 없는 code 는 뺌)
   function pickedCodes(list, codes) {
     codes = codes || [];
@@ -477,12 +527,16 @@
     return !!j && (j.r_agree === true ||
       (j.r_agree === false && !!j.r_verdict && !reasonGap(raterReasonList(item), j.r_reasons, j.r_other)));
   }
-  function q2Done(item, j) {
-    return !!j && (j.a_agree === true || (j.a_agree === false && !reasonGap(auditReasonList(item), j.a_reasons, j.a_other)));
+  // 감사 n 질문(질문 n+1)을 다 답했는지
+  function qaDone(item, j, n) {
+    var v = aAgree(j, n);
+    return !!j && (v === true || (v === false && !reasonGap(auditReasonList(item, n), j[AK(n, 'reasons')], j[AK(n, 'other')])));
   }
   function jComplete(item, j) {
     j = j || (S && S.judgments[item.id]);
-    return !!j && j.revealed && q1Done(item, j) && q2Done(item, j);
+    if (!j || !q1Done(item, j)) return false;
+    for (var n = 1; n <= nAudItem(item); n++) if (!isRevealed(j, n) || !qaDone(item, j, n)) return false;
+    return true;
   }
   // 전문의 판정 = 질문 1의 답 (동의 또는 '그대로' → AI 채점 판정, 아니면 고른 판정)
   function physVerdict(item, j) {
@@ -493,17 +547,22 @@
   }
   // 질문 2 동의가 질문 1과 맞지 않는 경우 (막지 않고 다시 확인하도록 알림만):
   //   verdict = 전문의 판정 ≠ 감사를 반영한 최종 판정 · basis = ✓(문제 없음)인데 질문 1은 비동의
-  function q2Conflict(item, j) {
-    if (!j || j.a_agree !== true || !q1Done(item, j)) return '';
+  //   (감사 n 마다: 감사 n 을 반영한 판정 / 감사 n 의 표시)
+  function qaConflict(item, j, n) {
+    if (!j || aAgree(j, n) !== true || !q1Done(item, j)) return '';
     var pv = physVerdict(item, j);
-    if (pv && pv !== item.final) return 'verdict';
-    if (item.audit.mark === 'ok' && j.r_agree === false) return 'basis';
+    if (pv && pv !== finalOf(item, n)) return 'verdict';
+    if (auditOf(item, n).mark === 'ok' && j.r_agree === false) return 'basis';
     return '';
   }
   function jSig(item, j) {
-    var rl = raterReasonList(item), al = auditReasonList(item);
-    return JSON.stringify([j.r_agree, j.r_agree === false ? [j.r_verdict, pickedCodes(rl, j.r_reasons), hasOther(rl, j.r_reasons) ? String(j.r_other || '').trim() : ''] : 0,
-      j.a_agree, j.a_agree === false ? [pickedCodes(al, j.a_reasons), hasOther(al, j.a_reasons) ? String(j.a_other || '').trim() : ''] : 0]);
+    var rl = raterReasonList(item);
+    var sig = [j.r_agree, j.r_agree === false ? [j.r_verdict, pickedCodes(rl, j.r_reasons), hasOther(rl, j.r_reasons) ? String(j.r_other || '').trim() : ''] : 0];
+    for (var n = 1; n <= nAudItem(item); n++) {
+      var al = auditReasonList(item, n), v = aAgree(j, n), rs = j[AK(n, 'reasons')];
+      sig.push(v, v === false ? [pickedCodes(al, rs), hasOther(al, rs) ? String(j[AK(n, 'other')] || '').trim() : ''] : 0);
+    }
+    return JSON.stringify(sig);
   }
 
   function currentBucket() {
@@ -586,7 +645,7 @@
     return {
       action: action, msg_id: uuid(), client_time: nowIso(),
       study_id: S.study_id, app_version: S.app_version, data_version: S.data_version,
-      instrument_version: CFG.INSTRUMENT_VERSION || '',
+      instrument_version: instrumentVersion(),
       session_id: S.session_id, is_test: S.is_test,
       evaluator: S.evaluator, evaluator_id: S.evaluator_id,
       device_id: S.device_id || DEVICE_ID, visit_id: S.visit_id || VISIT_ID,
@@ -695,14 +754,14 @@
   function buildJudgment(u, i) {
     var item = unitItems(S.order[u])[i], j = jm(item);
     var o = j.opened || {};
-    var rl = raterReasonList(item), al = auditReasonList(item);
+    var rl = raterReasonList(item), al = auditReasonList(item, 1);
     var pv = physVerdict(item, j), rDis = j.r_agree === false, aDis = j.a_agree === false;
     var pre = j.pre_audit || {};
-    return {
+    var rec = {
       item_id: item.id, unit: item.unit, unit_order: u + 1, item_order: itemOrder(u, i),
       patient: item.patient, combo: item.combo, question: item.question, element: item.element, target_key: item.target_key,
-      audit_mark: item.audit.mark, audit_category: item.audit.category,
-      rater_verdict: item.rater.verdict, audit_corrected: item.audit.corrected, ai_final: item.final,
+      audit_mark: auditOf(item, 1).mark, audit_category: auditOf(item, 1).category,
+      rater_verdict: item.rater.verdict, audit_corrected: auditOf(item, 1).corrected, ai_final: item.final,
       // 질문 1 · AI 채점 (rater_verdict_agree = 판정만 비교: 동의 또는 '그대로'면 TRUE)
       rater_agree: j.r_agree === true, rater_verdict_agree: pv === item.rater.verdict,
       rater_reasons: rDis ? pickedCodes(rl, j.r_reasons) : [], rater_reasons_ko: rDis ? reasonLabelsKo(rl, j.r_reasons) : [],
@@ -715,7 +774,7 @@
       agree: !!pv && pv === item.final, phys_verdict: pv, comment: '',
       // 감사 의견을 보기 전의 질문 1 답 (감사 의견을 본 뒤 질문 1을 바꿨는지 비교용)
       pre_audit_rater_agree: typeof pre.r_agree === 'boolean' ? pre.r_agree : null, pre_audit_phys_verdict: pre.phys_verdict || '',
-      consistency_note: q2Conflict(item, j),
+      consistency_note: qaConflict(item, j, 1),
       answered_at: j.answered_at,
       item_ms: Math.round(j.active_ms + j.idle_ms), active_ms: Math.round(j.active_ms),
       ttfd_ms: j.ttfd_ms, reveal_ms: j.reveal_ms, audit_ttfd_ms: j.a_ttfd_ms, changes: j.changes, visits: j.visits,
@@ -723,6 +782,33 @@
       ui_lang: j.ui_lang || null, ui_langs: (j.ui_langs || []).slice(), ui_lang_mixed: (j.ui_langs || []).length > 1,
       opened: { criterion: !!o.criterion, full_answer: !!o.full_answer, basis: !!o.basis, patient: !!o.patient }
     };
+    // 감사가 둘인 세트 (v4~): 질문 3 · AI 감사 2 + 층화 표본 정보 (감사 1개 세트의 응답에는 이 필드가 없음 — 이전과 같음)
+    var na = nAudItem(item);
+    if (na > 1 || item.stratum) {
+      rec.n_audits = na;
+      rec.opened.source = !!o.source;
+      rec.stratum = item.stratum || '';
+      rec.stratum_N = item.stratum_N == null ? null : item.stratum_N;
+      rec.stratum_n = item.stratum_n == null ? null : item.stratum_n;
+    }
+    if (na > 1) {
+      var a2 = auditOf(item, 2), al2 = auditReasonList(item, 2), a2Dis = aAgree(j, 2) === false, pre2 = j.pre_audit2 || {};
+      rec.audit2_mark = a2.mark; rec.audit2_category = a2.category || ''; rec.audit2_corrected = a2.corrected || null;
+      rec.ai_final2 = finalOf(item, 2);
+      rec.audit2_agree = aAgree(j, 2) === true; rec.audit2_kind = auditKind(item, 2);
+      rec.audit2_reasons = a2Dis ? pickedCodes(al2, j.a2_reasons) : [];
+      rec.audit2_reasons_ko = a2Dis ? reasonLabelsKo(al2, j.a2_reasons) : [];
+      rec.audit2_other = a2Dis && hasOther(al2, j.a2_reasons) ? String(j.a2_other || '').trim() : '';
+      rec.agree2 = !!pv && pv === finalOf(item, 2);
+      rec.consistency_note2 = qaConflict(item, j, 2);
+      // 감사 2 의견을 보기 전의 질문 1·2 답
+      rec.pre_audit2_rater_agree = typeof pre2.r_agree === 'boolean' ? pre2.r_agree : null;
+      rec.pre_audit2_phys_verdict = pre2.phys_verdict || '';
+      rec.pre_audit2_audit_agree = typeof pre2.a_agree === 'boolean' ? pre2.a_agree : null;
+      rec.reveal2_ms = j.reveal2_ms == null ? null : j.reveal2_ms;
+      rec.audit2_ttfd_ms = j.a2_ttfd_ms == null ? null : j.a2_ttfd_ms;
+    }
+    return rec;
   }
   function allJudgments() {
     var out = [];
@@ -733,7 +819,7 @@
   }
   // 완료한 판정 수와 질문 1·2의 동의/비동의 수 (agree / disagree = 전문의 판정이 AI 최종 판정과 같은지)
   function counts() {
-    var c = { rA: 0, rD: 0, aA: 0, aD: 0, agree: 0, disagree: 0, done: 0, total: totalItems() };
+    var c = { rA: 0, rD: 0, aA: 0, aD: 0, a2A: 0, a2D: 0, agree: 0, disagree: 0, done: 0, total: totalItems() };
     (S.order || []).forEach(function (k) {
       unitItems(k).forEach(function (it) {
         var j = S.judgments[it.id];
@@ -741,6 +827,7 @@
         c.done++;
         if (j.r_agree) c.rA++; else c.rD++;
         if (j.a_agree) c.aA++; else c.aD++;
+        if (nAudItem(it) > 1) { if (aAgree(j, 2)) c.a2A++; else c.a2D++; }
         if (physVerdict(it, j) === it.final) c.agree++; else c.disagree++;
       });
     });
@@ -835,6 +922,7 @@
       S.seq_index = seq;
       S.seq_source = source;
       S.order = partSeqs()[seq].slice();
+      while (S.metrics.units.length < S.order.length) S.metrics.units.push(emptyBucket());   // 답변 안내 화면 시간 (답변 수만큼)
       buildSteps();
       S.screen = 'eval'; S.stepIdx = 0;
       starting = false;
@@ -903,7 +991,7 @@
         maybeReveal(item, j);
         if (!jComplete(item, j)) {
           var gap = gapInfo(item, j);
-          toast(t(gap ? gap[0] : 'gc.err.q1'));
+          toast(t(gap ? gap[0] : 'gc.err.q1', gap && gap[2]));
           focusGap(gap);
           return;
         }
@@ -984,65 +1072,81 @@
     j.r_verdict = id;
     afterAnswer(item, j, 1, '[data-q1v="' + id + '"]');
   }
-  function setQ2(v) {
+  // 감사 n 의 질문 (질문 n+1) 동의/비동의
+  function setQA(n, v) {
     if (!onItem()) return;
     tick();
     var item = curItem(), j = jm(item);
-    if (!j.revealed || j.a_agree === v) return;
-    if (j.a_ttfd_ms == null) j.a_ttfd_ms = Math.max(0, decisionTime(j) - (j.reveal_ms || 0));
-    else if (j.a_agree !== null) j.changes += 1;
-    noteAnswer(j, 'a:' + (v ? 'agree' : 'disagree'));
-    j.a_agree = v;
-    afterAnswer(item, j, 2, '[data-q2="' + (v ? '1' : '0') + '"]');
+    if (n < 1 || n > nAudItem(item) || !isRevealed(j, n) || aAgree(j, n) === v) return;
+    var tk = AK(n, 'ttfd_ms');
+    if (j[tk] == null) j[tk] = Math.max(0, decisionTime(j) - (j[RK(n, 'reveal_ms')] || 0));
+    else if (aAgree(j, n) !== null) j.changes += 1;
+    noteAnswer(j, (n === 1 ? 'a' : 'a' + n) + ':' + (v ? 'agree' : 'disagree'));
+    j[AK(n, 'agree')] = v;
+    afterAnswer(item, j, n + 1, '[data-q' + (n + 1) + '="' + (v ? '1' : '0') + '"]');
   }
-  // 이유 고르기/빼기 (여러 개). '기타'를 새로 고르면 내용 칸으로 바로 이동
+  // 이유 고르기/빼기 (여러 개). '기타'를 새로 고르면 내용 칸으로 바로 이동. q = 1 (AI 채점) 또는 감사 n 의 질문 n+1
   function toggleReason(q, code) {
     if (!onItem()) return;
     tick();
-    var item = curItem(), j = jm(item);
-    var list = q === 1 ? raterReasonList(item) : auditReasonList(item), key = q === 1 ? 'r_reasons' : 'a_reasons';
-    if ((q === 1 ? j.r_agree : j.a_agree) !== false || !list.some(function (r) { return r.id === code; })) return;
+    var item = curItem(), j = jm(item), n = q - 1;
+    if (n > nAudItem(item)) return;
+    var list = q === 1 ? raterReasonList(item) : auditReasonList(item, n), key = q === 1 ? 'r_reasons' : AK(n, 'reasons');
+    if ((q === 1 ? j.r_agree : aAgree(j, n)) !== false || !list.some(function (r) { return r.id === code; })) return;
     var cur = pickedCodes(list, j[key]), at = cur.indexOf(code);
     if (at >= 0) cur.splice(at, 1); else cur.push(code);
     j[key] = pickedCodes(list, cur);
-    noteAnswer(j, (q === 1 ? 'r' : 'a') + ':reason:' + (at >= 0 ? '-' : '+') + code);
+    noteAnswer(j, (q === 1 ? 'r' : n === 1 ? 'a' : 'a' + n) + ':reason:' + (at >= 0 ? '-' : '+') + code);
     afterAnswer(item, j, q, '[data-q' + q + 'r="' + code + '"]', code === 'other' && at < 0);
   }
   function afterAnswer(item, j, q, focusSel, focusOther) {
     save();
     redrawQ(q, focusSel, focusOther);
-    if (q === 1 && j.revealed) redrawQ(2);   // 질문 2의 확인 알림은 질문 1의 답에 따라 달라짐
+    // 감사 질문의 확인 알림은 질문 1의 답에 따라 달라짐
+    if (q === 1) for (var n = 1; n <= nAudItem(item); n++) if (isRevealed(j, n)) redrawQ(n + 1);
     maybeReveal(item, j);
     renderDock();
   }
-  // 질문 1을 처음 다 답한 순간: 감사 보기 전의 답을 남기고 ③ AI 감사 의견 + 질문 2를 연다 (한 번 열리면 계속 열림)
+  // 앞 질문을 처음 다 답한 순간 다음 감사 의견을 연다 (한 번 열리면 계속 열림):
+  //   질문 1 → ③ AI 감사(1) + 질문 2 · (감사 2 가 있으면) 질문 2 → ④ AI 감사 2 + 질문 3
+  //   열기 직전의 답을 남긴다: pre_audit = 질문 1 / pre_audit2 = 질문 1·2 (감사 의견을 보기 전의 독립 답)
   function maybeReveal(item, j) {
-    if (j.revealed || !q1Done(item, j)) return false;
-    j.revealed = true;
-    j.reveal_ms = decisionTime(j);
-    j.pre_audit = { r_agree: j.r_agree, phys_verdict: physVerdict(item, j) };
-    j.history.push(['reveal', j.reveal_ms]);
-    save();
-    if (onItem() && curItem() === item) revealAudit(item);
-    return true;
+    var opened = false;
+    for (var n = 1; n <= nAudItem(item); n++) {
+      if (isRevealed(j, n)) continue;
+      if (!q1Done(item, j)) break;
+      var ready = true;
+      for (var m = 1; m < n; m++) if (!qaDone(item, j, m)) ready = false;
+      if (!ready) break;
+      j[RK(n, 'revealed')] = true;
+      j[RK(n, 'reveal_ms')] = decisionTime(j);
+      j[RK(n, 'pre_audit')] = n === 1 ? { r_agree: j.r_agree, phys_verdict: physVerdict(item, j) }
+        : { r_agree: j.r_agree, phys_verdict: physVerdict(item, j), a_agree: aAgree(j, 1) };
+      j.history.push([n === 1 ? 'reveal' : 'reveal' + n, j[RK(n, 'reveal_ms')]]);
+      save();
+      if (onItem() && curItem() === item) revealAudit(item, n);
+      opened = true;
+    }
+    return opened;
   }
-  // 화면에서 ③ 자리(잠김)를 감사 의견 + 질문 2로 바꾼다. 감사 근거 인용이 있으면 ① 에도 초록 점선을 더한다.
-  // 위쪽(①) 높이가 바뀌어도 질문 1이 화면의 같은 자리에 있도록 스크롤을 보정한다.
-  function revealAudit(item) {
-    var slot = $('gcAuditSlot');
+  // 화면에서 감사 n 자리(잠김)를 감사 의견 + 질문 n+1 로 바꾼다. 감사가 답변 문장을 reference 로 들었으면 ① 에도 초록 점선을 더한다.
+  // 위쪽(①) 높이가 바뀌어도 방금 답한 질문이 화면의 같은 자리에 있도록 스크롤을 보정한다.
+  function revealAudit(item, n) {
+    n = n || 1;
+    var slot = $(lockId(n));
     if (!slot) return;
-    var out = DATA.outputs[S.order[curStep().u]];
-    var anchor = $('gcQ1'), top0 = anchor ? anchor.getBoundingClientRect().top : 0;
-    if (evidenceQuotes(item).length && $('gcStep1')) {
+    var out = DATA.outputs[S.order[curStep().u]], j = jm(item);
+    var anchor = $('gcQ' + n), top0 = anchor ? anchor.getBoundingClientRect().top : 0;
+    if (auditQuotes(item, n, n).length && $('gcStep1')) {
       var det = $('gcStep1').querySelector('details[data-track="full_answer"]'), wasOpen = !!(det && det.open);
-      $('gcStep1').outerHTML = answerStepHTML(item, out, item.combo ? out.combinations[item.combo - 1] : null, true);
+      $('gcStep1').outerHTML = answerStepHTML(item, out, item.combo ? out.combinations[item.combo - 1] : null, nRevealed(item, j));
       var d2 = wasOpen && $('gcStep1').querySelector('details[data-track="full_answer"]');
       if (d2) d2.open = true;
     }
-    slot.outerHTML = auditStepHTML(item, out) + qBoxHTML(2, item, jm(item));
+    slot.outerHTML = auditStepHTML(item, out, n) + qBoxHTML(n + 1, item, j) + (n < nAudItem(item) ? lockedAuditHTML(item, n + 1) : '');
     if (anchor) { var dy = anchor.getBoundingClientRect().top - top0; if (Math.abs(dy) > 1) window.scrollBy(0, dy); }
   }
-  // 아직 답하지 않은 곳: [안내 문구 key, 그 칸의 선택자] (null = 다 답함)
+  // 아직 답하지 않은 곳: [안내 문구 key, 그 칸의 선택자, 문구 변수] (null = 다 답함)
   function gapInfo(item, j) {
     if (j.r_agree !== true && j.r_agree !== false) return ['gc.err.q1', '#gcQ1 [data-q1]'];
     if (j.r_agree === false) {
@@ -1050,10 +1154,14 @@
       var g1 = reasonGap(raterReasonList(item), j.r_reasons, j.r_other);
       if (g1) return g1 === 'other' ? ['gc.err.other', '#gcQ1o'] : ['gc.err.q1reason', '#gcQ1 [data-q1r]'];
     }
-    if (j.a_agree !== true && j.a_agree !== false) return ['gc.err.q2', '#gcQ2 [data-q2]'];
-    if (j.a_agree === false) {
-      var g2 = reasonGap(auditReasonList(item), j.a_reasons, j.a_other);
-      if (g2) return g2 === 'other' ? ['gc.err.other', '#gcQ2o'] : ['gc.err.q2reason', '#gcQ2 [data-q2r]'];
+    var multi = nAudItem(item) > 1;
+    for (var n = 1; n <= nAudItem(item); n++) {
+      var q = n + 1, vars = { q: q, n: n }, v = aAgree(j, n);
+      if (v === null) return [multi ? 'gc.err.qa' : 'gc.err.q2', '#gcQ' + q + ' [data-q' + q + ']', vars];
+      if (v === false) {
+        var g2 = reasonGap(auditReasonList(item, n), j[AK(n, 'reasons')], j[AK(n, 'other')]);
+        if (g2) return g2 === 'other' ? ['gc.err.other', '#gcQ' + q + 'o'] : [multi ? 'gc.err.qareason' : 'gc.err.q2reason', '#gcQ' + q + ' [data-q' + q + 'r]', vars];
+      }
     }
     return null;
   }
@@ -1289,8 +1397,8 @@
     var m = markOf(mark);
     return '<span class="mk ' + m.key + '"><span aria-hidden="true">' + m.sym + '</span> ' + esc(markLabel(mark)) + '</span>';
   }
-  // AI 감사가 판정을 바꿨는지 (✗ 의 보정 판정이 AI 채점 판정과 다름) — ③ 의 '보정 전 → 보정 후'
-  function changedByAudit(item) { return !!item.audit.corrected && item.audit.corrected !== item.rater.verdict; }
+  // AI 감사가 판정을 바꿨는지 (✗ 의 보정 판정이 AI 채점 판정과 다름) — ③·④ 의 '보정 전 → 보정 후'
+  function changedByAudit(item, n) { var a = auditOf(item, n); return !!a.corrected && a.corrected !== item.rater.verdict; }
   function answerParts(out, combo, q) {
     if (!combo) {
       var p1 = out.phase_1 || {};
@@ -1332,8 +1440,16 @@
     var m = String(e).match(/^([^“]*?)\s*:\s*“([\s\S]*)”\s*$/);
     return m ? { label: m[1], quote: m[2] } : { label: '', quote: '' };
   }
-  function evidenceQuotes(item) {
-    return item.audit.evidence.map(parseEvidence).filter(function (x) { return x.quote; }).map(function (x) { return x.quote; });
+  // 감사 n 의 근거(reference) 목록 [{label, quote, nf}] — v4~ 는 a.refs, 이전 세트는 a.evidence 문자열을 나눔
+  function auditRefs(a) {
+    if (a && Array.isArray(a.refs)) return a.refs;
+    return ((a && a.evidence) || []).map(function (e) { var p = parseEvidence(e); return p.quote ? p : { label: '', quote: '', text: e }; });
+  }
+  // 감사 from..to 가 근거로 든 인용문 (답변 문장 표시용)
+  function auditQuotes(item, from, to) {
+    var out = [];
+    for (var n = from; n <= to; n++) auditRefs(auditOf(item, n)).forEach(function (x) { if (x.quote) out.push(x.quote); });
+    return out;
   }
   // 답변 문장 중 AI 채점 인용(r)·AI 감사 근거(a)와 글자 그대로 일치하는 부분을 표시
   function markHTML(text, rq, aq) {
@@ -1375,11 +1491,13 @@
   // ---- 판정 화면: 채점 항목(맥락) → ① CDSS 답변 → ② AI 채점 → 질문 1 → ③ AI 감사 의견(질문 1 뒤에 열림) → 질문 2 ----
   // 문장 안의 작은 단계 번호 배지 (①–④ 글자 대신: 글꼴과 관계없이 단계 머리의 번호와 같은 모양)
   function nbHTML(n) { return '<span class="gc-nb">' + n + '</span>'; }
-  // 판정 화면을 읽는 순서 (시작 화면·답변 안내 화면에서 같은 모양으로 보여 줌): ① → ② → 질문 1 → ③ → 질문 2
+  // 판정 화면을 읽는 순서 (시작 화면·답변 안내 화면에서 같은 모양으로 보여 줌): ① → ② → 질문 1 → ③ → 질문 2 (감사 2: → ④ → 질문 3)
   function readOrderHTML() {
-    return '<ol class="gc-order" aria-label="' + esc(t('gc.order.aria')) + '">' + ['1', '2', 'q1', '3', 'q2'].map(function (k) {
+    var multi = multiAud(), keys = ['1', '2', 'q1', '3', 'q2'].concat(multi ? ['4', 'q3'] : []);
+    return '<ol class="gc-order' + (multi ? ' n7' : '') + '" aria-label="' + esc(t('gc.order.aria')) + '">' + keys.map(function (k) {
       var q = k.charAt(0) === 'q';
-      return '<li' + (q ? ' class="q"' : '') + '>' + (q ? '' : '<span class="gc-step-no" aria-hidden="true">' + k + '</span>') + esc(t('gc.order.' + k)) + '</li>';
+      var label = (multi && (k === '3' || k === '4')) ? t('gc.order.audN', { n: Number(k) - 2 }) : t('gc.order.' + k);
+      return '<li' + (q ? ' class="q"' : '') + '>' + (q ? '' : '<span class="gc-step-no" aria-hidden="true">' + k + '</span>') + esc(label) + '</li>';
     }).join('') + '</ol>';
   }
   // 단계 머리: 번호 배지 + 제목(h2) + 오른쪽 요약 칩. 스크린리더에는 'N단계.' 가 앞에 읽힘
@@ -1447,6 +1565,7 @@
     if ((m = s.match(/^CDSS 답변 조합 (\d+),? ?(\d+(?:\.\d+)?)$/))) return t('gc.term.evAns', { c: m[1], q: m[2] });
     if ((m = s.match(/^CDSS 답변,? ?(\d+(?:\.\d+)?)$/))) return t('gc.term.evAnsP1', { q: m[1] });
     if ((m = s.match(/^환자 기록 (병력|검사 수치|인구통계)$/))) return t('gc.term.evRecord', { what: t('gc.term.rec.' + REC_KEYS[m[1]]) });
+    if ((m = s.match(/^채점 항목 (감점|지침) 기준$/))) return t('gc.term.evElemNoId', { kind: t(m[1] === '감점' ? 'gc.term.crit.deduct' : 'gc.term.crit.guide') });
     if ((m = s.match(/^채점 항목 (\S+) (감점|지침) 기준$/))) return t('gc.term.evElem', { id: m[1], kind: t(m[2] === '감점' ? 'gc.term.crit.deduct' : 'gc.term.crit.guide') });
     if ((m = s.match(/^가이드라인 ([\x20-\x7E]+)$/))) return t('gc.term.evGuide', { ref: m[1] });
     return null;
@@ -1459,7 +1578,19 @@
       : '<p class="gc-cat" lang="ko"><span lang="' + uiLang() + '">' + esc(t(labelKey)) + '</span>' + esc(screenTerms(value)) + '</p>';
   }
 
-  // 채점 항목 (맥락): 요소 ID·제목, 감점 기준(접힘). 충족·감점의 뜻은 ④ 와 비동의 버튼에 있음
+  // 채점 항목의 가이드라인 출처 (v4~): 출처 이름은 늘 보이고, 원문은 접힘 ('원문 보기')
+  function sourceHTML(item) {
+    var sc = item.source;
+    if (!sc || !sc.label) return '';
+    var koLbl = /[가-힣]/.test(sc.label);
+    return '<div class="gc-src">' +
+      '<h2 class="gc-crit-k">' + esc(t('gc.elem.source')) + '</h2>' +
+      '<p class="gc-src-l" lang="' + (koLbl ? 'ko' : 'en') + '">' + esc(sc.label) + '</p>' +
+      (sc.quote ? '<details class="gc-src-q" data-track="source"><summary>' + esc(t('gc.elem.sourceQuote')) + '</summary>' +
+        '<blockquote lang="' + (/[가-힣]/.test(sc.quote) ? 'ko' : 'en') + '">' + esc(sc.quote) + '</blockquote></details>' : '') +
+    '</div>';
+  }
+  // 채점 항목 (맥락): 요소 ID·제목, 감점 기준(접힘), (v4~) 가이드라인 출처. 판정 이름의 뜻은 비동의 버튼에 있음
   function elementCardHTML(item) {
     return '<section class="card gc-elem" aria-labelledby="gcTitle">' +
       '<div class="gc-elem-top"><span class="gc-elem-id">' + esc(item.element) + '</span><span class="gc-elem-k">' + esc(t('gc.elem.k')) + '</span></div>' +
@@ -1470,6 +1601,7 @@
         '<button type="button" class="gc-more-btn" data-act="crit" aria-expanded="' + ui.critOpen + '" aria-controls="gcCrit">' +
           esc(t(ui.critOpen ? 'gc.elem.less' : 'gc.elem.more')) + '</button>' +
       '</div>' +
+      sourceHTML(item) +
       srcNoteHTML() +
     '</section>';
   }
@@ -1484,10 +1616,12 @@
     return '<div class="gc-full"><h3 class="mini">' + esc(t('gc.full.rx', { n: item.combo })) + '</h3>' + rxListHTML(cb.prescription) +
       PHASE_GROUPS.map(function (g) { return '<h3 class="mini">' + esc(phaseName(g[0])) + '</h3>' + g[1].map(row).join(''); }).join('') + '</div>';
   }
-  // ① CDSS 답변: 이 조합의 이 답 (AI 채점 인용 = 노란 표시, AI 감사 근거 = 초록 점선 — 감사 의견이 열린 뒤에만)
+  // ① CDSS 답변: 이 조합의 이 답 (AI 채점 인용 = 노란 표시, AI 감사 근거 = 초록 점선 — 열린 감사 의견의 것만)
   //    + ②·③이 인용한 문장이 같은 조합의 다른 답에 있으면 그 답도 바로 아래에 (표시한 채로)
+  //    auditOpen = 열린 감사 수 (true = 1; 이전 호출과 같음)
   function answerStepHTML(item, out, cb, auditOpen) {
-    var rq = item.rater.quotes, aq = auditOpen ? evidenceQuotes(item) : [];
+    var nOpen = auditOpen === true ? 1 : (Number(auditOpen) || 0);
+    var rq = item.rater.quotes.concat(raterRefQuotes(item)), aq = nOpen ? auditQuotes(item, 1, nOpen) : [];
     var ap = answerParts(out, item.combo, item.question);
     var co = citedOtherQs(out, item, rq, aq), others = co.qs;
     var oParts = others.map(function (q) { return answerParts(out, item.combo, q); });
@@ -1509,14 +1643,37 @@
       cited +
       ((hasR || hasA) ? '<p class="gc-hl-legend">' +
         (hasR ? '<span><mark class="gc-hl r">' + esc(t('gc.ans.legendR')) + '</mark> ' + t('gc.ans.legendRTextHtml', { nb: nbHTML(2) }) + '</span>' : '') +
-        (hasA ? '<span><mark class="gc-hl a">' + esc(t('gc.ans.legendA')) + '</mark> ' + t('gc.ans.legendATextHtml', { nb: nbHTML(3) }) + '</span>' : '') + '</p>' : '') +
+        (hasA ? '<span><mark class="gc-hl a">' + esc(t('gc.ans.legendA')) + '</mark> ' +
+          t('gc.ans.legendATextHtml', { nb: nOpen > 1 ? nbHTML(3) + nbHTML(4) : nbHTML(3) }) + '</span>' : '') + '</p>' : '') +
       '<details class="gc-more" data-track="full_answer"><summary>' + esc(t(cb ? 'gc.ans.moreCombo' : 'gc.ans.moreP1')) + '</summary>' +
         fullAnswerHTML(item, out, cb, rq, aq) + '</details>');
   }
-  // ② AI 채점: 판정 + 감점 유형 + 사유(본문) + 인용
+  // reference 1건: 출처(화면 언어로 옮길 수 있으면 옮김) + 인용문 + (CDSS 답변 문장이면) 답변 어디에 있는지
+  //   nf = 보고서의 자동 대조에서 원문을 찾지 못한 인용 (보고서 표시 그대로 알림)
+  function refItemHTML(x, item, out) {
+    if (!x.quote) return '<li lang="ko">' + esc(screenTerms(x.text || x.label || '')) + '</li>';
+    var loc = out ? findQuoteAnyCombo(out, item, x.quote) : null;
+    var other = !!loc && loc.combo !== item.combo;
+    var note = !loc ? '' : other ? esc(t('gc.loc.otherCombo', { c: loc.combo, q: loc.q, cur: item.combo })) : locNote(loc.q);
+    var lblEn = x.label ? trEvidenceLabel(x.label) : null;
+    var lbl = !x.label ? '' : lblEn !== null ? '<span class="ev-src">' + esc(lblEn) + '</span>'
+      : '<span class="ev-src" lang="ko">' + esc(screenTerms(x.label)) + '</span>';
+    return '<li>' + lbl + '<q lang="ko">' + esc(x.quote) + '</q>' +
+      (note ? '<span class="qloc' + (other ? ' other' : '') + '">' + note + '</span>' : '') +
+      (x.nf ? '<span class="qloc miss">' + esc(t('gc.ref.nf')) + '</span>' : '') + '</li>';
+  }
+  function refsListHTML(refs, item, out, cls) {
+    return '<ul class="gc-evidence gc-refs' + (cls ? ' ' + cls : '') + '">' + refs.map(function (x) { return refItemHTML(x, item, out); }).join('') + '</ul>';
+  }
+  // AI 채점의 reference 중 CDSS 답변 문장 (① 에 노란 표시를 함께)
+  function raterRefQuotes(item) {
+    return (item.rater.refs || []).filter(function (x) { return /^CDSS 답변/.test(x.label || ''); }).map(function (x) { return x.quote; });
+  }
+  // ② AI 채점: 판정 + 감점 유형 + 사유(본문) + 인용 (+ v4~: reference)
   function raterStepHTML(item, out) {
-    var r = item.rater;
-    var why = t(r.verdict === 'deducted' ? 'gc.rater.whyDeducted' : r.verdict === 'met' ? 'gc.rater.whyMet' : 'gc.rater.whyOther');
+    var r = item.rater, crit = vStyle() === 'criterion';
+    var why = t(r.verdict === 'deducted' ? (crit ? 'gc.rater.whyDeductedC' : 'gc.rater.whyDeducted')
+      : r.verdict === 'met' ? (crit ? 'gc.rater.whyMetC' : 'gc.rater.whyMet') : 'gc.rater.whyOther');
     var quotes = r.quotes.length ? '<ul class="gc-quotes">' + r.quotes.map(function (q) {
       var loc = findQuote(out, item, q);
       return '<li><q lang="ko">' + esc(q) + '</q><span class="qloc' + (loc ? '' : ' miss') + '">' + locNote(loc) + '</span></li>';
@@ -1524,39 +1681,36 @@
     return stepHTML(2, 'gc-rater', stepHeadHTML(2, esc(t('gc.rater.title', { why: why })), '', vdHTML(r.verdict)) +
       (r.verdict === 'deducted' && r.type ? catHTML('gc.rater.type', r.type) : '') +
       '<h3 class="mini">' + esc(t('gc.rater.reason')) + '</h3><p class="gc-why" lang="ko">' + esc(screenTerms(r.reason) || '—') + '</p>' +
-      '<h3 class="mini">' + esc(t('gc.rater.quotes')) + '</h3>' + quotes);
+      '<h3 class="mini">' + esc(t('gc.rater.quotes')) + '</h3>' + quotes +
+      (Array.isArray(r.refs) ? '<h3 class="mini">' + esc(t('gc.ref.title')) + '</h3>' +
+        (r.refs.length ? refsListHTML(r.refs, item, out, 'r') : '<p class="small muted">' + esc(t('gc.ref.none')) + '</p>') : ''));
   }
-  // ③ AI 감사 의견: 표시의 뜻(쉬운 말) + (✗ 판정 보정이면) 보정 전 → 보정 후 + 의견 + 오류 유형 + 근거
-  function auditStepHTML(item, out) {
-    var a = item.audit, k = markOf(a.mark).key, changed = changedByAudit(item);
+  // ③ (감사 2 는 ④) AI 감사 의견: 표시의 뜻(쉬운 말) + (✗ 판정 보정이면) 보정 전 → 보정 후 + 의견 + 오류 유형 + 근거(reference)
+  function auditStepHTML(item, out, n) {
+    n = n || 1;
+    var a = auditOf(item, n), k = markOf(a.mark).key, changed = changedByAudit(item, n), refs = auditRefs(a), v4 = Array.isArray(a.refs);
     var meaning = (a.mark === 'major' && !changed) ? t('gc.instrument.mark.majorKept') : markMeaning(a.mark);
-    var ev = a.evidence.length ? '<h3 class="mini">' + esc(t('gc.audit.evidence')) + '</h3><ul class="gc-evidence">' + a.evidence.map(function (e) {
-      var p = parseEvidence(e);
-      if (!p.quote) return '<li lang="ko">' + esc(screenTerms(e)) + '</li>';
-      var loc = out ? findQuoteAnyCombo(out, item, p.quote) : null;
-      var other = !!loc && loc.combo !== item.combo;
-      var note = !loc ? '' : other ? esc(t('gc.loc.otherCombo', { c: loc.combo, q: loc.q, cur: item.combo })) : locNote(loc.q);
-      var lblEn = p.label ? trEvidenceLabel(p.label) : null;
-      var lbl = !p.label ? '' : lblEn !== null ? '<span class="ev-src">' + esc(lblEn) + '</span>'
-        : '<span class="ev-src" lang="ko">' + esc(screenTerms(p.label)) + '</span>';
-      return '<li>' + lbl + '<q lang="ko">' + esc(p.quote) + '</q>' +
-        (note ? '<span class="qloc' + (other ? ' other' : '') + '">' + note + '</span>' : '') + '</li>';
-    }).join('') + '</ul>' : '';
+    var ev = refs.length ? '<h3 class="mini">' + esc(t(v4 ? 'gc.ref.title' : 'gc.audit.evidence')) + '</h3>' + refsListHTML(refs, item, out)
+      : v4 ? '<h3 class="mini">' + esc(t('gc.ref.title')) + '</h3><p class="small muted">' + esc(t('gc.ref.none')) + '</p>' : '';
     var ba = changed ? '<div class="gc-ba" role="group" aria-label="' + esc(t('gc.audit.baAria')) + '">' +
         '<div class="gc-ba-from"><small>' + esc(t('gc.audit.from')) + '</small>' + vdHTML(item.rater.verdict, 'struck') + '</div>' +
         '<span class="gc-ba-arrow" aria-hidden="true">→</span>' +
-        '<div class="gc-ba-to"><small>' + esc(t('gc.audit.to')) + '</small>' + vdHTML(item.final, 'big') + '</div>' +
+        '<div class="gc-ba-to"><small>' + esc(t('gc.audit.to')) + '</small>' + vdHTML(finalOf(item, n), 'big') + '</div>' +
       '</div>' : '';
     var expl = screenTerms(a.explanation).trim();
-    return stepHTML(3, 'gc-audit ' + k, stepHeadHTML(3, esc(t('gc.audit.title')), '', mkHTML(a.mark)) +
+    return stepHTML(n + 2, 'gc-audit ' + k, stepHeadHTML(n + 2, esc(auditTitle(n)), '', mkHTML(a.mark)) +
       '<p class="gc-mark-mean">' + esc(meaning) + '</p>' + ba +
       (expl ? '<p class="gc-why" lang="ko">' + esc(expl) + '</p>' : (k === 'ok' ? '' : '<p class="gc-why">—</p>')) +
       (a.category ? catHTML('gc.audit.category', a.category) : '') + ev);
   }
-  // ③ 자리 (질문 1에 답하기 전): 잠김 안내
-  function lockedAuditHTML() {
-    return '<li class="gc-step gc-s3 gc-locked" id="gcAuditSlot"><div class="card gc-lock">' +
-      '<span class="gc-step-no" aria-hidden="true">3</span><p><b>' + esc(t('gc.audit.title')) + '</b> — ' + esc(t('gc.q2.locked')) + '</p></div></li>';
+  function auditTitle(n) { return multiAud() ? t('gc.audit.titleN', { n: n }) : t('gc.audit.title'); }
+  function lockId(n) { return n === 1 ? 'gcAuditSlot' : 'gcAudit' + n + 'Slot'; }
+  // 감사 n 자리 (앞 질문에 답하기 전): 잠김 안내
+  function lockedAuditHTML(item, n) {
+    n = n || 1;
+    var msg = multiAud() ? t('gc.qa.locked', { p: n, n: n }) : t('gc.q2.locked');
+    return '<li class="gc-step gc-s' + (n + 2) + ' gc-locked" id="' + lockId(n) + '"><div class="card gc-lock">' +
+      '<span class="gc-step-no" aria-hidden="true">' + (n + 2) + '</span><p><b>' + esc(auditTitle(n)) + '</b> — ' + esc(msg) + '</p></div></li>';
   }
 
   // ---- 질문 1 · 질문 2 (판정 화면 본문 안, 해당 단계 바로 아래) ----
@@ -1587,11 +1741,11 @@
     var rv = item.rater.verdict;
     var html = '<p class="gc-q-tag">' + esc(t('gc.q1.tag')) + '</p>' +
       '<h2 class="gc-q-ask" id="gcQ1h">' + esc(t('gc.q1.ask')) + '<span class="req" aria-hidden="true">*</span></h2>' +
-      '<p class="gc-q-sub">' + t('gc.q1.subHtml', { nb: nbHTML(2), vd: vdHTML(rv) }) + '</p>' +
+      '<p class="gc-q-sub">' + t(Array.isArray(item.rater.refs) ? 'gc.q1.subRefHtml' : 'gc.q1.subHtml', { nb: nbHTML(2), vd: vdHTML(rv) }) + '</p>' +
       choiceHTML(1, j.r_agree);
     if (j.r_agree === false) {
       var opts = [{ id: 'same', label: t('gc.q1.same', { v: vLabel(rv) }), hint: t('gc.q1.sameHint') }].concat(
-        VERDICTS.filter(function (v) { return v.id !== rv; }).map(function (v) { return { id: v.id, label: tr(v, 'label'), hint: tr(v, 'hint') }; }));
+        verdictList().filter(function (v) { return v.id !== rv; }).map(function (v) { return { id: v.id, label: tr(v, 'label'), hint: tr(v, 'hint') }; }));
       html += '<div class="gc-sub">' +
         '<p class="gc-sub-k" id="gcQ1vK">' + esc(t('gc.q1.verdict')) + '<span class="req" aria-hidden="true">*</span></p>' +
         '<div class="gc-choice alt" role="group" aria-labelledby="gcQ1vK">' + opts.map(function (o) {
@@ -1603,28 +1757,31 @@
     }
     return html;
   }
-  // 질문 2의 '감사 의견' 요약: 표시 + 판정 (✓·△ = 유지, ✗ = 보정 전 → 보정 후)
-  function auditOpinionHTML(item) {
-    var rv = item.rater.verdict, a = item.audit;
-    var op = changedByAudit(item) ? t('gc.q2.op.changedHtml', { from: vdHTML(rv), to: vdHTML(item.final) })
+  // 감사 질문의 '감사 의견' 요약: 표시 + 판정 (✓·△ = 유지, ✗ = 보정 전 → 보정 후)
+  function auditOpinionHTML(item, n) {
+    var rv = item.rater.verdict, a = auditOf(item, n);
+    var op = changedByAudit(item, n) ? t('gc.q2.op.changedHtml', { from: vdHTML(rv), to: vdHTML(finalOf(item, n)) })
       : t(a.mark === 'major' ? 'gc.q2.op.majorKeptHtml' : 'gc.q2.op.keptHtml', { vd: vdHTML(rv) });
     return mkHTML(a.mark) + ' ' + op;
   }
-  function q2Inner(item, j) {
-    var html = '<p class="gc-q-tag">' + esc(t('gc.q2.tag')) + '</p>' +
-      '<h2 class="gc-q-ask" id="gcQ2h">' + esc(t('gc.q2.ask')) + '<span class="req" aria-hidden="true">*</span></h2>' +
-      '<p class="gc-q-sub">' + t('gc.q2.subHtml', { op: auditOpinionHTML(item) }) + '</p>' +
-      choiceHTML(2, j.a_agree);
-    if (j.a_agree === false) html += '<div class="gc-sub">' + reasonsHTML(2, auditReasonList(item), j.a_reasons, j.a_other) + '</div>';
-    var cf = q2Conflict(item, j);
+  // 감사 n 의 질문 (질문 n+1). 감사가 하나인 세트 = 이전의 질문 2와 같은 문구
+  function qaInner(item, j, n) {
+    var q = n + 1, multi = multiAud(), v = aAgree(j, n), vars = { q: q, n: n };
+    var html = '<p class="gc-q-tag">' + esc(multi ? t('gc.qa.tag', vars) : t('gc.q2.tag')) + '</p>' +
+      '<h2 class="gc-q-ask" id="gcQ' + q + 'h">' + esc(multi ? t('gc.qa.ask', vars) : t('gc.q2.ask')) + '<span class="req" aria-hidden="true">*</span></h2>' +
+      '<p class="gc-q-sub">' + t(multi ? 'gc.qa.subHtml' : 'gc.q2.subHtml', { op: auditOpinionHTML(item, n), n: n }) + '</p>' +
+      choiceHTML(q, v);
+    if (v === false) html += '<div class="gc-sub">' + reasonsHTML(q, auditReasonList(item, n), j[AK(n, 'reasons')], j[AK(n, 'other')]) + '</div>';
+    var cf = qaConflict(item, j, n);
     if (cf) {
       html += '<p class="notice warn gc-conflict" role="status">' + (cf === 'verdict'
-        ? t('gc.q.noteVerdictHtml', { pv: vdHTML(physVerdict(item, j)), af: vdHTML(item.final) }) : esc(t('gc.q.noteBasis'))) + '</p>';
+        ? t(multi ? 'gc.qa.noteVerdictHtml' : 'gc.q.noteVerdictHtml', { pv: vdHTML(physVerdict(item, j)), af: vdHTML(finalOf(item, n)), n: n })
+        : esc(t(multi ? 'gc.qa.noteBasis' : 'gc.q.noteBasis', vars))) + '</p>';
     }
     return html;
   }
   function qSectionHTML(q, item, j) {
-    return '<section class="card gc-qcard q' + q + '" aria-labelledby="gcQ' + q + 'h">' + (q === 1 ? q1Inner : q2Inner)(item, j) + '</section>';
+    return '<section class="card gc-qcard q' + q + '" aria-labelledby="gcQ' + q + 'h">' + (q === 1 ? q1Inner(item, j) : qaInner(item, j, q - 1)) + '</section>';
   }
   function qBoxHTML(q, item, j) { return '<li class="gc-qs" id="gcQ' + q + '">' + qSectionHTML(q, item, j) + '</li>'; }
   function basisHTML(item) {
@@ -1738,14 +1895,14 @@
     var linked = !!draft.linked;
     var lp = partById(draft.part);
     var vm = verdictById('met'), vd = verdictById('deducted');
-    var names = missingNames();
+    var names = missingNames(), multi = multiAud(), crit = vStyle() === 'criterion';
     elMain.innerHTML =
       siteLinksHTML() +   // 시작 화면에만 (판정 중에는 없음). 이어서 하기 정보는 gc:draft:v2 에 남아 있다
       '<section class="card hero">' +
         '<span class="eyebrow">' + esc(t('gc.intro.eyebrow')) + '</span>' +
         '<h1>' + esc(t('gc.intro.title')) + '</h1>' +
         '<p class="sub">' + esc(t('gc.intro.sub')) + '</p>' +
-        '<p class="desc">' + esc(t('gc.intro.desc')) + '</p>' +
+        '<p class="desc">' + esc(t(multi ? 'gc.intro.descN' : 'gc.intro.desc')) + '</p>' +
       '</section>' +
       (linked ? '<p class="notice info">' + (lp ? t('gc.intro.linkedPartHtml', { part: esc(partLabel(lp)) }) : esc(t('gc.intro.linkedAny'))) +
         esc(t('gc.intro.linkedReuse')) +
@@ -1754,17 +1911,18 @@
         '<h2 class="section-title">' + esc(t('gc.intro.howTitle')) + '</h2>' +
         // 번호 배지는 판정 화면의 ①–④ 에만 쓴다 (진행 과정은 번호 없는 목록)
         '<ul class="clean gc-proc">' +
-          '<li>' + t('gc.intro.proc1Html', {
-            met: esc(vm ? tr(vm, 'label') : 'met'), metHint: esc(lcFirst(vm ? tr(vm, 'hint') : '')), ded: esc(vd ? tr(vd, 'label') : 'deducted')
+          '<li>' + t(crit ? 'gc.intro.proc1CHtml' : 'gc.intro.proc1Html', {
+            met: esc(vm ? tr(vm, 'label') : 'met'), metHint: esc(lcFirst(vm ? tr(vm, 'hint') : '')), ded: esc(vd ? tr(vd, 'label') : 'deducted'),
+            dedHint: esc(lcFirst(vd ? tr(vd, 'hint') : ''))
           }) + '</li>' +
-          '<li>' + t('gc.intro.proc2Html') + '</li>' +
+          '<li>' + t(multi ? 'gc.intro.proc2NHtml' : 'gc.intro.proc2Html') + '</li>' +
         '</ul>' +
-        '<p class="gc-howto-k gc-todo">' + t('gc.intro.todoHtml') + '</p>' +
+        '<p class="gc-howto-k gc-todo">' + t(multi ? 'gc.intro.todoNHtml' : 'gc.intro.todoHtml') + '</p>' +
         readOrderHTML() +
         '<div class="gc-legend">' +
           '<div>' + mkHTML('ok') + '<span>' + esc(markMeaning('ok')) + '</span></div>' +
           '<div>' + mkHTML('minor') + '<span>' + esc(markMeaning('minor')) + '</span></div>' +
-          '<div>' + mkHTML('major') + '<span>' + esc(markMeaning('major') + t('gc.instrument.mark.majorChanges')) + '</span></div>' +
+          '<div>' + mkHTML('major') + '<span>' + esc(markMeaning('major') + t(multi ? 'gc.instrument.mark.majorChangesN' : 'gc.instrument.mark.majorChanges')) + '</span></div>' +
         '</div>' +
         '<ul class="clean small muted" style="margin-top:14px">' +
           '<li>' + esc(t('gc.intro.note1')) + '</li>' +
@@ -1824,7 +1982,7 @@
       '<h1 class="gc-h1">' + esc(t('gc.unit.h1', { n: st.u + 1, k: items.length })) + '</h1>' +
       '<p class="lead">' + t('gc.unit.leadHtml', { p: esc(out.patient), k: items.length }) + '</p>' +
       seenNote(out.patient, st.u) +
-      '<section class="card tight gc-howto"><p class="gc-howto-k">' + t('gc.unit.howtoHtml') + '</p>' + readOrderHTML() + '</section>' +
+      '<section class="card tight gc-howto"><p class="gc-howto-k">' + t(multiAud() ? 'gc.unit.howtoNHtml' : 'gc.unit.howtoHtml') + '</p>' + readOrderHTML() + '</section>' +
       srcNoteHTML() +
       '<section class="card gc-pt">' +
         '<div class="pt-head"><span class="pt-id">' + esc(p.id) + '</span><span class="gc-pt-line">' + patientLine(p) + '</span></div>' +
@@ -1847,8 +2005,13 @@
     var st = curStep(), item = curItem(), key = S.order[st.u], j = jm(item);
     var out = DATA.outputs[key];
     var cb = item.combo ? out.combinations[item.combo - 1] : null;
-    if (!j.revealed && q1Done(item, j)) maybeReveal(item, j);   // (안전장치) 질문 1을 다 답했는데 열리지 않은 상태
-    // 위에서 아래로: 채점 항목(맥락) → ① CDSS 답변 → ② AI 채점 → 질문 1 → ③ AI 감사 의견 → 질문 2 → (참고) 채점표 적용 근거
+    maybeReveal(item, j);   // (안전장치) 앞 질문을 다 답했는데 다음 감사 의견이 열리지 않은 상태
+    // 위에서 아래로: 채점 항목(맥락) → ① CDSS 답변 → ② AI 채점 → 질문 1 → ③ AI 감사(1) → 질문 2 → (④ AI 감사 2 → 질문 3) → (참고) 채점표 적용 근거
+    var na = nAudItem(item), nr = nRevealed(item, j), aud = '';
+    for (var n = 1; n <= na; n++) {
+      if (n <= nr) aud += auditStepHTML(item, out, n) + qBoxHTML(n + 1, item, j);
+      else { aud += lockedAuditHTML(item, n); break; }
+    }
     elMain.innerHTML =
       '<div class="case-head">' +
         '<span class="pill">' + esc(t('gc.item.pillUnit', { u: st.u + 1, p: item.patient })) + '</span>' +
@@ -1856,15 +2019,19 @@
       '</div>' +
       elementCardHTML(item) +
       '<ol class="gc-steps" aria-label="' + esc(t('gc.item.stepsAria')) + '">' +
-        answerStepHTML(item, out, cb, j.revealed) + raterStepHTML(item, out) + qBoxHTML(1, item, j) +
-        (j.revealed ? auditStepHTML(item, out) + qBoxHTML(2, item, j) : lockedAuditHTML()) +
+        answerStepHTML(item, out, cb, nr) + raterStepHTML(item, out) + qBoxHTML(1, item, j) + aud +
       '</ol>' +
       basisHTML(item);
     // 감점 기준이 접힌 줄 수 안에 다 들어가면 '전체 보기' 버튼은 숨김
     var crit = $('gcCrit'), btn = elMain.querySelector('[data-act="crit"]');
     if (crit && btn && !ui.critOpen && crit.scrollHeight <= crit.clientHeight + 2) btn.hidden = true;
   }
-  function pendingQ(item, j) { return (!j.revealed || !q1Done(item, j)) ? 1 : !q2Done(item, j) ? 2 : 0; }
+  // 다음에 답할 질문 번호 (0 = 다 답함)
+  function pendingQ(item, j) {
+    if (!q1Done(item, j)) return 1;
+    for (var n = 1; n <= nAudItem(item); n++) if (!isRevealed(j, n) || !qaDone(item, j, n)) return n + 1;
+    return 0;
+  }
 
   function renderDock() {
     if (!S || S.screen !== 'eval' || staleTab || !S.order) { elDock.innerHTML = ''; return; }
@@ -1885,7 +2052,7 @@
       var item = curItem(), j = jm(item), ord = itemOrder(st.u, st.i), tot = totalItems(), pq = pendingQ(item, j);
       html += '<div class="dock-kicker"><span>' + esc(t('gc.dock.kicker', { n: ord, total: tot })) + '</span>' +
         (pq ? '<button type="button" class="req-hint gc-to-q" data-act="to-q" title="' + esc(t('gc.dock.toQ')) + '">' +
-          esc(t(pq === 1 ? 'gc.dock.hintQ1' : 'gc.dock.hintQ2')) + ' ↑</button>' : '') + '</div>' +
+          esc(t(pq === 1 ? 'gc.dock.hintQ1' : pq === 2 ? 'gc.dock.hintQ2' : 'gc.dock.hintQn', { q: pq })) + ' ↑</button>' : '') + '</div>' +
         nav(S.review ? t('gc.dock.saveBack') : t(ord === tot ? 'gc.dock.nextFinal' : 'gc.dock.next'), jComplete(item, j));
     }
     html += '</div>';
@@ -1903,8 +2070,16 @@
     else if (act === 'to-q' && onItem()) { var it = curItem(), jj = jm(it); focusGap(gapInfo(it, jj)); }
   });
 
-  function resHTML(k, ok) {
-    return '<span class="gc-res ' + (ok ? 'agree' : 'disagree') + '">' + esc(t(k)) + ' ' + esc(t(ok ? 'gc.instrument.agree' : 'gc.instrument.disagree')) + '</span>';
+  function resHTMLText(label, ok) {
+    return '<span class="gc-res ' + (ok ? 'agree' : 'disagree') + '">' + esc(label) + ' ' + esc(t(ok ? 'gc.instrument.agree' : 'gc.instrument.disagree')) + '</span>';
+  }
+  function resHTML(k, ok) { return resHTMLText(t(k), ok); }
+  // 마무리·완료 화면의 동의/비동의 수 (감사가 둘이면 감사마다)
+  function statsHTML(c) {
+    var multi = multiAud();
+    return '<div class="stat"><b>' + c.rA + ' · ' + c.rD + '</b><span>' + esc(t('gc.stat.r')) + '</span></div>' +
+      '<div class="stat"><b>' + c.aA + ' · ' + c.aD + '</b><span>' + esc(multi ? t('gc.stat.aN', { n: 1 }) : t('gc.stat.a')) + '</span></div>' +
+      (multi ? '<div class="stat"><b>' + c.a2A + ' · ' + c.a2D + '</b><span>' + esc(t('gc.stat.aN', { n: 2 })) + '</span></div>' : '');
   }
   function recapHTML() {
     var rows = [];
@@ -1915,8 +2090,10 @@
       }
       var it = unitItems(S.order[st.u])[st.i], j = S.judgments[it.id];
       // 질문 1 · 질문 2 결과 + 선생님 판정(질문 1)
+      var aRes = '';
+      if (jComplete(it, j)) for (var n = 1; n <= nAudItem(it); n++) aRes += resHTMLText(auditName(n), aAgree(j, n));
       var res = !jComplete(it, j) ? '<span class="muted">' + esc(t('gc.recap.pending')) + '</span>'
-        : resHTML('gc.recap.r', j.r_agree) + resHTML('gc.recap.a', j.a_agree) +
+        : resHTML('gc.recap.r', j.r_agree) + aRes +
           '<span class="gc-r-pv"><small>' + esc(t('gc.recap.yours')) + '</small>' + vdHTML(physVerdict(it, j)) + '</span>';
       rows.push('<li class="gc-recap-row"><span class="gc-r-no">' + itemOrder(st.u, st.i) + '</span>' +
         '<span class="gc-r-t"><b>' + esc(it.element) + '</b> ' + esc(comboName(it.combo)) + ' · <span lang="ko">' + esc(it.title) + '</span></span>' +
@@ -1932,10 +2109,7 @@
       '<section class="card"><span class="eyebrow">' + esc(t('gc.fin.eyebrow')) + '</span>' +
         '<h1 class="gc-h1" style="margin-top:6px">' + esc(t('gc.fin.title', { n: c.total })) + '</h1>' +
         '<p class="lead" style="margin-top:6px">' + t('gc.fin.leadHtml') + '</p>' +
-        '<div class="stat-row" style="margin-top:14px">' +
-          '<div class="stat"><b>' + c.rA + ' · ' + c.rD + '</b><span>' + esc(t('gc.stat.r')) + '</span></div>' +
-          '<div class="stat"><b>' + c.aA + ' · ' + c.aD + '</b><span>' + esc(t('gc.stat.a')) + '</span></div>' +
-        '</div></section>' +
+        '<div class="stat-row" style="margin-top:14px">' + statsHTML(c) + '</div></section>' +
       (END_ITEMS.length ? '<section class="card sub-items"><span class="sub-tag">' + esc(t('gc.fin.endTag')) + '</span><div id="endItems" style="margin-top:6px">' +
         END_ITEMS.map(function (f) { return fieldHTML(f, (S.end_items[f.id] || {}).value || '', 'ei_'); }).join('') + '</div></section>' : '') +
       '<section class="card"><div class="field"><label for="overallComment">' + esc(t('gc.fin.comment')) + '</label>' +
@@ -1951,7 +2125,7 @@
   function downloadJSON() {
     var payload = {
       study_id: S.study_id, app_version: S.app_version, data_version: S.data_version,
-      instrument_version: CFG.INSTRUMENT_VERSION || '',
+      instrument_version: instrumentVersion(),
       session_id: S.session_id, is_test: S.is_test, evaluator: S.evaluator, evaluator_id: S.evaluator_id,
       part: S.part, sequence_index: S.seq_index, seq_source: S.seq_source, order: S.order,
       session_ordinal: S.session_ordinal, linked_session_id: S.linked_session_id,
@@ -2000,8 +2174,7 @@
       '<section class="card">' + status +
         '<div class="stat-row" style="margin-top:14px">' +
           '<div class="stat"><b>' + c.done + ' / ' + c.total + '</b><span>' + esc(t('gc.done.statItems')) + '</span></div>' +
-          '<div class="stat"><b>' + c.rA + ' · ' + c.rD + '</b><span>' + esc(t('gc.stat.r')) + '</span></div>' +
-          '<div class="stat"><b>' + c.aA + ' · ' + c.aD + '</b><span>' + esc(t('gc.stat.a')) + '</span></div>' +
+          statsHTML(c) +
           '<div class="stat"><b>' + esc(fmtMin(sum.total_active_ms + sum.total_idle_ms)) + '</b><span>' + esc(t('gc.done.statTime')) + '</span></div>' +
         '</div>' +
         ((showRetry || showDl) ? '<div class="btn-row" style="margin-top:16px">' +
@@ -2175,8 +2348,10 @@
     if (b.hasAttribute('data-q1')) { setQ1(b.getAttribute('data-q1') === '1'); return; }
     if (b.hasAttribute('data-q1v')) { setQ1Verdict(b.getAttribute('data-q1v')); return; }
     if (b.hasAttribute('data-q1r')) { toggleReason(1, b.getAttribute('data-q1r')); return; }
-    if (b.hasAttribute('data-q2')) { setQ2(b.getAttribute('data-q2') === '1'); return; }
+    if (b.hasAttribute('data-q2')) { setQA(1, b.getAttribute('data-q2') === '1'); return; }
     if (b.hasAttribute('data-q2r')) { toggleReason(2, b.getAttribute('data-q2r')); return; }
+    if (b.hasAttribute('data-q3')) { setQA(2, b.getAttribute('data-q3') === '1'); return; }
+    if (b.hasAttribute('data-q3r')) { toggleReason(3, b.getAttribute('data-q3r')); return; }
     var act = b.getAttribute('data-act');
     if (act === 'start') startSession();
     else if (act === 'elig-back') { draft.eligible = ''; render(); window.scrollTo(0, 0); var eb = elMain.querySelector('[data-elig="yes"]'); if (eb) eb.focus(); }
@@ -2209,10 +2384,11 @@
     if (t.id === 'evName') { draft.name = t.value; saveDraft(); }
     else if (t.hasAttribute('data-field-text') && !S) { draft.fields[t.getAttribute('data-field-text')] = t.value; saveDraft(); }
     else if (t.hasAttribute('data-other') && onItem()) {   // '기타' 내용: 저장만 (질문 칸은 다시 그리지 않음 — 입력 중 포커스 유지)
-      var q = t.getAttribute('data-other') === '2' ? 2 : 1, it = curItem(), jj = jm(it);
-      jj[q === 1 ? 'r_other' : 'a_other'] = t.value;
+      var q = Number(t.getAttribute('data-other')) || 1, it = curItem(), jj = jm(it);
+      if (q > nAudItem(it) + 1) return;
+      jj[q === 1 ? 'r_other' : AK(q - 1, 'other')] = t.value;
       saveSoon();
-      if (q === 1) maybeReveal(it, jj);
+      maybeReveal(it, jj);
       renderDock();
     }
     else if (t.id === 'overallComment' && S) {
