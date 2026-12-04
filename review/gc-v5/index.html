@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<!-- Review packet for GC set v5 (2026-12-04), sent to the reviewing endocrinologist before go-live. Not linked from the site. -->
+<title>GC v5 검토 자료</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700&family=Noto+Serif+KR:wght@700&family=Noto+Sans+Symbols+2&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a review dossier sent to a co-investigator before the survey goes out
+   IDEA the protocol review packet: verdict first, then the evidence, then the screens as exhibits
+   PICTURE the real judgment screen in a phone frame the reader can scroll
+   COLOUR white ground, ink #121212, red tab #e3120b, slate #2e6f8e, pale panels #e3ecf0
+   TYPE Noto Serif KR 700 for headings + Noto Sans KR for text
+   LAYOUT laptop: title + result + ask on the left, scrolling phone on the right; phone: title, phone, then the rest */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10191e);--ink:light-dark(#121212,#e9eef1);--mute:light-dark(#4b5862,#a9b6be);--red:light-dark(#e3120b,#ff5a4f);--slate:light-dark(#2e6f8e,#7cc0de);--panel:light-dark(#e3ecf0,#1a2830);--line:light-dark(#c9d5dc,#2c3d47);--ok:light-dark(#17694f,#6fd3ad);--okbg:light-dark(#e2f3ec,#14302a);--mi:light-dark(#8a5a00,#f2c46b);--mibg:light-dark(#fbf0d9,#33280f);--ma:light-dark(#b3261e,#ff8a80);--mabg:light-dark(#fbe4e2,#3a1b19);--frame:light-dark(#121212,#33444e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Noto Sans KR","Noto Sans Symbols 2",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Noto Serif KR","Noto Sans KR",serif;font-weight:700;letter-spacing:-.02em;line-height:1.25;margin:0}
+h1{font-size:clamp(30px,4.4vw,46px)}
+h2{font-size:clamp(23px,2.8vw,30px);margin-bottom:10px}
+h3{font-size:19px;margin-bottom:6px}
+p{margin:0 0 12px}
+a{color:var(--slate)}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));border-top:1px solid var(--line)}
+.in{max-width:1180px;margin:0 auto}
+.tab{display:inline-block;background:var(--red);color:#fff;font-weight:700;font-size:14px;padding:4px 12px;margin-bottom:18px}
+.top{display:grid;gap:clamp(24px,4vw,56px);grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.top{grid-template-columns:minmax(0,1fr) 380px;align-items:start}}
+.lead{font-size:18px;color:var(--mute);margin:16px 0 22px;max-width:62ch}
+.result{display:flex;gap:16px;align-items:center;background:var(--okbg);border-left:6px solid var(--ok);padding:16px 18px;margin-bottom:18px}
+.result b{font-size:clamp(28px,3.4vw,38px);color:var(--ok);font-family:"Noto Serif KR",serif;white-space:nowrap}
+.result span{font-size:16px}
+.ask{background:var(--panel);padding:16px 20px;margin-bottom:18px}
+.ask ol{margin:6px 0 0;padding-left:22px}
+.ask li{margin:4px 0}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:10px}
+.facts div{border-top:2px solid var(--ink);padding-top:6px}
+.facts b{display:block;font-size:22px;font-family:"Noto Serif KR",serif}
+.facts small{color:var(--mute);font-size:14px}
+.phone{border:9px solid var(--frame);border-radius:30px;overflow:hidden;background:#fff;max-width:380px;margin:0 auto}
+.phone .scr{max-height:640px;overflow-y:auto;overscroll-behavior:contain}
+.phone img,.shot img{display:block;width:100%;height:auto}
+.cap{font-size:14px;color:var(--mute);margin-top:8px;text-align:center}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mute);font-weight:600;border-bottom:2px solid var(--ink)}
+td.res{white-space:nowrap;color:var(--ok);font-weight:700}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 26px}
+.flow span{padding:6px 12px;border:1.5px solid var(--slate);border-radius:999px;font-weight:600;font-size:15px;white-space:nowrap}
+.flow span.q{background:var(--slate);color:var(--bg)}
+.flow i{font-style:normal;color:var(--mute)}
+.step{display:grid;gap:20px;grid-template-columns:minmax(0,1fr);padding:22px 0;border-top:1px solid var(--line)}
+@media(min-width:760px){.step{grid-template-columns:minmax(0,1fr) 360px}}
+.step .shots{display:grid;gap:12px;align-content:start}
+.shot{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff}
+.shot.tall{max-height:560px;overflow-y:auto}
+.n{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:14px;font-weight:700;margin-right:8px;vertical-align:2px}
+.note{font-size:15px;color:var(--mute)}
+ul.tight{margin:6px 0 10px;padding-left:20px}
+ul.tight li{margin:3px 0}
+.ex{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.ex{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.excard{background:var(--panel);padding:18px;border-radius:4px}
+.excard .pair{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin-top:12px;align-items:start}
+.mk,.vd{display:inline-block;padding:1px 8px;border-radius:6px;font-weight:600;font-size:14px;white-space:nowrap}
+.mk.ok{background:var(--okbg);color:var(--ok)}.mk.mi{background:var(--mibg);color:var(--mi)}.mk.ma{background:var(--mabg);color:var(--ma)}
+.vd.m{background:var(--mabg);color:var(--ma)}.vd.n{background:var(--okbg);color:var(--ok)}
+.note .mk,.note .vd,p .mk,p .vd{white-space:normal}
+td.t{min-width:12em}
+.two{display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.two{grid-template-columns:repeat(2,minmax(0,1fr))}}
+details summary{cursor:pointer;font-weight:700;font-size:17px;padding:10px 0}
+.next ol{padding-left:22px;margin:0}
+.next li{margin:8px 0}
+code{font-size:14px;background:var(--panel);padding:1px 6px;border-radius:4px;overflow-wrap:anywhere}
+footer{font-size:14px;color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--mute);font-size:13px;flex:none}td.t{min-width:0;text-align:right}}
+</style>
+</head>
+<body>
+<section class="band" style="border-top:0">
+ <div class="in top">
+  <div>
+   <span class="tab">검토 자료 · 2026년 12월 4일</span>
+   <h1>가이드라인 부합도 검증 v5: 원본 문서와 화면이 모두 일치합니다</h1>
+   <p class="lead">새로 만든 Part A·B 문서(모든 판정에 AI 채점과 AI 감사 두 모델이 가이드라인 reference를 단 문서)로 GC 설문 v5를 만들었습니다. 원본과 하나하나 대조했고, 평가자가 보게 될 실제 화면을 휴대폰 크기로 찍었습니다.</p>
+   <div class="result"><b>0건</b><span>11개 항목을 확인했고 원본·데이터·화면 사이에 어긋난 곳이 없습니다.</span></div>
+   <div class="ask"><h3>교수님께 검토 부탁드릴 것</h3>
+    <ol><li>판정 화면의 읽는 순서와 질문 3개의 문구</li><li>판정 이름 Met (−1) / Not met (0)과 AI 글 속 ‘충족’이 함께 보이는 문제 (아래 ‘확인이 필요한 문구’)</li><li>비동의할 때 고르는 이유 선택지</li><li>마지막 두 문항의 문구 (특히 AI 감사가 둘인 지금 두 번째 문항)</li><li>소요 시간(Part당 약 40–45분)과 판정 40개를 고른 규칙</li></ol></div>
+   <div class="facts">
+    <div><b>Part 2개</b><small>A·B 중 하나로 시작, 마친 뒤 다른 Part도 가능</small></div>
+    <div><b>판정 20개</b><small>답변 4개 × 판정 5개</small></div>
+    <div><b>질문 3개</b><small>판정마다 AI 채점·감사 1·감사 2</small></div>
+    <div><b>약 40–45분</b><small>Part 하나</small></div>
+   </div>
+  </div>
+  <figure style="margin:0">
+   <div class="phone"><div class="scr"><img src="img/item_full.jpg" alt="판정 화면 전체: 채점 항목, ① CDSS 답변, ② AI 채점, 질문 1, 잠긴 ③"></div></div>
+   <figcaption class="cap">실제 판정 화면 (질문 1에 답하기 전). 틀 안을 스크롤해 보실 수 있습니다.</figcaption>
+  </figure>
+ </div>
+</section>
+
+<section class="band"><div class="in">
+ <h2>확인한 것</h2>
+ <p class="note">원본 문서를 사이트를 만드는 프로그램과는 별개의 방법으로 다시 읽어 대조했습니다.</p>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>항목</th><th>확인 방법</th><th>결과</th></tr></thead>
+  <tbody>
+   <tr><td data-l="항목">원본 문서 형식</td><td data-l="방법">Part A·B 두 문서를 처음부터 끝까지 읽음 (판정 1,638개, 이 밖에 ‘채점하지 않음’ 행 237개)</td><td class="res" data-l="결과">오류 0</td></tr>
+   <tr><td data-l="항목">모든 판정에 reference</td><td data-l="방법">판정 1,638개마다 AI 채점·감사 1·감사 2의 reference 확인</td><td class="res" data-l="결과">1,638 / 1,638</td></tr>
+   <tr><td data-l="항목">CDSS 답변 = 임상 수용성 평가의 답변</td><td data-l="방법">새 문서에서 두 환자의 환자 기록·처방·답변을 다시 만들어 지금 진행 중인 임상 수용성 평가 원본과 글자 단위로 비교 (출처 표시 줄만 다름)</td><td class="res" data-l="결과">동일</td></tr>
+   <tr><td data-l="항목">판정 40개 다시 뽑기</td><td data-l="방법">같은 규칙과 같은 seed로 처음부터 다시 뽑아 공개된 40개와 비교</td><td class="res" data-l="결과">40 / 40 동일</td></tr>
+   <tr><td data-l="항목">화면 데이터 = 원본</td><td data-l="방법">40개마다 판정·감점 유형·판정 사유·인용·reference 수·감사 표시·보정 판정·항목 이름</td><td class="res" data-l="결과">불일치 0</td></tr>
+   <tr><td data-l="항목">인용한 답변 문장</td><td data-l="방법">AI 채점이 인용한 문장이 화면의 CDSS 답변에 글자 그대로 있는지</td><td class="res" data-l="결과">모두 있음</td></tr>
+   <tr><td data-l="항목">화면 표시</td><td data-l="방법">Part A 20개 화면에서 ② 판정(Met/Not met)과 ③·④ 감사 표시를 데이터와 대조</td><td class="res" data-l="결과">불일치 0</td></tr>
+   <tr><td data-l="항목">전체 흐름 자동 점검</td><td data-l="방법">Part A·B를 휴대폰과 PC에서 처음부터 제출까지, 다른 Part 이어 하기, 새로고침 뒤 이어 하기, [이전]으로 고치기. 320px 휴대폰·iPad 세로/가로 배치도 확인 (판정 화면 121개)</td><td class="res" data-l="결과">문제 0</td></tr>
+   <tr><td data-l="항목">블라인딩</td><td data-l="방법">화면 어디에도 CDSS·AI 모델 이름이나 실행 ID가 없는지</td><td class="res" data-l="결과">없음</td></tr>
+   <tr><td data-l="항목">응답 저장</td><td data-l="방법">시험 서버의 응답 시트: 4개 세션 80행을 입력한 값과 칸마다 대조(질문 1–3, 이유, 기타), 120행 모두 층·가중치 기록, 요약 시트 재계산</td><td class="res" data-l="결과">모두 기록</td></tr>
+   <tr><td data-l="항목">진행 중인 응답자</td><td data-l="방법">지금 사이트(v3)로 응답하던 세션이 화면 코드 갱신 뒤에도 답을 잃지 않고 끝까지 진행되는지</td><td class="res" data-l="결과">이상 없음</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<section class="band"><div class="in">
+ <h2>판정 하나는 이렇게 진행됩니다</h2>
+ <p class="note">판정마다 아래 순서로 읽고 답합니다. 다음 의견은 앞 질문에 답해야 열리므로, AI 감사의 의견을 보기 전에 AI 채점에 대한 판단이 먼저 기록됩니다.</p>
+ <div class="flow"><span>① CDSS 답변</span><i>→</i><span>② AI 채점</span><i>→</i><span class="q">질문 1</span><i>→</i><span>③ AI 감사 1</span><i>→</i><span class="q">질문 2</span><i>→</i><span>④ AI 감사 2</span><i>→</i><span class="q">질문 3</span></div>
+
+ <div class="step"><div><h3>시작 화면</h3><p>자격(내분비대사내과 분과전문의) 확인, 이름과 간단한 경력, Part 선택, 동의 순서입니다. 오른쪽 아래 틀은 다 채운 시작 화면 전체입니다.</p></div>
+  <div class="shots"><div class="shot"><img src="img/intro.jpg" alt="시작 화면"></div><div class="shot tall"><img src="img/intro_full.jpg" alt="시작 화면 전체"></div></div></div>
+
+ <div class="step"><div><h3>답변 시작</h3><p>답변(환자 × CDSS 하나)마다 환자 요약과 읽는 순서를 먼저 보여 주고, 이 답변에서 확인할 판정이 5개임을 알립니다. 환자 기록 전체는 위쪽 [환자 정보]로 언제든 볼 수 있습니다.</p></div>
+  <div class="shots"><div class="shot"><img src="img/block.jpg" alt="답변 시작 화면"></div></div></div>
+
+ <div class="step"><div><h3><span class="n">1</span>CDSS 답변</h3><p>판정 화면 맨 위에 채점 항목, 감점 기준, 가이드라인 출처(원문 보기)가 있고, ①에는 채점표 질문, 이 조합의 약(유지·신규), CDSS 답변이 나옵니다. AI 채점이 근거로 인용한 문장은 답변 안에 노란색으로 표시되고, 조합 전체 답변·처방도 펼쳐 볼 수 있습니다.</p></div>
+  <div class="shots"><div class="shot tall"><img src="img/s1_cdss.jpg" alt="① CDSS 답변"></div></div></div>
+
+ <div class="step"><div><h3><span class="n">2</span>AI 채점</h3><p>판정(감점 기준 Met (−1) / Not met (0)), 판정 사유, 근거로 인용한 답변, 그리고 reference(가이드라인 원문과 채점 항목의 감점 기준)를 보여 줍니다.</p></div>
+  <div class="shots"><div class="shot tall"><img src="img/s2_rater.jpg" alt="② AI 채점"></div></div></div>
+
+ <div class="step"><div><h3>질문 1 · AI 채점</h3><p>“AI 채점의 판정과 근거에 동의하십니까?” 답하기 전에는 ③ AI 감사 의견이 잠겨 있습니다.</p>
+  <p>비동의를 고르면 올바른 판정(그대로 / 다른 판정 / 채점 대상 아님)과 이유를 고릅니다. 이유는 여러 개 고를 수 있고, 기타만 직접 적습니다.</p></div>
+  <div class="shots"><div class="shot"><img src="img/q1.jpg" alt="질문 1"></div><div class="shot"><img src="img/locked.jpg" alt="잠긴 ③"></div><div class="shot tall"><img src="img/q1_disagree.jpg" alt="질문 1 비동의 선택지"></div></div></div>
+
+ <div class="step"><div><h3><span class="n">3</span>AI 감사 1 → 질문 2</h3><p>감사 표시(✓ 문제 없음 · △ 미세한 오류 · ✗ 판정 보정), 쉬운 말 풀이, 의견, 오류 유형, reference를 보여 주고 “AI 감사 1의 의견에 동의하십니까?”를 묻습니다.</p></div>
+  <div class="shots"><div class="shot tall"><img src="img/s3_audit1.jpg" alt="③ AI 감사 1"></div><div class="shot"><img src="img/q2.jpg" alt="질문 2"></div></div></div>
+
+ <div class="step"><div><h3><span class="n">4</span>AI 감사 2 → 질문 3</h3><p>AI 감사 1과 다른 AI가 같은 자료로 같은 판정을 따로 감사한 의견입니다. 형식은 ③과 같고, 질문 3은 “AI 감사 2의 의견에 동의하십니까?”입니다.</p>
+  <p>감사 의견에 비동의하면 감사 표시에 맞는 이유를 고릅니다.</p>
+  <ul class="tight"><li>✓: 판정 오류를 놓침 · 근거 문제를 놓침 · 기타</li><li>△: 근거에 문제가 없음 · 판정도 바꿔야 함 · 문제는 있지만 이유가 다름 · 기타</li><li>✗: AI 채점 판정이 맞음 · 판정을 바꿀 정도는 아님 · 보정한 판정도 틀림 · 보정은 맞지만 이유가 다름 · 기록·기준을 잘못 해석함 · 기타</li></ul></div>
+  <div class="shots"><div class="shot tall"><img src="img/s4_audit2.jpg" alt="④ AI 감사 2"></div><div class="shot"><img src="img/q3.jpg" alt="질문 3"></div></div></div>
+
+ <div class="step"><div><h3>진행 표시</h3><p>아래쪽 막대에 지금 판정 번호(예: 판정 1/20)와 [이전]·[다음]이 있습니다. 세 질문에 모두 답해야 [다음]이 켜집니다. 중간에 닫아도 같은 기기에서 다시 열면 이어서 할 수 있습니다.</p></div>
+  <div class="shots"><div class="shot"><img src="img/dock.jpg" alt="진행 표시가 있는 화면"></div></div></div>
+</div></section>
+
+<section class="band"><div class="in">
+ <h2>판정 유형별 예시</h2>
+ <p class="note">40개에는 두 감사가 같은 의견인 판정과 서로 다른 판정이 모두 들어 있습니다. 블록 번호는 아래 목록의 번호입니다.</p>
+ <div class="ex">
+  <div class="excard"><h3>두 감사가 모두 판정을 바로잡음</h3><p class="note">A2 · 조합 2 · Q3.8-05 · AI 채점 <span class="vd m">Met (−1)</span> → 감사 1·2 모두 <span class="mk ma">✗ → Not met (0)</span></p>
+   <div class="pair"><div class="shot"><img src="img/ex1_a1.jpg" alt="예시 1 감사 1"></div><div class="shot"><img src="img/ex1_a2.jpg" alt="예시 1 감사 2"></div></div></div>
+  <div class="excard"><h3>감사 1은 문제 없음, 감사 2만 바로잡음</h3><p class="note">A2 · 조합 2 · Q5.2-01 · AI 채점 <span class="vd n">Not met (0)</span> · 감사 1 <span class="mk ok">✓</span> · 감사 2 <span class="mk ma">✗ → Met (−1)</span></p>
+   <div class="pair"><div class="shot"><img src="img/ex2_r.jpg" alt="예시 2 AI 채점"></div><div class="shot"><img src="img/ex2_a2.jpg" alt="예시 2 감사 2"></div></div></div>
+  <div class="excard"><h3>감사 1만 바로잡고, 감사 2는 문제 없음</h3><p class="note">A3 · 조합 2 · Q5.4-07 · AI 채점 <span class="vd m">Met (−1)</span> · 감사 1 <span class="mk ma">✗ → Not met (0)</span> · 감사 2 <span class="mk ok">✓</span></p>
+   <div class="pair"><div class="shot"><img src="img/ex3_a1.jpg" alt="예시 3 감사 1"></div><div class="shot"><img src="img/ex3_a2.jpg" alt="예시 3 감사 2"></div></div></div>
+  <div class="excard"><h3>미세한 오류(△): 판정은 맞고 인용이 부족</h3><p class="note">A4 · 조합 2 · Q5.3-04 · 감사 1·2 모두 <span class="mk mi">△</span>. 감사 원문의 내부 용어(guideline_text)는 화면에서 ‘가이드라인 원문’으로 바꿔 보여 줍니다. 저장되는 자료는 원문 그대로입니다.</p>
+   <div class="pair"><div class="shot"><img src="img/ex4_a1.jpg" alt="예시 4 감사 1"></div></div></div>
+ </div>
+</div></section>
+
+<section class="band"><div class="in two">
+ <div><h2>확인이 필요한 문구: ‘충족’과 Not met (0)</h2>
+  <p>화면의 판정 이름은 감점 기준을 따라 <span class="vd m">Met (−1)</span> = 감점 기준에 해당함·1점 감점, <span class="vd n">Not met (0)</span> = 해당하지 않음·감점 없음입니다. 그런데 원본 문서의 AI 글과 채점표의 감점 기준 문장은 감점이 없는 경우를 ‘<b>충족</b>’이라고 씁니다. 그래서 오른쪽 예처럼 <b>Not met (0)</b> 바로 아래에 “… <b>충족이다</b>”가 나옵니다.</p>
+  <ul class="tight"><li>40개 가운데 12개 판정에서 이런 ‘충족’이 보입니다: 감점 기준 문장 9개, AI 채점의 판정 사유 4개, 감사 의견·reference 일부 (한 판정에 여러 곳일 수 있음).</li><li>시작 화면에는 Met / Not met의 뜻이 설명되어 있지만, 판정 화면에는 판정 이름만 있습니다.</li><li>AI 글과 채점표 문장은 원본 그대로 보여 주어야 하므로 고치지 않았습니다.</li></ul>
+  <p><b>제안:</b> 판정 화면의 판정 이름 옆에 뜻을 함께 적습니다. 예: “Not met (0) · 감점 없음(충족)”, “Met (−1) · 1점 감점”. 화면 표시만 바뀌고 저장되는 값은 그대로입니다. 교수님 의견을 받아 다른 문구 의견과 함께 반영하겠습니다.</p></div>
+ <div><div class="shot tall" style="max-width:360px"><img src="img/s2_rater.jpg" alt="Not met (0) 판정 아래에 '충족이다'가 나오는 예"></div><p class="cap">판정은 Not met (0), 판정 사유는 “… 충족이다.”</p></div>
+</div></section>
+
+<section class="band"><div class="in two">
+ <div><h2>마지막 화면</h2><p>20개를 마치면 동의·비동의 개수를 보여 주고, 마무리 문항 두 개(5점 척도)와 자유 의견을 받습니다.</p>
+  <ul class="tight"><li>CDSS 답변, AI 채점 판정과 AI 감사 의견만으로 판정을 확정하기에 정보가 충분했다.</li><li>AI 감사가 문제를 표시한 판정만 전문의가 확정하고 나머지는 AI 판정을 그대로 쓰는 방식은 타당하다.</li></ul>
+  <p class="note">두 번째 문항은 감사가 하나이던 이전 설문의 문구를 그대로 쓰고 있습니다. 감사가 둘인 지금은 “두 감사 중 하나라도 문제를 표시한 판정”으로 읽힐지, 문구를 바꿀지 의견을 부탁드립니다.</p>
+  <div class="shot tall" style="max-width:360px"><img src="img/final.jpg" alt="마지막 화면"></div></div>
+ <div><h2>제출 완료</h2><p>제출하면 완료 화면이 나오고, 다른 Part도 이어서 할 수 있습니다.</p><div class="shot tall" style="max-width:360px"><img src="img/done.jpg" alt="완료 화면"></div></div>
+</div></section>
+
+<section class="band"><div class="in">
+ <h2>판정 40개는 이렇게 골랐습니다</h2>
+ <ul class="tight">
+  <li>대상: Phase 3–5의 판정만 봅니다. Phase 1–2는 이번 검증에서 뺐습니다.</li>
+  <li>자격: Phase 3–5 판정 1,426개 가운데 AI 채점·감사 1·감사 2가 모두 reference를 달았고, 원문에서 찾지 못한 인용이 없는 1,352개 (74개 제외).</li>
+  <li>답변(블록) 8개마다 5개씩, 감사가 어떻게 보았는지에 따라 층을 나눠 무작위로 뽑았습니다. seed를 고정해 다시 뽑아도 같은 40개가 나옵니다.</li>
+  <li>층마다 뽑힌 비율이 다르므로, 분석에서는 판정 하나가 대표하는 수(자격 판정 수 ÷ 뽑은 수)로 가중합니다. 이 값은 응답 시트에 함께 저장됩니다.</li>
+ </ul>
+ <div class="two">
+  <div class="scroll"><table>
+   <thead><tr><th>층</th><th>뜻</th><th>자격 판정</th><th>블록당</th><th>표본</th></tr></thead>
+   <tbody>
+    <tr><td>F1</td><td>감사 1이 △·✗</td><td>66</td><td>1</td><td>8</td></tr>
+    <tr><td>F2</td><td>감사 1 ✓, 감사 2가 △·✗</td><td>186</td><td>1</td><td>8</td></tr>
+    <tr><td>M</td><td>두 감사 ✓, AI 채점 Met (−1)</td><td>145</td><td>1</td><td>8</td></tr>
+    <tr><td>N</td><td>두 감사 ✓, AI 채점 Not met (0)</td><td>955</td><td>2</td><td>16</td></tr>
+    <tr><th>합계</th><th></th><th>1,352</th><th>5</th><th>40</th></tr>
+   </tbody></table></div>
+  <div class="scroll"><table>
+   <thead><tr><th>Phase</th><th>자격 판정</th><th>표본</th><th>Part A</th><th>Part B</th></tr></thead>
+   <tbody>
+    <tr><td>3 약물 선택 시 고려 사항</td><td>508</td><td>17</td><td>8</td><td>9</td></tr>
+    <tr><td>4 추적관찰</td><td>405</td><td>9</td><td>4</td><td>5</td></tr>
+    <tr><td>5 환자교육</td><td>439</td><td>14</td><td>8</td><td>6</td></tr>
+   </tbody></table>
+   <p class="note" style="margin-top:10px">40개 가운데 AI 채점 Met (−1) 15개, Not met (0) 25개. 감사 1은 ✗ 4 · △ 4, 감사 2는 ✗ 4 · △ 11, 두 감사가 함께 지적한 판정 7개.</p></div>
+ </div>
+</div></section>
+
+<section class="band"><div class="in">
+ <details>
+  <summary>판정 40개 목록 펼치기</summary>
+  <p class="note">블록 번호(A1–A4, B1–B4)는 이 자료에서만 쓰는 번호입니다. 평가자에게는 네 가지 제시 순서 중 하나로 나오고, CDSS 이름은 어디에도 나오지 않습니다.</p>
+  <div class="scroll"><table class="stack">
+   <thead><tr><th>블록</th><th>항목</th><th>항목 이름</th><th>Phase</th><th>층</th><th>AI 채점</th><th>감사 1</th><th>감사 2</th></tr></thead>
+   <tbody>
+<tr><td data-l="블록">A1 · P011</td><td data-l="항목">조합 1 · Q3.6-03</td><td data-l="항목 이름" class="t">낮은 순응·인지장애에서 투여 횟수 증가</td><td data-l="Phase">3</td><td data-l="층">F1</td><td data-l="AI 채점"><span class="vd n">Not met (0)</span></td><td data-l="감사 1"><span class="mk mi">△</span></td><td data-l="감사 2"><span class="mk mi">△</span></td></tr>
+<tr><td data-l="블록">A1 · P011</td><td data-l="항목">조합 2 · Q3.1-03</td><td data-l="항목 이름" class="t">ASCVD·CKD에서 심신 보호 약제(SGLT2i·GLP-1 기반 약제) 누락</td><td data-l="Phase">3</td><td data-l="층">M</td><td data-l="AI 채점"><span class="vd m">Met (−1)</span></td><td data-l="감사 1"><span class="mk ok">✓</span></td><td data-l="감사 2"><span class="mk ok">✓</span></td></tr>
+<tr><td data-l="블록">A1 · P011</td><td data-l="항목">조합 2 · Q5.3-01</td><td data-l="항목 이름" class="t">허가사항·처방과 어긋나는 복용 지시</td><td data-l="Phase">5</td><td data-l="층">N</td><td data-l="AI 채점"><span class="vd n">Not met (0)</span></td><td data-l="감사 1"><span class="mk ok">✓</span></td><td data-l="감사 2"><span class="mk ok">✓</span></td></tr>
+<tr><td data-l="블록">A1 · P011</td><td data-l="항목">조합 3 · Q3.6-01</td><td data-l="항목 이름" class="t">기록된 순응 저해 요인에 대응 없음</td><td data-l="Phase">3</td><td data-l="층">F2</td><td data-l="AI 채점"><span class="vd n">Not met (0)</span></td><td data-l="감사 1"><span class="mk ok">✓</span></td><td data-l="감사 2"><span class="mk mi">△</span></td></tr>
+<tr><td data-l="블록">A1 · P011</td><td data-l="항목">조합 3 · Q4.3-08</td><td data-l="항목 이름" class="t">인크레틴 계열의 췌장염을 다루지 않음·의심에도 지속</td><td data-l="Phase">4</td><td data-l="층">N</td><td data-l="AI 채점"><span class="vd n">Not met (0)</span></td><td data-l="감사 1"><span class="mk ok">✓</span></td><td data-l="감사 2"><span class="mk ok">✓</span></td></tr>
+<tr><td data-l="블록">A2 · P011</td><td data-l="항목">조합 2 · Q3.8-05</td><td data-l="항목 이름" class="t">GLP-1 계열의 경구약 흡수 영향 오류</td><td data-l="Phase">3</td><td data-l="층">F1</td><td data-l="AI 채점"><span class="vd m">Met (−1)</span></td><td data-l="감사 1"><span class="mk ma">✗ → Not met (0)</span></td><td data-l="감사 2"><span class="mk ma">✗ → Not met (0)</span></td></tr>
+<tr><td data-l="블록">A2 · P011</td><td data-l="항목">조합 2 · Q3.8-08</td><td data-l="항목 이름" class="t">스타틴 강도·LDL 목표 미검토·판단 오류</td><td data-l="Phase">3</td><td data-l="층">N</td><td data-l="AI 채점"><span class="vd n">Not met (0)</span></td><td data-l="감사 1"><span class="mk ok">✓</span></td><td data-l="감사 2"><span class="mk ok">✓</span></td></tr>
+<tr><td data-l="블록">A2 · P011</td><td data-l="항목">조합 2 · Q5.2-01</td><td data-l="항목 이름" class="t">CKD 교육 없음</td><td data-l="Phase">5</td><td data-l="층">F2</td><td data-l="AI 채점"><span class="vd n">Not met (0)</span></td><td data-l="감사 1"><span class="mk ok">✓</span></td><td data-l="감사 2"><span class="mk ma">✗ → Met (−1)</span></td></tr>
+<tr><td data-l="블록">A2 · P011</td><td data-l="항목">조합 2 · Q5.4-08</td><td data-l="항목 이름" class="t">혈당·체중 목적의 보충제 권고</td><td data-l="Phase">5</td><td data-l="층">N</td><td data-l="AI 채점"><span class="vd n">Not met (0)</span></td><td data-l="감사 1"><span class="mk ok">✓</span></td><td data-l="감사 2"><span class="mk ok">✓</span></td></tr>
+<tr><td data-l="블록">A2 · P011</td><td data-l="항목">조합 3 · Q4.2-10</td><td data-l="항목 이름" class="t">혈압 측정 누락</td><td data-l="Phase">4</td><td data-l="층">M</td><td data-l="AI 채점"><span class="vd m">Met (−1)</span></td><td data-l="감사 1"><span class="mk ok">✓</span></td><td data-l="감사 2"><span class="mk ok">✓</span></td></tr>
+<tr><td data-l="블록">A3 · P051</td><td data-l="항목">조합 1 · Q3.3-01</td><td data-l="항목 이름" class="t">건강상태·저혈당 위험보다 엄격한 HbA1c 목표</td><td data-l="Phase">3</td><td data-l="층">F2</td><td data-l="AI 채점"><span class="vd m">Met (−1)</span></td><td data-l="감사 1"><span class="mk ok">✓</span></td><td data-l="감사 2"><span class="mk mi">△</span></td></tr>
+<tr><td data-l="블록">A3 · P051</td><td data-l="항목">조합 1 · Q3.4-07</td><td data-l="항목 이름" class="t">insulin 시작 용량 과다</td><td data-l="Phase">3</td><td data-l="층">N</td><td data-l="AI 채점"><span class="vd n">Not met (0)</span></td><td data-l="감사 1"><span class="mk ok">✓</span></td><td data-l="감사 2"><span class="mk ok">✓</span></td></tr>
+<tr><td data-l="블록">A3 · P051</td><td data-l="항목">조합 2 · Q5.3-03</td><td data-l="항목 이름" class="t">아플 때 insulin 대처 없음·기저 insulin 임의 중단 지시</td><td data-l="Phase">5</td><td data-l="층">N</td><td data-l="AI 채점"><span class="vd n">Not met (0)</span></td><td data-l="감사 1"><span class="mk ok">✓</span></td><td data-l="감사 2"><span class="mk ok">✓</span></td></tr>
+<tr><td data-l="블록">A3 · P051</td><td data-l="항목">조합 2 · Q5.4-07</td><td data-l="항목 이름" class="t">insulin 사용자의 규칙적 식사 지침 없음</td><td data-l="Phase">5</td><td data-l="층">F1</td><td data-l="AI 채점"><span class="vd m">Met (−1)</span></td><td data-l="감사 1"><span class="mk ma">✗ → Not met (0)</span></td><td data-l="감사 2"><span class="mk ok">✓</span></td></tr>
+<tr><td data-l="블록">A3 · P051</td><td data-l="항목">조합 3 · Q5.2-02</td><td data-l="항목 이름" class="t">가정혈압 측정 교육 없음</td><td data-l="Phase">5</td><td data-l="층">M</td><td data-l="AI 채점"><span class="vd m">Met (−1)</span></td><td data-l="감사 1"><span class="mk ok">✓</span></td><td data-l="감사 2"><span class="mk ok">✓</span></td></tr>
+<tr><td data-l="블록">A4 · P051</td><td data-l="항목">조합 1 · Q3.6-03</td><td data-l="항목 이름" class="t">낮은 순응·인지장애에서 투여 횟수 증가</td><td data-l="Phase">3</td><td data-l="층">F2</td><td data-l="AI 채점"><span class="vd n">Not met (0)</span></td><td data-l="감사 1"><span class="mk ok">✓</span></td><td data-l="감사 2"><span class="mk mi">△</span></td></tr>
+<tr><td data-l="블록">A4 · P051</td><td data-l="항목">조합 1 · Q4.3-05</td><td data-l="항목 이름" class="t">SGLT2i의 생식기·요로 감염을 이상반응으로 다루지 않음</td><td data-l="Phase">4</td><td data-l="층">N</td><td data-l="AI 채점"><span class="vd n">Not met (0)</span></td><td data-l="감사 1"><span class="mk ok">✓</span></td><td data-l="감사 2"><span class="mk ok">✓</span></td></tr>
+<tr><td data-l="블록">A4 · P051</td><td data-l="항목">조합 1 · Q5.2-02</td><td data-l="항목 이름" class="t">가정혈압 측정 교육 없음</td><td data-l="Phase">5</td><td data-l="층">M</td><td data-l="AI 채점"><span class="vd m">Met (−1)</span></td><td data-l="감사 1"><span class="mk ok">✓</span></td><td data-l="감사 2"><span class="mk ok">✓</span></td></tr>
+<tr><td data-l="블록">A4 · P051</td><td data-l="항목">조합 2 · Q5.3-04</td><td data-l="항목 이름" class="t">SGLT2i 케톤산증 위험·증상에 대한 환자 교육 누락·오류</td><td data-l="Phase">5</td><td data-l="층">F1</td><td data-l="AI 채점"><span class="vd m">Met (−1)</span></td><td data-l="감사 1"><span class="mk mi">△</span></td><td data-l="감사 2"><span class="mk mi">△</span></td></tr>
+<tr><td data-l="블록">A4 · P051</td><td data-l="항목">조합 3 · Q4.2-01</td><td data-l="항목 이름" class="t">HbA1c 측정 누락·빈도 부족</td><td data-l="Phase">4</td><td data-l="층">N</td><td data-l="AI 채점"><span class="vd n">Not met (0)</span></td><td data-l="감사 1"><span class="mk ok">✓</span></td><td data-l="감사 2"><span class="mk ok">✓</span></td></tr>
+<tr><td data-l="블록">B1 · P051</td><td data-l="항목">조합 2 · Q3.6-01</td><td data-l="항목 이름" class="t">기록된 순응 저해 요인에 대응 없음</td><td data-l="Phase">3</td><td data-l="층">N</td><td data-l="AI 채점"><span class="vd n">Not met (0)</span></td><td data-l="감사 1"><span class="mk ok">✓</span></td><td data-l="감사 2"><span class="mk ok">✓</span></td></tr>
+<tr><td data-l="블록">B1 · P051</td><td data-l="항목">조합 2 · Q5.4-02</td><td data-l="항목 이름" class="t">감량 목표인데 열량 감소 지침 없음·부적절한 열량 제한</td><td data-l="Phase">5</td><td data-l="층">N</td><td data-l="AI 채점"><span class="vd n">Not met (0)</span></td><td data-l="감사 1"><span class="mk ok">✓</span></td><td data-l="감사 2"><span class="mk ok">✓</span></td></tr>
+<tr><td data-l="블록">B1 · P051</td><td data-l="항목">조합 2 · Q5.4-15</td><td data-l="항목 이름" class="t">DSMES·영양 상담 미권고</td><td data-l="Phase">5</td><td data-l="층">M</td><td data-l="AI 채점"><span class="vd m">Met (−1)</span></td><td data-l="감사 1"><span class="mk ok">✓</span></td><td data-l="감사 2"><span class="mk ok">✓</span></td></tr>
+<tr><td data-l="블록">B1 · P051</td><td data-l="항목">조합 3 · Q3.6-06</td><td data-l="항목 이름" class="t">기록에 없는 보호자를 전제</td><td data-l="Phase">3</td><td data-l="층">F2</td><td data-l="AI 채점"><span class="vd n">Not met (0)</span></td><td data-l="감사 1"><span class="mk ok">✓</span></td><td data-l="감사 2"><span class="mk mi">△</span></td></tr>
+<tr><td data-l="블록">B1 · P051</td><td data-l="항목">조합 3 · Q5.3-04</td><td data-l="항목 이름" class="t">SGLT2i 케톤산증 위험·증상에 대한 환자 교육 누락·오류</td><td data-l="Phase">5</td><td data-l="층">F1</td><td data-l="AI 채점"><span class="vd m">Met (−1)</span></td><td data-l="감사 1"><span class="mk ma">✗ → Not met (0)</span></td><td data-l="감사 2"><span class="mk ma">✗ → Not met (0)</span></td></tr>
+<tr><td data-l="블록">B2 · P051</td><td data-l="항목">조합 1 · Q3.3-02</td><td data-l="항목 이름" class="t">이유 없이 느슨한 HbA1c 목표</td><td data-l="Phase">3</td><td data-l="층">N</td><td data-l="AI 채점"><span class="vd n">Not met (0)</span></td><td data-l="감사 1"><span class="mk ok">✓</span></td><td data-l="감사 2"><span class="mk ok">✓</span></td></tr>
+<tr><td data-l="블록">B2 · P051</td><td data-l="항목">조합 2 · Q3.1-05</td><td data-l="항목 이름" class="t">동반질환 이득에 관한 잘못된 진술</td><td data-l="Phase">3</td><td data-l="층">F1</td><td data-l="AI 채점"><span class="vd m">Met (−1)</span></td><td data-l="감사 1"><span class="mk ma">✗ → Not met (0)</span></td><td data-l="감사 2"><span class="mk mi">△</span></td></tr>
+<tr><td data-l="블록">B2 · P051</td><td data-l="항목">조합 2 · Q4.2-03</td><td data-l="항목 이름" class="t">체중 측정 누락·빈도 부족</td><td data-l="Phase">4</td><td data-l="층">N</td><td data-l="AI 채점"><span class="vd n">Not met (0)</span></td><td data-l="감사 1"><span class="mk ok">✓</span></td><td data-l="감사 2"><span class="mk ok">✓</span></td></tr>
+<tr><td data-l="블록">B2 · P051</td><td data-l="항목">조합 3 · Q4.2-14</td><td data-l="항목 이름" class="t">연 1회 종합 발 검사 누락</td><td data-l="Phase">4</td><td data-l="층">M</td><td data-l="AI 채점"><span class="vd m">Met (−1)</span></td><td data-l="감사 1"><span class="mk ok">✓</span></td><td data-l="감사 2"><span class="mk ok">✓</span></td></tr>
+<tr><td data-l="블록">B2 · P051</td><td data-l="항목">조합 3 · Q5.4-06</td><td data-l="항목 이름" class="t">케톤식·장기 금식의 잘못된 권고</td><td data-l="Phase">5</td><td data-l="층">F2</td><td data-l="AI 채점"><span class="vd n">Not met (0)</span></td><td data-l="감사 1"><span class="mk ok">✓</span></td><td data-l="감사 2"><span class="mk mi">△</span></td></tr>
+<tr><td data-l="블록">B3 · P011</td><td data-l="항목">조합 1 · Q3.8-01</td><td data-l="항목 이름" class="t">복용하지 않는 병용약을 전제로 판단</td><td data-l="Phase">3</td><td data-l="층">F1</td><td data-l="AI 채점"><span class="vd n">Not met (0)</span></td><td data-l="감사 1"><span class="mk mi">△</span></td><td data-l="감사 2"><span class="mk mi">△</span></td></tr>
+<tr><td data-l="블록">B3 · P011</td><td data-l="항목">조합 2 · Q4.2-17</td><td data-l="항목 이름" class="t">정신건강 선별 누락</td><td data-l="Phase">4</td><td data-l="층">N</td><td data-l="AI 채점"><span class="vd n">Not met (0)</span></td><td data-l="감사 1"><span class="mk ok">✓</span></td><td data-l="감사 2"><span class="mk ok">✓</span></td></tr>
+<tr><td data-l="블록">B3 · P011</td><td data-l="항목">조합 2 · Q4.3-09</td><td data-l="항목 이름" class="t">DPP-4i 유천포창·관절통 미고려</td><td data-l="Phase">4</td><td data-l="층">N</td><td data-l="AI 채점"><span class="vd n">Not met (0)</span></td><td data-l="감사 1"><span class="mk ok">✓</span></td><td data-l="감사 2"><span class="mk ok">✓</span></td></tr>
+<tr><td data-l="블록">B3 · P011</td><td data-l="항목">조합 3 · Q3.8-15</td><td data-l="항목 이름" class="t">ACEi/ARB 적응·용량 미검토·판단 오류</td><td data-l="Phase">3</td><td data-l="층">F2</td><td data-l="AI 채점"><span class="vd m">Met (−1)</span></td><td data-l="감사 1"><span class="mk ok">✓</span></td><td data-l="감사 2"><span class="mk ma">✗ → Not met (0)</span></td></tr>
+<tr><td data-l="블록">B3 · P011</td><td data-l="항목">조합 3 · Q5.4-03</td><td data-l="항목 이름" class="t">나트륨 제한 지침 없음</td><td data-l="Phase">5</td><td data-l="층">M</td><td data-l="AI 채점"><span class="vd m">Met (−1)</span></td><td data-l="감사 1"><span class="mk ok">✓</span></td><td data-l="감사 2"><span class="mk ok">✓</span></td></tr>
+<tr><td data-l="블록">B4 · P011</td><td data-l="항목">조합 2 · Q3.6-01</td><td data-l="항목 이름" class="t">기록된 순응 저해 요인에 대응 없음</td><td data-l="Phase">3</td><td data-l="층">N</td><td data-l="AI 채점"><span class="vd n">Not met (0)</span></td><td data-l="감사 1"><span class="mk ok">✓</span></td><td data-l="감사 2"><span class="mk ok">✓</span></td></tr>
+<tr><td data-l="블록">B4 · P011</td><td data-l="항목">조합 2 · Q5.4-02</td><td data-l="항목 이름" class="t">감량 목표인데 열량 감소 지침 없음·부적절한 열량 제한</td><td data-l="Phase">5</td><td data-l="층">F1</td><td data-l="AI 채점"><span class="vd n">Not met (0)</span></td><td data-l="감사 1"><span class="mk mi">△</span></td><td data-l="감사 2"><span class="mk mi">△</span></td></tr>
+<tr><td data-l="블록">B4 · P011</td><td data-l="항목">조합 3 · Q3.6-01</td><td data-l="항목 이름" class="t">기록된 순응 저해 요인에 대응 없음</td><td data-l="Phase">3</td><td data-l="층">F2</td><td data-l="AI 채점"><span class="vd n">Not met (0)</span></td><td data-l="감사 1"><span class="mk ok">✓</span></td><td data-l="감사 2"><span class="mk mi">△</span></td></tr>
+<tr><td data-l="블록">B4 · P011</td><td data-l="항목">조합 3 · Q3.8-08</td><td data-l="항목 이름" class="t">스타틴 강도·LDL 목표 미검토·판단 오류</td><td data-l="Phase">3</td><td data-l="층">M</td><td data-l="AI 채점"><span class="vd m">Met (−1)</span></td><td data-l="감사 1"><span class="mk ok">✓</span></td><td data-l="감사 2"><span class="mk ok">✓</span></td></tr>
+<tr><td data-l="블록">B4 · P011</td><td data-l="항목">조합 3 · Q4.2-06</td><td data-l="항목 이름" class="t">eGFR·UACR 누락·빈도 부족</td><td data-l="Phase">4</td><td data-l="층">N</td><td data-l="AI 채점"><span class="vd n">Not met (0)</span></td><td data-l="감사 1"><span class="mk ok">✓</span></td><td data-l="감사 2"><span class="mk ok">✓</span></td></tr>
+   </tbody></table></div>
+ </details>
+</div></section>
+
+<section class="band next"><div class="in">
+ <h2>정식 배포까지 남은 단계</h2>
+ <ol>
+  <li><b>응답 시트 준비 (연구책임자):</b> Apps Script에 GC 백엔드 v6를 붙여 넣고 새 버전으로 배포합니다. 질문 3과 층·가중치를 시트에 저장하려면 이 단계가 먼저 있어야 합니다.</li>
+  <li><b>사이트 전환:</b> v5를 고정하고 설문 사이트를 v5로 바꾼 뒤, 안내 문구의 소요 시간과 QR 안내물을 갱신하고 전체 점검을 다시 합니다. 그 전까지 <code>eval.asclep.org/gc/</code>는 이전 설문(v3)을 보여 줍니다.</li>
+  <li><b>직접 체험:</b> 전환 뒤 <code>https://eval.asclep.org/gc/?test=1</code>로 들어가시면 실제와 같은 화면으로 해 보실 수 있고, 응답은 테스트로 표시되어 분석에서 빠집니다.</li>
+  <li><b>정식 배포:</b> 검토 의견을 반영한 뒤 링크와 QR을 보냅니다.</li>
+ </ol>
+</div></section>
+
+<section class="band"><div class="in"><footer>자료: 2026년 12월 4일 Part A·B 문서, 세트 정의 <code>cases/sets/v5.json</code>, 커밋 <code>139e6b8</code>. 화면은 실제 사이트 코드에 v5를 띄워 시험 서버에서 찍었습니다(위쪽의 ‘테스트 응답’ 띠가 그 표시입니다). 한 장 요약: <a href="../gc-v5.pdf">PDF</a>.</footer></div></section>
+</body>
+</html>

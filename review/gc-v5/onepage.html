@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>GC v5 검토 요청 (한 장 요약)</title>
+<!-- Source of review/gc-v5.pdf (A4, one page): node tools/render_review_pdf.js. Full review page: review/gc-v5/index.html. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@700&family=Noto+Sans+Symbols+2&display=swap" rel="stylesheet">
+<style>
+@page { size: A4; margin: 0; }
+:root { --ink:#121212; --mute:#4b5862; --red:#e3120b; --slate:#2e6f8e; --panel:#e3ecf0; --line:#c9d5dc; --ok:#17694f; --okbg:#e2f3ec; --ma:#b3261e; --mabg:#fbe4e2; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #fff; color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font: 9.2pt/1.48 "Noto Sans KR", "Noto Sans Symbols 2", sans-serif; }
+.page { width: 210mm; height: 297mm; padding: 10mm 12mm 9mm; display: flex; flex-direction: column; gap: 3.6mm; overflow: hidden; }
+h1, h2 { font-family: "Noto Serif KR", "Noto Sans Symbols 2", serif; font-weight: 700; letter-spacing: -.02em; margin: 0; line-height: 1.25; }
+h1 { font-size: 21pt; }
+h2 { font-size: 11.5pt; margin-bottom: 1.6mm; }
+p { margin: 0; }
+.tab { display: inline-block; background: var(--red); color: #fff; font-weight: 700; font-size: 8.5pt; padding: .6mm 2.6mm; margin-bottom: 2.4mm; }
+.lead { color: var(--mute); font-size: 9.6pt; margin-top: 1.8mm; }
+.facts { display: grid; grid-template-columns: 1.05fr repeat(4, 1fr); gap: 3mm; align-items: stretch; }
+.facts .res { background: var(--okbg); border-left: 1.4mm solid var(--ok); padding: 1.8mm 2.6mm; display: flex; flex-direction: column; justify-content: center; }
+.facts .res b { font-family: "Noto Serif KR", serif; font-size: 17pt; color: var(--ok); line-height: 1.1; }
+.facts .res span { font-size: 8.2pt; }
+.facts .f { border-top: .5mm solid var(--ink); padding-top: 1.2mm; }
+.facts .f b { display: block; font-family: "Noto Serif KR", serif; font-size: 12.5pt; }
+.facts .f small { color: var(--mute); font-size: 7.8pt; line-height: 1.35; display: block; }
+.flow { display: flex; flex-wrap: wrap; gap: 1.4mm; align-items: center; }
+.flow span { border: .35mm solid var(--slate); border-radius: 99px; padding: .3mm 2mm; font-weight: 500; font-size: 8.2pt; }
+.flow span.q { background: var(--slate); color: #fff; }
+.flow i { font-style: normal; color: var(--mute); }
+.flow em { font-style: normal; color: var(--mute); font-size: 8pt; margin-left: 1.5mm; }
+.shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3.5mm; }
+.shot { margin: 0; }
+.shot .crop { height: 44mm; overflow: hidden; border: .3mm solid var(--line); border-radius: 2.4mm; }
+.shot img { display: block; width: 100%; }
+.shot figcaption { font-size: 7.8pt; color: var(--mute); margin-top: 1mm; line-height: 1.35; }
+.shot figcaption b { color: var(--ink); }
+.cols { display: grid; grid-template-columns: 1.12fr 1fr; gap: 5mm; }
+.ask { background: var(--panel); padding: 3mm 3.6mm; }
+ol, ul { margin: 0; padding-left: 4.6mm; }
+li { margin: .7mm 0; }
+.ask li b { font-weight: 700; }
+.ask .issue { background: #fff; border-left: 1mm solid var(--ma); padding: 1.6mm 2.4mm; margin: 1mm 0 .4mm; font-size: 8.5pt; line-height: 1.45; }
+.vd { display: inline-block; border-radius: 1.2mm; padding: 0 1.4mm; font-weight: 700; font-size: 8.2pt; }
+.vd.n { background: var(--okbg); color: var(--ok); }
+.vd.m { background: var(--mabg); color: var(--ma); }
+ul.chk { list-style: none; padding: 0; }
+ul.chk li { padding-left: 4.4mm; position: relative; font-size: 8.8pt; line-height: 1.42; }
+ul.chk li::before { content: "✓"; position: absolute; left: 0; color: var(--ok); font-weight: 700; }
+table { border-collapse: collapse; width: 100%; font-size: 8.2pt; margin-top: 1.2mm; }
+th, td { text-align: left; padding: .7mm 1.4mm; border-bottom: .25mm solid var(--line); }
+th { color: var(--mute); font-weight: 500; border-bottom: .4mm solid var(--ink); }
+td.n { text-align: right; font-weight: 700; }
+.note { font-size: 8pt; color: var(--mute); line-height: 1.4; margin-top: 1mm; }
+.foot { margin-top: auto; display: grid; grid-template-columns: 25mm 1fr; gap: 4.5mm; align-items: center; border-top: .5mm solid var(--ink); padding-top: 2.4mm; }
+.foot img { width: 25mm; height: 25mm; display: block; }
+.foot p { font-size: 8.6pt; line-height: 1.5; }
+.foot b.u { font-size: 10pt; color: var(--slate); }
+.foot .small { color: var(--mute); font-size: 7.8pt; }
+</style>
+</head>
+<body>
+<div class="page">
+
+ <header>
+  <span class="tab">검토 요청 · 2026. 12. 4.</span>
+  <h1>가이드라인 부합도 검증(GC) 설문 v5</h1>
+  <p class="lead">AI가 CDSS 답변을 가이드라인 기준으로 채점하고(AI 채점) 서로 다른 두 AI가 다시 확인한(AI 감사 1·2) 판정마다, 분과전문의가 동의 여부를 답하는 설문입니다. 정식 배포 전에 검토를 부탁드립니다.</p>
+ </header>
+
+ <section class="facts">
+  <div class="res"><b>불일치 0건</b><span>원본 문서·데이터·화면을 11개 항목으로 대조</span></div>
+  <div class="f"><b>Part 2개</b><small>A·B 중 하나로 시작, 마친 뒤 다른 Part도 가능</small></div>
+  <div class="f"><b>판정 20개</b><small>Part마다 답변 4개 × 판정 5개</small></div>
+  <div class="f"><b>질문 3개</b><small>판정마다 AI 채점 · 감사 1 · 감사 2</small></div>
+  <div class="f"><b>약 40–45분</b><small>Part 하나</small></div>
+ </section>
+
+ <section>
+  <h2>판정 하나는 이렇게 진행됩니다</h2>
+  <div class="flow"><span>① CDSS 답변</span><i>→</i><span>② AI 채점</span><i>→</i><span class="q">질문 1</span><i>→</i><span>③ AI 감사 1</span><i>→</i><span class="q">질문 2</span><i>→</i><span>④ AI 감사 2</span><i>→</i><span class="q">질문 3</span><em>앞 질문에 답해야 다음 의견이 열림</em></div>
+ </section>
+
+ <section class="shots">
+  <figure class="shot"><div class="crop"><img src="img/s1_cdss.jpg" alt=""></div><figcaption><b>① CDSS 답변</b> · AI 채점이 인용한 문장은 노란색으로 표시</figcaption></figure>
+  <figure class="shot"><div class="crop"><img src="img/s2_rater.jpg" alt=""></div><figcaption><b>② AI 채점</b> · 판정, 판정 사유, 인용한 답변, reference</figcaption></figure>
+  <figure class="shot"><div class="crop"><img src="img/s3_audit1.jpg" alt=""></div><figcaption><b>③ AI 감사 1</b> · ✓ 문제 없음 / △ 미세한 오류 / ✗ 판정 보정, 의견, reference</figcaption></figure>
+ </section>
+
+ <section class="cols">
+  <div class="ask">
+   <h2>검토 부탁드릴 것</h2>
+   <ol>
+    <li>판정 화면의 읽는 순서와 질문 3개의 문구 (“…에 동의하십니까?”)</li>
+    <li><b>‘Not met (0)’과 ‘충족’</b>
+     <div class="issue">화면 판정은 <span class="vd m">Met (−1)</span> = 감점, <span class="vd n">Not met (0)</span> = 감점 없음입니다. 그런데 원본 AI 글과 채점표 문장은 감점 없음을 ‘충족’이라 써서, Not met (0) 아래에 “… 충족이다”가 나옵니다(40개 중 12개 판정). <b>제안:</b> 판정 이름 옆에 “감점 없음(충족)”을 함께 표시 (저장 값은 그대로).</div></li>
+    <li>비동의할 때 고르는 이유 선택지 (기타만 직접 입력)</li>
+    <li>마지막 문항 “AI 감사가 문제를 표시한 판정만 전문의가 확정하고 나머지는 AI 판정을 그대로 쓰는 방식은 타당하다.”를 감사가 둘인 지금 그대로 둘지</li>
+    <li>소요 시간(Part당 약 40–45분)과 판정 40개 선정 규칙</li>
+   </ol>
+  </div>
+  <div>
+   <h2>확인한 것</h2>
+   <ul class="chk">
+    <li>판정 1,638개 모두 AI 채점·감사 1·감사 2의 reference가 있음</li>
+    <li>CDSS 답변은 진행 중인 임상 수용성 평가의 답변과 글자 단위로 같음</li>
+    <li>판정 40개: 같은 규칙·seed로 따로 다시 뽑아도 동일</li>
+    <li>화면 데이터 40개가 원본과 일치 (판정·사유·인용·reference·감사 표시)</li>
+    <li>화면 표시 20/20 일치, CDSS·AI 모델 이름은 어디에도 없음</li>
+    <li>전체 흐름 자동 점검 문제 0 (판정 화면 121개, 휴대폰·iPad·PC)</li>
+    <li>응답 시트에 질문 1–3, 이유, 층·가중치 저장</li>
+   </ul>
+   <h2 style="margin-top:2mm">판정 40개 선정</h2>
+   <p style="font-size:8.6pt;line-height:1.45">Phase 3–5에서 세 AI가 모두 reference를 단 판정 1,352개 가운데, 답변마다 5개를 층별로 무작위 추출(seed 고정)했습니다.</p>
+   <table>
+    <thead><tr><th>층</th><th>뜻</th><th style="text-align:right">표본</th></tr></thead>
+    <tbody>
+     <tr><td>F1</td><td>감사 1이 △·✗</td><td class="n">8</td></tr>
+     <tr><td>F2</td><td>감사 1 ✓, 감사 2가 △·✗</td><td class="n">8</td></tr>
+     <tr><td>M</td><td>두 감사 ✓, AI 채점 Met (−1)</td><td class="n">8</td></tr>
+     <tr><td>N</td><td>두 감사 ✓, AI 채점 Not met (0)</td><td class="n">16</td></tr>
+    </tbody>
+   </table>
+   <p class="note">Phase 3 = 17 · 4 = 9 · 5 = 14. 분석은 층별 가중(자격 판정 수 ÷ 표본 수).</p>
+  </div>
+ </section>
+
+ <footer class="foot">
+  <img src="img/qr-page.png" alt="검토 자료 전체 QR">
+  <div>
+   <p><b class="u">eval.asclep.org/review/gc-v5/</b> · 화면 전체, 판정 유형별 예시, 판정 40개 목록</p>
+   <p><b>직접 체험:</b> 사이트를 v5로 전환한 뒤 <b>eval.asclep.org/gc/?test=1</b> (테스트 응답은 분석에서 빠집니다. 전환 전에는 이전 설문이 열립니다.)</p>
+   <p class="small">남은 단계: 응답 시트 준비(백엔드 v6 배포) → 사이트 v5 전환 → 교수님 체험 → 의견 반영 후 정식 배포</p>
+  </div>
+ </footer>
+
+</div>
+</body>
+</html>

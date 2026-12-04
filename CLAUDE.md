@@ -23,6 +23,9 @@
   While `T2D_FEATURES.gc` is false the hub shows only the main + CA QR codes and the main card/poster/message use the `qr.main1.*`
   texts (CA only). GC opened 2026-12-02: `qr/main-*` and `qr/gc-*` re-rendered (both evaluations; GC = one Part → the `.one` texts).
   `qr/select.*` is the printed CA QR — never change it (same URL as `qr/main.*`).
+- `/review/` = review handouts for the clinical reviewers (not linked from any page; `robots.txt` disallows everything), no model names:
+  `review/gc-v5/` (full GC v5 review page + screenshots), `review/gc-v5/onepage.html` → `review/gc-v5.pdf` (A4, one page:
+  `node tools/render_review_pdf.js`, fails if it does not fit or a font is missing), `review/gc-v5-pdf-qr.png` (QR of the PDF).
 - Home/About links inside an evaluation appear only on its intro screen (never during a case/item, never where leaving loses state).
 - Contracts: `docs/DATA_CONTRACT.md` (CA) and `docs/GC_CONTRACT.md` (GC).
 
