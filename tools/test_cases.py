@@ -654,6 +654,29 @@ if b5 and b4:
     s5 = [it for u in g5['units'].values() for it in u['items']]
     ok('v5 GC screen data: every judgment shows Rater, audit 1 and audit 2 references', len(s5) == 40 and all(
         it['rater'].get('refs') and len(it['audits']) == 2 and all(a.get('refs') for a in it['audits']) for it in s5))
+    # audit display order (gc.sampling.audit_order "balanced"): checked here independently of tools/select_gc_items.py
+    part5 = {k: pp['id'] for pp in man5['gc']['parts'] for k in pp['sequences'][0]}
+    first5 = {i['id']: i.get('audit_first') for i in man5['gc']['items']}
+    ok('v5 GC order: every judgment has audit_first 1 or 2 (manifest, screen data and backend data agree)',
+       all(v in (1, 2) for v in first5.values()) and all(it.get('audit_first') == first5[it['id']] for it in s5)
+       and all(m.get('audit_first') == first5[m['id']] for m in r5))
+    unit_ = lambda i: i['id'].split('|')[0]
+    groupings = {
+        'Part': lambda i: part5[unit_(i)], 'block': unit_, 'model': lambda i: unit_(i).split('_', 1)[1],
+        'model x stratum': lambda i: (unit_(i).split('_', 1)[1], i['stratum']), 'Part x stratum': lambda i: (part5[unit_(i)], i['stratum']),
+        'Part x patient x stratum': lambda i: (part5[unit_(i)], unit_(i).split('_')[0], i['stratum']),
+        'patient x stratum': lambda i: (unit_(i).split('_')[0], i['stratum']),
+        'Part x Rater verdict': lambda i: (part5[unit_(i)], recs5[i['id']]['rater']['verdict']),
+    }
+    for gname, f in groupings.items():
+        tally = {}
+        for i in man5['gc']['items']:
+            c = tally.setdefault(f(i), [0, 0])
+            c[first5[i['id']] - 1] += 1
+        ok('v5 GC order: audit 1 / audit 2 shown first in halves within every %s (±1 for odd groups)' % gname,
+           all(abs(x - y) <= 1 for x, y in tally.values()), str({k: v for k, v in tally.items() if abs(v[0] - v[1]) > 1}))
+    eq('v5 GC order: per Part, each audit first in 10 of 20 judgments', sorted({tuple(v) for v in [
+        [sum(1 for i in man5['gc']['items'] if part5[unit_(i)] == pid and first5[i['id']] == n) for n in (1, 2)] for pid in ('A', 'B')]}), [(10, 10)])
     c4 = common.read_window_js(ROOT / 'data/sets/v4/cases.js', 'T2D_DATA')
     c5 = common.read_window_js(ROOT / 'data/sets/v5/cases.js', 'T2D_DATA')
     ok('v5 CA data = v4 apart from set_id and data_version (same answers on the GC screen)',

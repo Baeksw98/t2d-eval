@@ -110,6 +110,13 @@ def manifest(m, path, models, problems):
                 dup = sorted(set(i for i in ids if ids.count(i) > 1))
                 if dup:
                     problems.error(where, '"gc.items" 에 같은 판정이 두 번 있습니다: %s [dup-gc-item]' % ', '.join(dup))
+                # 감사 제시 순서 (tools/select_gc_items.py audit_order): audit_first = pattern 0 에서 먼저 보이는 감사 (1 또는 2)
+                ao = (gc.get('sampling') or {}).get('audit_order') if isinstance(gc.get('sampling'), dict) else None
+                badf = [x['id'] for x in items if x.get('audit_first') not in ((1, 2) if ao else (None,))]
+                if badf:
+                    problems.error(where, '"gc.items" 의 audit_first 가 %s: %s [bad-audit-first]' % (
+                        '1 또는 2 여야 합니다 (gc.sampling.audit_order 가 있음)' if ao else '있지만 gc.sampling.audit_order 가 없습니다',
+                        ', '.join(badf[:5])), 'python3 tools/select_gc_items.py --set <세트> --write 로 다시 만드세요')
         if gc.get('verdict_style') not in (None, '', 'criterion'):
             problems.error(where, '"gc.verdict_style" 는 "" 또는 "criterion" 이어야 합니다 [bad-verdict-style]')
         out['gc'] = {

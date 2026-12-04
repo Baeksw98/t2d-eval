@@ -216,6 +216,8 @@ def build_set(sid, models, problems, cases_dir=CASES):
                 if x.get('stratum'):   # seeded stratified selection: stratum and its size (eligible N, selected n) for N/n weights
                     st = (((man['gc'].get('sampling') or {}).get('strata') or {}).get(key) or {}).get(x['stratum']) or {}
                     rec = dict(rec, stratum=x['stratum'], stratum_N=st.get('N'), stratum_n=st.get('n'))
+                if x.get('audit_first'):   # balanced audit display order (tools/select_gc_items.py audit_order): audit shown first in pattern 0
+                    rec = dict(rec, audit_first=x['audit_first'])
                 units[key]['items'].append(rec)
         for key, u in units.items():
             if not u['items']:

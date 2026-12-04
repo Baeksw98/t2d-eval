@@ -310,6 +310,7 @@ T2D.i18n.add({
     'gc.intro.descN': 'AI가 CDSS 답변을 가이드라인 기준으로 채점했고(AI 채점), 서로 다른 두 AI가 그 채점을 각각 다시 확인했습니다(AI 감사 1·2). AI 채점과 감사는 판정의 근거(reference: 채점 항목·가이드라인 원문·답변 인용)를 함께 답니다. 판정마다 AI 채점과 두 감사가 맞는지 분과전문의 선생님의 확인을 부탁드립니다.',
     'gc.intro.proc1CHtml': '<b>AI 채점</b> — 채점표 항목마다 CDSS 답변이 감점 기준에 들어맞는지 판정했습니다: <b>{ded}</b> = {dedHint}, <b>{met}</b> = {metHint}.',
     'gc.intro.proc2NHtml': '<b>AI 감사 1·2</b> — 서로 다른 두 AI가 같은 자료로 AI 채점의 판정을 각각 다시 확인해 ✓(문제 없음), △(미세한 오류), ✗(판정 보정) 가운데 하나로 표시했습니다. 감사는 의견이며 AI 채점의 판정을 바꾸지 않습니다.',
+    'gc.intro.orderNote': '두 감사가 보이는 순서는 판정마다 무작위로 정해지며, ‘AI 감사 1’은 먼저 보이는 감사입니다.',
     'gc.intro.todoNHtml': '<b>선생님께서 하실 일</b> — 판정마다 아래 순서로 읽고 질문 3개에 답해 주세요. 질문 1에 답하시면 AI 감사 1의 의견이, 질문 2에 답하시면 AI 감사 2의 의견이 열립니다. 동의하지 않으시면 이유를 골라 주세요(목록에 없으면 ‘기타’에 직접 적기).',
     'gc.unit.howtoNHtml': '판정마다 이 순서로 읽고 질문 3개에 답해 주세요.'
   },
@@ -618,6 +619,7 @@ T2D.i18n.add({
     'gc.intro.descN': 'An AI scored the CDSS answers against the guidelines (AI rater), and two different AIs each rechecked that scoring (AI audits 1 and 2). The AI rater and the audits give references for their verdicts (scoring element, guideline text, quotes from the answer). For each verdict, we ask you, as a board-certified endocrinologist, whether the AI rater and the two audits got it right.',
     'gc.intro.proc1CHtml': '<b>AI rater</b> — judged, for each scoring-sheet element, whether the CDSS answer meets the deduction criterion: <b>{ded}</b> = {dedHint}; <b>{met}</b> = {metHint}.',
     'gc.intro.proc2NHtml': '<b>AI audits 1 and 2</b> — two different AIs, given the same material, each rechecked the AI rater’s verdicts and marked each with ✓ (no problem), △ (minor error) or ✗ (verdict corrected). An audit is an opinion and does not change the AI rater’s verdict.',
+    'gc.intro.orderNote': 'Which of the two audits is shown first is randomized for each verdict; “AI audit 1” is simply the one shown first.',
     'gc.intro.todoNHtml': '<b>Your task</b> — for each verdict, read in the order below and answer three questions. AI audit 1’s opinion opens once you answer question 1, and AI audit 2’s once you answer question 2. If you disagree, select the reasons (use “Other” if none fits).',
     'gc.unit.howtoNHtml': 'For each verdict, read in this order and answer the three questions.'
   }

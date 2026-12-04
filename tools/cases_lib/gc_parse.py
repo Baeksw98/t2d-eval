@@ -600,6 +600,8 @@ def compact(gc_data, parts):
                             'audit2_corrected': a2.get('corrected'), 'final2': it['finals'][1]})
             if it.get('stratum'):
                 rec.update({'stratum': it['stratum'], 'stratum_N': it.get('stratum_N'), 'stratum_n': it.get('stratum_n')})
+            if it.get('audit_first'):
+                rec['audit_first'] = it['audit_first']
             items.append(rec)
         units[key] = {'key': u['key'], 'patient': u['patient'], 'model': u['model'],
                       'concordance_base': u['concordance_base'], 'items': items}

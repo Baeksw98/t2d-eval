@@ -55,7 +55,7 @@
 - Payload values stay canonical (Korean label + code) in any UI language; every payload carries `ui_lang` and `set_id`.
 
 ## Backends and redeploys
-- `gas/Code.gs` (CA, `BACKEND_VERSION …ca-backend-v6`) and `gas/GcCode.gs` (GC, `GC_BACKEND_VERSION 2026-12-04.gc-backend-v6`) are generated with
+- `gas/Code.gs` (CA, `BACKEND_VERSION …ca-backend-v6`) and `gas/GcCode.gs` (GC, `GC_BACKEND_VERSION 2026-12-04.gc-backend-v7`; deployed: v5) are generated with
   `python3 tools/build_gas.py` (run by build_cases). The PI pastes a generated file into Apps Script and redeploys it by hand, so always
   say whether a change needs a redeploy:
   - **Content changes (cases, models, sets, switching the active set) need no repaste.** CA reads models from the data; GC fetches each
@@ -97,8 +97,14 @@
   not needed, 3–5 matter, Phase 3 may dominate): `phases [3,4,5]`, `eligible: full_refs`, `scheme: by_audit`, quotas F1 1 · F2 1 · M 1 ·
   N 2 (F1 = audit 1 △/✗, F2 = audit 1 ✓ + audit 2 △/✗). Pool 1,352; sample 40 = Phase 3 17 · 4 9 · 5 14, F1 8 · F2 8 · M 8 · N 16, no
   shortfall. A first v5 on the 2026-12-03 documents (`eligible: cited`, commit `bbdaff2`) was never live. Details: `docs/GC_CONTRACT.md`
-  "Selection of set v5". Go-live order: the PI pastes backend v6 (`2026-12-04.gc-backend-v6`, + `setup()`, new version of the same
-  deployment; check with a GET of the web app) → `"status": "frozen"` in `cases/sets/v5.json` → `cases/active.json` `gc_set` = `v5` →
+  "Selection of set v5". **Audit display order (instrument v4.1, site `gc-v4.1`, PI request 2026-12-04 — needed to test self-enhancement
+  bias):** each v5 item has `audit_first` (1|2, `gc.sampling.audit_order: "balanced"`, exact halves per model × stratum, also per Part,
+  block, patient, Rater verdict); the session's `audit_pattern` 0|1 (backend v7 assigns it with the presentation order, balanced per
+  Part; fallback `seq_index % 2`; test links `?apattern=0|1`) mirrors it, so each judgment is seen in both orders equally often. Screen
+  'AI 감사 1·2' and the in-progress state = positions; payload/sheets = identity (`audit_*` = report audit 1, `audit2_*` = report audit 2)
+  + `audit_order` / `AuditOrder`, `AuditPattern`; summary [4-13] = order effect. `docs/GC_CONTRACT.md` "Audit display order".
+  Go-live order: the PI pastes backend v7 (`2026-12-04.gc-backend-v7`; v6 was never pasted, v7 contains it; + `setup()`, new version of
+  the same deployment; check with a GET of the web app) → `"status": "frozen"` in `cases/sets/v5.json` → `cases/active.json` `gc_set` = `v5` →
   build → `/gc/` og:description time (about 40–45 min per Part, static in `gc/index.html`) → re-render `qr/gc-*` and `qr/main-*` (two GC
   Parts) → tests + e2e_gc (fresh mock) → deploy.
 - **GC screen words (site `gc-v4.0.1`):** `screenTerms` in `gc/gc.js` shows 'Rater' as 'AI 채점' and rubric field names in reasons/opinions
@@ -108,8 +114,9 @@
   '그대로' + reasons) → ③ AI 감사 의견 (locked until 질문 1 is answered) → 질문 2 "AI 감사의 의견에 동의하십니까?" (비동의 → reasons per mark).
   Reasons are chips (`GC_CONFIG.RATER_REASONS` / `AUDIT_REASONS`, PI-approved wording; codes never change), free text only via 기타.
   △ = 미세한 오류 (as in the s7 reports). Contract: `docs/GC_CONTRACT.md` "Instrument v3". GC state keys `gc:state:v2` / `gc:draft:v2`.
-  Backend v5 (pasted 2026-12-02) stores it; v6 (2026-12-03) keeps every v5 column and appends the audit-2 / stratum columns and
-  summary [4-8]–[4-12] (weighted N/n estimates), used only by sets with two audits.
+  Backend v5 (pasted 2026-12-02) stores it; v6 (2026-12-03, never pasted) keeps every v5 column and appends the audit-2 / stratum columns
+  and summary [4-8]–[4-12] (weighted N/n estimates), used only by sets with two audits; v7 (2026-12-04) adds the audit order columns
+  (`AuditOrder`, `PreAuditAudit2Agree`, `AuditPattern`, `AuditPatternSource`) and [4-13].
 - **CA shortcomings (site `ca-v4.0`, no CA backend change):** a Phase score of 1–3 asks 「부족한 점」 chips (`config.js PHASE_REASONS`,
   ≥ 1, 기타 needs text) under the score; stored as case items `reason_<phase>`, `_codes`, `_other` → `Case_reason_*` columns. The case and
   overall free comments are folded as 「기타 의견 (선택)」. In-progress sessions keep working (only the current/revisited 1–3 step asks).

@@ -6,7 +6,8 @@
  * 임상 수용성 평가(CA)와 별개의 Apps Script 프로젝트·스프레드시트 (진입점은 gas/gc/gc_main.gs)
  *
  * 수집 (doPost 가 잠금·JSON·UUID·study_id 검사 후 gcHandle_ 호출, 요청 원문은 GC_Raw)
- *   gc_start     세션 행 생성 + Part 안에서 균형 배정한 제시 순서 { ok, seq_index }
+ *   gc_start     세션 행 생성 + Part 안에서 균형 배정한 제시 순서 { ok, seq_index } (+ 감사가 둘이고 순서를 바꾸는 세트(v5~):
+ *                감사 순서 패턴 audit_pattern 0/1 — 패턴을 먼저, 그 패턴 안에서 제시 순서를 균형 배정; 백엔드 v7~)
  *   gc_judgment  판정 1건 upsert (SessionId + ItemId), 수정 재전송 시 덮어씀
  *   gc_finish    판정 전체 + 마지막 문항(End_*) + 세션 시간, 재전송해도 결과가 같음
  *   gc_progress  이탈 지점 (완료 세션은 건드리지 않음)
@@ -95,7 +96,9 @@ function gcSessHeaders_() {
     'UserAgent', 'AppVersion', 'DataVersion', 'BackendVersion', 'UiLang', 'UiLangStart', 'UiLangs', 'UiLangSwitches', 'SetId',
     'RaterAgreeN', 'RaterDisagreeN', 'AuditAgreeN', 'AuditDisagreeN',
     // 감사가 둘인 세트 (백엔드 v6~, 세트 v4~): 질문 3 · AI 감사 2
-    'Audit2AgreeN', 'Audit2DisagreeN'];
+    'Audit2AgreeN', 'Audit2DisagreeN',
+    // 감사 제시 순서 (백엔드 v7~, 세트 v5~): 세션의 감사 순서 패턴 0/1 과 그 출처 (server / seq / test)
+    'AuditPattern', 'AuditPatternSource'];
 }
 
 function gcJudgHeaders_() {
@@ -113,7 +116,9 @@ function gcJudgHeaders_() {
     'Audit2ReasonCodes', 'Audit2Other', 'AgreeWithAIFinal2', 'PreAudit2RaterAgree', 'PreAudit2PhysVerdict', 'PreAudit2AuditAgree',
     'ConsistencyNote2', 'Audit2RevealSec', 'Audit2TTFDSec', 'OpenedSource',
     // 층화 무작위 표본 (세트 v4~, cases/sets/<세트>.json gc.sampling): 층(v4 F/M/N, v5 F1/F2/M/N), 그 답변·층의 자격 판정 수 N, 고른 수 n, 가중치 N/n
-    'Stratum', 'StratumN', 'StratumSampled', 'SampleWeight'];
+    'Stratum', 'StratumN', 'StratumSampled', 'SampleWeight',
+    // 감사 제시 순서 (백엔드 v7~, 세트 v5~): 1-2 = 감사 1 이 먼저 / 2-1 = 감사 2 가 먼저. Audit* = 감사 1, Audit2* = 감사 2 (보인 순서와 무관)
+    'AuditOrder', 'PreAuditAudit2Agree'];
 }
 
 // ============================================================
@@ -243,7 +248,9 @@ function gcTargetKey_(itemId) {
 function gcHandle_(ss, db, p, result) {
   gcHide_(p, '_set', gcSetData_(p.set_id));   // 이 세션의 케이스 세트 자료 (doPost 가 잠금 전에 읽어 둔 메모 → 캐시 → 사이트 → 내장 사본)
   if (p.action === 'gc_start') {
-    result.seq_index = gcStart_(ss, db, p);
+    var st = gcStart_(ss, db, p);
+    result.seq_index = st.seq;
+    if (st.pattern !== null) result.audit_pattern = st.pattern;
   } else if (p.action === 'gc_judgment') {
     gcWriteJudgment_(ss, db, p, p.judgment, false);
     gcUpsertSession_(ss, db, p, 'in_progress');
@@ -330,26 +337,88 @@ function gcItemsTotal_(p) {
 /** 모든 GC 행 공통: 보낼 때의 화면 언어 · 케이스 세트 */
 function gcLangSetCols_(p) { return { UiLang: uiLang_(p.ui_lang), SetId: setId_(p.set_id) }; }
 
-/** 제시 순서 배정 (Part 안에서 균형). 이미 배정된 세션은 같은 값을 돌려준다. */
+/**
+ * 제시 순서 배정 (Part 안에서 균형). 이미 배정된 세션은 같은 값을 돌려준다. → { seq, pattern }
+ * 감사 순서 패턴 (p.audit_patterns === 2, 세트 v5~): 패턴 0/1 도 함께 배정 (gcBalancedSeqPattern_). 그 밖 = pattern null.
+ */
 function gcStart_(ss, db, p) {
   var t = table_(ss, db, GC_SHEET.SESS, gcSessHeaders_());
   var idx = tFind_(t, { SessionId: p.session_id });
   var n = Math.min(Math.max(Math.floor(Number(p.n_sequences)) || 2, 1), 24);
   var part = gcPart_(p);
+  var withPat = Number(p.audit_patterns) === 2;
   var hasClientSeq = p.seq_source === 'local' && p.sequence_index !== null && p.sequence_index !== undefined;
-  var seq;
+  var seq, pat = null;
   if (hasClientSeq) {
     seq = Number(p.sequence_index);        // 기기에서 이미 배정해 진행 중 → 그 값을 기록
+    if (withPat) pat = gcPattern_(p.audit_pattern);
   } else if (idx >= 0) {
     var cur = tGet_(t, idx, 'SequenceIndex');
     if (cur !== '' && cur !== null) seq = Number(cur);
+    if (withPat && t.map.AuditPattern) pat = gcPattern_(tGet_(t, idx, 'AuditPattern'));
   }
   if (seq === undefined || isNaN(seq)) {
-    seq = p.is_test ? Math.floor(Math.random() * n) : gcBalancedSeq_(t, n, part, p.set_id);
+    if (p.is_test) {
+      seq = Math.floor(Math.random() * n);
+      if (withPat) pat = Math.random() < 0.5 ? 0 : 1;
+    } else if (withPat) {
+      var sp = gcBalancedSeqPattern_(t, n, part, p.set_id);
+      seq = sp.seq; pat = sp.pattern;
+    } else {
+      seq = gcBalancedSeq_(t, n, part, p.set_id);
+    }
   }
+  if (withPat && pat === null) pat = seq % 2;   // 순서는 이미 있는데 패턴이 없던 세션 (v7 이전 행): 사이트의 대체 규칙과 같음
   p.sequence_index = seq;
+  if (withPat) { p.audit_pattern = pat; if (!p.audit_pattern_source) p.audit_pattern_source = hasClientSeq ? 'seq' : 'server'; }
   gcUpsertSession_(ss, db, p, 'started');
-  return seq;
+  return { seq: seq, pattern: withPat ? pat : null };
+}
+
+/** 감사 순서 패턴 값 (0 / 1, 그 밖 = null) */
+function gcPattern_(v) {
+  if (v === '' || v === null || v === undefined) return null;
+  var x = Number(v);
+  return x === 0 || x === 1 ? x : null;
+}
+
+/**
+ * 제시 순서 × 감사 순서 패턴의 균형 배정 (세트 v5~). 세는 세션은 gcBalancedSeq_ 와 같다 (같은 Part·세트의 실제 세션 중
+ * in_progress/completed 와 최근 2시간 안에 시작한 started). 1) 패턴: 세션이 더 적은 패턴 (동률 = 순환 카운터의 홀짝)
+ * 2) 그 패턴 안에서 세션이 가장 적은 제시 순서 3) 동률이면 전체에서 가장 적게 쓰인 순서 4) 그래도 동률이면 순환 카운터 순서.
+ * → 2명마다 두 패턴이 한 번씩, 8명(순서 4개 × 패턴 2개)이면 모든 조합이 한 번씩 (중도 이탈 세션은 빠져 다시 채워짐).
+ */
+function gcBalancedSeqPattern_(t, n, part, setId) {
+  var props = PropertiesService.getScriptProperties();
+  var sid = gcSetId_(setId);
+  var key = 'GC_SEQ_COUNTER' + (part ? '_' + part : '') + (sid !== 'v1' ? '_' + sid : '');
+  var counter = Number(props.getProperty(key) || '0');
+  props.setProperty(key, String(counter + 1));
+  var cell = [[], []], seqN = [], patN = [0, 0];
+  for (var i = 0; i < n; i++) { cell[0].push(0); cell[1].push(0); seqN.push(0); }
+  var now = Date.now();
+  t.rows.forEach(function (r) {
+    if (isTrue_(r[t.map.IsTest - 1])) return;
+    if (t.map.Part && String(r[t.map.Part - 1]) !== String(part)) return;
+    if (t.map.SetId && gcSetId_(r[t.map.SetId - 1]) !== sid) return;
+    var raw = r[t.map.SequenceIndex - 1];
+    var seq = Number(raw);
+    if (raw === '' || isNaN(seq) || seq < 0 || seq >= n) return;
+    var status = String(r[t.map.Status - 1]);
+    var first = r[t.map.FirstSeenAt - 1];
+    var recent = first instanceof Date ? (now - first.getTime() < 2 * 3600 * 1000) : false;
+    if (!(status === 'in_progress' || status === 'completed' || (status === 'started' && recent))) return;
+    seqN[seq] += 1;
+    var pat = t.map.AuditPattern ? gcPattern_(r[t.map.AuditPattern - 1]) : null;
+    if (pat !== null) { patN[pat] += 1; cell[pat][seq] += 1; }
+  });
+  var pattern = patN[0] < patN[1] ? 0 : patN[1] < patN[0] ? 1 : counter % 2;
+  var best = null;
+  for (var k = 0; k < n; k++) {
+    var s = (counter + k) % n, score = [cell[pattern][s], seqN[s]];
+    if (!best || score[0] < best.score[0] || (score[0] === best.score[0] && score[1] < best.score[1])) best = { seq: s, score: score };
+  }
+  return { seq: best.seq, pattern: pattern };
 }
 
 /**
@@ -449,6 +518,10 @@ function gcUpsertSession_(ss, db, p, status) {
   if (part) row.Part = part;
   if (p.sequence_index !== null && p.sequence_index !== undefined) row.SequenceIndex = gcNum_(p.sequence_index);
   if (p.seq_source) row.SeqSource = short_(p.seq_source, 16);
+  if (gcPattern_(p.audit_pattern) !== null) {
+    row.AuditPattern = gcPattern_(p.audit_pattern);
+    if (p.audit_pattern_source) row.AuditPatternSource = short_(p.audit_pattern_source, 16);
+  }
   if (p.order && p.order.length) row.Order = p.order.map(function (k) { return short_(k, 40); }).join(' > ');
   var tot = gcItemsTotal_(p);
   if (tot !== '') row.ItemsTotal = tot;
@@ -523,6 +596,7 @@ function gcWriteJudgment_(ss, db, p, j, fromFinish) {
   var aa2 = two2 && typeof j.audit2_agree === 'boolean';
   var ar2 = gcReasonCodes_(aa2 && j.audit2_agree === false ? j.audit2_reasons : [], two2 ? GC_REASONS.audit[kind2] : []);
   var note2 = String(j.consistency_note2 || '');
+  var ord = two2 ? gcAuditOrder_(p, j, m) : { order: '', mismatch: '' };
   var ans = {
     PhysVerdict: phys, Comment: clip_(String(j.comment || '')),
     RaterAgree: two ? j.rater_agree : '', RaterReasons: gcReasonLabels_(rr.codes, GC_REASONS.rater).join('; '),
@@ -568,7 +642,7 @@ function gcWriteJudgment_(ss, db, p, j, fromFinish) {
     OpenedCriterion: gcBool_(o.criterion), OpenedFullAnswer: gcBool_(o.full_answer), OpenedBasis: gcBool_(o.basis),
     OpenedPatient: gcBool_(o.patient),
     ClientMismatch: gcClientMismatch_(p, j, m, final, phys, { two: two, rater: rater, unknown: rr.unknown.concat(ar.unknown).concat(ar2.unknown),
-      final2: two2 ? final2 : '' }),
+      final2: two2 ? final2 : '', order: ord.mismatch }),
     AppVersion: short_(p.app_version, 80), DataVersion: short_(p.data_version, 80), BackendVersion: GC_BACKEND_VERSION,
     UiLang: uiLang_(j.ui_lang || p.ui_lang), UiLangs: uiLangs_(j.ui_langs), SetId: setId_(p.set_id),
     PreAuditRaterAgree: two && typeof j.pre_audit_rater_agree === 'boolean' ? j.pre_audit_rater_agree : '',
@@ -583,7 +657,9 @@ function gcWriteJudgment_(ss, db, p, j, fromFinish) {
     PreAudit2AuditAgree: two2 && typeof j.pre_audit2_audit_agree === 'boolean' ? j.pre_audit2_audit_agree : '',
     ConsistencyNote2: two2 && (note2 === 'verdict' || note2 === 'basis') ? note2 : '',
     Audit2RevealSec: two2 ? gcSec_(j.reveal2_ms) : '', Audit2TTFDSec: two2 ? gcSec_(j.audit2_ttfd_ms) : '',
-    OpenedSource: o.source === undefined ? '' : gcBool_(o.source)
+    OpenedSource: o.source === undefined ? '' : gcBool_(o.source),
+    AuditOrder: ord.order,
+    PreAuditAudit2Agree: two2 && typeof j.pre_audit_audit2_agree === 'boolean' ? j.pre_audit_audit2_agree : ''
   };
   Object.assign(row, gcStratumCols_(m, j));
   Object.assign(row, ans);
@@ -619,7 +695,23 @@ function gcClientMismatch_(p, j, m, final, phys, q) {
   if (q && q.two && j.rater_agree === true && phys && phys !== q.rater) out.push('rater_agree TRUE 인데 phys_verdict ' + phys + ' ≠ ' + q.rater);
   if (q && q.unknown && q.unknown.length) out.push('모르는 이유 code ' + q.unknown.map(function (c) { return short_(c, 24); }).join(','));
   if (q && q.final2 && j.ai_final2 && String(j.ai_final2) !== String(q.final2)) out.push('ai_final2 ' + short_(j.ai_final2, 20) + ' ≠ ' + q.final2);
+  if (q && q.order) out.push(q.order);
   return out.join('; ');
+}
+
+/**
+ * 감사가 둘인 판정의 제시 순서 (AuditOrder): '1-2' = 감사 1 이 먼저, '2-1' = 감사 2 가 먼저 보임. → { order, mismatch }
+ * 사이트가 보낸 audit_order 를 쓰고, 세트 자료의 audit_first(패턴 0 에서 먼저 보이는 감사) + 세션 패턴으로 계산한 값과 다르면 mismatch 에 남긴다.
+ * audit_first 가 없는 세트(v4)는 순서가 늘 1-2 (사이트 값이 없어도 1-2). audit_first 는 있는데 사이트 값·패턴이 모두 없으면 빈칸.
+ */
+function gcAuditOrder_(p, j, m) {
+  var site = (j.audit_order === '1-2' || j.audit_order === '2-1') ? j.audit_order : '';
+  var af = m && m.id ? Number(m.audit_first) : NaN, pat = gcPattern_(j.audit_pattern !== undefined && j.audit_pattern !== null ? j.audit_pattern : p.audit_pattern);
+  var calc = '';
+  if (af === 1 || af === 2) { if (pat !== null) calc = ((pat === 1 ? 3 - af : af) === 1) ? '1-2' : '2-1'; }
+  else if (m && m.id) calc = '1-2';
+  var order = site || calc;
+  return { order: order, mismatch: site && calc && site !== calc ? 'audit_order(사이트) ' + site + ' ≠ ' + calc : '' };
 }
 
 /** finish 사본의 누적 시간·연 자료를 기존 행에 반영 (판정이 같아 행을 다시 쓰지 않을 때) */
@@ -747,6 +839,10 @@ function gc_load_(ss, includeTests) {
       j.a2Agree = sm_bool_(j.o.Audit2Agree); j.a2Codes = gc_codes_(j.o.Audit2ReasonCodes); j.a2Other = sm_str_(j.o.Audit2Other);
       j.pre2Agree = sm_bool_(j.o.PreAudit2RaterAgree); j.pre2V = sm_str_(j.o.PreAudit2PhysVerdict); j.pre2A = sm_bool_(j.o.PreAudit2AuditAgree);
       j.note2 = sm_str_(j.o.ConsistencyNote2);
+      // 감사 제시 순서 (세트 v5~; 빈칸 = 감사 1개 또는 순서 고정 = 1-2) · 감사 1 이 열리던 순간의 감사 2 답 (감사 2 가 먼저 보인 판정)
+      j.order = sm_str_(j.o.AuditOrder); j.preA2 = sm_bool_(j.o.PreAuditAudit2Agree);
+      // 어떤 감사도 보기 전의 질문 1 답 = 먼저 보인 감사가 열리던 순간의 답 (2-1 이면 PreAudit2*, 그 밖 = PreAudit*)
+      j.indepAgree = j.order === '2-1' ? j.pre2Agree : j.preAgree; j.indepV = j.order === '2-1' ? j.pre2V : j.preV;
       // GC_Adjudication.Comments: 판정 의견(이전 문항) + 질문 1·2(·3) '기타' 내용
       j.notes = [j.comment, j.rOther ? '[채점 기타] ' + j.rOther : '', j.aOther ? (j.a2Agree !== null ? '[감사 1 기타] ' : '[감사 기타] ') + j.aOther : '',
         j.a2Other ? '[감사 2 기타] ' + j.a2Other : '']
@@ -1327,13 +1423,14 @@ function gc_s9_(o, G) {
   o.head(['모델', '두 질문 판정 n', '감사 전 답이 기록된 n', '감사 의견을 본 뒤 질문 1을 바꿈 n', '비율', '그중 판정을 AI 최종 쪽으로 바꿈 n',
     '확인 알림이 뜬 채 제출 n (ConsistencyNote)', '  판정 다름 (verdict)', '  ✓ 인데 질문 1 비동의 (basis)']);
   groups.forEach(function (g) {
-    var arr = V2.filter(g[1]), pre = arr.filter(function (v) { return v.preAgree !== null; });
-    var ch = pre.filter(function (v) { return v.preAgree !== v.rAgree || (v.preV !== '' && v.preV !== v.v); });
-    var toward = ch.filter(function (v) { return v.preV !== v.item.final && v.v === v.item.final; }).length;
+    var arr = V2.filter(g[1]), pre = arr.filter(function (v) { return v.indepAgree !== null; });
+    var ch = pre.filter(function (v) { return v.indepAgree !== v.rAgree || (v.indepV !== '' && v.indepV !== v.v); });
+    var toward = ch.filter(function (v) { return v.indepV !== v.item.final && v.v === v.item.final; }).length;
     var nv = arr.filter(function (v) { return v.note === 'verdict'; }).length, nb = arr.filter(function (v) { return v.note === 'basis'; }).length;
     o.add([g[0], arr.length, pre.length, ch.length, pct(ch.length, pre.length), toward, nv + nb, nv, nb]);
   });
-  o.note('감사 전 답 = AI 감사 의견이 열리던 순간의 질문 1 답(PreAuditRaterAgree · PreAuditPhysVerdict). 바꾼 비율이 높으면 감사 의견이 전문의 판단에 영향을 준 것입니다(앵커링 확인용). ' +
+  o.note('감사 전 답 = 첫 번째 AI 감사 의견이 열리던 순간의 질문 1 답(감사가 하나이거나 AuditOrder 1-2 → PreAuditRaterAgree · PreAuditPhysVerdict, ' +
+    'AuditOrder 2-1 → PreAudit2RaterAgree · PreAudit2PhysVerdict). 바꾼 비율이 높으면 감사 의견이 전문의 판단에 영향을 준 것입니다(앵커링 확인용). AI 최종 = 감사 1 반영 판정. ' +
     '확인 알림 = 질문 2 에 동의했지만 질문 1 의 판정이 감사 반영 판정과 다르거나(verdict), ✓ 인데 질문 1 에 비동의한 경우(basis) — 화면은 막지 않고 다시 확인하도록 알립니다.');
   o.gap();
 }
@@ -1350,9 +1447,9 @@ function gc_s9b_(o, G) {
   var pct = function (x, n) { return n ? r3_(x / n) : ''; };
   var ci = function (x, n) { var c = sm_wilson_(x, n); return [r3_(c[0]), r3_(c[1])]; };
 
-  o.title('[4-8] AI 감사 1 · AI 감사 2 에 대한 전문의 동의 — 질문 2 · 질문 3 (감사가 둘인 판정), 모델별 · 감사 2 표시별');
-  o.head(['모델', '감사 2 표시', '판정 n', '질문 2 동의 n (AI 감사 1)', '동의율', '95% CI 하한', '95% CI 상한',
-    '질문 3 동의 n (AI 감사 2)', '동의율', '95% CI 하한', '95% CI 상한', '감사 2 반영 판정 = 전문의 n', '비율', '두 감사의 표시가 같음 n']);
+  o.title('[4-8] AI 감사 1 · AI 감사 2 에 대한 전문의 동의 (감사가 둘인 판정; 감사 번호 = 보고서의 감사, 화면 순서와 무관), 모델별 · 감사 2 표시별');
+  o.head(['모델', '감사 2 표시', '판정 n', 'AI 감사 1 동의 n', '동의율', '95% CI 하한', '95% CI 상한',
+    'AI 감사 2 동의 n', '동의율', '95% CI 하한', '95% CI 상한', '감사 2 반영 판정 = 전문의 n', '비율', '두 감사의 표시가 같음 n']);
   var row = function (g, label, arr) {
     var n = arr.length, a1 = arr.filter(function (v) { return v.aAgree === true; }).length;
     var a2 = arr.filter(function (v) { return v.a2Agree === true; }).length, f2 = arr.filter(function (v) { return v.v === v.item.final2; }).length;
@@ -1364,9 +1461,10 @@ function gc_s9b_(o, G) {
     row(g[0], '전체', arr);
     GC_MARKS.forEach(function (k) { row(g[0], GC_MARK_KO[k], arr.filter(function (v) { return v.item.mark2 === k; })); });
   });
-  o.note('감사가 둘인 세트: 질문 2 = AI 감사 1 의 의견, 질문 3 = AI 감사 2 의 의견(질문 2 에 답한 뒤 열림). 감사 2 반영 판정 = AIFinal2 (✗ 면 감사 2 의 보정 판정, 아니면 AI 채점 판정). ' +
+  o.note('감사가 둘인 세트: AI 감사 1·2 = 보고서의 감사 1·2 (Audit* · Audit2* 열). 세트 v4 는 늘 감사 1 이 먼저(질문 2) 보였고, 세트 v5~ 는 판정마다 ' +
+    '어느 감사가 먼저 보일지 균형 있게 바뀝니다(AuditOrder; 순서 효과는 [4-13]). 감사 2 반영 판정 = AIFinal2 (✗ 면 감사 2 의 보정 판정, 아니면 AI 채점 판정). ' +
     'Agree·AIFinal·ConcordanceScore 는 감사 1 기준입니다(이전 세트와 같은 뜻); 감사 2 기준 값은 AgreeWithAIFinal2 · GC_Concordance.Met_AI2 · Score_AI2.');
-  if (noQ3) o.note('질문 3 의 답이 시트에 없는 판정 ' + noQ3 + '건은 [4-8]–[4-11] 에서 뺐습니다(백엔드 v6 를 붙여 넣기 전에 저장된 행 — 답 원문은 GC_Raw.Payload 의 audit2_agree · audit2_reasons). 판정(PhysVerdict)은 다른 표에 그대로 셉니다.');
+  if (noQ3) o.note('AI 감사 2 에 대한 답이 시트에 없는 판정 ' + noQ3 + '건은 [4-8]–[4-11], [4-13] 에서 뺐습니다(백엔드 v6 를 붙여 넣기 전에 저장된 행 — 답 원문은 GC_Raw.Payload 의 audit2_agree · audit2_reasons). 판정(PhysVerdict)은 다른 표에 그대로 셉니다.');
   o.gap();
 
   o.sub('[4-9] 두 AI 감사가 AI 채점의 판정 오류를 잡았는가 — 기준 = 전문의 판정 (PhysVerdict)');
@@ -1387,39 +1485,74 @@ function gc_s9b_(o, G) {
     '아래 [4-12] 의 가중 추정이 세트 전체(자격 판정) 기준이고, 이 표는 고른 판정 기준입니다.');
   o.gap();
 
-  o.sub('[4-10] 질문 3 (AI 감사 2) 에 동의하지 않은 이유 (여러 개 선택; 비율의 분모 = 그 구분의 비동의 판정 수)');
+  o.sub('[4-10] AI 감사 2 에 동의하지 않은 이유 (여러 개 선택; 비율의 분모 = 그 구분의 비동의 판정 수)');
   o.head(['질문', '구분', '이유', 'code', 'n', '비율', '분모']);
   ['ok', 'minor', 'major'].forEach(function (k) {
     groups.forEach(function (g) {
       var dis = V.filter(g[1]).filter(function (v) { return v.item.kind2 === k && v.a2Agree === false; });
       GC_REASONS.audit[k].forEach(function (x) {
         var n = dis.filter(function (v) { return v.a2Codes.indexOf(x[0]) >= 0; }).length;
-        o.add(['질문 3 · AI 감사 2', GC_KIND_KO[k] + ' · 모델 ' + g[0], x[1], x[0], n, pct(n, dis.length), dis.length]);
+        o.add(['AI 감사 2', GC_KIND_KO[k] + ' · 모델 ' + g[0], x[1], x[0], n, pct(n, dis.length), dis.length]);
       });
     });
   });
   o.note('"기타" 내용 원문은 GC_Judgments.Audit2Other 와 GC_Adjudication.Comments ([감사 2 기타]).');
   o.gap();
 
-  o.sub('[4-11] AI 감사 2 의견을 본 뒤 질문 1·2 를 바꾼 판정 · 질문 3 의 확인 알림');
-  o.head(['모델', '판정 n', '감사 2 전 답이 기록된 n', '질문 1 을 바꿈 n', '비율', '질문 2 를 바꿈 n', '비율', '확인 알림이 뜬 채 제출 n (ConsistencyNote2)',
+  o.sub('[4-11] 두 번째로 보인 AI 감사 의견을 본 뒤 질문 1 · 먼저 본 감사에 대한 답을 바꾼 판정 · AI 감사 2 의 확인 알림');
+  o.head(['모델', '판정 n', '두 번째 감사 전 답이 기록된 n', '질문 1 을 바꿈 n', '비율', '먼저 본 감사에 대한 답을 바꿈 n', '비율', '감사 2 확인 알림이 뜬 채 제출 n (ConsistencyNote2)',
     '  판정 다름 (verdict)', '  ✓ 인데 질문 1 비동의 (basis)']);
+  // 두 번째로 보인 감사가 열리던 순간의 답: 1-2 → 감사 2 가 열릴 때(PreAudit2*), 2-1 → 감사 1 이 열릴 때(PreAudit* · PreAuditAudit2Agree)
+  var second = function (v) {
+    return v.order === '2-1' ? { r: v.preAgree, pv: v.preV, a: v.preA2, af: v.a2Agree } : { r: v.pre2Agree, pv: v.pre2V, a: v.pre2A, af: v.aAgree };
+  };
   groups.forEach(function (g) {
-    var arr = V.filter(g[1]), pre = arr.filter(function (v) { return v.pre2Agree !== null; });
-    var c1 = pre.filter(function (v) { return v.pre2Agree !== v.rAgree || (v.pre2V !== '' && v.pre2V !== v.v); }).length;
-    var c2 = pre.filter(function (v) { return v.pre2A !== null && v.pre2A !== v.aAgree; }).length;
+    var arr = V.filter(g[1]), pre = arr.filter(function (v) { return second(v).r !== null; });
+    var c1 = pre.filter(function (v) { var x = second(v); return x.r !== v.rAgree || (x.pv !== '' && x.pv !== v.v); }).length;
+    var c2 = pre.filter(function (v) { var x = second(v); return x.a !== null && x.a !== x.af; }).length;
     var nv = arr.filter(function (v) { return v.note2 === 'verdict'; }).length, nb = arr.filter(function (v) { return v.note2 === 'basis'; }).length;
     o.add([g[0], arr.length, pre.length, c1, pct(c1, pre.length), c2, pct(c2, pre.length), nv + nb, nv, nb]);
   });
-  o.note('감사 2 전 답 = AI 감사 2 의견이 열리던 순간의 질문 1·2 답(PreAudit2*). 감사 2 의견이 앞의 판단을 바꿨는지(앵커링) 확인용입니다.');
+  o.note('두 번째 감사 전 답 = 두 번째로 보인 AI 감사 의견이 열리던 순간의 질문 1 답과 먼저 본 감사에 대한 답 (AuditOrder 1-2 → PreAudit2RaterAgree · ' +
+    'PreAudit2PhysVerdict · PreAudit2AuditAgree, 2-1 → PreAuditRaterAgree · PreAuditPhysVerdict · PreAuditAudit2Agree). 뒤에 본 감사 의견이 앞의 판단을 바꿨는지(앵커링) 확인용입니다.');
   o.gap();
 
   // [4-12] 층화 표본 가중 추정 (판정마다 가중치 N/n = 그 답변·층의 자격 판정 수 ÷ 고른 수)
   var W = G.counted.filter(function (v) { return v.item.weight !== ''; });
-  if (!W.length) return;
+  if (W.length) gc_s9w_(o, W);
+  // [4-13] 감사 제시 순서 효과: 같은 감사가 먼저 / 나중에 보였을 때의 동의율 (세트 v5~: AuditOrder 가 1-2 와 2-1 로 섞인 판정)
+  var VO = V.filter(function (v) { return v.order === '1-2' || v.order === '2-1'; });
+  if (VO.some(function (v) { return v.order === '2-1'; })) {
+    o.sub('[4-13] 감사 제시 순서 효과 — 같은 AI 감사가 먼저 / 나중에 보였을 때 전문의 동의율 (AuditOrder 가 있는 판정, 전문의 × 판정)');
+    o.head(['감사', '먼저 보임 n', '동의 n', '동의율', '95% CI 하한', '95% CI 상한', '나중에 보임 n', '동의 n', '동의율', '95% CI 하한', '95% CI 상한',
+      '차이 (먼저 − 나중)']);
+    var ordRow = function (label, firstArr, laterArr, key) {
+      var a = firstArr.filter(function (v) { return v[key] === true; }).length, b = laterArr.filter(function (v) { return v[key] === true; }).length;
+      var pa = pct(a, firstArr.length), pb = pct(b, laterArr.length);
+      o.add([label, firstArr.length, a, pa].concat(ci(a, firstArr.length)).concat([laterArr.length, b, pb]).concat(ci(b, laterArr.length))
+        .concat([pa !== '' && pb !== '' ? r3_(pa - pb) : '']));
+    };
+    var o12 = VO.filter(function (v) { return v.order === '1-2'; }), o21 = VO.filter(function (v) { return v.order === '2-1'; });
+    ordRow('AI 감사 1', o12, o21, 'aAgree');
+    ordRow('AI 감사 2', o21, o12, 'a2Agree');
+    // 두 감사를 합친 위치 효과: 먼저 보인 감사 / 나중에 보인 감사에 대한 동의 (판정마다 둘 다 있음)
+    var firstAgree = VO.filter(function (v) { return (v.order === '1-2' ? v.aAgree : v.a2Agree) === true; }).length;
+    var laterAgree = VO.filter(function (v) { return (v.order === '1-2' ? v.a2Agree : v.aAgree) === true; }).length;
+    var pf = pct(firstAgree, VO.length), pl = pct(laterAgree, VO.length);
+    o.add(['두 감사 합침 (위치만)', VO.length, firstAgree, pf].concat(ci(firstAgree, VO.length)).concat([VO.length, laterAgree, pl]).concat(ci(laterAgree, VO.length))
+      .concat([pf !== '' && pl !== '' ? r3_(pf - pl) : '']));
+    o.note('세트 v5~ 는 판정마다 어느 감사가 먼저 보일지(AuditOrder)를 세션의 감사 순서 패턴(GC_Sessions.AuditPattern)으로 정합니다: 한 세션 안에서 층·답변·Part 마다 ' +
+      '두 감사가 반씩 먼저 보이고, 패턴 0/1 의 세션을 같은 수로 배정해 판정마다 두 순서가 같은 횟수로 보입니다. 감사 간 비교(감사 1 대 감사 2)는 순서와 독립이지만, ' +
+      '먼저 본 의견을 더 따르는 경향(위치 효과)이 있으면 위 차이로 나타납니다. 모델별·층별 분석에는 순서를 공변량으로 넣으세요(예: 전문의 무작위효과 로지스틱 회귀). CI = Wilson, 전문의 군집 미보정.');
+    o.gap();
+  }
+}
+
+// [4-12] 층화 표본 가중 추정 — gc_s9b_ 에서 호출 (W = 가중치가 있는 전문의 × 판정)
+function gc_s9w_(o, W) {
   o.sub('[4-12] 층화 무작위 표본의 가중 추정 — 자격 판정 모집단 기준 (가중치 = N/n, 전문의 × 판정 단위)');
   o.head(['모델', '판정 n (전문의 × 판정)', '가중치 합', '전문의 판정 = AI 채점 판정 (가중 비율)', '= 감사 1 반영 판정 (가중)', '= 감사 2 반영 판정 (가중)',
-    '질문 1 동의 (가중)', '질문 2 동의 (가중)', '질문 3 동의 (가중)']);
+    '질문 1 동의 (가중)', 'AI 감사 1 동의 (가중)', 'AI 감사 2 동의 (가중)']);
   var wgroups = sm_uniq_(W.map(function (v) { return v.item.model; })).map(function (md) { return [md || '(없음)', function (v) { return v.item.model === md; }]; });
   if (wgroups.length > 1) wgroups.push(['전체', function () { return true; }]);
   wgroups.forEach(function (g) {
@@ -1428,7 +1561,7 @@ function gc_s9b_(o, G) {
     var w2 = arr.filter(function (v) { return v.item.two2; });
     var sw2 = w2.reduce(function (a, v) { return a + v.item.weight; }, 0);
     var wr2 = function (f) { var x = w2.filter(f).reduce(function (a, v) { return a + v.item.weight; }, 0); return sw2 ? r3_(x / sw2) : ''; };
-    // 질문 1·2·3 동의: 그 질문의 답이 기록된 행만 분모로 (이전 문항 행·v6 이전 행 제외)
+    // 질문 1 · 감사 1 · 감사 2 동의: 그 질문의 답이 기록된 행만 분모로 (이전 문항 행·v6 이전 행 제외)
     var wq = function (key) {
       var d = arr.filter(function (v) { return v[key] !== null; });
       var den = d.reduce(function (a, v) { return a + v.item.weight; }, 0);
@@ -1741,37 +1874,42 @@ function gcCbDefs_(a) {
   J('AuditReasons', '질문 2 비동의 이유 (한국어 원문, 여러 개는 "; ")', 'ok: 감사가 AI 채점의 판정 오류를 놓침; 감사가 AI 채점의 근거 문제를 놓침; 기타 / minor: 근거에 문제가 없음; 판정도 바꿔야 함; 문제는 있지만 이유가 다름; 기타 / major: AI 채점 판정이 맞음; 판정을 바꿀 정도는 아님; 보정한 판정도 틀림; 보정은 맞지만 이유가 다름; 감사가 기록·기준을 잘못 해석함; 기타');
   J('AuditReasonCodes', '질문 2 비동의 이유 code (여러 개는 ";")', 'ok: missed_verdict; missed_basis; other / minor: no_problem; needs_change; wrong_reason; other / major: wrong_correction; minor_enough; wrong_target; wrong_reason; misread; other');
   J('AuditOther', '질문 2 "기타" 내용 (기타를 고르면 필수)', '문자열');
-  J('PreAuditRaterAgree', 'AI 감사 의견이 열리던 순간의 질문 1 답 (감사를 보기 전의 독립 판단)', 'TRUE/FALSE');
-  J('PreAuditPhysVerdict', 'AI 감사 의견이 열리던 순간의 전문의 판정 (감사를 보기 전)', V);
+  J('PreAuditRaterAgree', 'AI 감사(1) 의견이 열리던 순간의 질문 1 답 — 감사가 하나이거나 AuditOrder 1-2 면 감사를 보기 전의 독립 판단, 2-1 이면 감사 2 를 본 뒤', 'TRUE/FALSE');
+  J('PreAuditPhysVerdict', 'AI 감사(1) 의견이 열리던 순간의 전문의 판정 (PreAuditRaterAgree 와 같은 시점)', V);
   J('ConsistencyNote', '질문 2 에 동의했지만 질문 1 과 맞지 않는다는 확인 알림이 뜬 채 저장됨 (화면은 막지 않음)', 'verdict = 전문의 판정 ≠ 감사 반영 판정 / basis = ✓ 인데 질문 1 비동의 / 빈칸');
-  J('AuditRevealSec', '판정 화면에서 질문 1을 다 답해 AI 감사 의견이 열릴 때까지 시간', '실수 (초)');
-  J('AuditTTFDSec', 'AI 감사 의견이 열린 뒤 질문 2 첫 선택까지 시간', '실수 (초)');
+  J('AuditRevealSec', '판정 화면에서 AI 감사(1) 의견이 열릴 때까지 시간 (감사 1 이 먼저 보이면 질문 1 을 다 답한 때, 나중이면 앞 감사의 질문까지 답한 때)', '실수 (초)');
+  J('AuditTTFDSec', 'AI 감사(1) 의견이 열린 뒤 그 질문의 첫 선택까지 시간', '실수 (초)');
   // 세트 v4~: AI 감사 2 · 질문 3 · 층화 표본 (감사가 하나인 세트의 행은 빈칸)
   J('NAudits', '이 판정의 AI 감사 수 (빈칸 = 감사 1개 세트의 행)', '1 / 2');
   a('Audit2Mark', 'AI 감사 2 표시', 'major = ✗ 판정 보정 / minor = △ 미세한 오류 / ok = ✓ 문제 없음 / 빈칸 = 감사 1개');
   a('Audit2Category', 'AI 감사 2 지적 분류', '문자열');
   J('Audit2Corrected', 'AI 감사 2 가 고친 판정 (✗ 만)', 'met / deducted / 빈칸');
   a('AIFinal2', 'AI 감사 2 반영 판정 (= 감사 2 수정 판정, 없으면 Rater 판정)', 'met / deducted');
-  J('Audit2Kind', '질문 3 의 이유 목록 종류 = 감사 2 표시 종류', 'ok / minor / major (AuditKind 와 같은 규칙)');
-  J('Audit2Agree', '질문 3: AI 감사 2 의 의견에 동의하는지 (질문 2 에 답한 뒤 감사 2 의견이 열림)', 'TRUE/FALSE');
-  J('Audit2Reasons', '질문 3 비동의 이유 (한국어 원문, 여러 개는 "; "; 목록은 AuditReasons 와 같음)', '문자열');
-  J('Audit2ReasonCodes', '질문 3 비동의 이유 code (여러 개는 ";"; AuditReasonCodes 와 같은 code)', '문자열');
-  J('Audit2Other', '질문 3 "기타" 내용 (기타를 고르면 필수)', '문자열');
+  J('Audit2Kind', 'AI 감사 2 에 대한 질문의 이유 목록 종류 = 감사 2 표시 종류', 'ok / minor / major (AuditKind 와 같은 규칙)');
+  J('Audit2Agree', 'AI 감사 2 의 의견에 동의하는지 (세트 v4: 질문 3, 질문 2 에 답한 뒤 열림; 세트 v5~ 는 판정마다 감사 1·2 중 어느 것이 먼저 보일지 바뀜 — AuditOrder)', 'TRUE/FALSE');
+  J('Audit2Reasons', 'AI 감사 2 비동의 이유 (한국어 원문, 여러 개는 "; "; 목록은 AuditReasons 와 같음)', '문자열');
+  J('Audit2ReasonCodes', 'AI 감사 2 비동의 이유 code (여러 개는 ";"; AuditReasonCodes 와 같은 code)', '문자열');
+  J('Audit2Other', 'AI 감사 2 에 대한 질문의 "기타" 내용 (기타를 고르면 필수)', '문자열');
   J('AgreeWithAIFinal2', '전문의 판정 = AI 감사 2 반영 판정 (AIFinal2)', 'TRUE/FALSE');
-  J('PreAudit2RaterAgree', 'AI 감사 2 의견이 열리던 순간의 질문 1 답', 'TRUE/FALSE');
+  J('PreAudit2RaterAgree', 'AI 감사 2 의견이 열리던 순간의 질문 1 답 (AuditOrder 2-1 이면 감사를 보기 전의 독립 판단)', 'TRUE/FALSE');
   J('PreAudit2PhysVerdict', 'AI 감사 2 의견이 열리던 순간의 전문의 판정', V);
-  J('PreAudit2AuditAgree', 'AI 감사 2 의견이 열리던 순간의 질문 2 (감사 1) 답', 'TRUE/FALSE');
-  J('ConsistencyNote2', '질문 3 에 동의했지만 질문 1 과 맞지 않는다는 확인 알림이 뜬 채 저장됨', 'verdict / basis / 빈칸 (ConsistencyNote 와 같은 뜻)');
+  J('PreAudit2AuditAgree', 'AI 감사 2 의견이 열리던 순간의 AI 감사 1 에 대한 답 (감사 1 이 먼저 보인 판정만; 2-1 이면 빈칸)', 'TRUE/FALSE');
+  J('ConsistencyNote2', 'AI 감사 2 에 동의했지만 질문 1 과 맞지 않는다는 확인 알림이 뜬 채 저장됨', 'verdict / basis / 빈칸 (ConsistencyNote 와 같은 뜻)');
   J('Audit2RevealSec', '판정 화면에서 AI 감사 2 의견이 열릴 때까지 시간', '실수 (초)');
-  J('Audit2TTFDSec', 'AI 감사 2 의견이 열린 뒤 질문 3 첫 선택까지 시간', '실수 (초)');
+  J('Audit2TTFDSec', 'AI 감사 2 의견이 열린 뒤 그 질문의 첫 선택까지 시간', '실수 (초)');
   J('OpenedSource', '채점 항목의 가이드라인 출처 원문을 한 번이라도 펼쳤는지' + ' (세션 누적: 제출한 세션은 제출 시점, 진행 중 세션은 마지막 [다음] 시점)', 'TRUE/FALSE');
   a('Stratum', '층화 표본의 층 (세트 v4~; 빈칸 = 층화 표본이 아닌 세트). 정의는 세트의 gc.sampling (cases/sets/<세트>.json)', 'v4: F = 감사 중 하나라도 △·✗ / v5: F1 = 감사 1 △·✗, F2 = 감사 1 ✓ · 감사 2 △·✗ / 공통: M = 감사 모두 ✓ · Rater 감점, N = 감사 모두 ✓ · Rater 감점 없음');
   a('StratumN', '그 답변·층의 자격 판정 수 (N)', '정수');
   a('StratumSampled', '그 답변·층에서 뽑은 판정 수 (n)', '정수');
   a('SampleWeight', '표본 가중치 N/n (판정 하나가 대표하는 자격 판정 수)', '실수 (소수 넷째 자리)');
-  S('Audit2AgreeN', '질문 3(AI 감사 2)에 동의한 판정 수', '정수');
-  S('Audit2DisagreeN', '질문 3(AI 감사 2)에 비동의한 판정 수', '정수');
-  A('Audit2AgreeN', '질문 3(AI 감사 2)에 동의한 전문의 수 (빈칸 = 감사 1개)', '정수');
+  S('Audit2AgreeN', 'AI 감사 2 에 동의한 판정 수', '정수');
+  S('Audit2DisagreeN', 'AI 감사 2 에 비동의한 판정 수', '정수');
+  A('Audit2AgreeN', 'AI 감사 2 에 동의한 전문의 수 (빈칸 = 감사 1개)', '정수');
+  // 백엔드 v7~ · 세트 v5~: 감사 제시 순서 (화면의 'AI 감사 1·2' = 보이는 순서, 시트의 Audit* / Audit2* = 보고서의 감사 1 / 2)
+  J('AuditOrder', '이 판정에서 두 AI 감사가 보인 순서 (보고서의 감사 번호를 보인 순서대로). 세트 v4 = 늘 1-2. 화면에서는 먼저 보인 감사가 "AI 감사 1"', '1-2 / 2-1 / 빈칸 = 감사 1개');
+  J('PreAuditAudit2Agree', 'AI 감사 1 의견이 열리던 순간의 AI 감사 2 에 대한 답 (감사 2 가 먼저 보인 판정만; 1-2 이면 빈칸)', 'TRUE/FALSE');
+  S('AuditPattern', '감사 순서 패턴 (세트 v5~): 0 = 판정마다 세트 자료의 audit_first 감사가 먼저, 1 = 반대. 제시 순서와 함께 균형 배정', '0 / 1 / 빈칸 = 해당 없음');
+  S('AuditPatternSource', '감사 순서 패턴의 출처', 'server = 서버 균형 배정 / seq = 제시 순서 번호의 홀짝(서버 값 없음) / test = 테스트 링크의 apattern');
   C('Met_AI2', '충족 수 — AI 감사 2 반영 (세트 v4~; 빈칸 = 감사 1개)', '정수');
   C('Score_AI2', '부합도 — AI 감사 2 반영 (Met_AI2 ÷ N_AI)', '0–1 (소수 넷째 자리)');
   a('AnsweredAt', '판정 시각 (기기 기준, 수정하면 갱신)', 'ISO 시각');

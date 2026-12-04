@@ -250,7 +250,8 @@ const H_GC_SESS = ['FirstSeenAt', 'ServerUpdatedAt', 'SessionId', 'IsTest', 'Eva
   'LastActivityAt', 'OverallComment', 'FormFactor', 'ViewportW', 'ViewportH', 'UserAgent', 'AppVersion', 'DataVersion', 'BackendVersion',
   'UiLang', 'UiLangStart', 'UiLangs', 'UiLangSwitches', 'SetId',   // v4: language + case set appended at the end
   'RaterAgreeN', 'RaterDisagreeN', 'AuditAgreeN', 'AuditDisagreeN',   // v5: two-question counts appended
-  'Audit2AgreeN', 'Audit2DisagreeN'];   // v6: question 3 (AI audit 2) counts appended
+  'Audit2AgreeN', 'Audit2DisagreeN',   // v6: question 3 (AI audit 2) counts appended
+  'AuditPattern', 'AuditPatternSource'];   // v7: audit display-order pattern (set v5~) appended
 const H_GC_JUDG = ['ServerUpdatedAt', 'SessionId', 'IsTest', 'EvaluatorName', 'EvaluatorCode', 'EvaluatorId', 'Part', 'SequenceIndex',
   'SessionOrdinal', 'UnitOrder', 'ItemOrder', 'UnitKey', 'PatientId', 'Model', 'Combo', 'Question', 'Element', 'ItemId', 'TargetKey',
   'AuditMark', 'AuditCategory', 'RaterVerdict', 'AuditCorrected', 'AIFinal', 'Agree', 'PhysVerdict', 'PhysVerdict_code', 'AgreeWithRater',
@@ -262,7 +263,9 @@ const H_GC_JUDG = ['ServerUpdatedAt', 'SessionId', 'IsTest', 'EvaluatorName', 'E
   // v6: AI audit 2 + question 3, guideline source opened, stratified sample (set v4~) appended
   'NAudits', 'Audit2Mark', 'Audit2Category', 'Audit2Corrected', 'AIFinal2', 'Audit2Kind', 'Audit2Agree', 'Audit2Reasons', 'Audit2ReasonCodes',
   'Audit2Other', 'AgreeWithAIFinal2', 'PreAudit2RaterAgree', 'PreAudit2PhysVerdict', 'PreAudit2AuditAgree', 'ConsistencyNote2', 'Audit2RevealSec',
-  'Audit2TTFDSec', 'OpenedSource', 'Stratum', 'StratumN', 'StratumSampled', 'SampleWeight'];
+  'Audit2TTFDSec', 'OpenedSource', 'Stratum', 'StratumN', 'StratumSampled', 'SampleWeight',
+  // v7: audit display order (set v5~)
+  'AuditOrder', 'PreAuditAudit2Agree'];
 const H_RAW = ['ReceivedAt', 'Action', 'SessionId', 'MsgId', 'IsTest', 'Payload', 'ElapsedMs', 'Error'];
 const H_ADJ = ['ItemId', 'UnitKey', 'Element', 'Title', 'Combo', 'Question', 'AuditMark', 'AuditCategory', 'RaterVerdict', 'AIFinal', 'N',
   'AgreeN', 'Met', 'Deducted', 'NotApplicable', 'Adjudicated', 'Status', 'Comments', 'SetId', 'Model', 'RaterAgreeN', 'AuditAgreeN',
@@ -277,7 +280,7 @@ const PART_UNITS = {};
 GC_CONFIG.PARTS.forEach(p => { PART_UNITS[p.id] = p.sequences[0].slice(); });
 const partItems = part => PART_UNITS[part].reduce((a, k) => a.concat(GC_DATA.units[k].items.map(it => it.id)), []);
 const uuid = () => crypto.randomUUID();
-const BACKEND_NOW = '2026-12-04.gc-backend-v6';
+const BACKEND_NOW = '2026-12-04.gc-backend-v7';
 const T0 = Date.parse('2026-11-20T01:00:00Z');
 const iso = ms => new Date(T0 + ms).toISOString();
 
@@ -1804,6 +1807,7 @@ function makeV2() {
   const first2 = J2.find(x => Number(x.ItemOrder) === 1);
   eq('v6 rows: PreAudit2* stored', [first2.PreAudit2RaterAgree, first2.PreAudit2PhysVerdict, first2.PreAudit2AuditAgree].join('|'), ['true', IT4[first2.ItemId].rater_verdict, 'false'].join('|'));
   ok('v6 rows: no ClientMismatch for correct v4 payloads', J1.concat(J2).every(x => x.ClientMismatch === ''), JSON.stringify(J1.concat(J2).filter(x => x.ClientMismatch).map(x => x.ClientMismatch)));
+  ok('v7 on v4 rows (no audit_first): AuditOrder 1-2, PreAuditAudit2Agree blank', J1.concat(J2).every(x => x.AuditOrder === '1-2' && x.PreAuditAudit2Agree === ''));
   const S6 = objs(v6.SS, 'GC_Sessions');
   const s1 = S6.find(x => x.SessionId === P[0].sid);
   eq('v6 session: Audit2AgreeN / Audit2DisagreeN', s1.Audit2AgreeN + '/' + s1.Audit2DisagreeN, (20 - minor2.length) + '/' + minor2.length);
@@ -1829,7 +1833,7 @@ function makeV2() {
     JSON.stringify(['[4-7]', '[4-8]', '[4-9]', '[4-10]', '[4-11]', '[4-12]'].map(at)));
   const blk = (t) => { const i = at(t); const j = S.findIndex((r, k) => k > i && /^\[/.test(String(r[0]))); return S.slice(i, j < 0 ? S.length : j); };
   const B8 = blk('[4-8]');
-  function blkNote() { return B8.some(r => /질문 3 의 답이 시트에 없는 판정 1건/.test(String(r[0]))); }
+  function blkNote() { return B8.some(r => /AI 감사 2 에 대한 답이 시트에 없는 판정 1건/.test(String(r[0]))); }
   const allRow = (rows, label) => rows.find(r => String(r[0]) === label && String(r[1]) === '전체') || [];
   // hand count over the counted v4 judgments (2 physicians × 20; the mismatch physician has 1 judgment)
   const V4rows = J.filter(x => x.SetId === 'v4' && [P[0].sid, P[1].sid].includes(x.SessionId)).concat([jq]);
@@ -1881,10 +1885,194 @@ function makeV2() {
   ok('v6 GC_Concordance: v3 rows keep Met_AI2 blank', objs(v6.SS, 'GC_Concordance').filter(x => x.SetId === 'v3').every(x => x.Met_AI2 === '' || x.Met_AI2 === undefined));
   // ---- codebook: every v6 column is described ----
   const CB = objs(v6.SS, 'GC_Codebook');
-  const newCols = H_GC_JUDG.slice(H_GC_JUDG.indexOf('NAudits')).map(c => ['GC_Judgments', c]).concat([['GC_Sessions', 'Audit2AgreeN'], ['GC_Sessions', 'Audit2DisagreeN']])
+  const newCols = H_GC_JUDG.slice(H_GC_JUDG.indexOf('NAudits')).map(c => ['GC_Judgments', c]).concat([['GC_Sessions', 'Audit2AgreeN'], ['GC_Sessions', 'Audit2DisagreeN'],
+    ['GC_Sessions', 'AuditPattern'], ['GC_Sessions', 'AuditPatternSource']])
     .concat(H_ADJ.slice(H_ADJ.indexOf('Audit2Mark')).map(c => ['GC_Adjudication', c])).concat([['GC_Concordance', 'Met_AI2'], ['GC_Concordance', 'Score_AI2']]);
   const undesc = newCols.filter(([sh, c]) => { const r = CB.find(x => x.Sheet === sh && x.Column === c); return !r || /설명 없음/.test(String(r.Description)); });
   eq('v6 GC_Codebook: all new columns described', undesc.map(x => x.join('.')).join(','), '');
+})();
+
+// =====================================================================
+// 4-8) Set v5: the two AI audits in counterbalanced display order (backend v7). gc_start balances the audit-order pattern (0/1)
+//      first and the block order inside it; a judgment's Audit* / Audit2* columns follow the audit's identity (report audit 1 / 2),
+//      AuditOrder records which was shown first; the summary reads the snapshot before any audit / before the second audit by order.
+// =====================================================================
+(function setV5AuditOrder() {
+  const V5 = JSON.parse(fs.readFileSync(path.join(ROOT, 'gc', 'data', 'sets', 'v5.json'), 'utf8'));
+  const V5C = loadWindow('gc/data/sets/v5/gc_items.js').GC_DATA;
+  const IT5 = {};
+  Object.values(V5.units).forEach(u => u.items.forEach(m => { IT5[m.id] = m; }));
+  const V5P = {};
+  V5.parts.forEach(p => { V5P[p.id] = p; });
+  ok('set v5: 40 judgments, every one with audit_first 1 or 2 (backend set file)', Object.keys(IT5).length === 40 &&
+    Object.values(IT5).every(m => m.audit_first === 1 || m.audit_first === 2));
+  const cli = {};
+  Object.values(V5C.units).forEach(u => u.items.forEach(it => { cli[it.id] = it; }));
+  ok('set v5: site items carry the same audit_first', Object.keys(IT5).every(id => cli[id] && cli[id].audit_first === IT5[id].audit_first));
+  const env = makeEnv({ code: CODE_REAL, fetch: true });
+  eq('v7: version', env.ctx.GC_BACKEND_VERSION, BACKEND_NOW);
+  env.site[INDEX_URL] = { code: 200, text: JSON.stringify({ active: 'v5', sets: ['v1', 'v3', 'v4', 'v5'] }) };
+  env.cache = {};
+  const b5 = (ph, action, extra) => base(ph, action, Object.assign({ data_version: V5.data_version, n_sequences: 4,
+    audit_pattern: ph.pat === undefined ? undefined : ph.pat, audit_pattern_source: ph.patSrc }, extra || {}));
+  // ---- balanced assignment: 8 physicians per Part → every order × pattern once, patterns alternate ----
+  const cellsBy = {};
+  ['A', 'B'].forEach(part => {
+    const cells = [];
+    for (let i = 0; i < 8; i++) {
+      const ph = physician('배정' + part + i, part, { set: 'v5' });
+      const r = env.post(b5(ph, 'gc_start', { device: DEVICE, audit_patterns: 2 }));
+      cells.push([r.seq_index, r.audit_pattern]);
+    }
+    cellsBy[part] = cells;
+    eq('v7 Part ' + part + ': 8 sessions = 4 orders × 2 audit patterns, each once', new Set(cells.map(c => c.join(':'))).size, 8);
+    ok('v7 Part ' + part + ': the two patterns alternate in each consecutive pair', [0, 2, 4, 6].every(i => cells[i][1] !== cells[i + 1][1] &&
+      [0, 1].includes(cells[i][1])), JSON.stringify(cells));
+    ok('v7 Part ' + part + ': the first 4 sessions use 4 different orders', new Set(cells.slice(0, 4).map(c => c[0])).size === 4, JSON.stringify(cells));
+  });
+  const S0 = objs(env.SS, 'GC_Sessions');
+  ok('v7: GC_Sessions.AuditPattern / AuditPatternSource = server assignment', S0.filter(x => /^배정/.test(x.EvaluatorName)).every(x =>
+    [0, 1].includes(Number(x.AuditPattern)) && x.AuditPattern !== '' && x.AuditPatternSource === 'server'));
+  // a start without audit_patterns (set with one audit) gets no pattern, as before
+  const one = physician('감사하나', 'A', { set: 'v3' });
+  const r1 = env.post(base(one, 'gc_start', { device: DEVICE }));
+  ok('v7: a start without audit_patterns → no audit_pattern in the reply, AuditPattern blank', r1.ok && !('audit_pattern' in r1) &&
+    (objs(env.SS, 'GC_Sessions').find(x => x.SessionId === one.sid) || {}).AuditPattern === '', JSON.stringify(r1));
+  // the same session asks again → the same order and pattern
+  const again = physician('다시', 'A', { set: 'v5' });
+  const ra = env.post(b5(again, 'gc_start', { device: DEVICE, audit_patterns: 2 }));
+  const rb = env.post(b5(again, 'gc_start', { device: DEVICE, audit_patterns: 2 }));
+  eq('v7: repeated gc_start → same order and pattern', [rb.seq_index, rb.audit_pattern].join(':'), [ra.seq_index, ra.audit_pattern].join(':'));
+  // a test session: random pattern, the counter is not used
+  const tst = physician('테스트', 'A', { set: 'v5', test: true });
+  const cBefore = env.props.GC_SEQ_COUNTER_A_v5;
+  const rt = env.post(b5(tst, 'gc_start', { device: DEVICE, audit_patterns: 2 }));
+  ok('v7: test session gets pattern 0/1 without touching the counter', [0, 1].includes(rt.audit_pattern) && env.props.GC_SEQ_COUNTER_A_v5 === cBefore,
+    JSON.stringify([rt, cBefore, env.props.GC_SEQ_COUNTER_A_v5]));
+  // a device-assigned session (server not reached): its order and pattern are recorded
+  const loc = physician('기기배정', 'B', { set: 'v5', seq: 2, seqSource: 'local', pat: 0, patSrc: 'seq' });
+  loc.order = V5P.B.sequences[2].slice();
+  const rl = env.post(b5(loc, 'gc_start', { device: DEVICE }));
+  const sl = objs(env.SS, 'GC_Sessions').find(x => x.SessionId === loc.sid) || {};
+  ok('v7: device-assigned order + pattern recorded (SequenceIndex 2, AuditPattern 0, source seq)', rl.ok && Number(sl.SequenceIndex) === 2 &&
+    sl.AuditPattern !== '' && Number(sl.AuditPattern) === 0 && sl.AuditPatternSource === 'seq', JSON.stringify(sl));
+
+  // ---- two physicians on Part A with opposite patterns; each agrees with the audit shown first and disagrees with the second ----
+  const orderOf = (m, pat) => ((pat === 1 ? 3 - m.audit_first : m.audit_first) === 1 ? '1-2' : '2-1');
+  const P = [physician('순서1', 'A', { set: 'v5' }), physician('순서2', 'A', { set: 'v5' })];
+  P.forEach(ph => {
+    const st = env.post(b5(ph, 'gc_start', { device: DEVICE, audit_patterns: 2 }));
+    ph.seq = st.seq_index; ph.pat = st.audit_pattern; ph.patSrc = 'server'; ph.order = V5P.A.sequences[st.seq_index].slice();
+  });
+  ok('v7: the next two sessions get opposite patterns', P[0].pat !== P[1].pat, JSON.stringify(P.map(x => x.pat)));
+  const ids = ph => ph.order.reduce((a, k) => a.concat(V5.units[k].items.map(m => m.id)), []);
+  // the client record (gc/gc.js buildJudgment): audit_* = report audit 1, audit2_* = report audit 2, whatever the screen order
+  let special = null;
+  const rec = (ph, m, i, o) => {
+    o = o || {};
+    const ord = o.order || orderOf(m, ph.pat), a1first = ord === '1-2';
+    const ans = { a1: a1first, a2: !a1first };           // agree with the audit shown first
+    const pv = m.rater_verdict;
+    const r = {
+      item_id: m.id, unit: m.unit, unit_order: ph.order.indexOf(m.unit) + 1, item_order: i + 1, patient: m.patient, combo: m.combo,
+      question: m.question, element: m.element, audit_mark: m.audit_mark, audit_category: m.audit_category || '', rater_verdict: m.rater_verdict,
+      audit_corrected: m.audit_corrected, ai_final: m.final, rater_agree: true, rater_verdict_agree: true, rater_reasons: [], rater_reasons_ko: [],
+      rater_other: '', audit_agree: ans.a1, audit_kind: '', audit_reasons: ans.a1 ? [] : ['other'], audit_reasons_ko: [], audit_other: ans.a1 ? '' : '두번째',
+      agree: pv === m.final, phys_verdict: pv, comment: '', pre_audit_rater_agree: true, pre_audit_phys_verdict: pv, consistency_note: '',
+      answered_at: iso(2e5 + i), item_ms: 30000, active_ms: 25000, ttfd_ms: 9000, reveal_ms: a1first ? 15000 : 21000, audit_ttfd_ms: 4000,
+      changes: 0, visits: 1, opened: { criterion: true, full_answer: false, basis: false, patient: false, source: false },
+      n_audits: 2, stratum: m.stratum, stratum_N: m.stratum_N, stratum_n: m.stratum_n,
+      audit2_mark: m.audit2_mark, audit2_category: m.audit2_category || '', audit2_corrected: m.audit2_corrected, ai_final2: m.final2,
+      audit2_agree: ans.a2, audit2_kind: '', audit2_reasons: ans.a2 ? [] : ['other'], audit2_reasons_ko: [], audit2_other: ans.a2 ? '' : '두번째',
+      agree2: pv === m.final2, consistency_note2: '', audit_order: ord, audit_pattern: ph.pat,
+      pre_audit2_rater_agree: true, pre_audit2_phys_verdict: pv, pre_audit2_audit_agree: a1first ? true : null,
+      pre_audit_audit2_agree: a1first ? null : true, reveal2_ms: a1first ? 21000 : 15000, audit2_ttfd_ms: 5000
+    };
+    // physician 1, first judgment shown 2-1: Q1 disagreed before any audit, switched to agree after audit 2 (shown first);
+    // and the answer to audit 2 was "disagree" when audit 1 opened, changed to "agree" afterwards (snapshot logic of [4-7] / [4-11])
+    if (o.special) {
+      const other = pv === 'met' ? 'deducted' : 'met';
+      Object.assign(r, { pre_audit2_rater_agree: false, pre_audit2_phys_verdict: other, pre_audit_rater_agree: true, pre_audit_phys_verdict: pv,
+        pre_audit_audit2_agree: false });
+    }
+    return r;
+  };
+  P.forEach((ph, pi) => {
+    const js = ids(ph).map((id, i) => {
+      const m = IT5[id];
+      const sp = pi === 0 && !special && orderOf(m, ph.pat) === '2-1';
+      if (sp) special = id;
+      return rec(ph, m, i, { special: sp });
+    });
+    js.forEach(j => { const r = env.post(b5(ph, 'gc_judgment', { judgment: j })); if (!r.ok) ok('v7 judgment ' + j.item_id, false, JSON.stringify(r)); });
+    const fin = env.post(b5(ph, 'gc_finish', { judgments: js, end_items: endItems(4, 3), session: { started_at: iso(0), finished_at: iso(24e5) } }));
+    ok('v7: physician ' + (pi + 1) + ' finished Part A (20 judgments)', fin.ok, JSON.stringify(fin));
+  });
+  const J = objs(env.SS, 'GC_Judgments');
+  const JP = P.map(ph => J.filter(x => x.SessionId === ph.sid));
+  eq('v7: 20 rows per physician', JP.map(a => a.length).join('/'), '20/20');
+  ok('v7 rows: AuditOrder = set audit_first × session pattern', JP.every((a, pi) => a.every(x => x.AuditOrder === orderOf(IT5[x.ItemId], P[pi].pat))));
+  ok('v7 rows: each judgment shown 1-2 to one physician and 2-1 to the other', JP[0].every(x => {
+    const y = JP[1].find(z => z.ItemId === x.ItemId); return y && x.AuditOrder !== y.AuditOrder; }));
+  const n21 = JP[0].filter(x => x.AuditOrder === '2-1').length;
+  eq('v7 rows: within one session the two audits are each shown first 10 times', n21 + '/' + (20 - n21), '10/10');
+  ok('v7 rows: Audit* = report audit 1, Audit2* = report audit 2 (marks), answers by identity', JP.every(a => a.every(x => {
+    const m = IT5[x.ItemId], a1first = x.AuditOrder === '1-2';
+    return x.AuditMark === m.audit_mark && x.Audit2Mark === m.audit2_mark && x.AuditAgree === a1first && x.Audit2Agree === !a1first &&
+      x.AuditReasonCodes === (a1first ? '' : 'other') && x.Audit2ReasonCodes === (a1first ? 'other' : '');
+  })));
+  ok('v7 rows: reveal times by identity (audit shown first = 15 s, second = 21 s)', JP.every(a => a.every(x => {
+    const a1first = x.AuditOrder === '1-2';
+    return Number(x.AuditRevealSec) === (a1first ? 15 : 21) && Number(x.Audit2RevealSec) === (a1first ? 21 : 15);
+  })));
+  ok('v7 rows: PreAuditAudit2Agree only on 2-1, PreAudit2AuditAgree only on 1-2', JP.every(a => a.every(x =>
+    x.AuditOrder === '2-1' ? (x.PreAuditAudit2Agree !== '' && x.PreAudit2AuditAgree === '') : (x.PreAuditAudit2Agree === '' && x.PreAudit2AuditAgree === true))));
+  ok('v7 rows: no ClientMismatch', JP.every(a => a.every(x => x.ClientMismatch === '')), JSON.stringify(JP[0].concat(JP[1]).filter(x => x.ClientMismatch).map(x => x.ClientMismatch)));
+  // a site that reports the wrong order → kept as sent, flagged
+  const bad = physician('순서오류', 'A', { set: 'v5' });
+  const sb = env.post(b5(bad, 'gc_start', { device: DEVICE, audit_patterns: 2 }));
+  bad.seq = sb.seq_index; bad.pat = sb.audit_pattern; bad.order = V5P.A.sequences[sb.seq_index].slice();
+  const mb = IT5[ids(bad)[0]], wrongOrd = orderOf(mb, bad.pat) === '1-2' ? '2-1' : '1-2';
+  env.post(b5(bad, 'gc_judgment', { judgment: rec(bad, mb, 0, { order: wrongOrd }) }));
+  const jb = objs(env.SS, 'GC_Judgments').find(x => x.SessionId === bad.sid) || {};
+  ok('v7: a site order ≠ set data × pattern → AuditOrder as sent, ClientMismatch notes it', jb.AuditOrder === wrongOrd && /audit_order/.test(jb.ClientMismatch),
+    JSON.stringify([jb.AuditOrder, jb.ClientMismatch]));
+
+  // ---- summary ----
+  let okSum = true, err = '';
+  try { env.ctx.buildGcSummary(false); } catch (e) { okSum = false; err = e.stack; }
+  ok('v7: summary builds', okSum, err);
+  const S = read(env.SS, 'GC_Summary') || [];
+  const at = t => S.findIndex(r => String(r[0]).startsWith(t));
+  ok('v7 summary: [4-11] → [4-12] → [4-13]', at('[4-11]') >= 0 && at('[4-12]') > at('[4-11]') && at('[4-13]') > at('[4-12]'), JSON.stringify(['[4-11]', '[4-12]', '[4-13]'].map(at)));
+  const blk = (t) => { const i = at(t); const j = S.findIndex((r, k) => k > i && /^\[/.test(String(r[0]))); return S.slice(i, j < 0 ? S.length : j); };
+  const B13 = blk('[4-13]');
+  const all = J.filter(x => x.SetId === 'v5' && x.ClientMismatch === '' && [P[0].sid, P[1].sid].includes(x.SessionId));
+  const counted = all.concat([jb]);   // the mismatch row is counted too (its order is as sent)
+  const o12 = counted.filter(x => x.AuditOrder === '1-2'), o21 = counted.filter(x => x.AuditOrder === '2-1');
+  const r13 = label => B13.find(r => String(r[0]) === label) || [];
+  const a1 = r13('AI 감사 1'), a2 = r13('AI 감사 2'), both = r13('두 감사 합침 (위치만)');
+  eq('v7 summary [4-13] AI 감사 1: first n / agree, later n / agree', [a1[1], a1[2], a1[6], a1[7]].map(Number).join('/'),
+    [o12.length, o12.filter(x => x.AuditAgree === true).length, o21.length, o21.filter(x => x.AuditAgree === true).length].join('/'));
+  eq('v7 summary [4-13] AI 감사 2: first n / agree, later n / agree', [a2[1], a2[2], a2[6], a2[7]].map(Number).join('/'),
+    [o21.length, o21.filter(x => x.Audit2Agree === true).length, o12.length, o12.filter(x => x.Audit2Agree === true).length].join('/'));
+  eq('v7 summary [4-13] position only: agree with first / second shown', [both[2], both[7]].map(Number).join('/'),
+    [counted.filter(x => (x.AuditOrder === '1-2' ? x.AuditAgree : x.Audit2Agree) === true).length,
+     counted.filter(x => (x.AuditOrder === '1-2' ? x.Audit2Agree : x.AuditAgree) === true).length].join('/'));
+  ok('v7 summary [4-13]: the physicians always agreed with the audit shown first → difference 1', Number(a1[11]) === 1 && Number(a2[11]) === 1, JSON.stringify([a1, a2]));
+  // [4-7]: the answer before any audit = PreAudit2* on the 2-1 judgment → counted as "changed after seeing an audit"
+  const B7 = blk('[4-7]');
+  const allRow7 = B7.find(r => String(r[0]) === '전체') || B7.find(r => r[0] && !/^\[|모델/.test(String(r[0]))) || [];
+  ok('v7 summary [4-7]: one judgment changed (Q1 before any audit, from PreAudit2* on a 2-1 judgment)', Number(allRow7[3]) === 1, JSON.stringify(allRow7));
+  // [4-11]: before the second-shown audit (audit 1 on that 2-1 judgment): Q1 unchanged, answer to the first-shown audit changed
+  const B11 = blk('[4-11]');
+  const allRow11 = B11.find(r => String(r[0]) === '전체') || [];
+  eq('v7 summary [4-11]: Q1 changed n / first-audit answer changed n', [allRow11[3], allRow11[5]].map(Number).join('/'), '0/1');
+  ok('v7: the special judgment was a 2-1 judgment of physician 1', !!special && (JP[0].find(x => x.ItemId === special) || {}).AuditOrder === '2-1');
+  // ---- codebook ----
+  const CB = objs(env.SS, 'GC_Codebook');
+  const need = [['GC_Judgments', 'AuditOrder'], ['GC_Judgments', 'PreAuditAudit2Agree'], ['GC_Sessions', 'AuditPattern'], ['GC_Sessions', 'AuditPatternSource']];
+  eq('v7 GC_Codebook: new columns described', need.filter(([sh, c]) => { const r = CB.find(x => x.Sheet === sh && x.Column === c); return !r || /설명 없음/.test(String(r.Description)); }).map(x => x.join('.')).join(','), '');
 })();
 
 // =====================================================================

@@ -20,6 +20,14 @@ The rule comes from the set manifest, "gc": {"sampling": {...}}:
                          F2 = audit 1 ✓ and AI audit 2 flagged it (△ or ✗)
              both:       M = every audit ✓ and the AI Rater deducted (감점 기준 Met, −1)
                          N = every audit ✓ and the AI Rater did not deduct (감점 기준 Not met)
+  audit_order (optional, two audits per judgment) "balanced" (v5): which AI audit the screen shows first. Each selected judgment
+             gets "audit_first" (1 or 2 = the audit of the report shown first in pattern 0); a session in pattern 1 shows the
+             other audit first (the GC backend assigns the pattern, balanced, together with the block order). The assignment
+             halves every group exactly (or ±½ when it has an odd size): model × stratum, model, unit (block), Part, Part × stratum,
+             Part × patient, Part × patient × stratum, patient × stratum, Part × AI Rater verdict. It is drawn like the selection: attempt t = 0, 1, … picks, in each model × stratum group, the
+             subset ranked by sha256("<seed>|audit-order|<t>|<group>"), and the first attempt that halves every group is kept.
+             So over the patterns, every judgment is seen with each audit first equally often, and inside one session the
+             two audits are shown first equally often in every stratum, block and Part.
   A stratum with fewer eligible judgments than its quota gives the remaining places to the next stratum in the quota order
   (e.g. F1 → F2 → M → N → F1 …) that still has unselected judgments; the unit always gets sum(quotas) judgments when it has that many.
 Inside a stratum the judgments are ranked by sha256("<seed>|<judgment id>") and the first ones are taken (a transparent,
@@ -128,7 +136,72 @@ def select(man, units):
         strata[key] = {s: {'N': len(pool[s]), 'n': want[s]} for s in order}
         for r, s in sorted(picked, key=lambda x: reading_key(x[0])):
             items.append({'id': r['id'], 'stratum': s, 'why': why(r, s)})
+    ao = smp.get('audit_order')
+    if ao:
+        if ao != 'balanced':
+            raise ValueError('알 수 없는 audit_order: %r ("balanced" 만 됩니다)' % ao)
+        recs = {it['id']: units[it['id'].split('|', 1)[0]]['all'][it['id']] for it in items}
+        if any(len(recs[i]['audits']) != 2 for i in recs):
+            raise ValueError('audit_order 는 AI 감사가 둘인 판정에만 쓸 수 있습니다')
+        first = audit_order(man, items, recs)
+        for it in items:
+            it['audit_first'] = first[it['id']]
     return items, strata, notes
+
+
+def _part_of(man):
+    """unit key → Part id (from the manifest's explicit gc.parts; {} when the Parts are 'auto')."""
+    out = {}
+    for p in (man['gc'].get('parts') if isinstance(man['gc'].get('parts'), list) else []):
+        for k in (p.get('sequences') or [[]])[0]:
+            out[k] = p['id']
+    return out
+
+
+def audit_order(man, items, recs):
+    """{judgment id: 1 | 2} — the audit shown first in pattern 0 (see audit_order in the module doc)."""
+    seed = man['gc']['sampling']['seed']
+    part_of = _part_of(man)
+
+    def unit(it):
+        return it['id'].split('|', 1)[0]
+
+    def patient(it):
+        return unit(it).split('_', 1)[0]
+
+    def model(it):
+        return unit(it).split('_', 1)[1]
+
+    groups = {}                                   # model × stratum: the groups that are drawn
+    for it in items:
+        groups.setdefault('%s/%s' % (model(it), it['stratum']), []).append(it['id'])
+    checks = [lambda it: ('model', model(it)), lambda it: ('unit', unit(it))]
+    if part_of:
+        checks += [lambda it: ('part', part_of.get(unit(it))), lambda it: ('part-stratum', part_of.get(unit(it)), it['stratum']),
+                   lambda it: ('part-patient', part_of.get(unit(it)), patient(it)),
+                   lambda it: ('part-patient-stratum', part_of.get(unit(it)), patient(it), it['stratum'])]
+    checks.append(lambda it: ('patient-stratum', patient(it), it['stratum']))
+    checks.append(lambda it: ('part-rater', part_of.get(unit(it)), recs[it['id']]['rater']['verdict']))
+    for t in range(200000):
+        flip = {}
+        for g in sorted(groups):
+            ids = sorted(groups[g], key=lambda i: rank('%s|audit-order|%d|%s' % (seed, t, g), i))
+            k = len(ids) // 2 + (len(ids) % 2 and int(rank('%s|audit-order|%d|%s' % (seed, t, g), 'odd')[0], 16) % 2)
+            for n, i in enumerate(ids):
+                flip[i] = n < k
+        ok = True
+        for f in checks:
+            tally = {}
+            for it in items:
+                c = tally.setdefault(f(it), [0, 0])
+                c[0] += flip[it['id']]
+                c[1] += 1
+            if any(abs(2 * a - n) > 1 for a, n in tally.values()):
+                ok = False
+                break
+        if ok:
+            return {i: (2 if flip[i] else 1) for i in flip}
+    raise ValueError('audit_order: 모든 묶음을 반으로 나누는 배정을 찾지 못했습니다')
 
 
 def main(argv):
@@ -155,7 +228,8 @@ def main(argv):
         print('%-14s %s' % (key, '  '.join('%s %d/%d' % (s, v['n'], v['N']) for s, v in st.items())))
         for it in items:
             if it['id'].startswith(key + '|'):
-                print('    %-26s %s' % (it['id'].split('|', 1)[1], it['why']))
+                print('    %-26s %s%s' % (it['id'].split('|', 1)[1], it['why'],
+                                       ' · 먼저 보이는 감사(pattern 0) %d' % it['audit_first'] if it.get('audit_first') else ''))
     for n in notes:
         print('※', n)
     if '--write' in argv:

@@ -11,11 +11,13 @@ Set v4 (built 2026-12-03, frozen; goes live when `cases/active.json` `gc_set` = 
 4 blocks × 5 judgments each, chosen by seeded stratified random selection (below).
 Set v5 (built 2026-12-04, GC only, **the set to go live** instead of v4, frozen at go-live): v4's CDSS answers, Parts, blocks and seed;
 the PI's re-scored Part documents of 2026-12-04 (`cases/sources/gc/2026-12-04_Part{A,B}_s7_report.md`: the Rater and **both audits cite a
-guideline reference on every judgment**); Phases 3–5 only, strata by which audit flagged (below). Same instrument v4 and backend v6.
+guideline reference on every judgment**); Phases 3–5 only, strata by which audit flagged (below). Instrument v4 with the **two audits'
+display order counterbalanced per judgment** (instrument v4.1, below); backend v7 (v6 was never pasted).
 
-## Instrument v4 — three questions per judgment (site `gc-v4.0`/`gc-v4.0.1`, backend `2026-12-04.gc-backend-v6`; sets with two AI audits)
+## Instrument v4 — three questions per judgment (site `gc-v4.0`/`gc-v4.0.1`, backend `2026-12-04.gc-backend-v6`; sets with two AI audits; v4.1 = site `gc-v4.1`, backend v7, counterbalanced audit order, below)
 Used whenever an item has `audits` with two entries (set v4); a set with one audit (v1, v3) keeps instrument v3 below, unchanged.
-`session.instrument_version` = `GC_CONFIG.INSTRUMENT_VERSIONS['2']`.
+`session.instrument_version` = `GC_CONFIG.INSTRUMENT_VERSIONS['2']` (`'2o'` when the items carry `audit_first`, set v5~).
+In v4 the numbers below are report audits in a fixed order; from v4.1 ③/④ are positions (see "Audit display order").
 Reading order: 채점 항목 (+ **가이드라인 출처**: name always shown, 원문 folded, `opened.source`) → **① CDSS 답변** → **② AI 채점**
 (verdict, 판정 사유, **Reference (판정 근거)**: `〔label〕 “quote”` list) → **질문 1** → **③ AI 감사 1의 의견** (mark, opinion, its
 references) → **질문 2** → **④ AI 감사 2의 의견** → **질문 3**. ③ opens when 질문 1 is complete; ④ opens when 질문 1 and 2 are complete
@@ -52,9 +54,11 @@ reasons; [4-11] 질문 1·2 changed after ④ opened, consistency notes of audit
 [4-8]–[4-11] count only rows whose 질문 3 answer is in the sheet (a v4 row stored by backend v5 keeps it only in `GC_Raw.Payload`;
 the summary says how many such rows it left out).
 - **Backend v5 with the v4 site:** accepted, rows written with the v5 columns; 질문 3 and the audit-2 fields stay only in `GC_Raw`
-  (`tools/test_gc.js` checks it). So paste v6 **before** switching `gc_set` to v4 or v5.
-**Redeploy (v5 → v6):** paste the new `gas/GcCode.gs`, save, run `setup()` once (appends the columns), then 배포 → 배포 관리 → ✏️ → 버전
-「새 버전」 → 배포. The web-app URL stays the same.
+  (`tools/test_gc.js` checks it). So paste the new backend **before** switching `gc_set` to v4 or v5.
+**Redeploy (deployed v5 → v7; v6 was never pasted, v7 contains it):** paste the new `gas/GcCode.gs`, save, run `setup()` once (appends
+the columns), then 배포 → 배포 관리 → ✏️ → 버전 「새 버전」 → 배포. The web-app URL stays the same. Check: a GET of the web app answers
+`2026-12-04.gc-backend-v7`. With an older backend the v5 site still works (pattern = `seq_index % 2`, source `seq`), but the order
+columns are missing, so paste v7 first.
 
 **Selection of set v4 (`tools/select_gc_items.py`, rule in `cases/sets/v4.json` `gc.sampling`):** per block (patient × model) 5 judgments,
 quota F 2 · M 1 · N 2 in that fill order — F = at least one audit △/✗; M = both audits ✓ and the Rater deducted (Met); N = both ✓ and no
@@ -86,6 +90,47 @@ sample was drawn).
   every Phase 4–5 Not-met judgment, with the relaxed rule `"eligible": "cited"` (Rater cites, every flagging audit cites, ≥ 1 audit
   cites). The tool keeps `cited` for such sources.
 - `tools/select_gc_items.py` keeps the v4 rule (`scheme` default `flag`, no `phases`) byte-identical; `tools/test_cases.py` checks both.
+
+**Audit display order — instrument v4.1 (site `gc-v4.1`, backend `2026-12-04.gc-backend-v7`; sets whose items carry `audit_first`, v5~):**
+with a fixed order (report audit 1 always ③, audit 2 always ④) a position effect — physicians following, or anchoring on, the opinion
+they read first — is confounded with the audit's identity, so a difference between the two audits (for example the self-enhancement
+question: an audit by a model of the Rater's own developer vs. an audit by another developer's model, physicians as the reference) could
+not be told apart from the order. Set v5 therefore counterbalances the order per judgment and stores every answer by audit identity.
+- Data: `gc.sampling.audit_order: "balanced"` → after the selection (unchanged) `tools/select_gc_items.py` gives each selected item
+  `audit_first` (1 | 2 = the report audit shown first in pattern 0). Exactly balanced: half of every model × stratum group gets 2, and the
+  split is also even (or off by one where the group is odd) per model, block, Part, Part × stratum, Part × patient, Part × patient ×
+  stratum, patient × stratum and Part × Rater verdict. Deterministic: within each group the ids are ordered by
+  sha256(`"<seed>|audit-order|<t>|<group>"`), the first attempt t that meets every check is kept. v5: Part 10/10 each, block 3/2 or 2/3,
+  model 5/5, F1 4/4, F2 4/4, M 4/4, N 8/8. `validate.py` `[bad-audit-first]`: with `audit_order` every item has 1 | 2, without it none.
+  The backend copy of the set (`gc/data/sets/v5.json`) carries `audit_first` too.
+- Session pattern `S.audit_pattern` 0 | 1: pattern 0 shows report audit `audit_first` first, pattern 1 the other one. So inside one session
+  half the judgments of every Part (stratum, block, model …) show report audit 2 first, and over sessions of both patterns every judgment
+  is seen in both orders equally often.
+- Assignment: the site sends `audit_patterns: 2` with `gc_start`; backend v7 returns `audit_pattern` with `seq_index`, chosen together
+  per Part × set over the counted real sessions (same counting as the presentation order: in_progress, completed, or started < 2 h ago;
+  test sessions excluded): first the pattern used by fewer sessions (tie: rotation counter % 2), then the presentation order with the
+  fewest sessions in that pattern (tie: fewest overall, then the rotation). 8 sessions of a Part = 4 orders × 2 patterns. Test sessions:
+  random. A resumed or locally started session keeps its recorded pattern. Fallbacks on the site: no pattern from the server (older
+  backend, timeout, local start) → `seq_index % 2` (source `seq`); a test link (`?test=1`) may force `?apattern=0|1` (source `test`).
+- Screen: 'AI 감사 1·2', ③/④ and 질문 2/3 are **positions** (the audit shown first / second); the intro says so in one sentence
+  (`gc.intro.orderNote`). The in-progress state stays positional (`a_*`, `pre_audit`, `reveal_ms` = the audit shown first; `a2_*`,
+  `pre_audit2`, `reveal2_ms` = the one shown second), so a session resumes exactly as it was. The final screen's counts are positional.
+- Payload and sheets are **by identity**: `audit_*` / `Audit*` = report audit 1, `audit2_*` / `Audit2*` = report audit 2, whatever the
+  position; `agree` / `ai_final` keep referring to report audit 1. Added: `audit_order` ('1-2' = report audit 1 shown first, '2-1') and
+  `audit_pattern` in each judgment, `audit_pattern` + `audit_pattern_source` in every payload of the session, and
+  `pre_audit_audit2_agree` (the answer to audit 2 at the moment audit 1 opened; only when audit 2 came first). `pre_audit_*` = the answers
+  when report audit 1 opened, `pre_audit2_*` = when report audit 2 opened; `pre_audit2_audit_agree` only when audit 1 came first.
+  `reveal_ms` / `audit_ttfd_ms` and `reveal2_ms` / `audit2_ttfd_ms` follow the identity as well. `session.instrument_version` =
+  `GC_CONFIG.INSTRUMENT_VERSIONS['2o']` (≤ 120 characters, the backend's limit).
+- Columns appended at the right (backend v7): GC_Judgments `AuditOrder, PreAuditAudit2Agree`; GC_Sessions `AuditPattern,
+  AuditPatternSource`. The backend recomputes the order from its copy of `audit_first` × the session pattern and writes a differing site
+  value into `ClientMismatch` (`audit_order(사이트) …`); two-audit rows of a set without `audit_first` (v4) get `AuditOrder` '1-2',
+  one-audit rows stay blank.
+- GC_Summary: [4-7] (did 질문 1 change after the audit) uses the answers before the first audit shown (order '2-1' → `PreAudit2*`); [4-11]
+  uses the answers before the second audit shown; **[4-13] order effect** (only when some row has '2-1'): agreement with report audit 1
+  when shown first vs. later, the same for audit 2, and both together by position only (Wilson CI, not adjusted for clustering by
+  physician). For model / stratum comparisons put the order in the model as a covariate (e.g. a logistic model with a physician random
+  effect). With 40 judgments and a handful of physicians, order and self-enhancement analyses are exploratory.
 
 **Screen words for rubric field names (site `gc-v4.0.1`, display only):** a Rater reason or audit opinion that names a rubric field shows
 it in screen words, as 'Rater' already shows as 'AI 채점': `guideline_text` (also `guideline_text 원문`) → 가이드라인 원문, `guideline_quote` →
@@ -170,7 +215,7 @@ web-app URL and its own Google Sheet. The CA project/spreadsheet is not touched 
 | file | role |
 |---|---|
 | `gc/index.html`, `gc/gc.js`, `gc/gc.css` | GC site (vanilla JS, reuses `../styles.css` tokens/components) |
-| `gc/gc-config.js` | `window.GC_CONFIG` (ENDPOINT, STUDY_ID `T2D-GC-2026`, APP_VERSION `2026-12-04.gc-v4.0.1`, INSTRUMENT_VERSIONS (by number of audits), PARTS, PROFILE_FIELDS, VERDICTS, VERDICT_STYLES, RATER_REASONS, AUDIT_REASONS, END_ITEMS …) |
+| `gc/gc-config.js` | `window.GC_CONFIG` (ENDPOINT, STUDY_ID `T2D-GC-2026`, APP_VERSION `2026-12-04.gc-v4.1`, INSTRUMENT_VERSIONS (by number of audits; `2o` = two audits in counterbalanced order), PARTS, PROFILE_FIELDS, VERDICTS, VERDICT_STYLES, RATER_REASONS, AUDIT_REASONS, END_ITEMS …) |
 | `gc/data/gc_items.js` | `window.GC_DATA` of the active case set, generated by `tools/build_cases.py` from `cases/sources/gc/*.md` (archives `gc/data/sets/<id>/gc_items.js`) |
 | `gc/data/sets/<id>.json` | the backend copy of a set (compact items + `concordance_base` + `parts`), fetched by the GC Apps Script; `gc/data/sets/index.json` = `{active, sets}` |
 | `../data/design.js` | `window.T2D_DESIGN` — `gc.parts[{id, label, sequences, items, minutes}]` of the active set (fallback: `GC_CONFIG.PARTS`) |
@@ -302,6 +347,8 @@ categories, rater deduction types and audit-evidence source labels are translate
 
 ## Sheets (backend `gas/gc/*.gs` → `gas/GcCode.gs`, GC spreadsheet)
 Conventions as CA (`docs/DATA_CONTRACT.md`): text cells with leading apostrophe, real booleans/numbers, label + `_code`.
+The lists below are the base columns; columns appended by later instruments are listed in their sections (Instrument v3, Instrument v4,
+Audit display order). The GC_Codebook sheet describes every column.
 - **Visits**: GC intro views (same columns as the CA `Visits`; `TypeParam` = the link's `?part=`).
 - **GC_Sessions** (one row per session = one Part):
   `FirstSeenAt, ServerUpdatedAt, SessionId, IsTest, EvaluatorName, EvaluatorCode, EvaluatorId, Part, SequenceIndex,

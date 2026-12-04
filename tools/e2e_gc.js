@@ -97,11 +97,24 @@ const BLIND = require('./blinding_regex').blindingRegex();
 const T2D_DATA = loadWindowScript('data/sets/' + ACTIVE_SET + '/cases.js').T2D_DATA;
 const ITEM = {};
 Object.values(GC_DATA.units).forEach(u => u.items.forEach(it => { ITEM[it.id] = it; }));
-// AI audits of an item: item.audits (v4~, two) or item.audit (v1–v3, one); audit n = 1, 2 (question n + 1)
-const AUDS = (it) => (it.audits && it.audits.length) ? it.audits : [it.audit];
-const NAUD = (it) => AUDS(it).length;
+// AI audits of an item in report order (= identity, the payload's audit_* / audit2_*): item.audits (v4~, two) or item.audit (v1–v3, one)
+const SRC = (it) => (it.audits && it.audits.length) ? it.audits : [it.audit];
+const NAUD = (it) => SRC(it).length;
 const MULTI = Object.values(GC_DATA.units).some(u => u.items.some(it => NAUD(it) > 1));
-const finalOf = (it, n = 1) => n === 1 ? it.final : ((it.finals || [])[n - 1] || AUDS(it)[n - 1].corrected || it.rater.verdict);
+// display order (set v5~): item.audit_first (1|2) = the report audit shown first in pattern 0; pattern 1 mirrors it.
+// PAT = the audit pattern of the session being driven or checked (S.audit_pattern; set by syncPat / per session in the checks).
+// Screen position n ↔ report audit posOf(it, n) (the map is its own inverse). Screen checks use positions, stored values identities.
+const ORDERED = Object.values(GC_DATA.units).some(u => u.items.some(it => NAUD(it) === 2 && (it.audit_first === 1 || it.audit_first === 2)));
+let PAT = 0;
+const FLIP = (it) => NAUD(it) === 2 && (it.audit_first === 1 || it.audit_first === 2) && (PAT === 1 ? 3 - it.audit_first : it.audit_first) === 2;
+const posOf = (it, s) => FLIP(it) ? 3 - s : s;
+const AUDS = (it) => FLIP(it) ? [SRC(it)[1], SRC(it)[0]] : SRC(it);   // in screen order: audit n = question n + 1
+const srcFinal = (it, s = 1) => s === 1 ? it.final : ((it.finals || [])[s - 1] || SRC(it)[s - 1].corrected || it.rater.verdict);
+const finalOf = (it, n = 1) => srcFinal(it, posOf(it, n));   // AI final after the audit shown n-th
+const auditOrder = (it) => NAUD(it) === 2 ? (FLIP(it) ? '2-1' : '1-2') : '';
+const PRE_KEY = (pos) => pos === 1 ? 'pre_audit' : 'pre_audit2';   // the page's snapshot before the audit at screen position pos
+const REVEAL_KEY = (pos) => pos === 1 ? 'reveal_ms' : 'reveal2_ms';
+const ATTFD_KEY = (pos) => pos === 1 ? 'a_ttfd_ms' : 'a2_ttfd_ms';
 const VSTYLE = ((GC_CONFIG.VERDICT_STYLES || {})[GC_DATA.verdict_style || '']) || {};
 const CRIT = GC_DATA.verdict_style === 'criterion';
 // the quotes an audit cites (v4~: refs; earlier sets: the evidence strings 'label: “quote”')
@@ -116,7 +129,8 @@ const qaAsk = (n, lang) => MULTI ? fmt(DICT[lang || LANG]['gc.qa.ask'], { q: n +
 const auditTitleText = (n) => MULTI ? T('gc.audit.titleN', { n }) : T('gc.audit.title');
 const auditNameText = (n) => MULTI ? T('gc.audit.nameN', { n }) : T('gc.recap.a');
 const ORDER_PILLS = MULTI ? 7 : 5;
-const INSTRUMENT = (GC_CONFIG.INSTRUMENT_VERSIONS && GC_CONFIG.INSTRUMENT_VERSIONS[String(MULTI ? 2 : 1)]) || GC_CONFIG.INSTRUMENT_VERSION;
+const INSTRUMENT = (GC_CONFIG.INSTRUMENT_VERSIONS && ((MULTI && ORDERED && GC_CONFIG.INSTRUMENT_VERSIONS['2o']) || GC_CONFIG.INSTRUMENT_VERSIONS[String(MULTI ? 2 : 1)])) || GC_CONFIG.INSTRUMENT_VERSION;
+if (INSTRUMENT.length > 120) throw new Error(`instrument version is ${INSTRUMENT.length} characters (the backend stores 120)`);
 // what the page shows for ③ (and ②): the data's 'Rater' in the screen's term 'AI 채점'
 // the app's screen terms: Rater → AI 채점; the rubric field names in reasons/opinions → screen words with the particle fixed after a final consonant
 const FIELD_WORD = { guideline_text: '가이드라인 원문', 'guideline_text 원문': '가이드라인 원문', guideline_quote: '가이드라인 인용', deduct_if: '감점 기준' };
@@ -208,7 +222,8 @@ function makeRunner(page, kind) {
       screen: s.screen, stepIdx: s.stepIdx, review: s.review, u: st.u, i: st.i, nSteps: steps.length, itemId: it ? it.id : null,
       k, nItems, session_id: s.session_id, evaluator_id: s.evaluator_id, part: s.part, order: s.order, seq_source: s.seq_source,
       seq_index: s.seq_index, session_ordinal: s.session_ordinal, linked: s.linked_session_id, consent: s.consent,
-      is_test: s.is_test, resumes: s.metrics.resumes, outbox: s.outbox.length, net: s.net, judgments: s.judgments, entry: s.entry
+      is_test: s.is_test, resumes: s.metrics.resumes, outbox: s.outbox.length, net: s.net, judgments: s.judgments, entry: s.entry,
+      audit_pattern: s.audit_pattern, audit_pattern_source: s.audit_pattern_source
     };
   });
   const snap = async (label, full = false) => {
@@ -499,10 +514,29 @@ async function blockedNext(page, R, kind, s, msgKey, focusSel) {   // msgKey = k
   return false;
 }
 
-async function intro(page, R, kind, firstPart, urlPart) {
+// after a session starts: its audit pattern → PAT (the screen checks follow it). forced = the ?apattern of a test session
+async function syncPat(R, kind, forced) {
+  const s = await R.S();
+  PAT = 0;
+  if (!ORDERED) {
+    if (s.audit_pattern !== null && s.audit_pattern !== undefined) fail(`[${kind}] audit_pattern ${s.audit_pattern} on a set without an audit order`);
+    return s;
+  }
+  if (s.audit_pattern !== 0 && s.audit_pattern !== 1) { fail(`[${kind}] audit_pattern ${s.audit_pattern} (expected 0 or 1)`); return s; }
+  PAT = s.audit_pattern;
+  if (forced === 0 || forced === 1) {
+    if (s.audit_pattern !== forced || s.audit_pattern_source !== 'test') fail(`[${kind}] ?apattern=${forced}: state ${s.audit_pattern} (${s.audit_pattern_source})`);
+  } else if (s.audit_pattern_source === 'seq') {
+    if (s.audit_pattern !== s.seq_index % 2) fail(`[${kind}] audit pattern ${s.audit_pattern} from seq ${s.seq_index}`);
+  } else if (s.audit_pattern_source !== 'server') fail(`[${kind}] audit_pattern_source ${s.audit_pattern_source}`);
+  return s;
+}
+
+async function intro(page, R, kind, firstPart, urlPart, apat) {
   const q = new URLSearchParams({ reset: '1', src: 'e2e' });
   if (TEST) q.set('test', '1');
   if (urlPart) q.set('part', urlPart);
+  if (TEST && ORDERED && (apat === 0 || apat === 1)) q.set('apattern', String(apat));   // test sessions only (gc.js ignores it otherwise)
   q.set('lang', LANG);
   await page.goto(`${BASE}/gc/?${q}`);
   await page.waitForSelector('#eligCard');
@@ -742,11 +776,14 @@ async function runItems(page, R, kind, sessionNo, expected, extras) {
   return s0;
 }
 
-function tally(expected) {
-  const x = Object.values(expected);
-  const two = x.filter(e => e.aud.length > 1);
-  return { rA: x.filter(e => e.r_agree).length, rD: x.filter(e => !e.r_agree).length, aA: x.filter(e => e.a_agree).length, aD: x.filter(e => !e.a_agree).length,
-    a2A: two.filter(e => e.aud[1].agree).length, a2D: two.filter(e => !e.aud[1].agree).length };
+// the answers to the audits in report order (identity) — e.aud is in screen order
+const idAud = (it, e) => SRC(it).map((_, i) => e.aud[posOf(it, i + 1) - 1]);
+// counts of the answers: by screen position (the page's own final/done stats) or byId = by audit identity (GC_Sessions)
+function tally(expected, byId = false) {
+  const x = Object.values(expected), a = Object.keys(expected).map(id => byId ? idAud(ITEM[id], expected[id]) : expected[id].aud);
+  const two = a.filter(l => l.length > 1);
+  return { rA: x.filter(e => e.r_agree).length, rD: x.filter(e => !e.r_agree).length, aA: a.filter(l => l[0].agree).length, aD: a.filter(l => !l[0].agree).length,
+    a2A: two.filter(l => l[1].agree).length, a2D: two.filter(l => !l[1].agree).length };
 }
 const statsText = (c) => `${c.rA} · ${c.rD}|${c.aA} · ${c.aD}` + (MULTI ? `|${c.a2A} · ${c.a2D}` : '');
 
@@ -800,15 +837,16 @@ async function finalAndSubmit(page, R, kind, sessionNo, expected, extras) {
   return { st, status };
 }
 
-async function runFlow(browser, kind, firstPart, urlPart) {
+async function runFlow(browser, kind, firstPart, urlPart, apat) {
   console.log(`\n=== ${kind}: Part ${firstPart}${PARTS.length > 1 ? ' → continuation' : ''} ===`);
   const { ctx, page } = await newPage(browser, kind);
   const R = makeRunner(page, kind);
   const sessions = [];
   const expected1 = {};
-  await intro(page, R, kind, firstPart, urlPart);
-  const s1 = await R.S();
-  ok(`session 1 Part ${s1.part}, order ${s1.order.join(' > ')}, seq ${s1.seq_index} (${s1.seq_source})`);
+  await intro(page, R, kind, firstPart, urlPart, apat);
+  const s1 = await syncPat(R, kind, TEST ? apat : undefined);   // live sessions: the server's balanced pattern
+  ok(`session 1 Part ${s1.part}, order ${s1.order.join(' > ')}, seq ${s1.seq_index} (${s1.seq_source})` +
+    (ORDERED ? `, audit pattern ${s1.audit_pattern} (${s1.audit_pattern_source}): ${Object.values(GC_DATA.units).reduce((a, u) => a.concat(u.items), []).filter(it => s1.order.indexOf(it.unit) >= 0 && FLIP(it)).length} judgments show audit 2 first` : ''));
   if (s1.is_test !== (TEST || NO_ENDPOINT)) fail(`[${kind}] is_test = ${s1.is_test}`);
   await runItems(page, R, kind, 1, expected1, true);
   const d1 = await finalAndSubmit(page, R, kind, 1, expected1, true);
@@ -837,7 +875,7 @@ async function runFlow(browser, kind, firstPart, urlPart) {
     await R.snap('continuation_intro');
     await page.click('#startBtn');
     await page.waitForFunction(() => window.__GC_APP__.state() && window.__GC_APP__.state().screen === 'eval', null, { timeout: 20000 });
-    const s2 = await R.S();
+    const s2 = await syncPat(R, kind, TEST ? apat : undefined);
     if (s2.session_ordinal !== 2) fail(`[${kind}] session_ordinal ${s2.session_ordinal}`);
     if (s2.linked !== s1.session_id) fail(`[${kind}] linked_session_id ${s2.linked} ≠ ${s1.session_id}`);
     if (s2.evaluator_id !== s1.evaluator_id) fail(`[${kind}] evaluator_id changed in continuation`);
@@ -946,6 +984,7 @@ async function layoutProbe(browser, kind, part = PARTS[0].id, allItems = false) 
   await R.checkLayout('intro');
   await page.click('#startBtn');
   await page.waitForFunction(() => window.__GC_APP__.state() && window.__GC_APP__.state().screen === 'eval', null, { timeout: 20000 });
+  await syncPat(R, kind);
   await page.waitForSelector('.gc-combo');
   await R.checkLayout('unit');
   await R.clickNext();
@@ -1044,6 +1083,7 @@ async function phase1Probe(browser, kind) {
   await page.check('#evConsent');
   await page.click('#startBtn');
   await page.waitForFunction(() => window.__GC_APP__.state() && window.__GC_APP__.state().screen === 'eval', null, { timeout: 20000 });
+  await syncPat(R, tag);
   const found = await page.evaluate((id) => {
     const s = window.__GC_APP__.state(), steps = window.__GC_APP__.steps();
     const idx = steps.findIndex(st => st.i >= 0 && window.GC_DATA.units[s.order[st.u]].items[st.i].id === id);
@@ -1092,28 +1132,52 @@ function checkPayloads(allSessions) {
   const badSet = mine.filter(p => p.set_id !== ACTIVE_SET);
   if (badSet.length) fail(`${badSet.length} payload(s) with set_id ≠ ${ACTIVE_SET}`);
   const opts = (f) => GC_CONFIG.PROFILE_FIELDS.find(x => x.id === f).options;
-  const checkJ = (j, where) => {
+  const sessOf = Object.fromEntries(allSessions.map(s => [s.session_id, s]));
+  // stored values are by audit identity (audit_* = report audit 1, audit2_* = report audit 2); the screen positions follow the session's pattern
+  const checkJ = (j, where, sid, final) => {
     const it = ITEM[j.item_id];
     if (!it) { fail(`${where}: unknown item ${j.item_id}`); return; }
+    const ss = sessOf[sid] || {};
+    PAT = ORDERED ? ss.audit_pattern : 0;
+    const p1 = posOf(it, 1);
     if (['met', 'deducted', 'not_applicable'].indexOf(j.phys_verdict) < 0) fail(`${where} ${j.item_id}: phys_verdict ${j.phys_verdict}`);
     if (typeof j.rater_agree !== 'boolean' || typeof j.audit_agree !== 'boolean') fail(`${where} ${j.item_id}: rater_agree/audit_agree not boolean`);
-    if (j.audit_kind !== auditKind(it)) fail(`${where} ${j.item_id}: audit_kind ${j.audit_kind} ≠ ${auditKind(it)}`);
-    const rl = raterReasons(it), al = auditReasons(it);
+    if (j.audit_kind !== auditKind(it, p1)) fail(`${where} ${j.item_id}: audit_kind ${j.audit_kind} ≠ ${auditKind(it, p1)}`);
+    const rl = raterReasons(it), al = auditReasons(it, p1);
     if (JSON.stringify(j.rater_reasons_ko) !== JSON.stringify(labelsKo(rl, j.rater_reasons)) || j.rater_reasons.some(c => !rl.some(r => r.id === c))) fail(`${where} ${j.item_id}: rater reasons ${JSON.stringify([j.rater_reasons, j.rater_reasons_ko])} not canonical`);
     if (JSON.stringify(j.audit_reasons_ko) !== JSON.stringify(labelsKo(al, j.audit_reasons)) || j.audit_reasons.some(c => !al.some(r => r.id === c))) fail(`${where} ${j.item_id}: audit reasons ${JSON.stringify([j.audit_reasons, j.audit_reasons_ko])} not canonical`);
     if (j.rater_agree && (j.rater_reasons.length || j.phys_verdict !== it.rater.verdict)) fail(`${where} ${j.item_id}: 질문 1 동의 with reasons or another verdict`);
     if (j.agree !== (j.phys_verdict === it.final)) fail(`${where} ${j.item_id}: agree ${j.agree} ≠ (phys = final)`);
     if (j.comment !== '') fail(`${where} ${j.item_id}: free comment "${j.comment}" (the two-question screen has none)`);
-    if (NAUD(it) > 1) {   // audit 2 = question 3 (set v4~), and the stratified-sample fields
-      const l2 = auditReasons(it, 2);
-      if (j.n_audits !== 2 || typeof j.audit2_agree !== 'boolean' || j.audit2_kind !== auditKind(it, 2) || j.audit2_mark !== AUDS(it)[1].mark ||
-        j.ai_final2 !== finalOf(it, 2) || j.agree2 !== (j.phys_verdict === finalOf(it, 2))) fail(`${where} ${j.item_id}: audit-2 fields ${JSON.stringify([j.n_audits, j.audit2_agree, j.audit2_kind, j.audit2_mark, j.ai_final2, j.agree2])}`);
+    if (NAUD(it) > 1) {   // report audit 2 (set v4~; shown second, or first when the order is flipped), and the stratified-sample fields
+      const p2 = posOf(it, 2), l2 = auditReasons(it, p2);
+      if (j.n_audits !== 2 || typeof j.audit2_agree !== 'boolean' || j.audit2_kind !== auditKind(it, p2) || j.audit2_mark !== SRC(it)[1].mark ||
+        j.ai_final2 !== srcFinal(it, 2) || j.agree2 !== (j.phys_verdict === srcFinal(it, 2))) fail(`${where} ${j.item_id}: audit-2 fields ${JSON.stringify([j.n_audits, j.audit2_agree, j.audit2_kind, j.audit2_mark, j.ai_final2, j.agree2])}`);
+      if (j.audit_order !== auditOrder(it) || j.audit_pattern !== (ORDERED ? PAT : null))
+        fail(`${where} ${j.item_id}: audit_order ${j.audit_order} / audit_pattern ${j.audit_pattern} ≠ ${auditOrder(it)} / ${ORDERED ? PAT : null}`);
+      if (final) {   // the last copy: the answers by identity = the answers given on the screen at that audit's position
+        const e = (ss.expected || {})[j.item_id];
+        if (!e) fail(`${where} ${j.item_id}: no expected answers`);
+        else {
+          const [x1, x2] = idAud(it, e);
+          if (j.audit_agree !== x1.agree || JSON.stringify(j.audit_reasons) !== JSON.stringify(x1.codes) || j.audit_other !== x1.other ||
+            j.audit2_agree !== x2.agree || JSON.stringify(j.audit2_reasons) !== JSON.stringify(x2.codes) || j.audit2_other !== x2.other ||
+            j.consistency_note !== x1.note || j.consistency_note2 !== x2.note)
+            fail(`${where} ${j.item_id}: answers by audit identity ${JSON.stringify([j.audit_agree, j.audit_reasons, j.audit2_agree, j.audit2_reasons, j.consistency_note, j.consistency_note2])} ≠ ${JSON.stringify([x1.agree, x1.codes, x2.agree, x2.codes, x1.note, x2.note])} (order ${auditOrder(it)})`);
+        }
+      }
       if (JSON.stringify(j.audit2_reasons_ko) !== JSON.stringify(labelsKo(l2, j.audit2_reasons)) || j.audit2_reasons.some(c => !l2.some(r => r.id === c))) fail(`${where} ${j.item_id}: audit 2 reasons ${JSON.stringify([j.audit2_reasons, j.audit2_reasons_ko])} not canonical`);
       if (j.audit2_agree && j.audit2_reasons.length) fail(`${where} ${j.item_id}: 질문 3 동의 with reasons`);
     }
     if (it.stratum && (j.stratum !== it.stratum || j.stratum_N !== it.stratum_N || j.stratum_n !== it.stratum_n)) fail(`${where} ${j.item_id}: stratum ${JSON.stringify([j.stratum, j.stratum_N, j.stratum_n])}`);
   };
-  mine.filter(p => p.action === 'gc_judgment').forEach(p => checkJ(p.judgment, 'gc_judgment'));
+  mine.filter(p => p.action === 'gc_judgment').forEach(p => checkJ(p.judgment, 'gc_judgment', p.session_id, false));
+  mine.filter(p => p.action === 'gc_start').forEach(p => { if ((p.audit_patterns === 2) !== ORDERED) fail(`gc_start audit_patterns ${p.audit_patterns} (set ${ORDERED ? 'with' : 'without'} an audit order)`); });
+  mine.filter(p => p.action === 'gc_judgment' || p.action === 'gc_finish').forEach(p => {
+    const ss = sessOf[p.session_id] || {};
+    const want = ORDERED ? [ss.audit_pattern, ss.audit_pattern_source] : [undefined, undefined];
+    if (p.audit_pattern !== want[0] || p.audit_pattern_source !== want[1]) fail(`${p.action}: audit_pattern ${p.audit_pattern} (${p.audit_pattern_source}) ≠ ${want[0]} (${want[1]})`);
+  });
   mine.filter(p => p.action === 'gc_finish').forEach(p => {
     const f = p.evaluator.fields || {};
     Object.keys(f).forEach(k => { if (opts(k).indexOf(f[k]) < 0) fail(`gc_finish evaluator.${k} = ${f[k]} is not a canonical option`); });
@@ -1121,7 +1185,7 @@ function checkPayloads(allSessions) {
       const it = GC_CONFIG.END_ITEMS.find(x => x.id === k), v = p.end_items[k];
       if (!it || it.options.indexOf(v.value) !== v.code - 1) fail(`gc_finish end_items.${k} = ${JSON.stringify(v)} not canonical`);
     });
-    (p.judgments || []).forEach(j => checkJ(j, 'gc_finish'));
+    (p.judgments || []).forEach(j => checkJ(j, 'gc_finish', p.session_id, true));
   });
   if (!errors.some(e => /payload|canonical|phys_verdict|gc_judgment|gc_finish/.test(e))) ok(`${mine.length} payloads (${[...acts].sort().join(', ')}): ui_lang = ${LANG}, set_id = ${ACTIVE_SET}, canonical values + reason codes/labels`);
 }
@@ -1148,12 +1212,13 @@ async function checkBackend(allSessions) {
   let timingExact = 0;
   allSessions.forEach((s, n) => {
     const tag = `session ${n + 1} (Part ${s.part})`;
+    PAT = ORDERED ? s.audit_pattern : 0;   // this session's screen positions; the sheets store by audit identity
     if (s.status !== 'ok') fail(`${tag}: done screen send status "${s.status}" (expected ok)`);
     const rows = S.filter(r => r.SessionId === s.session_id);
     if (rows.length !== 1) { fail(`${tag}: ${rows.length} GC_Sessions rows`); return; }
     const r = rows[0];
     const exp = s.expected, ids = Object.keys(exp);
-    const nAgree = ids.filter(id => exp[id].phys === ITEM[id].final).length, c = tally(exp);
+    const nAgree = ids.filter(id => exp[id].phys === ITEM[id].final).length, c = tally(exp, true);
     const want = {
       Part: s.part, Status: 'completed', IsTest: !!(TEST), ItemsTotal: ids.length, ItemsDone: ids.length,
       AgreeN: nAgree, DisagreeN: ids.length - nAgree, RaterAgreeN: c.rA, RaterDisagreeN: c.rD, AuditAgreeN: c.aA, AuditDisagreeN: c.aD,
@@ -1165,7 +1230,8 @@ async function checkBackend(allSessions) {
       Eval_ai_freq: PF.ai_freq.options[1], Eval_ai_freq_code: 2,
       End_info_sufficient: GC_CONFIG.END_ITEMS[0].options[3], End_info_sufficient_code: 4,
       End_hitl_acceptable: GC_CONFIG.END_ITEMS[1].options[s.session_ordinal === 1 ? 4 : 2], End_hitl_acceptable_code: s.session_ordinal === 1 ? 5 : 3,
-      Resumes: s.resumes
+      Resumes: s.resumes,
+      AuditPattern: ORDERED ? s.audit_pattern : '', AuditPatternSource: ORDERED ? s.audit_pattern_source : ''
     };
     if (MULTI) Object.assign(want, { Audit2AgreeN: c.a2A, Audit2DisagreeN: c.a2D });
     Object.keys(want).forEach(k => { if (r[k] !== want[k]) fail(`${tag}: GC_Sessions.${k} = ${JSON.stringify(r[k])}, expected ${JSON.stringify(want[k])}`); });
@@ -1179,16 +1245,17 @@ async function checkBackend(allSessions) {
     jr.forEach(x => {
       const e = exp[x.ItemId], it = ITEM[x.ItemId];
       if (!e || !it) { fail(`${tag}: unexpected judgment row ${x.ItemId}`); return; }
-      const rl = raterReasons(it), al = auditReasons(it);
-      const cj = (s.judgments || {})[x.ItemId] || {}, pre = cj.pre_audit || {};
+      const p1 = posOf(it, 1), a1 = e.aud[p1 - 1];   // report audit 1 = the screen's audit at position p1
+      const rl = raterReasons(it), al = auditReasons(it, p1);
+      const cj = (s.judgments || {})[x.ItemId] || {}, pre = cj[PRE_KEY(p1)] || {};
       const w = {
         Agree: e.phys === it.final, PhysVerdict: e.phys, PhysVerdict_code: GC_CONFIG.VERDICTS.findIndex(v => v.id === e.phys) + 1,
-        Comment: '', AIFinal: it.final, RaterVerdict: it.rater.verdict, AuditMark: it.audit.mark,
+        Comment: '', AIFinal: it.final, RaterVerdict: it.rater.verdict, AuditMark: SRC(it)[0].mark,
         TargetKey: it.target_key, Part: s.part, SessionOrdinal: s.session_ordinal, IsTest: !!TEST,
         AgreeWithAIFinal: e.phys === it.final, AgreeWithRater: e.phys === it.rater.verdict,
         RaterAgree: e.r_agree, RaterReasonCodes: e.r_codes.join(';'), RaterReasons: labelsKo(rl, e.r_codes).join('; '), RaterOther: e.r_other,
-        AuditKind: auditKind(it), AuditAgree: e.a_agree, AuditReasonCodes: e.a_codes.join(';'), AuditReasons: labelsKo(al, e.a_codes).join('; '),
-        AuditOther: e.a_other, ConsistencyNote: e.note, PreAuditRaterAgree: pre.r_agree, PreAuditPhysVerdict: pre.phys_verdict,
+        AuditKind: auditKind(it, p1), AuditAgree: a1.agree, AuditReasonCodes: a1.codes.join(';'), AuditReasons: labelsKo(al, a1.codes).join('; '),
+        AuditOther: a1.other, ConsistencyNote: a1.note, PreAuditRaterAgree: pre.r_agree, PreAuditPhysVerdict: pre.phys_verdict,
         ClientMismatch: ''
       };
       const sec = ms => Math.round(Math.round(ms) / 100) / 10;
@@ -1196,15 +1263,17 @@ async function checkBackend(allSessions) {
       w.Changes = cj.changes;
       w.OpenedCriterion = !!(cj.opened || {}).criterion; w.OpenedFullAnswer = !!(cj.opened || {}).full_answer;
       w.OpenedBasis = !!(cj.opened || {}).basis; w.OpenedPatient = !!(cj.opened || {}).patient;
-      w.AuditRevealSec = sec(cj.reveal_ms); w.AuditTTFDSec = sec(cj.a_ttfd_ms);
+      w.AuditRevealSec = sec(cj[REVEAL_KEY(p1)]); w.AuditTTFDSec = sec(cj[ATTFD_KEY(p1)]);
       if (NAUD(it) > 1) {   // audit 2 · 질문 3, guideline source opened, stratified sample (set v4~)
-        const a2 = e.aud[1], l2 = auditReasons(it, 2), pre2 = cj.pre_audit2 || {}, m2 = AUDS(it)[1];
+        const p2 = posOf(it, 2), a2 = e.aud[p2 - 1], l2 = auditReasons(it, p2), pre2 = cj[PRE_KEY(p2)] || {}, m2 = SRC(it)[1];
         Object.assign(w, {
-          NAudits: 2, Audit2Mark: m2.mark, Audit2Category: m2.category || '', Audit2Corrected: m2.corrected || '', AIFinal2: finalOf(it, 2),
-          Audit2Kind: auditKind(it, 2), Audit2Agree: a2.agree, Audit2ReasonCodes: a2.codes.join(';'), Audit2Reasons: labelsKo(l2, a2.codes).join('; '),
-          Audit2Other: a2.other, AgreeWithAIFinal2: e.phys === finalOf(it, 2), ConsistencyNote2: a2.note,
-          PreAudit2RaterAgree: pre2.r_agree, PreAudit2PhysVerdict: pre2.phys_verdict, PreAudit2AuditAgree: pre2.a_agree,
-          Audit2RevealSec: sec(cj.reveal2_ms), Audit2TTFDSec: sec(cj.a2_ttfd_ms), OpenedSource: !!(cj.opened || {}).source
+          NAudits: 2, Audit2Mark: m2.mark, Audit2Category: m2.category || '', Audit2Corrected: m2.corrected || '', AIFinal2: srcFinal(it, 2),
+          Audit2Kind: auditKind(it, p2), Audit2Agree: a2.agree, Audit2ReasonCodes: a2.codes.join(';'), Audit2Reasons: labelsKo(l2, a2.codes).join('; '),
+          Audit2Other: a2.other, AgreeWithAIFinal2: e.phys === srcFinal(it, 2), ConsistencyNote2: a2.note,
+          // the answers when the other audit opened: PreAudit2AuditAgree only if audit 1 came first, PreAuditAudit2Agree only if audit 2 came first
+          PreAudit2RaterAgree: pre2.r_agree, PreAudit2PhysVerdict: pre2.phys_verdict, PreAudit2AuditAgree: p2 === 2 ? pre2.a_agree : '',
+          PreAuditAudit2Agree: p1 === 2 ? pre.a_agree : '', AuditOrder: auditOrder(it),
+          Audit2RevealSec: sec(cj[REVEAL_KEY(p2)]), Audit2TTFDSec: sec(cj[ATTFD_KEY(p2)]), OpenedSource: !!(cj.opened || {}).source
         });
       }
       if (it.stratum) Object.assign(w, { Stratum: it.stratum, StratumN: it.stratum_N, StratumSampled: it.stratum_n, SampleWeight: Math.round(it.stratum_N / it.stratum_n * 10000) / 10000 });
@@ -1216,7 +1285,11 @@ async function checkBackend(allSessions) {
       if (x.TTFDSec !== sec(cj.ttfd_ms)) fail(`${tag}: ${x.ItemId} TTFDSec ${x.TTFDSec} ≠ client ${sec(cj.ttfd_ms)}`);
       if (x.ItemSec === sec(cj.item_ms)) timingExact++;
     });
-    if (!errors.some(er => er.startsWith(tag))) ok(`${tag}: GC_Sessions row + ${jr.length} GC_Judgments rows match (${MULTI ? 'all three questions' : 'both questions'}, reasons, 기타, pre-audit answer${MULTI ? 's' : ''}, note${MULTI ? 's, strata' : ''})`);
+    if (ORDERED) {   // the balanced design reaches the sheet: half the Part's judgments show report audit 2 first, in either pattern
+      const n21 = jr.filter(x => x.AuditOrder === '2-1').length;
+      if (n21 * 2 !== jr.length) fail(`${tag}: ${n21} of ${jr.length} judgments with AuditOrder 2-1 (pattern ${s.audit_pattern}; expected half)`);
+    }
+    if (!errors.some(er => er.startsWith(tag))) ok(`${tag}: GC_Sessions row + ${jr.length} GC_Judgments rows match (${MULTI ? 'all three questions' : 'both questions'}, reasons, 기타, pre-audit answer${MULTI ? 's' : ''}, note${MULTI ? 's, strata' : ''}${ORDERED ? ', by audit identity in pattern ' + s.audit_pattern : ''})`);
   });
   const nJ = J.filter(x => allSessions.some(s => s.session_id === x.SessionId)).length;
   ok(`timing columns consistent; ItemSec equal to the client total for ${timingExact}/${nJ} judgments (the rest were revisited after the last change)`);
@@ -1301,14 +1374,37 @@ async function checkSummary(J, S, V) {
     allItems.forEach(it => {
       const row = ADJ.find(r => r.ItemId === it.id) || {};
       const a2n = Object.values(votes[it.id] || {}).filter(x => x.Audit2Agree === true).length;
-      if (row.AIFinal2 !== finalOf(it, 2) || row.Audit2Mark !== AUDS(it)[1].mark || Number(row.Audit2AgreeN) !== a2n)
-        fail(`GC_Adjudication ${it.id}: audit 2 ${[row.Audit2Mark, row.AIFinal2, row.Audit2AgreeN].join('|')} ≠ ${[AUDS(it)[1].mark, finalOf(it, 2), a2n].join('|')}`);
+      if (row.AIFinal2 !== srcFinal(it, 2) || row.Audit2Mark !== SRC(it)[1].mark || Number(row.Audit2AgreeN) !== a2n)
+        fail(`GC_Adjudication ${it.id}: audit 2 ${[row.Audit2Mark, row.AIFinal2, row.Audit2AgreeN].join('|')} ≠ ${[SRC(it)[1].mark, srcFinal(it, 2), a2n].join('|')}`);
     });
     Object.values(GC_DATA.units).forEach(u => Object.keys(u.concordance_base).forEach(k => {
       const b = u.concordance_base[k], row = CONC.find(r => r.TargetKey === k) || {};
       if (b.met_ai2 !== undefined && Number(row.Met_AI2) !== b.met_ai2) fail(`GC_Concordance ${k}: Met_AI2 ${row.Met_AI2} ≠ ${b.met_ai2}`);
     }));
     ok('GC_Adjudication audit-2 columns and GC_Concordance Met_AI2 match the data; [4-8]–[4-11] present');
+  }
+  if (ORDERED) {   // [4-13] order effect, re-derived from the counted votes: agreement with the same audit when shown first vs later
+    const VO = Object.values(votes).reduce((a, v) => a.concat(Object.values(v)), [])
+      .filter(x => (x.AuditOrder === '1-2' || x.AuditOrder === '2-1') && (x.Audit2Agree === true || x.Audit2Agree === false));
+    const i413 = SUM.findIndex(r => String(r[0]).startsWith('[4-13]'));
+    if (!VO.some(x => x.AuditOrder === '2-1') || !VO.some(x => x.AuditOrder === '1-2')) fail(`counted votes have AuditOrder ${[...new Set(VO.map(x => x.AuditOrder))]} only — both orders expected`);
+    else if (i413 < 0) fail('GC_Summary: section [4-13] missing');
+    else {
+      const o12 = VO.filter(x => x.AuditOrder === '1-2'), o21 = VO.filter(x => x.AuditOrder === '2-1');
+      const yes = (l, k) => l.filter(x => x[k] === true).length;
+      const want = {
+        'AI 감사 1': [o12.length, yes(o12, 'AuditAgree'), o21.length, yes(o21, 'AuditAgree')],
+        'AI 감사 2': [o21.length, yes(o21, 'Audit2Agree'), o12.length, yes(o12, 'Audit2Agree')],
+        '두 감사 합침 (위치만)': [VO.length, yes(o12, 'AuditAgree') + yes(o21, 'Audit2Agree'), VO.length, yes(o12, 'Audit2Agree') + yes(o21, 'AuditAgree')]
+      };
+      const j413 = SUM.findIndex((r, k) => k > i413 && /^\[\d/.test(String(r[0])));
+      const rows413 = SUM.slice(i413, j413 < 0 ? SUM.length : j413);
+      Object.keys(want).forEach(l => {
+        const r = rows413.find(x => x[0] === l) || [], got = [r[1], r[2], r[6], r[7]];
+        if (got.join('|') !== want[l].join('|')) fail(`GC_Summary [4-13] ${l}: first n/agree, later n/agree ${got.join('|')} ≠ ${want[l].join('|')}`);
+      });
+      if (!errors.some(e => /\[4-13\]/.test(e))) ok(`GC_Summary [4-13]: order effect re-derived (${o12.length} votes 1-2, ${o21.length} votes 2-1)`);
+    }
   }
   // [4-4]: 질문 1 / 질문 2 agreement from the same counted votes (two-question rows), all models together
   const vlist = Object.values(votes).reduce((a, v) => a.concat(Object.values(v)), []).filter(x => x.RaterAgree === true || x.RaterAgree === false);
@@ -1352,8 +1448,10 @@ async function checkSummary(J, S, V) {
   const browser = await chromium.launch(proxy ? { proxy: { server: proxy, bypass: 'localhost,127.0.0.1' } } : {});
   const all = [];
   const P0 = PARTS[0].id, PL = PARTS[PARTS.length - 1].id;
-  all.push(...await runFlow(browser, 'iPhone 13', P0, ''));
-  all.push(...await runFlow(browser, 'desktop', PL, PL));
+  // test sessions: the iPhone flow in audit pattern 1, the desktop flow in pattern 0 (?apattern; sets with an audit order only)
+  all.push(...await runFlow(browser, 'iPhone 13', P0, '', 1));
+  all.push(...await runFlow(browser, 'desktop', PL, PL, 0));
+  if (ORDERED && new Set(all.map(s => s.audit_pattern)).size < 2) fail(`the flows saw audit pattern(s) ${[...new Set(all.map(s => s.audit_pattern))]} only`);
   if (LAYOUT) {
     console.log('\n=== layout probes ===');
     for (const k of ['Galaxy S8', 'iPad (gen 7)', 'iPad (gen 7) landscape', 'iPhone 13 landscape']) await layoutProbe(browser, k);

@@ -2,6 +2,9 @@
  * 분과전문의가 판정마다 질문에 답합니다: 질문 1 = AI 채점(판정·근거)에 동의하는지 → 답하면 AI 감사 의견이 열리고
  * 질문 2 = AI 감사(✓ 문제 없음 / △ 미세한 오류 / ✗ 판정 보정)의 의견에 동의하는지. 비동의면 이유를 고릅니다(여러 개, '기타'는 직접 적기).
  * 감사가 둘인 세트(v4~, item.audits)는 질문 2 = AI 감사 1, 질문 3 = AI 감사 2 (앞 질문에 답해야 다음 감사 의견이 열림).
+ *   화면의 'AI 감사 1·2' = 보이는 순서. 판정에 audit_first 가 있는 세트(v5~)는 세션의 감사 순서 패턴(S.audit_pattern, 서버가 제시 순서와
+ *   함께 균형 배정)에 따라 보고서의 감사 1·2 중 어느 것이 먼저 보일지 정해지고, 응답은 감사 정체(audit_* = 감사 1, audit2_* = 감사 2)
+ *   + audit_order('1-2' / '2-1')로 저장합니다 (docs/GC_CONTRACT.md "Audit display order").
  * 그런 세트는 AI 채점·감사마다 reference(〔출처〕 “인용”)와 채점 항목의 가이드라인 출처를 함께 보여 줍니다.
  * 판정 이름은 세트의 verdict_style 을 따릅니다 ('' = 충족 / 감점, 'criterion' = 감점 기준 Not met (0) / Met (−1)). code 는 같음.
  * 계약: docs/GC_CONTRACT.md
@@ -114,18 +117,37 @@
   }
   function verdictList() { return VERDICTS.map(function (v) { return verdictById(v.id); }); }
   function vLabel(id) { var v = verdictById(id); return v ? tr(v, 'label') : String(id || ''); }
-  // AI 감사: item.audits (v4~, 감사 n개) 또는 item.audit (v1–v3, 1개). n = 1, 2, … (질문 번호 = n + 1)
-  function auditsOf(item) { return (item && item.audits && item.audits.length) ? item.audits : [item.audit]; }
+  // AI 감사: item.audits (v4~, 감사 n개) 또는 item.audit (v1–v3, 1개). 보고서의 감사 번호 = s, 화면에 보이는 순서 = n (질문 번호 = n + 1)
+  //   감사가 둘이고 item.audit_first(1·2, 세트 v5~)가 있으면: 세션의 감사 순서 패턴 S.audit_pattern 이 0 이면 감사 audit_first 가,
+  //   1 이면 다른 감사가 먼저 보인다 (패턴은 세션 시작 때 정해져 바뀌지 않음). 그 밖의 판정은 보고서 순서 그대로.
+  //   화면과 진행 상태(a_* = 첫 번째로 보인 감사, a2_* = 두 번째)는 보이는 순서 n 을 쓰고, 응답(buildJudgment)만 감사 정체 s 로 바꿔 저장한다.
+  function srcAudits(item) { return (item && item.audits && item.audits.length) ? item.audits : [item.audit]; }
+  function auditFlipped(item) {
+    if (!item || (item.audit_first !== 1 && item.audit_first !== 2) || srcAudits(item).length !== 2) return false;
+    return (S && S.audit_pattern === 1 ? 3 - item.audit_first : item.audit_first) === 2;
+  }
+  function srcOf(item, n) { n = n || 1; return auditFlipped(item) ? 3 - n : n; }   // 화면 n 번째 감사 = 보고서의 감사 srcOf
+  function posOf(item, s) { return auditFlipped(item) ? 3 - s : s; }               // 보고서의 감사 s = 화면 posOf 번째
+  function auditsOf(item) { var a = srcAudits(item); return auditFlipped(item) ? [a[1], a[0]] : a; }
   function auditOf(item, n) { return auditsOf(item)[(n || 1) - 1]; }
-  function nAudItem(item) { return auditsOf(item).length; }
-  // 감사 n을 반영한 판정 (감사 1 = item.final, 그 밖 = item.finals[n-1])
-  function finalOf(item, n) {
-    n = n || 1;
-    if (n === 1) return item.final;
-    var f = (item.finals || [])[n - 1];
+  function nAudItem(item) { return srcAudits(item).length; }
+  // 보고서의 감사 s 를 반영한 판정 (감사 1 = item.final, 그 밖 = item.finals[s-1])
+  function srcFinal(item, s) {
+    if (s === 1) return item.final;
+    var f = (item.finals || [])[s - 1];
     if (f) return f;
-    var a = auditOf(item, n);
+    var a = srcAudits(item)[s - 1];
     return (a && a.corrected) || item.rater.verdict;
+  }
+  // 화면 n 번째 감사를 반영한 판정
+  function finalOf(item, n) { return srcFinal(item, srcOf(item, n || 1)); }
+  // 이 판정의 감사 제시 순서: 보이는 순서대로 쓴 보고서의 감사 번호 ('1-2' / '2-1'; 감사가 하나면 '')
+  function auditOrderOf(item) { return nAudItem(item) === 2 ? (auditFlipped(item) ? '2-1' : '1-2') : ''; }
+  // 감사 순서 패턴을 쓰는 세트인지 (판정 하나라도 audit_first 가 있으면)
+  function usesAuditOrder() {
+    return Object.keys((G && G.units) || {}).some(function (k) {
+      return (G.units[k].items || []).some(function (it) { return (it.audit_first === 1 || it.audit_first === 2) && nAudItem(it) === 2; });
+    });
   }
   // 세트(G)의 감사 수 (화면 안내·읽는 순서용): 판정 하나라도 감사가 2개면 2
   function nAud() {
@@ -137,8 +159,9 @@
   }
   function multiAud() { return nAud() > 1; }
   function auditName(n) { return multiAud() ? t('gc.audit.nameN', { n: n }) : t('gc.audit.name'); }
-  function instrumentVersion() {
-    var v = CFG.INSTRUMENT_VERSIONS && CFG.INSTRUMENT_VERSIONS[String(nAud())];
+  function instrumentVersion() {   // 감사 수 ('1' · '2'), 감사가 둘이고 제시 순서를 바꾸는 세트(v5~)는 '2o'
+    var V = CFG.INSTRUMENT_VERSIONS || {}, k = String(nAud());
+    var v = (k === '2' && usesAuditOrder() && V['2o']) || V[k];
     return v || CFG.INSTRUMENT_VERSION || '';
   }
   function unitItems(k) { return (G.units[k] && G.units[k].items) || []; }
@@ -305,6 +328,7 @@
       started_at: null, finished_at: null,
       screen: 'starting',               // starting → eval → final → done
       seq_index: null, seq_source: null, order: null,
+      audit_pattern: null, audit_pattern_source: null,   // 감사 순서 패턴 0/1 (audit_first 가 있는 세트만; 그 밖 = null)
       stepIdx: 0, review: false,
       judgments: {},
       end_items: {}, overall_comment: '',
@@ -482,6 +506,7 @@
   //   pre_audit: 감사 의견이 열리던 순간의 질문 1 답 (감사를 보기 전의 독립 판정) · reveal_ms / a_ttfd_ms: 그때까지 / 그 뒤 첫 선택까지의 시간
   //   감사 2 (v4~): 질문 3 = a2_agree · a2_reasons · a2_other. 질문 2까지 다 답한 순간 ④ AI 감사 2 의견이 열림 (revealed2, reveal2_ms,
   //   pre_audit2 = 그때의 질문 1·2 답, a2_ttfd_ms). 키 이름은 AK(n, …) / RK(n, …) 로 만든다 (감사 1 = 이전 문항과 같은 키).
+  //   여기의 감사 n 은 화면에 보이는 순서다 (a_* = 첫 번째로 보인 감사). 보고서의 감사 번호로 바꾸는 것은 buildJudgment 만 한다.
   function AK(n, f) { return (n === 1 ? 'a_' : 'a' + n + '_') + f; }
   function RK(n, f) { return n === 1 ? f : (f === 'revealed' ? 'revealed' + n : f === 'reveal_ms' ? 'reveal' + n + '_ms' : f + n); }
   function aAgree(j, n) { var v = j && j[AK(n, 'agree')]; return v === true || v === false ? v : null; }
@@ -642,7 +667,7 @@
   }
 
   function basePayload(action) {
-    return {
+    var p = {
       action: action, msg_id: uuid(), client_time: nowIso(),
       study_id: S.study_id, app_version: S.app_version, data_version: S.data_version,
       instrument_version: instrumentVersion(),
@@ -656,6 +681,9 @@
       ui_lang: uiLang(),                 // 이 응답을 보낼 때의 화면 언어 (값은 언어와 관계없이 한국어 원문 + code / 판정 id)
       set_id: S.set_id || 'v1'           // 세션의 케이스 세트 (set_id 가 없는 이전 상태 = v1)
     };
+    // 감사 순서 패턴 (audit_first 가 있는 세트만 — 다른 세트의 응답에는 이 필드가 없음, 이전과 같음)
+    if (S.audit_pattern === 0 || S.audit_pattern === 1) { p.audit_pattern = S.audit_pattern; p.audit_pattern_source = S.audit_pattern_source || ''; }
+    return p;
   }
 
   // fire-and-forget 신호 (응답 보관함과 별개): 이탈 지점(gc_progress)과 첫 화면 방문(view)
@@ -751,33 +779,36 @@
   function reasonLabelsKo(list, codes) {
     return pickedCodes(list, codes).map(function (c) { for (var i = 0; i < list.length; i++) if (list[i].id === c) return list[i].label; return c; });
   }
+  // 응답 1건. audit_* / audit2_* 는 감사 정체(보고서의 감사 1 / 감사 2) 기준: 화면 자리 p1 = posOf(item, 1), p2 = posOf(item, 2) 의
+  // 진행 상태에서 읽는다 (감사가 하나이거나 순서가 그대로면 p1 = 1, p2 = 2 → 이전과 같음). pre_audit* = 그 감사가 열리던 순간의 답.
   function buildJudgment(u, i) {
     var item = unitItems(S.order[u])[i], j = jm(item);
     var o = j.opened || {};
-    var rl = raterReasonList(item), al = auditReasonList(item, 1);
-    var pv = physVerdict(item, j), rDis = j.r_agree === false, aDis = j.a_agree === false;
-    var pre = j.pre_audit || {};
+    var p1 = posOf(item, 1), a1 = srcAudits(item)[0];
+    var rl = raterReasonList(item), al = auditReasonList(item, p1);
+    var pv = physVerdict(item, j), rDis = j.r_agree === false, aDis = aAgree(j, p1) === false;
+    var pre = j[RK(p1, 'pre_audit')] || {};
     var rec = {
       item_id: item.id, unit: item.unit, unit_order: u + 1, item_order: itemOrder(u, i),
       patient: item.patient, combo: item.combo, question: item.question, element: item.element, target_key: item.target_key,
-      audit_mark: auditOf(item, 1).mark, audit_category: auditOf(item, 1).category,
-      rater_verdict: item.rater.verdict, audit_corrected: auditOf(item, 1).corrected, ai_final: item.final,
+      audit_mark: a1.mark, audit_category: a1.category,
+      rater_verdict: item.rater.verdict, audit_corrected: a1.corrected, ai_final: item.final,
       // 질문 1 · AI 채점 (rater_verdict_agree = 판정만 비교: 동의 또는 '그대로'면 TRUE)
       rater_agree: j.r_agree === true, rater_verdict_agree: pv === item.rater.verdict,
       rater_reasons: rDis ? pickedCodes(rl, j.r_reasons) : [], rater_reasons_ko: rDis ? reasonLabelsKo(rl, j.r_reasons) : [],
       rater_other: rDis && hasOther(rl, j.r_reasons) ? String(j.r_other || '').trim() : '',
-      // 질문 2 · AI 감사
-      audit_agree: j.a_agree === true, audit_kind: auditKind(item),
-      audit_reasons: aDis ? pickedCodes(al, j.a_reasons) : [], audit_reasons_ko: aDis ? reasonLabelsKo(al, j.a_reasons) : [],
-      audit_other: aDis && hasOther(al, j.a_reasons) ? String(j.a_other || '').trim() : '',
+      // AI 감사 (1) 에 대한 질문 (질문 2, 순서가 바뀐 판정은 질문 3)
+      audit_agree: aAgree(j, p1) === true, audit_kind: auditKind(item, p1),
+      audit_reasons: aDis ? pickedCodes(al, j[AK(p1, 'reasons')]) : [], audit_reasons_ko: aDis ? reasonLabelsKo(al, j[AK(p1, 'reasons')]) : [],
+      audit_other: aDis && hasOther(al, j[AK(p1, 'reasons')]) ? String(j[AK(p1, 'other')] || '').trim() : '',
       // 전문의 판정(질문 1)과 AI 최종 판정(감사 반영)의 비교 — 이전 문항의 agree / phys_verdict 와 같은 뜻
       agree: !!pv && pv === item.final, phys_verdict: pv, comment: '',
       // 감사 의견을 보기 전의 질문 1 답 (감사 의견을 본 뒤 질문 1을 바꿨는지 비교용)
       pre_audit_rater_agree: typeof pre.r_agree === 'boolean' ? pre.r_agree : null, pre_audit_phys_verdict: pre.phys_verdict || '',
-      consistency_note: qaConflict(item, j, 1),
+      consistency_note: qaConflict(item, j, p1),
       answered_at: j.answered_at,
       item_ms: Math.round(j.active_ms + j.idle_ms), active_ms: Math.round(j.active_ms),
-      ttfd_ms: j.ttfd_ms, reveal_ms: j.reveal_ms, audit_ttfd_ms: j.a_ttfd_ms, changes: j.changes, visits: j.visits,
+      ttfd_ms: j.ttfd_ms, reveal_ms: j[RK(p1, 'reveal_ms')], audit_ttfd_ms: j[AK(p1, 'ttfd_ms')], changes: j.changes, visits: j.visits,
       // 화면 언어: 마지막으로 답을 고른 때의 언어 / 이 판정 화면이 보인 언어들 (2개 = 언어를 바꿔 가며 본 판정)
       ui_lang: j.ui_lang || null, ui_langs: (j.ui_langs || []).slice(), ui_lang_mixed: (j.ui_langs || []).length > 1,
       opened: { criterion: !!o.criterion, full_answer: !!o.full_answer, basis: !!o.basis, patient: !!o.patient }
@@ -792,21 +823,28 @@
       rec.stratum_n = item.stratum_n == null ? null : item.stratum_n;
     }
     if (na > 1) {
-      var a2 = auditOf(item, 2), al2 = auditReasonList(item, 2), a2Dis = aAgree(j, 2) === false, pre2 = j.pre_audit2 || {};
+      var p2 = posOf(item, 2), a2 = srcAudits(item)[1], al2 = auditReasonList(item, p2), a2Dis = aAgree(j, p2) === false;
+      var pre2 = j[RK(p2, 'pre_audit')] || {}, rs2 = j[AK(p2, 'reasons')];
       rec.audit2_mark = a2.mark; rec.audit2_category = a2.category || ''; rec.audit2_corrected = a2.corrected || null;
-      rec.ai_final2 = finalOf(item, 2);
-      rec.audit2_agree = aAgree(j, 2) === true; rec.audit2_kind = auditKind(item, 2);
-      rec.audit2_reasons = a2Dis ? pickedCodes(al2, j.a2_reasons) : [];
-      rec.audit2_reasons_ko = a2Dis ? reasonLabelsKo(al2, j.a2_reasons) : [];
-      rec.audit2_other = a2Dis && hasOther(al2, j.a2_reasons) ? String(j.a2_other || '').trim() : '';
-      rec.agree2 = !!pv && pv === finalOf(item, 2);
-      rec.consistency_note2 = qaConflict(item, j, 2);
-      // 감사 2 의견을 보기 전의 질문 1·2 답
+      rec.ai_final2 = srcFinal(item, 2);
+      rec.audit2_agree = aAgree(j, p2) === true; rec.audit2_kind = auditKind(item, p2);
+      rec.audit2_reasons = a2Dis ? pickedCodes(al2, rs2) : [];
+      rec.audit2_reasons_ko = a2Dis ? reasonLabelsKo(al2, rs2) : [];
+      rec.audit2_other = a2Dis && hasOther(al2, rs2) ? String(j[AK(p2, 'other')] || '').trim() : '';
+      rec.agree2 = !!pv && pv === srcFinal(item, 2);
+      rec.consistency_note2 = qaConflict(item, j, p2);
+      // 감사 제시 순서 ('1-2' = 감사 1 이 먼저, '2-1' = 감사 2 가 먼저) · 세션의 감사 순서 패턴
+      rec.audit_order = auditOrderOf(item);
+      rec.audit_pattern = S.audit_pattern === 0 || S.audit_pattern === 1 ? S.audit_pattern : null;
+      // 감사 2 의견이 열리던 순간의 답: 질문 1 · (감사 1 이 먼저 보였으면) 감사 1 에 대한 답 — 감사 2 가 먼저면 감사 1 답은 null
       rec.pre_audit2_rater_agree = typeof pre2.r_agree === 'boolean' ? pre2.r_agree : null;
       rec.pre_audit2_phys_verdict = pre2.phys_verdict || '';
-      rec.pre_audit2_audit_agree = typeof pre2.a_agree === 'boolean' ? pre2.a_agree : null;
-      rec.reveal2_ms = j.reveal2_ms == null ? null : j.reveal2_ms;
-      rec.audit2_ttfd_ms = j.a2_ttfd_ms == null ? null : j.a2_ttfd_ms;
+      rec.pre_audit2_audit_agree = p2 === 2 && typeof pre2.a_agree === 'boolean' ? pre2.a_agree : null;
+      // 감사 1 의견이 열리던 순간의 감사 2 에 대한 답 (감사 2 가 먼저 보인 판정만; 그 밖 = null)
+      rec.pre_audit_audit2_agree = p1 === 2 && typeof pre.a_agree === 'boolean' ? pre.a_agree : null;
+      var rv2 = j[RK(p2, 'reveal_ms')], tt2 = j[AK(p2, 'ttfd_ms')];
+      rec.reveal2_ms = rv2 == null ? null : rv2;
+      rec.audit2_ttfd_ms = tt2 == null ? null : tt2;
     }
     return rec;
   }
@@ -918,9 +956,17 @@
     try { localStorage.removeItem(DRAFT_KEY); } catch (_) {}
     render();
 
-    var finish = function (seq, source) {
+    // 감사 순서 패턴: 서버가 제시 순서와 함께 균형 배정한 값 (백엔드 v7~). 서버가 주지 않았으면(기기 배정·이전 백엔드)
+    //   제시 순서 번호의 홀짝 (순서가 균형이면 패턴도 균형). 테스트 세션(?test=1)은 ?apattern=0|1 로 고정할 수 있음 (점검용).
+    var finish = function (seq, source, pattern) {
       S.seq_index = seq;
       S.seq_source = source;
+      if (usesAuditOrder()) {
+        var forced = S.is_test && /^[01]$/.test(String(params.get('apattern') || '')) ? Number(params.get('apattern')) : null;
+        if (forced !== null) { S.audit_pattern = forced; S.audit_pattern_source = 'test'; }
+        else if (pattern === 0 || pattern === 1) { S.audit_pattern = pattern; S.audit_pattern_source = 'server'; }
+        else { S.audit_pattern = seq % 2; S.audit_pattern_source = 'seq'; }
+      }
       S.order = partSeqs()[seq].slice();
       while (S.metrics.units.length < S.order.length) S.metrics.units.push(emptyBucket());   // 답변 안내 화면 시간 (답변 수만큼)
       buildSteps();
@@ -938,6 +984,7 @@
 
     var p = basePayload('gc_start');
     p.device = S.device;
+    if (usesAuditOrder()) p.audit_patterns = 2;   // 백엔드 v7~: 감사 순서 패턴(0/1)도 제시 순서와 함께 균형 배정
     var settled = false;
     var to = setTimeout(function () {
       if (settled || unloading) return; settled = true;
@@ -945,10 +992,10 @@
     }, START_TIMEOUT_MS);
     postJSON(p, START_TIMEOUT_MS).then(function (j) {
       if (settled) return; settled = true; clearTimeout(to);
-      var seq = Number(j.seq_index);
-      if (!(seq >= 0 && seq < partSeqs().length)) seq = randInt(partSeqs().length);
+      var seq = Number(j.seq_index), pat = j.audit_pattern === 0 || j.audit_pattern === 1 ? j.audit_pattern : null;
+      if (!(seq >= 0 && seq < partSeqs().length)) { seq = randInt(partSeqs().length); pat = null; }
       S.net.status = 'ok'; S.net.last_ok = nowIso();
-      finish(seq, 'server');
+      finish(seq, 'server', pat);
     }).catch(function (e) {
       if (settled || unloading) return; settled = true; clearTimeout(to);
       S.net.last_error = String(e && e.message || e);
@@ -1922,7 +1969,7 @@
             met: esc(vm ? tr(vm, 'label') : 'met'), metHint: esc(lcFirst(vm ? tr(vm, 'hint') : '')), ded: esc(vd ? tr(vd, 'label') : 'deducted'),
             dedHint: esc(lcFirst(vd ? tr(vd, 'hint') : ''))
           }) + '</li>' +
-          '<li>' + t(multi ? 'gc.intro.proc2NHtml' : 'gc.intro.proc2Html') + '</li>' +
+          '<li>' + t(multi ? 'gc.intro.proc2NHtml' : 'gc.intro.proc2Html') + (multi && usesAuditOrder() ? ' ' + t('gc.intro.orderNote') : '') + '</li>' +
         '</ul>' +
         '<p class="gc-howto-k gc-todo">' + t(multi ? 'gc.intro.todoNHtml' : 'gc.intro.todoHtml') + '</p>' +
         readOrderHTML() +
@@ -2141,6 +2188,7 @@
       ui_lang: uiLang(), set_id: S.set_id || 'v1',
       judgments: allJudgments()
     };
+    if (S.audit_pattern === 0 || S.audit_pattern === 1) payload.audit_pattern = S.audit_pattern;
     payload.units_blinded = true;   // 답변 식별자는 '환자_답변N'(N = 이 Part 의 제시 순서). 원래 답변은 Part·환자 번호로 연결됨
     var text = JSON.stringify(payload, null, 2);
     (S.order || []).forEach(function (k, u) {

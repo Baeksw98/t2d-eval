@@ -14,12 +14,14 @@ window.GC_CONFIG = {
   ENDPOINT: 'https://script.google.com/macros/s/AKfycbxOt_v1HSggbixpV5jTVluytf_NfOWZWLVYNX0jQfCLjWhAKPdczQLePmEd7Rn8dfJ0hQ/exec',
 
   STUDY_ID: 'T2D-GC-2026',
-  APP_VERSION: '2026-12-04.gc-v4.0.1',
-  // 응답의 instrument_version: 세트의 AI 감사 수로 고릅니다 (감사 1개 = v3 문항, 감사 2개 = v4 문항). 없으면 INSTRUMENT_VERSION.
+  APP_VERSION: '2026-12-04.gc-v4.1',
+  // 응답의 instrument_version: 세트의 AI 감사 수로 고릅니다 (감사 1개 = v3 문항, 감사 2개 = v4 문항, 감사 2개 + 판정의 audit_first
+  // (세트 v5~) = '2o' v4.1 문항: 두 감사의 제시 순서를 판정마다 균형 있게 바꿈). 없으면 INSTRUMENT_VERSION. 백엔드는 120자까지 저장.
   INSTRUMENT_VERSION: 'GC physician validation v3 (Q1 AI rater, Q2 AI audit; structured reasons)',
   INSTRUMENT_VERSIONS: {
     '1': 'GC physician validation v3 (Q1 AI rater, Q2 AI audit; structured reasons)',
-    '2': 'GC physician validation v4 (Q1 AI rater, Q2 AI audit 1, Q3 AI audit 2; references; structured reasons)'
+    '2': 'GC physician validation v4 (Q1 AI rater, Q2 AI audit 1, Q3 AI audit 2; references; structured reasons)',
+    '2o': 'GC physician validation v4.1 (Q1 AI rater, Q2-Q3 two AI audits, counterbalanced order; references; structured reasons)'
   },
   CONSENT_VERSION: 'gc-2026-11-19-v2',
   IRB_NO: '',
