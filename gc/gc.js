@@ -1532,9 +1532,16 @@
     return { qs: (item.combo ? ALL_Q : ['1.1', '1.2']).filter(function (q) { return hit[q]; }), r: by.r, a: by.a };
   }
   // 데이터의 'Rater' 는 화면 용어 'AI 채점' 으로 (화면 어디에도 Rater 라는 말이 없음). 케이스 내용(한국어) 안의 치환이다.
+  // 사유·감사 의견이 채점표의 내부 필드 이름을 쓸 때(guideline_text = 항목의 가이드라인 출처 원문, guideline_quote = AI 채점이
+  // 가이드라인으로 단 인용, deduct_if = 감점 기준)도 화면 말로 바꾼다. 모두 받침으로 끝나므로 바로 뒤 조사를 맞춘다
+  // (를→을, 가→이, 는→은, 와→과, 로→으로). 저장 값·데이터는 그대로다.
+  var FIELD_TERMS = { guideline_text: '가이드라인 원문', guideline_quote: '가이드라인 인용', deduct_if: '감점 기준' };
+  var AFTER_CONSONANT = { '를': '을', '가': '이', '는': '은', '와': '과', '로': '으로' };
   function screenTerms(s) {
     return String(s == null ? '' : s).replace(/Rater(는|가)?/g, function (_, p) {
       return 'AI 채점' + (p === '는' ? '은' : p === '가' ? '이' : '');
+    }).replace(/(guideline_text(?: 원문)?|guideline_quote|deduct_if)(를|가|는|와|로)?/g, function (_, f, p) {
+      return FIELD_TERMS[f.split(' ')[0]] + (p ? AFTER_CONSONANT[p] : '');
     });
   }
   // 고정 용어(채점 감점 유형 · 감사 오류 유형 '… · …')의 영어 화면 문구. 저장 값(payload audit_category 등)은 한국어 그대로이고,

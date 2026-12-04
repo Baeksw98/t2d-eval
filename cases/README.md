@@ -61,7 +61,7 @@ Claude Example 1.0 P052                 ← "<모델 별칭> <환자>" 순서도
 **어떤 판정을 전문의가 볼지**: v1 = 감사가 △/✗ 로 표시한 판정 전부, v3 = 매니페스트 `gc.items` 에 손으로 고른 판정,
 v4 = `gc.sampling` 규칙으로 `python3 tools/select_gc_items.py --set v4 --write` 가 고른 판정(층화 무작위, seed 고정 — 같은 원본이면
 늘 같은 결과; `tools/test_cases.py` 가 매니페스트와 도구의 결과가 같은지 확인), v5 = 같은 도구에 `phases`(Phase 3–5)·
-`eligible: cited`·`scheme: by_audit`(층 F1 감사 1 지적 / F2 감사 1 ✓·감사 2 지적 / M / N) 규칙(`docs/GC_CONTRACT.md` "Selection of set v5"). 판정 이름은 `gc.verdict_style` 이 정합니다
+`eligible: full_refs`·`scheme: by_audit`(층 F1 감사 1 지적 / F2 감사 1 ✓·감사 2 지적 / M / N) 규칙(`docs/GC_CONTRACT.md` "Selection of set v5"). 판정 이름은 `gc.verdict_style` 이 정합니다
 (`"criterion"` = Met (−1) / Not met (0); 저장 코드는 늘 `deducted` / `met`).
 
 **블라인딩** — 평가자 화면에 보이는 글(CA: 환자 기록·출력 전체, GC: 채점 항목·질문·AI 채점 사유·인용·감사 의견·근거·적용 근거)에
@@ -189,8 +189,10 @@ GC 보고서 형식: `[bad-element]` 채점 항목 줄 형식이 다름 · `[tab
   D: P011 GPT + P051 DeepSeek), 두 제시 순서 모두, 세션당 2건, 약 20–30분. 매니페스트 `sets/v4.json` — 동결.
 - **GC v4** — `sources/gc/2026-12-03_PartA_s7_report.md`, `…_PartB_s7_report.md`(형식 ③, AI 감사 2개). Part A/B 각 4블록 × 5판정
   (층 F 2 · M 1 · N 2, `eligible: full_refs`), 질문 3개. 동결(CA 가 사용 중)이지만 GC 에는 v5 를 씁니다.
-- **GC v5** (2026-12-04, GC 전용, 아직 동결 전) — v4 와 같은 원본·Part·블록·seed, 표본만 다름: Phase 3–5, `eligible: cited`,
-  층 F1 1 · F2 1 · M 1 · N 2 (`scheme: by_audit`). 40판정 = Phase 3 15 · 4 9 · 5 16, 질문 3개, Part당 약 40–45분.
+- **GC v5** (2026-12-04, GC 전용, 아직 동결 전) — CDSS 답변·Part·블록·seed 는 v4 와 같고, 판정은 PI 가 다시 만든 Part 문서
+  `sources/gc/2026-12-04_PartA_s7_report.md`, `…_PartB_s7_report.md`(같은 답을 다시 채점, Rater 와 감사 둘이 **모든 판정에 reference**;
+  답변·기록·처방은 CA v4 원본과 같음 — `tools/test_cases.py` 가 확인). 규칙: Phase 3–5, `eligible: full_refs`, 층 F1 1 · F2 1 · M 1 · N 2
+  (`scheme: by_audit`). 40판정 = Phase 3 17 · 4 9 · 5 14, 질문 3개, Part당 약 40–45분.
   **GC 백엔드 v6(`2026-12-04.gc-backend-v6`)를 붙여 넣은 뒤** `sets/v5.json` 에 `"status": "frozen"` → `gc_set` 을 `v5` 로 →
   다시 빌드(`gc/index.html` 의 og:description 시간도 Part당 약 40–45분으로, `qr/gc-*`·`qr/main-*` 다시 그리기).
 - 분석: 응답 시트의 `SetId` 열로 세트를 구분합니다. CA 요약을 v4 만으로 보려면 스크립트 속성 `SUMMARY_SET` = `v4`.

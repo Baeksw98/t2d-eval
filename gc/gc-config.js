@@ -14,7 +14,7 @@ window.GC_CONFIG = {
   ENDPOINT: 'https://script.google.com/macros/s/AKfycbxOt_v1HSggbixpV5jTVluytf_NfOWZWLVYNX0jQfCLjWhAKPdczQLePmEd7Rn8dfJ0hQ/exec',
 
   STUDY_ID: 'T2D-GC-2026',
-  APP_VERSION: '2026-12-03.gc-v4.0',
+  APP_VERSION: '2026-12-04.gc-v4.0.1',
   // 응답의 instrument_version: 세트의 AI 감사 수로 고릅니다 (감사 1개 = v3 문항, 감사 2개 = v4 문항). 없으면 INSTRUMENT_VERSION.
   INSTRUMENT_VERSION: 'GC physician validation v3 (Q1 AI rater, Q2 AI audit; structured reasons)',
   INSTRUMENT_VERSIONS: {

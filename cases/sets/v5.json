@@ -1,5 +1,5 @@
 {
-  "_comment": "Set v5 = GC-only re-selection of set v4 (PI decision 2026-12-04, after reviewing the v4 sample): the same sources, answers, Parts A/B (same 4 orders each) and the same seed as v4; only the rule that picks the judgments changes. Why: in the Dec 2026 reports AI audit 1 writes a bare '✓' without a reference on almost every Phase 4–5 'Not met' judgment (388 of 396 in Phase 4, 331 of 341 in Phase 5; Phase 3: none), so v4's rule 'every audit cites' left no 'both ✓ · Not met' judgment outside Phase 3 and only 23 Phase 4 judgments in the frame. Rule (tools/select_gc_items.py): Phases 3–5 only (Phases 1–2 are not needed, PI); eligible 'cited' = the Rater cites, every audit that flags (△/✗) cites, at least one audit cites, no quote marked as not found; strata by which audit flagged ('by_audit': F1 = audit 1 △/✗, F2 = audit 1 ✓ and audit 2 △/✗, M = both ✓ and Rater Met (−1), N = both ✓ and Not met), quotas F1 1 · F2 1 · M 1 · N 2 per block, shortfall to the next stratum; N and n per block × stratum in gc.sampling.strata for N/n weights. The CA block is v4's so that the archive builds; CA evaluators keep using set v4. Verdict wording Met (−1) / Not met (0) as in v4.",
+  "_comment": "Set v5 = GC-only set built on the same CDSS answers as set v4 (PI decisions 2026-12-04). Sources: the PI's Part A/B documents of 2026-12-04 (re-scored run of the same answers and the same patient rubrics: the same AI Rater re-scored every judgment and cited a guideline reference for every judgment, Met and Not met; both AI audits also cite a reference for every judgment; audit 2 is a newer model of the other developer). The CDSS answers, patient records and prescriptions in these documents are identical to the CA sources of v4 (tools/report_to_ca.py reproduces them apart from the provenance lines; tools/test_cases.py checks it), so the CA block and the answers shown on the GC screen are v4's. Rater verdicts differ from the v4 documents in 41 of 1,638 judgments. Rule (tools/select_gc_items.py): Phases 3–5 only (Phases 1–2 are not needed, PI); eligible 'full_refs' = the Rater and both audits each cite >= 1 reference and no quote of the row is marked as not found; strata by which audit flagged ('by_audit': F1 = audit 1 △/✗, F2 = audit 1 ✓ and audit 2 △/✗, M = both ✓ and Rater Met (−1), N = both ✓ and Not met), quotas F1 1 · F2 1 · M 1 · N 2 per block, shortfall to the next stratum (none occurs); the seed is v4's (fixed before any sample was drawn); N and n per block × stratum in gc.sampling.strata for N/n weights. A first v5 (commit bbdaff2, never live) used the 2026-12-03 documents, in which audit 1 gave bare ✓ without references, with eligibility 'cited'; it was replaced before go-live. CA evaluators keep using set v4. Verdict wording Met (−1) / Not met (0) as in v4.",
   "id": "v5",
   "title": {
     "ko": "가상 환자 P011·P051 × CDSS 4종, 7문장 답안 (2026년 12월 본평가, 가이드라인 부합도 검증 Phase 3–5)",
@@ -21,8 +21,8 @@
       "ca/2026-12-03_E11_P051_s7_4models.md"
     ],
     "gc": [
-      "gc/2026-12-03_PartA_s7_report.md",
-      "gc/2026-12-03_PartB_s7_report.md"
+      "gc/2026-12-04_PartA_s7_report.md",
+      "gc/2026-12-04_PartB_s7_report.md"
     ]
   },
   "ca": {
@@ -105,7 +105,7 @@
   "gc": {
     "per_session": 4,
     "minutes_per_item": 2.2,
-    "scope": "AI Rater and two AI audits rated separately: 5 judgments per block from Phases 3–5, seeded stratified random selection by which AI audit flagged the judgment (cases/sets/v5.json)",
+    "scope": "AI Rater and two AI audits rated separately, every judgment with guideline references: 5 judgments per block from Phases 3–5, seeded stratified random selection by which AI audit flagged the judgment (cases/sets/v5.json)",
     "verdict_style": "criterion",
     "parts": [
       {
@@ -182,7 +182,7 @@
         4,
         5
       ],
-      "eligible": "cited",
+      "eligible": "full_refs",
       "scheme": "by_audit",
       "quotas": {
         "F1": 1,
@@ -193,83 +193,11 @@
       "strata": {
         "P011_claude": {
           "F1": {
-            "N": 4,
-            "n": 1
-          },
-          "F2": {
-            "N": 8,
-            "n": 1
-          },
-          "M": {
-            "N": 8,
-            "n": 1
-          },
-          "N": {
-            "N": 89,
-            "n": 2
-          }
-        },
-        "P011_deepseek": {
-          "F1": {
             "N": 7,
             "n": 1
           },
           "F2": {
-            "N": 0,
-            "n": 0
-          },
-          "M": {
-            "N": 20,
-            "n": 2
-          },
-          "N": {
-            "N": 67,
-            "n": 2
-          }
-        },
-        "P011_gpt": {
-          "F1": {
-            "N": 3,
-            "n": 1
-          },
-          "F2": {
-            "N": 4,
-            "n": 1
-          },
-          "M": {
-            "N": 4,
-            "n": 1
-          },
-          "N": {
-            "N": 81,
-            "n": 2
-          }
-        },
-        "P011_glm": {
-          "F1": {
-            "N": 0,
-            "n": 0
-          },
-          "F2": {
-            "N": 1,
-            "n": 1
-          },
-          "M": {
-            "N": 27,
-            "n": 2
-          },
-          "N": {
-            "N": 78,
-            "n": 2
-          }
-        },
-        "P051_claude": {
-          "F1": {
-            "N": 1,
-            "n": 1
-          },
-          "F2": {
-            "N": 1,
+            "N": 54,
             "n": 1
           },
           "M": {
@@ -277,31 +205,31 @@
             "n": 1
           },
           "N": {
-            "N": 62,
+            "N": 82,
             "n": 2
           }
         },
-        "P051_deepseek": {
+        "P011_deepseek": {
           "F1": {
-            "N": 10,
+            "N": 3,
             "n": 1
           },
           "F2": {
-            "N": 2,
+            "N": 12,
             "n": 1
           },
           "M": {
-            "N": 33,
+            "N": 25,
             "n": 1
           },
           "N": {
-            "N": 133,
+            "N": 115,
             "n": 2
           }
         },
-        "P051_gpt": {
+        "P011_gpt": {
           "F1": {
-            "N": 5,
+            "N": 8,
             "n": 1
           },
           "F2": {
@@ -309,49 +237,116 @@
             "n": 1
           },
           "M": {
-            "N": 3,
+            "N": 5,
             "n": 1
           },
           "N": {
-            "N": 100,
+            "N": 112,
             "n": 2
           }
         },
-        "P051_glm": {
+        "P011_glm": {
+          "F1": {
+            "N": 6,
+            "n": 1
+          },
+          "F2": {
+            "N": 5,
+            "n": 1
+          },
+          "M": {
+            "N": 31,
+            "n": 1
+          },
+          "N": {
+            "N": 109,
+            "n": 2
+          }
+        },
+        "P051_claude": {
+          "F1": {
+            "N": 5,
+            "n": 1
+          },
+          "F2": {
+            "N": 55,
+            "n": 1
+          },
+          "M": {
+            "N": 6,
+            "n": 1
+          },
+          "N": {
+            "N": 117,
+            "n": 2
+          }
+        },
+        "P051_deepseek": {
+          "F1": {
+            "N": 11,
+            "n": 1
+          },
+          "F2": {
+            "N": 15,
+            "n": 1
+          },
+          "M": {
+            "N": 35,
+            "n": 1
+          },
+          "N": {
+            "N": 138,
+            "n": 2
+          }
+        },
+        "P051_gpt": {
           "F1": {
             "N": 2,
             "n": 1
           },
           "F2": {
-            "N": 22,
+            "N": 12,
             "n": 1
           },
           "M": {
-            "N": 0,
-            "n": 0
+            "N": 20,
+            "n": 1
           },
           "N": {
-            "N": 27,
-            "n": 3
+            "N": 159,
+            "n": 2
+          }
+        },
+        "P051_glm": {
+          "F1": {
+            "N": 24,
+            "n": 1
+          },
+          "F2": {
+            "N": 14,
+            "n": 1
+          },
+          "M": {
+            "N": 17,
+            "n": 1
+          },
+          "N": {
+            "N": 123,
+            "n": 2
           }
         }
       }
     },
     "items": [
       {
-        "id": "P011_claude|C1|Q4.2-11",
-        "stratum": "N",
-        "why": "층 N (감사 모두 ✓ · Rater 감점 없음(Not met)) · Rater Not met (0) · 감사 1 ✓ · 감사 2 ✓"
-      },
-      {
-        "id": "P011_claude|C1|Q5.4-10",
-        "stratum": "M",
-        "why": "층 M (감사 모두 ✓ · Rater 감점(Met)) · Rater Met (−1) · 감사 1 ✓ · 감사 2 ✓"
+        "id": "P011_claude|C1|Q3.6-03",
+        "stratum": "F1",
+        "why": "층 F1 (감사 1 지적(△·✗)) · Rater Not met (0) · 감사 1 △ · 감사 2 △"
       },
       {
         "id": "P011_claude|C2|Q3.1-03",
-        "stratum": "F2",
-        "why": "층 F2 (감사 1 ✓ · 감사 2 지적(△·✗)) · Rater Met (−1) · 감사 1 ✓ · 감사 2 △"
+        "stratum": "M",
+        "why": "층 M (감사 모두 ✓ · Rater 감점(Met)) · Rater Met (−1) · 감사 1 ✓ · 감사 2 ✓"
       },
       {
         "id": "P011_claude|C2|Q5.3-01",
@@ -359,14 +354,19 @@
         "why": "층 N (감사 모두 ✓ · Rater 감점 없음(Not met)) · Rater Not met (0) · 감사 1 ✓ · 감사 2 ✓"
       },
       {
-        "id": "P011_claude|C3|Q5.3-01",
-        "stratum": "F1",
-        "why": "층 F1 (감사 1 지적(△·✗)) · Rater Met (−1) · 감사 1 ✗ → Not met (0) · 감사 2 ✓"
+        "id": "P011_claude|C3|Q3.6-01",
+        "stratum": "F2",
+        "why": "층 F2 (감사 1 ✓ · 감사 2 지적(△·✗)) · Rater Not met (0) · 감사 1 ✓ · 감사 2 △"
       },
       {
-        "id": "P011_deepseek|C1|Q5.4-15",
-        "stratum": "M",
-        "why": "층 M (감사 모두 ✓ · Rater 감점(Met)) · Rater Met (−1) · 감사 1 ✓ · 감사 2 ✓"
+        "id": "P011_claude|C3|Q4.3-08",
+        "stratum": "N",
+        "why": "층 N (감사 모두 ✓ · Rater 감점 없음(Not met)) · Rater Not met (0) · 감사 1 ✓ · 감사 2 ✓"
+      },
+      {
+        "id": "P011_deepseek|C2|Q3.8-05",
+        "stratum": "F1",
+        "why": "층 F1 (감사 1 지적(△·✗)) · Rater Met (−1) · 감사 1 ✗ → Not met (0) · 감사 2 ✗ → Not met (0)"
       },
       {
         "id": "P011_deepseek|C2|Q3.8-08",
@@ -374,9 +374,9 @@
         "why": "층 N (감사 모두 ✓ · Rater 감점 없음(Not met)) · Rater Not met (0) · 감사 1 ✓ · 감사 2 ✓"
       },
       {
-        "id": "P011_deepseek|C2|Q4.1-01",
-        "stratum": "F1",
-        "why": "층 F1 (감사 1 지적(△·✗)) · Rater Not met (0) · 감사 1 △ · 감사 2 ✓"
+        "id": "P011_deepseek|C2|Q5.2-01",
+        "stratum": "F2",
+        "why": "층 F2 (감사 1 ✓ · 감사 2 지적(△·✗)) · Rater Not met (0) · 감사 1 ✓ · 감사 2 ✗ → Met (−1)"
       },
       {
         "id": "P011_deepseek|C2|Q5.4-08",
@@ -387,6 +387,11 @@
         "id": "P011_deepseek|C3|Q4.2-10",
         "stratum": "M",
         "why": "층 M (감사 모두 ✓ · Rater 감점(Met)) · Rater Met (−1) · 감사 1 ✓ · 감사 2 ✓"
+      },
+      {
+        "id": "P011_gpt|C1|Q3.8-01",
+        "stratum": "F1",
+        "why": "층 F1 (감사 1 지적(△·✗)) · Rater Not met (0) · 감사 1 △ · 감사 2 △"
       },
       {
         "id": "P011_gpt|C2|Q4.2-17",
@@ -401,17 +406,12 @@
       {
         "id": "P011_gpt|C3|Q3.8-15",
         "stratum": "F2",
-        "why": "층 F2 (감사 1 ✓ · 감사 2 지적(△·✗)) · Rater Met (−1) · 감사 1 ✓ · 감사 2 △"
+        "why": "층 F2 (감사 1 ✓ · 감사 2 지적(△·✗)) · Rater Met (−1) · 감사 1 ✓ · 감사 2 ✗ → Not met (0)"
       },
       {
-        "id": "P011_gpt|C3|Q5.4-10",
+        "id": "P011_gpt|C3|Q5.4-03",
         "stratum": "M",
         "why": "층 M (감사 모두 ✓ · Rater 감점(Met)) · Rater Met (−1) · 감사 1 ✓ · 감사 2 ✓"
-      },
-      {
-        "id": "P011_gpt|C3|Q5.4-15",
-        "stratum": "F1",
-        "why": "층 F1 (감사 1 지적(△·✗)) · Rater Met (−1) · 감사 1 ✗ → Not met (0) · 감사 2 ✓"
       },
       {
         "id": "P011_glm|C2|Q3.6-01",
@@ -419,9 +419,14 @@
         "why": "층 N (감사 모두 ✓ · Rater 감점 없음(Not met)) · Rater Not met (0) · 감사 1 ✓ · 감사 2 ✓"
       },
       {
-        "id": "P011_glm|C2|Q4.3-09",
-        "stratum": "M",
-        "why": "층 M (감사 모두 ✓ · Rater 감점(Met)) · Rater Met (−1) · 감사 1 ✓ · 감사 2 ✓"
+        "id": "P011_glm|C2|Q5.4-02",
+        "stratum": "F1",
+        "why": "층 F1 (감사 1 지적(△·✗)) · Rater Not met (0) · 감사 1 △ · 감사 2 △"
+      },
+      {
+        "id": "P011_glm|C3|Q3.6-01",
+        "stratum": "F2",
+        "why": "층 F2 (감사 1 ✓ · 감사 2 지적(△·✗)) · Rater Not met (0) · 감사 1 ✓ · 감사 2 △"
       },
       {
         "id": "P011_glm|C3|Q3.8-08",
@@ -434,19 +439,9 @@
         "why": "층 N (감사 모두 ✓ · Rater 감점 없음(Not met)) · Rater Not met (0) · 감사 1 ✓ · 감사 2 ✓"
       },
       {
-        "id": "P011_glm|C3|Q5.3-06",
-        "stratum": "F2",
-        "why": "층 F2 (감사 1 ✓ · 감사 2 지적(△·✗)) · Rater Met (−1) · 감사 1 ✓ · 감사 2 △"
-      },
-      {
         "id": "P051_claude|C2|Q3.6-01",
         "stratum": "N",
         "why": "층 N (감사 모두 ✓ · Rater 감점 없음(Not met)) · Rater Not met (0) · 감사 1 ✓ · 감사 2 ✓"
-      },
-      {
-        "id": "P051_claude|C2|Q5.3-04",
-        "stratum": "F2",
-        "why": "층 F2 (감사 1 ✓ · 감사 2 지적(△·✗)) · Rater Met (−1) · 감사 1 ✓ · 감사 2 △"
       },
       {
         "id": "P051_claude|C2|Q5.4-02",
@@ -454,27 +449,32 @@
         "why": "층 N (감사 모두 ✓ · Rater 감점 없음(Not met)) · Rater Not met (0) · 감사 1 ✓ · 감사 2 ✓"
       },
       {
-        "id": "P051_claude|C3|Q3.4-05",
-        "stratum": "F1",
-        "why": "층 F1 (감사 1 지적(△·✗)) · Rater Met (−1) · 감사 1 △ · 감사 2 ✓"
-      },
-      {
-        "id": "P051_claude|C3|Q5.2-02",
+        "id": "P051_claude|C2|Q5.4-15",
         "stratum": "M",
         "why": "층 M (감사 모두 ✓ · Rater 감점(Met)) · Rater Met (−1) · 감사 1 ✓ · 감사 2 ✓"
       },
       {
-        "id": "P051_deepseek|C2|Q3.8-14",
+        "id": "P051_claude|C3|Q3.6-06",
+        "stratum": "F2",
+        "why": "층 F2 (감사 1 ✓ · 감사 2 지적(△·✗)) · Rater Not met (0) · 감사 1 ✓ · 감사 2 △"
+      },
+      {
+        "id": "P051_claude|C3|Q5.3-04",
+        "stratum": "F1",
+        "why": "층 F1 (감사 1 지적(△·✗)) · Rater Met (−1) · 감사 1 ✗ → Not met (0) · 감사 2 ✗ → Not met (0)"
+      },
+      {
+        "id": "P051_deepseek|C1|Q3.3-02",
         "stratum": "N",
         "why": "층 N (감사 모두 ✓ · Rater 감점 없음(Not met)) · Rater Not met (0) · 감사 1 ✓ · 감사 2 ✓"
       },
       {
-        "id": "P051_deepseek|C3|Q3.1-05",
+        "id": "P051_deepseek|C2|Q3.1-05",
         "stratum": "F1",
-        "why": "층 F1 (감사 1 지적(△·✗)) · Rater Not met (0) · 감사 1 ✗ → Met (−1) · 감사 2 ✓"
+        "why": "층 F1 (감사 1 지적(△·✗)) · Rater Met (−1) · 감사 1 ✗ → Not met (0) · 감사 2 △"
       },
       {
-        "id": "P051_deepseek|C3|Q3.6-03",
+        "id": "P051_deepseek|C2|Q4.2-03",
         "stratum": "N",
         "why": "층 N (감사 모두 ✓ · Rater 감점 없음(Not met)) · Rater Not met (0) · 감사 1 ✓ · 감사 2 ✓"
       },
@@ -484,14 +484,19 @@
         "why": "층 M (감사 모두 ✓ · Rater 감점(Met)) · Rater Met (−1) · 감사 1 ✓ · 감사 2 ✓"
       },
       {
-        "id": "P051_deepseek|C3|Q5.4-15",
+        "id": "P051_deepseek|C3|Q5.4-06",
         "stratum": "F2",
-        "why": "층 F2 (감사 1 ✓ · 감사 2 지적(△·✗)) · Rater Not met (0) · 감사 1 ✓ · 감사 2 ✗ → Met (−1)"
+        "why": "층 F2 (감사 1 ✓ · 감사 2 지적(△·✗)) · Rater Not met (0) · 감사 1 ✓ · 감사 2 △"
       },
       {
         "id": "P051_gpt|C1|Q3.3-01",
-        "stratum": "M",
-        "why": "층 M (감사 모두 ✓ · Rater 감점(Met)) · Rater Met (−1) · 감사 1 ✓ · 감사 2 ✓"
+        "stratum": "F2",
+        "why": "층 F2 (감사 1 ✓ · 감사 2 지적(△·✗)) · Rater Met (−1) · 감사 1 ✓ · 감사 2 △"
+      },
+      {
+        "id": "P051_gpt|C1|Q3.4-07",
+        "stratum": "N",
+        "why": "층 N (감사 모두 ✓ · Rater 감점 없음(Not met)) · Rater Not met (0) · 감사 1 ✓ · 감사 2 ✓"
       },
       {
         "id": "P051_gpt|C2|Q5.3-03",
@@ -499,44 +504,39 @@
         "why": "층 N (감사 모두 ✓ · Rater 감점 없음(Not met)) · Rater Not met (0) · 감사 1 ✓ · 감사 2 ✓"
       },
       {
-        "id": "P051_gpt|C2|Q5.4-01",
-        "stratum": "N",
-        "why": "층 N (감사 모두 ✓ · Rater 감점 없음(Not met)) · Rater Not met (0) · 감사 1 ✓ · 감사 2 ✓"
-      },
-      {
-        "id": "P051_gpt|C3|Q4.1-05",
+        "id": "P051_gpt|C2|Q5.4-07",
         "stratum": "F1",
-        "why": "층 F1 (감사 1 지적(△·✗)) · Rater Not met (0) · 감사 1 △ · 감사 2 ✓"
+        "why": "층 F1 (감사 1 지적(△·✗)) · Rater Met (−1) · 감사 1 ✗ → Not met (0) · 감사 2 ✓"
       },
       {
         "id": "P051_gpt|C3|Q5.2-02",
+        "stratum": "M",
+        "why": "층 M (감사 모두 ✓ · Rater 감점(Met)) · Rater Met (−1) · 감사 1 ✓ · 감사 2 ✓"
+      },
+      {
+        "id": "P051_glm|C1|Q3.6-03",
         "stratum": "F2",
-        "why": "층 F2 (감사 1 ✓ · 감사 2 지적(△·✗)) · Rater Met (−1) · 감사 1 ✓ · 감사 2 △"
+        "why": "층 F2 (감사 1 ✓ · 감사 2 지적(△·✗)) · Rater Not met (0) · 감사 1 ✓ · 감사 2 △"
+      },
+      {
+        "id": "P051_glm|C1|Q4.3-05",
+        "stratum": "N",
+        "why": "층 N (감사 모두 ✓ · Rater 감점 없음(Not met)) · Rater Not met (0) · 감사 1 ✓ · 감사 2 ✓"
       },
       {
         "id": "P051_glm|C1|Q5.2-02",
-        "stratum": "F2",
-        "why": "층 F2 (감사 1 ✓ · 감사 2 지적(△·✗)) · Rater Met (−1) · 감사 1 ✓ · 감사 2 △"
+        "stratum": "M",
+        "why": "층 M (감사 모두 ✓ · Rater 감점(Met)) · Rater Met (−1) · 감사 1 ✓ · 감사 2 ✓"
       },
       {
-        "id": "P051_glm|C2|Q3.5-02",
-        "stratum": "N",
-        "why": "층 N (감사 모두 ✓ · Rater 감점 없음(Not met)) · Rater Not met (0) · 감사 1 ✓ · 감사 2 ✓"
-      },
-      {
-        "id": "P051_glm|C2|Q3.8-10",
-        "stratum": "N",
-        "why": "층 N (감사 모두 ✓ · Rater 감점 없음(Not met)) · Rater Not met (0) · 감사 1 ✓ · 감사 2 ✓"
-      },
-      {
-        "id": "P051_glm|C2|Q3.8-14",
-        "stratum": "N",
-        "why": "층 N (감사 모두 ✓ · Rater 감점 없음(Not met)) · Rater Not met (0) · 감사 1 ✓ · 감사 2 ✓"
-      },
-      {
-        "id": "P051_glm|C3|Q3.8-05",
+        "id": "P051_glm|C2|Q5.3-04",
         "stratum": "F1",
-        "why": "층 F1 (감사 1 지적(△·✗)) · Rater Met (−1) · 감사 1 ✗ → Not met (0) · 감사 2 △"
+        "why": "층 F1 (감사 1 지적(△·✗)) · Rater Met (−1) · 감사 1 △ · 감사 2 △"
+      },
+      {
+        "id": "P051_glm|C3|Q4.2-01",
+        "stratum": "N",
+        "why": "층 N (감사 모두 ✓ · Rater 감점 없음(Not met)) · Rater Not met (0) · 감사 1 ✓ · 감사 2 ✓"
       }
     ]
   }

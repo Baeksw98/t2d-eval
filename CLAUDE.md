@@ -71,7 +71,7 @@
 - Theme: `<html data-theme="light|dark">` is always set by i18n.js; dark tokens under `:root[data-theme="dark"]` and under
   `@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { … } }`. Check every page in both themes.
 
-## Current study state (2026-12-03)
+## Current study state (2026-12-04)
 - **CA and GC are open; About is not.** `assets/features.js` (`window.T2D_FEATURES = { gc: true, about: false }`) gates every link into
   `/about/` (a "currently disabled" dialog instead of navigating; a gated GC card would show greyed with a "비활성화" badge). To open an
   area, set its flag to `true`. Loaded on the landing, About, QR pages, `/ca/` and `/gc/`.
@@ -87,15 +87,20 @@
   patients kept together); about 40–45 min per Part. **Instrument v4:** 질문 1 Rater → ③ AI 감사 1 → 질문 2 → ④ AI 감사 2 → 질문 3, each
   audit locked until the previous question is answered (`docs/GC_CONTRACT.md` "Instrument v4"). With backend v5, v4/v5 rows keep
   질문 3 only in `GC_Raw`. v4 stays frozen (CA uses it) but is superseded for GC by v5.
-- **GC set v5 (built 2026-12-04, NOT live yet, not frozen until go-live) = the GC set to go live:** GC-only copy of v4 (same sources,
-  CA data, Parts, blocks, seed, instrument v4) with a different sample (PI decision: Phases 1–2 not needed, 3–5 matter, Phase 3 may
-  dominate): `phases [3,4,5]`, `eligible: cited` (Rater cited; every flagging audit cited; ≥ 1 audit cited — a ✓ audit may have none,
-  because audit 1 gives bare ✓ on almost all Phase 4–5 Not-met judgments), `scheme: by_audit` with quotas F1 1 · F2 1 · M 1 · N 2
-  (F1 = audit 1 △/✗, F2 = audit 1 ✓ + audit 2 △/✗). Sample: 40 judgments, Phase 3 15 · 4 9 · 5 16, F1 7 · F2 7 · M 9 · N 17; 10 show
-  「이 판정에는 reference가 없습니다」 under audit 1 (✓). Details: `docs/GC_CONTRACT.md` "Selection of set v5". Go-live order: the PI
-  pastes backend v6 (`2026-12-04.gc-backend-v6`, + `setup()`, new version of the same deployment; check with a GET of the web app) →
-  `"status": "frozen"` in `cases/sets/v5.json` → `cases/active.json` `gc_set` = `v5` → build → `/gc/` og:description time (about 40–45
-  min per Part, static in `gc/index.html`) → re-render `qr/gc-*` and `qr/main-*` (two GC Parts) → tests + e2e_gc → deploy.
+- **GC set v5 (built 2026-12-04, NOT live yet, not frozen until go-live) = the GC set to go live:** v4's CDSS answers, CA data, Parts,
+  blocks, seed and instrument v4, with the PI's **re-scored Part documents of 2026-12-04** (`cases/sources/gc/2026-12-04_Part{A,B}_s7_report.md`,
+  run `20261204_gc_P051_P011`: the Rater and both audits cite a guideline reference on every one of the 1,638 judgments; 41 Rater verdicts
+  differ from the 2026-12-03 documents; answers identical to the CA v4 sources, checked by `tools/test_cases.py`). Rule (PI: Phases 1–2
+  not needed, 3–5 matter, Phase 3 may dominate): `phases [3,4,5]`, `eligible: full_refs`, `scheme: by_audit`, quotas F1 1 · F2 1 · M 1 ·
+  N 2 (F1 = audit 1 △/✗, F2 = audit 1 ✓ + audit 2 △/✗). Pool 1,352; sample 40 = Phase 3 17 · 4 9 · 5 14, F1 8 · F2 8 · M 8 · N 16, no
+  shortfall. A first v5 on the 2026-12-03 documents (`eligible: cited`, commit `bbdaff2`) was never live. Details: `docs/GC_CONTRACT.md`
+  "Selection of set v5". Go-live order: the PI pastes backend v6 (`2026-12-04.gc-backend-v6`, + `setup()`, new version of the same
+  deployment; check with a GET of the web app) → `"status": "frozen"` in `cases/sets/v5.json` → `cases/active.json` `gc_set` = `v5` →
+  build → `/gc/` og:description time (about 40–45 min per Part, static in `gc/index.html`) → re-render `qr/gc-*` and `qr/main-*` (two GC
+  Parts) → tests + e2e_gc (fresh mock) → deploy.
+- **GC screen words (site `gc-v4.0.1`):** `screenTerms` in `gc/gc.js` shows 'Rater' as 'AI 채점' and rubric field names in reasons/opinions
+  as screen words (`guideline_text` → 가이드라인 원문, `guideline_quote` → 가이드라인 인용, `deduct_if` → 감점 기준, particle fixed);
+  display only. `tools/e2e_gc.js` mirrors it and fails if such a name is visible.
 - **GC instrument v3 (two questions):** ① CDSS 답변 → ② AI 채점 → 질문 1 "AI 채점의 판정과 근거에 동의하십니까?" (비동의 → 올바른 판정 incl.
   '그대로' + reasons) → ③ AI 감사 의견 (locked until 질문 1 is answered) → 질문 2 "AI 감사의 의견에 동의하십니까?" (비동의 → reasons per mark).
   Reasons are chips (`GC_CONFIG.RATER_REASONS` / `AUDIT_REASONS`, PI-approved wording; codes never change), free text only via 기타.

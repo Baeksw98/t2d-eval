@@ -118,7 +118,10 @@ const auditNameText = (n) => MULTI ? T('gc.audit.nameN', { n }) : T('gc.recap.a'
 const ORDER_PILLS = MULTI ? 7 : 5;
 const INSTRUMENT = (GC_CONFIG.INSTRUMENT_VERSIONS && GC_CONFIG.INSTRUMENT_VERSIONS[String(MULTI ? 2 : 1)]) || GC_CONFIG.INSTRUMENT_VERSION;
 // what the page shows for ③ (and ②): the data's 'Rater' in the screen's term 'AI 채점'
-const screenTerms = (s) => String(s == null ? '' : s).replace(/Rater(는|가)?/g, (_, p) => 'AI 채점' + (p === '는' ? '은' : p === '가' ? '이' : ''));
+// the app's screen terms: Rater → AI 채점; the rubric field names in reasons/opinions → screen words with the particle fixed after a final consonant
+const FIELD_WORD = { guideline_text: '가이드라인 원문', 'guideline_text 원문': '가이드라인 원문', guideline_quote: '가이드라인 인용', deduct_if: '감점 기준' };
+const screenTerms = (s) => String(s == null ? '' : s).replace(/Rater(는|가)?/g, (_, p) => 'AI 채점' + (p === '는' ? '은' : p === '가' ? '이' : ''))
+  .replace(/(guideline_text 원문|guideline_text|guideline_quote|deduct_if)(를|가|는|와|로)?/g, (_, f, p) => FIELD_WORD[f] + ({ '를': '을', '가': '이', '는': '은', '와': '과', '로': '으로' }[p] || ''));
 // answers of the same combination (or Phase 1) — other than the item's own — that contain a ②/③ quote, in answer order
 const ALL_Q = ['2.1', '2.2', '2.3', '3.1', '3.2', '3.3', '3.4', '3.5', '3.6', '3.7', '3.8', '4.1', '4.2', '4.3', '5.1', '5.2', '5.3', '5.4'];
 function answerText(it, q) {
@@ -339,7 +342,7 @@ async function checkItemBefore(page, kind, it) {
       raterMini: Array.from(document.querySelectorAll('#gcStep2 h3.mini')).map(e => e.textContent.trim()),
       cited: Array.from(document.querySelectorAll('#gcStep1 .gc-cited-row')).map(e => e.getAttribute('data-q')),
       citedMarked: Array.from(document.querySelectorAll('#gcStep1 .gc-cited-row')).every(e => !!e.querySelector('mark.gc-hl')),
-      body: document.body.innerText, rater: /Rater/.test(document.body.innerText),
+      body: document.body.innerText, rater: /Rater/.test(document.body.innerText), field: (document.body.innerText.match(/guideline_text|guideline_quote|deduct_if/) || [''])[0],
       hint: txt('#dock [data-act="to-q"]'), next: (q('#dock [data-act="next"]') || { getAttribute: () => '' }).getAttribute('aria-disabled')
     };
   }, !!it.basis);
@@ -372,6 +375,7 @@ async function checkItemBefore(page, kind, it) {
   if (d.raterChip !== VLABEL[it.rater.verdict]) bad.push(`② verdict chip "${d.raterChip}" ≠ ${VLABEL[it.rater.verdict]}`);
   if (it.rater.reason && d.why !== screenTerms(it.rater.reason).replace(/\s+/g, ' ').trim()) bad.push('② reason text differs from rater.reason');
   if (d.rater) bad.push("the word 'Rater' is visible (the screen calls it AI 채점)");
+  if (d.field) bad.push(`internal field name "${d.field}" visible (the screen calls it 가이드라인 원문 / 가이드라인 인용 / 감점 기준)`);
   if (d.navyPill) bad.push("duplicate '판정 N / M' pill in the case head");
   if (d.vkey) bad.push('충족/감점 legend in the 채점 항목 card');
   if (it.question_text && (d.qk.indexOf(T('gc.ans.qtextK')) !== 0 || d.qtext.indexOf(T('gc.ans.quote', { q: it.question_text.replace(/\s+/g, ' ').trim() })) < 0)) bad.push(`rubric question not labelled/quoted: "${d.qtext}"`);
@@ -412,7 +416,7 @@ async function checkItemAfter(page, kind, it, n = 1, open = n) {   // open = aud
       qh: q('#gcQ' + qn + 'h') ? q('#gcQ' + qn + 'h').tagName + '|' + txt('#gcQ' + qn + 'h') : '', qsub: txt('#gcQ' + qn + ' .gc-q-sub'),
       lock: nextLock ? txt('#' + nextLock) : '',
       cited: Array.from(document.querySelectorAll('#gcStep1 .gc-cited-row')).map(e => e.getAttribute('data-q')),
-      rater: /Rater/.test(document.body.innerText)
+      rater: /Rater/.test(document.body.innerText), field: (document.body.innerText.match(/guideline_text|guideline_quote|deduct_if/) || [''])[0]
     };
   }, [st, qn, open < NAUD(it) ? lockIdOf(open + 1) : '']);
   const bad = [];
@@ -438,6 +442,7 @@ async function checkItemAfter(page, kind, it, n = 1, open = n) {   // open = aud
   const wantCited = expectedCited(it, open);
   if (d.cited.join(',') !== wantCited.join(',')) bad.push(`① cited other answers after ${ci} opened [${d.cited}] ≠ [${wantCited}]`);
   if (d.rater) bad.push("the word 'Rater' is visible");
+  if (d.field) bad.push(`internal field name "${d.field}" visible`);
   bad.forEach(b => fail(`[${kind}] item ${it.id}: ${b}`));
   if (n === 1) { storyStats.items++; storyStats[changed ? 'changed' : 'unchanged']++; }
   storyStats[k] = (storyStats[k] || 0) + 1;

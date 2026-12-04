@@ -9,10 +9,11 @@ every ✗, every △ a physician can check on screen, and risk-based ✓ (the ma
 Set v4 (built 2026-12-03, frozen; goes live when `cases/active.json` `gc_set` = `v4`, after backend v6 is pasted): the main run
 `20261202_ko_profile12_s7`, P011 + P051 × 4 CDSS, the PI's two Part documents (format 3), **two AI audits** and references, Parts A/B of
 4 blocks × 5 judgments each, chosen by seeded stratified random selection (below).
-Set v5 (built 2026-12-04, GC only, **the set to go live** instead of v4, frozen at go-live): the same sources, Parts, blocks and seed as
-v4, a different sample (Phases 3–5 only, references relaxed, F split by which audit flagged; below). Same instrument v4 and backend v6.
+Set v5 (built 2026-12-04, GC only, **the set to go live** instead of v4, frozen at go-live): v4's CDSS answers, Parts, blocks and seed;
+the PI's re-scored Part documents of 2026-12-04 (`cases/sources/gc/2026-12-04_Part{A,B}_s7_report.md`: the Rater and **both audits cite a
+guideline reference on every judgment**); Phases 3–5 only, strata by which audit flagged (below). Same instrument v4 and backend v6.
 
-## Instrument v4 — three questions per judgment (site `gc-v4.0`, backend `2026-12-04.gc-backend-v6`; sets with two AI audits)
+## Instrument v4 — three questions per judgment (site `gc-v4.0`/`gc-v4.0.1`, backend `2026-12-04.gc-backend-v6`; sets with two AI audits)
 Used whenever an item has `audits` with two entries (set v4); a set with one audit (v1, v3) keeps instrument v3 below, unchanged.
 `session.instrument_version` = `GC_CONFIG.INSTRUMENT_VERSIONS['2']`.
 Reading order: 채점 항목 (+ **가이드라인 출처**: name always shown, 원문 folded, `opened.source`) → **① CDSS 답변** → **② AI 채점**
@@ -63,20 +64,33 @@ rank by sha256(`"<seed>|<judgment id>"`), take the first. `gc.sampling.strata` k
 Consequences of `full_refs` (PI to confirm): judgments without references never enter (no Phase 1 judgment, few Phase 2/4); the weighted
 estimates describe the eligible population, not every scored judgment. `"eligible": "all"` would sample every judgment.
 
-**Selection of set v5 (PI decision 2026-12-04; rule in `cases/sets/v5.json` `gc.sampling`):** `"phases": [3, 4, 5]` (Phases 1–2 are not
-validated), `"eligible": "cited"`, `"scheme": "by_audit"`, quotas **F1 1 · F2 1 · M 1 · N 2** per block, same seed as v4.
-- Why `cited`: in the source documents audit 1 gives a bare ✓ without a reference on almost every Not-met judgment of Phases 4–5
-  (Q4 388/396, Q5 331/341; Q3 0), so `full_refs` left almost no Phase 4–5 judgment. `cited` = the Rater gave ≥ 1 reference, every audit
-  that flagged (△/✗) gave ≥ 1 reference, at least one audit gave a reference, and no quote is marked not found. A ✓ audit may therefore
-  have no reference: the screen then shows 「이 판정에는 reference가 없습니다.」 under that audit (10 of the 40 judgments, all audit 1 ✓).
+**Selection of set v5 (PI decisions 2026-12-04; rule in `cases/sets/v5.json` `gc.sampling`):** `"phases": [3, 4, 5]` (Phases 1–2 are not
+validated), `"eligible": "full_refs"`, `"scheme": "by_audit"`, quotas **F1 1 · F2 1 · M 1 · N 2** per block, the seed of v4 (fixed before any
+sample was drawn).
+- Sources: the Part documents of 2026-12-04 (run `20261204_gc_P051_P011`): the same answers and patient rubrics re-scored by the same AI
+  Rater with a guideline reference on every judgment (Met and Not met), and both AI audits citing on every judgment (audit 2 = a newer
+  model of the other developer). All 1,638 judgments have Rater, audit 1 and audit 2 references. Rater verdicts differ from the
+  2026-12-03 documents in 41 judgments (Not met → Met 23, Met → Not met 18). The CDSS answers, records and prescriptions are identical to
+  the CA sources of v4: `tools/report_to_ca.py` reproduces both CA sources from the new documents apart from the provenance lines
+  (`tools/test_cases.py` checks it), so the GC screen shows v4's answers and the live CA is unaffected.
+- Eligible `full_refs` = the Rater and both audits each gave ≥ 1 reference and no quote of the row is marked as not found: 1,352 of the
+  1,426 Phase 3–5 judgments (74 have a quote not found).
 - Strata (`by_audit`): **F1** = audit 1 △/✗; **F2** = audit 1 ✓ and audit 2 △/✗; **M** = both ✓ and the Rater deducted (Met (−1));
-  **N** = both ✓ and no deduction (Not met (0)). Splitting F by audit puts audit-2 flags into the sample (v4 had no audit-2 ✗).
-  A stratum short of its quota passes the rest to the next one, cyclically (F1 → F2 → M → N → F1).
-- Eligible pool (8 blocks): F1 32, F2 57, M 101, N 637. Sample: F1 7, F2 7, M 9, N 17 = 40 (Phase 3 15 · Phase 4 9 · Phase 5 16;
-  audit 1 ✗ 4 · △ 3, audit 2 △ 7 · ✗ 1, both audits flagged 1). Shortfalls: P011 DeepSeek F2 0 → M 2; P011 GLM F1 0 / F2 1 → M 2;
-  P051 GLM M 0 → N 3. `gc.sampling.strata` keeps N and n per block × stratum; the backend writes them into `Stratum` · `StratumN` ·
-  `StratumSampled` · `SampleWeight` (N/n) unchanged (the stratum code is free text, ≤ 4 chars), so [4-12] works for v5 without a change.
+  **N** = both ✓ and no deduction (Not met (0)). A stratum short of its quota would pass the rest to the next one, cyclically
+  (F1 → F2 → M → N → F1); with these documents no stratum is short.
+- Eligible pool (8 blocks): F1 66, F2 186, M 145, N 955 (Phase 3 508 · 4 405 · 5 439). Sample: F1 8, F2 8, M 8, N 16 = 40 (Phase 3 17 ·
+  4 9 · 5 14; Part A 8/4/8, Part B 9/5/6; Rater Met 15 · Not met 25; audit 1 ✗ 4 · △ 4, audit 2 ✗ 4 · △ 11, both audits flagged 7).
+  `gc.sampling.strata` keeps N and n per block × stratum; the backend writes them into `Stratum` · `StratumN` · `StratumSampled` ·
+  `SampleWeight` (N/n) unchanged (the stratum code is free text, ≤ 4 chars), so [4-12] works for v5 without a change.
+- A first v5 (commit `bbdaff2`, never live) used the 2026-12-03 documents, where audit 1 gave a bare ✓ without a reference on almost
+  every Phase 4–5 Not-met judgment, with the relaxed rule `"eligible": "cited"` (Rater cites, every flagging audit cites, ≥ 1 audit
+  cites). The tool keeps `cited` for such sources.
 - `tools/select_gc_items.py` keeps the v4 rule (`scheme` default `flag`, no `phases`) byte-identical; `tools/test_cases.py` checks both.
+
+**Screen words for rubric field names (site `gc-v4.0.1`, display only):** a Rater reason or audit opinion that names a rubric field shows
+it in screen words, as 'Rater' already shows as 'AI 채점': `guideline_text` (also `guideline_text 원문`) → 가이드라인 원문, `guideline_quote` →
+가이드라인 인용, `deduct_if` → 감점 기준, with the particle after it fixed (를→을, 가→이, 는→은, 와→과, 로→으로). Data and payloads are
+unchanged. `tools/e2e_gc.js` fails when such a name is visible on an item screen (v5: 2 judgments; v3: 1).
 
 ## Instrument v3 — two questions per judgment (site `gc-v3.0`, backend `2026-12-01.gc-backend-v5`)
 Reading order on every judgment screen: 채점 항목 → **① CDSS 답변** → **② AI 채점** (verdict, 판정 사유, quoted answer text)
@@ -156,7 +170,7 @@ web-app URL and its own Google Sheet. The CA project/spreadsheet is not touched 
 | file | role |
 |---|---|
 | `gc/index.html`, `gc/gc.js`, `gc/gc.css` | GC site (vanilla JS, reuses `../styles.css` tokens/components) |
-| `gc/gc-config.js` | `window.GC_CONFIG` (ENDPOINT, STUDY_ID `T2D-GC-2026`, APP_VERSION `2026-12-03.gc-v4.0`, INSTRUMENT_VERSIONS (by number of audits), PARTS, PROFILE_FIELDS, VERDICTS, VERDICT_STYLES, RATER_REASONS, AUDIT_REASONS, END_ITEMS …) |
+| `gc/gc-config.js` | `window.GC_CONFIG` (ENDPOINT, STUDY_ID `T2D-GC-2026`, APP_VERSION `2026-12-04.gc-v4.0.1`, INSTRUMENT_VERSIONS (by number of audits), PARTS, PROFILE_FIELDS, VERDICTS, VERDICT_STYLES, RATER_REASONS, AUDIT_REASONS, END_ITEMS …) |
 | `gc/data/gc_items.js` | `window.GC_DATA` of the active case set, generated by `tools/build_cases.py` from `cases/sources/gc/*.md` (archives `gc/data/sets/<id>/gc_items.js`) |
 | `gc/data/sets/<id>.json` | the backend copy of a set (compact items + `concordance_base` + `parts`), fetched by the GC Apps Script; `gc/data/sets/index.json` = `{active, sets}` |
 | `../data/design.js` | `window.T2D_DESIGN` — `gc.parts[{id, label, sequences, items, minutes}]` of the active set (fallback: `GC_CONFIG.PARTS`) |

@@ -2,7 +2,7 @@
 window.T2D_DESIGN = {
  "set_id": "v5",
  "data_version": "v5.ca-56e63193",
- "gc_data_version": "v5.gc-f4b0f7e1",
+ "gc_data_version": "v5.gc-0fee89bf",
  "status": "draft",
  "title": {
   "ko": "가상 환자 P011·P051 × CDSS 4종, 7문장 답안 (2026년 12월 본평가, 가이드라인 부합도 검증 Phase 3–5)",

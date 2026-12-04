@@ -595,41 +595,65 @@ if b4:
         s[0].split('_')[0] == s[1].split('_')[0] and s[2].split('_')[0] == s[3].split('_')[0] for p in gc4['parts'] for s in p['sequences']))
 
 # =====================================================================
-# Set v5 (GC-only re-selection of v4, PI 2026-12-04): Phases 3–5, eligible 'cited', strata by which audit flagged
+# Set v5 (GC-only, PI 2026-12-04): v4's answers, the re-scored Part documents of 2026-12-04 (every judgment cited by the Rater and
+# both audits), Phases 3–5, eligible 'full_refs', strata by which audit flagged
 # =====================================================================
 b5, P5 = build_in(common.CASES, 'v5')
 ok('v5 builds without errors', b5 is not None and P5.ok(), P5.report())
 if b5 and b4:
     man5 = json.loads((common.CASES / 'sets' / 'v5.json').read_text(encoding='utf-8'))
     smp5 = man5['gc']['sampling']
-    eq('v5: same sources, patients, models, Parts and seed as v4',
-       [man5['sources'], man5['patients'], man5['models'], man5['gc']['parts'], smp5['seed']],
-       [man4['sources'], man4['patients'], man4['models'], man4['gc']['parts'], man4['gc']['sampling']['seed']])
-    eq('v5: rule = Phases 3–5, eligible "cited", scheme "by_audit", quotas F1 1 · F2 1 · M 1 · N 2',
-       [smp5['phases'], smp5['eligible'], smp5['scheme'], list(smp5['quotas'].items())], [[3, 4, 5], 'cited', 'by_audit', [('F1', 1), ('F2', 1), ('M', 1), ('N', 2)]])
-    items5, strata5, _n5 = select_gc_items.select(man5, units4)
+    eq('v5: same CA sources, patients, models, Parts and seed as v4',
+       [man5['sources']['ca'], man5['patients'], man5['models'], man5['gc']['parts'], smp5['seed']],
+       [man4['sources']['ca'], man4['patients'], man4['models'], man4['gc']['parts'], man4['gc']['sampling']['seed']])
+    eq('v5: GC sources = the Part documents of 2026-12-04', man5['sources']['gc'], ['gc/2026-12-04_PartA_s7_report.md', 'gc/2026-12-04_PartB_s7_report.md'])
+    eq('v5: rule = Phases 3–5, eligible "full_refs", scheme "by_audit", quotas F1 1 · F2 1 · M 1 · N 2',
+       [smp5['phases'], smp5['eligible'], smp5['scheme'], list(smp5['quotas'].items())], [[3, 4, 5], 'full_refs', 'by_audit', [('F1', 1), ('F2', 1), ('M', 1), ('N', 2)]])
+    units5 = {}
+    for f in man5['sources']['gc']:
+        for u in gc_parse.parse(common.CASES / 'sources' / f, mods, Pp):
+            units5[u['key']] = u
+    all5 = [r for u in units5.values() for r in u['all'].values()]
+    eq('v5 sources: the same 8 blocks and the same judgments as v4',
+       sorted(r['id'] for r in all5), sorted(r['id'] for u in units4.values() for r in u['all'].values()))
+    ok('v5 sources: every judgment has Rater, audit 1 and audit 2 references (%d)' % len(all5),
+       all(r['rater'].get('refs') and len(r['audits']) == 2 and all(a.get('refs') for a in r['audits']) for r in all5))
+    # the CDSS answers in the GC documents = the CA sources of v4 (the GC screen shows v4's answers): report_to_ca.py reproduces
+    # each CA source from the new documents apart from its provenance lines (HTML comment, '실행 `…`' lines)
+    prov = lambda t: [x for x in t.splitlines() if not x.startswith('<!--') and not x.startswith('실행 `')]
+    for pid in man5['patients']:
+        outp = SCRATCH / ('v5_%s.md' % pid)
+        r = subprocess.run([sys.executable, str(HERE / 'report_to_ca.py'), str(outp)] + [str(common.CASES / 'sources' / f) for f in man5['sources']['gc']]
+                           + ['--patient', pid], capture_output=True, text=True)
+        live = [f for f in man5['sources']['ca'] if pid in f][0]
+        ok('v5 sources: %s answers, record and prescriptions = the CA source %s' % (pid, live), r.returncode == 0 and outp.exists()
+           and prov(outp.read_text(encoding='utf-8')) == prov((common.CASES / 'sources' / live).read_text(encoding='utf-8')), r.stdout + r.stderr)
+    items5, strata5, _n5 = select_gc_items.select(man5, units5)
     eq('v5 GC: gc.items = tools/select_gc_items.py output', man5['gc']['items'], items5)
     eq('v5 GC: gc.sampling.strata = tool output (eligible N, selected n)', smp5['strata'], strata5)
     per5 = {}
     for it in man5['gc']['items']:
         per5[it['id'].split('|')[0]] = per5.get(it['id'].split('|')[0], 0) + 1
     eq('v5 GC: 5 judgments in each of the 8 blocks', sorted(per5.values()), [5] * 8)
-    recs5 = {i['id']: units4[i['id'].split('|')[0]]['all'][i['id']] for i in man5['gc']['items']}
-    ok('v5 GC: every selected judgment is from Phase 3–5 and meets "cited"', all(
-        select_gc_items.phase(r) in (3, 4, 5) and select_gc_items.eligible(r, 'cited') for r in recs5.values()))
+    eq('v5 GC: no stratum short of its quota (F1 1 · F2 1 · M 1 · N 2 in every block)',
+       {k: {s: v['n'] for s, v in st.items()} for k, st in smp5['strata'].items()}, {k: dict(smp5['quotas']) for k in smp5['strata']})
+    recs5 = {i['id']: units5[i['id'].split('|')[0]]['all'][i['id']] for i in man5['gc']['items']}
+    ok('v5 GC: every selected judgment is from Phase 3–5 and meets "full_refs"', all(
+        select_gc_items.phase(r) in (3, 4, 5) and select_gc_items.eligible(r, 'full_refs') for r in recs5.values()))
     ok('v5 GC: every selected judgment is in its recorded stratum (by_audit)', all(
         select_gc_items.stratum(recs5[i['id']], 'by_audit') == i['stratum'] for i in man5['gc']['items']))
-    ok('v5 GC: the rule "cited" = Rater cites, every flagging audit cites, at least one audit cites, no quote not found', all(
-        r['rater'].get('refs') and all(a['mark'] == 'ok' or a.get('refs') for a in r['audits']) and any(a.get('refs') for a in r['audits']) and not r.get('nf')
-        for r in recs5.values()))
     ph5 = sorted(select_gc_items.phase(r) for r in recs5.values())
-    ok('v5 GC: Phase 4 and Phase 5 both represented (Phase 3 %d · 4 %d · 5 %d)' % (ph5.count(3), ph5.count(4), ph5.count(5)),
-       ph5.count(4) >= 5 and ph5.count(5) >= 5 and ph5.count(3) >= ph5.count(4))
+    ok('v5 GC: Phase 3 the largest, Phases 4 and 5 represented (Phase 3 %d · 4 %d · 5 %d)' % (ph5.count(3), ph5.count(4), ph5.count(5)),
+       ph5.count(4) >= 5 and ph5.count(5) >= 5 and ph5.count(3) >= max(ph5.count(4), ph5.count(5)))
     ok('v5 GC: an audit-2 flag and an audit-1 flag are both in the sample', any(i['stratum'] == 'F1' for i in man5['gc']['items']) and any(i['stratum'] == 'F2' for i in man5['gc']['items']))
     gc5 = json.loads((ROOT / 'gc/data/sets/v5.json').read_text(encoding='utf-8'))
     r5 = [m for u in gc5['units'].values() for m in u['items']]
     ok('v5 GC backend data: 40 judgments, two audits, stratum F1/F2/M/N with N/n', len(r5) == 40 and all(
         m['n_audits'] == 2 and m['stratum'] in ('F1', 'F2', 'M', 'N') and m['stratum_n'] >= 1 and m['stratum_N'] >= m['stratum_n'] for m in r5))
+    g5 = common.read_window_js(ROOT / 'gc/data/sets/v5/gc_items.js', 'GC_DATA')
+    s5 = [it for u in g5['units'].values() for it in u['items']]
+    ok('v5 GC screen data: every judgment shows Rater, audit 1 and audit 2 references', len(s5) == 40 and all(
+        it['rater'].get('refs') and len(it['audits']) == 2 and all(a.get('refs') for a in it['audits']) for it in s5))
     c4 = common.read_window_js(ROOT / 'data/sets/v4/cases.js', 'T2D_DATA')
     c5 = common.read_window_js(ROOT / 'data/sets/v5/cases.js', 'T2D_DATA')
     ok('v5 CA data = v4 apart from set_id and data_version (same answers on the GC screen)',
