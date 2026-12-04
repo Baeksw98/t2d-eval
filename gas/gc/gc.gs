@@ -112,7 +112,7 @@ function gcJudgHeaders_() {
     'NAudits', 'Audit2Mark', 'Audit2Category', 'Audit2Corrected', 'AIFinal2', 'Audit2Kind', 'Audit2Agree', 'Audit2Reasons',
     'Audit2ReasonCodes', 'Audit2Other', 'AgreeWithAIFinal2', 'PreAudit2RaterAgree', 'PreAudit2PhysVerdict', 'PreAudit2AuditAgree',
     'ConsistencyNote2', 'Audit2RevealSec', 'Audit2TTFDSec', 'OpenedSource',
-    // 층화 무작위 표본 (세트 v4~, cases/sets/<세트>.json gc.sampling): 층(F/M/N), 그 답변·층의 자격 판정 수 N, 고른 수 n, 가중치 N/n
+    // 층화 무작위 표본 (세트 v4~, cases/sets/<세트>.json gc.sampling): 층(v4 F/M/N, v5 F1/F2/M/N), 그 답변·층의 자격 판정 수 N, 고른 수 n, 가중치 N/n
     'Stratum', 'StratumN', 'StratumSampled', 'SampleWeight'];
 }
 
@@ -1039,7 +1039,8 @@ function gc_rules_() {
     '세트 v4~ (AI 감사 2개, 세 질문 문항): 질문 1 = AI 채점 → 질문 2 = AI 감사 1 의 의견 → 질문 3 = AI 감사 2 의 의견(앞 질문에 답해야 다음 감사 의견이 열림, 감사 순서는 고정). ' +
       '화면은 보고서처럼 "감점 기준 Met (−1) / Not met (0)" 으로 표시하지만 저장 값은 그대로입니다: met = 감점 기준 Not met (0, 감점 없음), deducted = 감점 기준 Met (−1). ' +
       'AIFinal · Agree · ConcordanceScore 는 감사 1 기준(이전 세트와 같은 뜻)이고, 감사 2 기준은 AIFinal2 · AgreeWithAIFinal2 · Met_AI2 · Score_AI2 입니다. 감사는 의견이며 AI 채점 점수를 바꾸지 않는다는 보고서의 원칙과 별개로, 이 값들은 "감사의 ✗ 보정을 받아들였다면" 의 가상 점수입니다.',
-    '세트 v4~ 의 검증 대상 = 층화 무작위 표본(seed 고정, tools/select_gc_items.py): 답변마다 자격 판정(cases/sets/<세트>.json gc.sampling.eligible)을 층 F(감사 중 하나라도 △·✗) · M(감사 모두 ✓, Rater 감점) · N(감사 모두 ✓, Rater 감점 없음)으로 나눠 정해진 수를 뽑습니다. ' +
+    '세트 v4~ 의 검증 대상 = 층화 무작위 표본(seed 고정, tools/select_gc_items.py): 답변마다 자격 판정(cases/sets/<세트>.json gc.sampling 의 phases · eligible)을 층으로 나눠 정해진 수를 뽑습니다. ' +
+      '층: v4 = F(감사 중 하나라도 △·✗) · M(감사 모두 ✓, Rater 감점) · N(감사 모두 ✓, Rater 감점 없음); v5 = F1(감사 1 △·✗) · F2(감사 1 ✓ · 감사 2 △·✗) · M · N (Phase 3–5). ' +
       'Stratum · StratumN(층의 자격 판정 수) · StratumSampled(뽑은 수) · SampleWeight(= N/n) 로 가중 추정을 할 수 있으며([4-12]), 가중하지 않은 비율은 고른 판정 집합에 대한 값입니다.'
   ];
 }
@@ -1764,7 +1765,7 @@ function gcCbDefs_(a) {
   J('Audit2RevealSec', '판정 화면에서 AI 감사 2 의견이 열릴 때까지 시간', '실수 (초)');
   J('Audit2TTFDSec', 'AI 감사 2 의견이 열린 뒤 질문 3 첫 선택까지 시간', '실수 (초)');
   J('OpenedSource', '채점 항목의 가이드라인 출처 원문을 한 번이라도 펼쳤는지' + ' (세션 누적: 제출한 세션은 제출 시점, 진행 중 세션은 마지막 [다음] 시점)', 'TRUE/FALSE');
-  a('Stratum', '층화 표본의 층 (세트 v4~; 빈칸 = 층화 표본이 아닌 세트)', 'F = 감사 중 하나라도 △·✗ / M = 감사 모두 ✓ · Rater 감점 / N = 감사 모두 ✓ · Rater 감점 없음');
+  a('Stratum', '층화 표본의 층 (세트 v4~; 빈칸 = 층화 표본이 아닌 세트). 정의는 세트의 gc.sampling (cases/sets/<세트>.json)', 'v4: F = 감사 중 하나라도 △·✗ / v5: F1 = 감사 1 △·✗, F2 = 감사 1 ✓ · 감사 2 △·✗ / 공통: M = 감사 모두 ✓ · Rater 감점, N = 감사 모두 ✓ · Rater 감점 없음');
   a('StratumN', '그 답변·층의 자격 판정 수 (N)', '정수');
   a('StratumSampled', '그 답변·층에서 뽑은 판정 수 (n)', '정수');
   a('SampleWeight', '표본 가중치 N/n (판정 하나가 대표하는 자격 판정 수)', '실수 (소수 넷째 자리)');

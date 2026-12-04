@@ -52,7 +52,7 @@
 - Payload values stay canonical (Korean label + code) in any UI language; every payload carries `ui_lang` and `set_id`.
 
 ## Backends and redeploys
-- `gas/Code.gs` (CA, `BACKEND_VERSION …ca-backend-v6`) and `gas/GcCode.gs` (GC, `GC_BACKEND_VERSION 2026-12-03.gc-backend-v6`) are generated with
+- `gas/Code.gs` (CA, `BACKEND_VERSION …ca-backend-v6`) and `gas/GcCode.gs` (GC, `GC_BACKEND_VERSION 2026-12-04.gc-backend-v6`) are generated with
   `python3 tools/build_gas.py` (run by build_cases). The PI pastes a generated file into Apps Script and redeploys it by hand, so always
   say whether a change needs a redeploy:
   - **Content changes (cases, models, sets, switching the active set) need no repaste.** CA reads models from the data; GC fetches each
@@ -85,9 +85,17 @@
   P011 DeepSeek, P051 GPT, P051 GLM; Part B = the other four blocks; 5 judgments per block by `tools/select_gc_items.py` (seeded
   stratified: F 2 · M 1 · N 2, `eligible: full_refs`; N/n per stratum in `gc.sampling.strata`); 4 orders per Part (Latin square,
   patients kept together); about 40–45 min per Part. **Instrument v4:** 질문 1 Rater → ③ AI 감사 1 → 질문 2 → ④ AI 감사 2 → 질문 3, each
-  audit locked until the previous question is answered (`docs/GC_CONTRACT.md` "Instrument v4"). Go-live order: the PI pastes backend
-  v6 (+ `setup()`, new version of the same deployment) → `cases/active.json` `gc_set` = `v4` → build → also set the `/gc/` og:description
-  time (static in `gc/index.html`). With backend v5, v4 rows keep 질문 3 only in `GC_Raw`.
+  audit locked until the previous question is answered (`docs/GC_CONTRACT.md` "Instrument v4"). With backend v5, v4/v5 rows keep
+  질문 3 only in `GC_Raw`. v4 stays frozen (CA uses it) but is superseded for GC by v5.
+- **GC set v5 (built 2026-12-04, NOT live yet, not frozen until go-live) = the GC set to go live:** GC-only copy of v4 (same sources,
+  CA data, Parts, blocks, seed, instrument v4) with a different sample (PI decision: Phases 1–2 not needed, 3–5 matter, Phase 3 may
+  dominate): `phases [3,4,5]`, `eligible: cited` (Rater cited; every flagging audit cited; ≥ 1 audit cited — a ✓ audit may have none,
+  because audit 1 gives bare ✓ on almost all Phase 4–5 Not-met judgments), `scheme: by_audit` with quotas F1 1 · F2 1 · M 1 · N 2
+  (F1 = audit 1 △/✗, F2 = audit 1 ✓ + audit 2 △/✗). Sample: 40 judgments, Phase 3 15 · 4 9 · 5 16, F1 7 · F2 7 · M 9 · N 17; 10 show
+  「이 판정에는 reference가 없습니다」 under audit 1 (✓). Details: `docs/GC_CONTRACT.md` "Selection of set v5". Go-live order: the PI
+  pastes backend v6 (`2026-12-04.gc-backend-v6`, + `setup()`, new version of the same deployment; check with a GET of the web app) →
+  `"status": "frozen"` in `cases/sets/v5.json` → `cases/active.json` `gc_set` = `v5` → build → `/gc/` og:description time (about 40–45
+  min per Part, static in `gc/index.html`) → re-render `qr/gc-*` and `qr/main-*` (two GC Parts) → tests + e2e_gc → deploy.
 - **GC instrument v3 (two questions):** ① CDSS 답변 → ② AI 채점 → 질문 1 "AI 채점의 판정과 근거에 동의하십니까?" (비동의 → 올바른 판정 incl.
   '그대로' + reasons) → ③ AI 감사 의견 (locked until 질문 1 is answered) → 질문 2 "AI 감사의 의견에 동의하십니까?" (비동의 → reasons per mark).
   Reasons are chips (`GC_CONFIG.RATER_REASONS` / `AUDIT_REASONS`, PI-approved wording; codes never change), free text only via 기타.

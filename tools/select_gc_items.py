@@ -1,20 +1,27 @@
 #!/usr/bin/env python3
 """Seeded stratified random selection of the GC judgments physicians check (set v4 and later).
 
-    python3 tools/select_gc_items.py --set v4            # print the selection and the stratum sizes
-    python3 tools/select_gc_items.py --set v4 --write    # write it into cases/sets/v4.json (gc.items, gc.sampling.strata)
+    python3 tools/select_gc_items.py --set v5            # print the selection and the stratum sizes
+    python3 tools/select_gc_items.py --set v5 --write    # write it into cases/sets/v5.json (gc.items, gc.sampling.strata)
 
 The rule comes from the set manifest, "gc": {"sampling": {...}}:
   seed       a fixed string; with the same sources it always gives the same selection
-  eligible   "full_refs": the AI Rater and every AI audit gave at least one reference (〔출처〕 “인용”) for the judgment, and no quote
-             of that row (answer quote, Rater reference, audit reference) is marked '원문에서 찾지 못함' by the report's own check
+  phases     (optional) the Phases (first number of the question, e.g. 3 for Q3.1) a judgment may come from; default = all
+  eligible   "full_refs" (v4): the AI Rater and every AI audit gave at least one reference (〔출처〕 “인용”) for the judgment, and
+             no quote of that row (answer quote, Rater reference, audit reference) is marked '원문에서 찾지 못함' by the report's own check
+             "cited" (v5): the AI Rater gave a reference, every audit that flagged the judgment (△/✗) gave a reference, at least one
+             audit gave a reference, and no quote is marked as not found — an audit that only wrote a bare '✓' (nothing to cite)
+             does not exclude the judgment (in the Dec 2026 reports audit 1 does so on almost every Phase 4–5 'Not met' judgment)
              "all": every judgment of the block (references are shown where the report gives them)
-  quotas     per unit (= block), in fill order, e.g. {"F": 2, "M": 1, "N": 2}
-             F = at least one AI audit flagged the judgment (△ or ✗)
-             M = every audit ✓ and the AI Rater deducted (감점 기준 Met, −1)
-             N = every audit ✓ and the AI Rater did not deduct (감점 기준 Not met)
+  scheme     (optional) how the strata are formed: "flag" (default, v4) or "by_audit" (v5)
+  quotas     per unit (= block), in fill order, e.g. {"F": 2, "M": 1, "N": 2} or {"F1": 1, "F2": 1, "M": 1, "N": 2}
+             "flag":     F = at least one AI audit flagged the judgment (△ or ✗)
+             "by_audit": F1 = AI audit 1 flagged it (△ or ✗; audit 2 either way)
+                         F2 = audit 1 ✓ and AI audit 2 flagged it (△ or ✗)
+             both:       M = every audit ✓ and the AI Rater deducted (감점 기준 Met, −1)
+                         N = every audit ✓ and the AI Rater did not deduct (감점 기준 Not met)
   A stratum with fewer eligible judgments than its quota gives the remaining places to the next stratum in the quota order
-  (F → M → N → F …) that still has unselected judgments; the unit always gets sum(quotas) judgments when it has that many.
+  (e.g. F1 → F2 → M → N → F1 …) that still has unselected judgments; the unit always gets sum(quotas) judgments when it has that many.
 Inside a stratum the judgments are ranked by sha256("<seed>|<judgment id>") and the first ones are taken (a transparent,
 reproducible random draw that does not depend on the Python version). The selected judgments are listed in reading order
 (Phase 1, then combination, then question, then element). gc.sampling.strata records, per unit and stratum, the number of
@@ -29,24 +36,47 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from cases_lib import common, gc_parse  # noqa: E402
 
-STRATUM_TEXT = {'F': 'AI 감사 지적(△·✗)', 'M': '감사 모두 ✓ · Rater 감점(Met)', 'N': '감사 모두 ✓ · Rater 감점 없음(Not met)'}
+STRATUM_TEXT = {'F': 'AI 감사 지적(△·✗)', 'F1': '감사 1 지적(△·✗)', 'F2': '감사 1 ✓ · 감사 2 지적(△·✗)',
+                'M': '감사 모두 ✓ · Rater 감점(Met)', 'N': '감사 모두 ✓ · Rater 감점 없음(Not met)'}
+SCHEMES = {'flag': ('F', 'M', 'N'), 'by_audit': ('F1', 'F2', 'M', 'N')}
 MARK_SYM = {'ok': '✓', 'minor': '△', 'major': '✗'}
 VERDICT_TXT = {'met': 'Not met (0)', 'deducted': 'Met (−1)'}
 
 
 def eligible(rec, rule):
-    if rule == 'all':
-        return bool(rec.get('audits'))
-    if rule != 'full_refs':
-        raise ValueError('알 수 없는 eligible 규칙: %r' % rule)
     audits = rec.get('audits') or []
-    return bool(audits) and bool(rec['rater'].get('refs')) and all(a.get('refs') for a in audits) and not rec.get('nf')
+    if rule == 'all':
+        return bool(audits)
+    if rule == 'full_refs':
+        return bool(audits) and bool(rec['rater'].get('refs')) and all(a.get('refs') for a in audits) and not rec.get('nf')
+    if rule == 'cited':
+        return (bool(audits) and bool(rec['rater'].get('refs')) and all(a['mark'] == 'ok' or a.get('refs') for a in audits)
+                and any(a.get('refs') for a in audits) and not rec.get('nf'))
+    raise ValueError('알 수 없는 eligible 규칙: %r' % rule)
 
 
-def stratum(rec):
-    if any(a['mark'] != 'ok' for a in rec['audits']):
+def phase(rec):
+    return int(rec['question'].split('.')[0])
+
+
+def stratum(rec, scheme='flag'):
+    marks = [a['mark'] for a in rec['audits']]
+    if scheme == 'by_audit':
+        if marks[0] != 'ok':
+            return 'F1'
+        if any(m != 'ok' for m in marks[1:]):
+            return 'F2'
+    elif scheme != 'flag':
+        raise ValueError('알 수 없는 scheme: %r' % scheme)
+    elif any(m != 'ok' for m in marks):
         return 'F'
     return 'M' if rec['rater']['verdict'] == 'deducted' else 'N'
+
+
+def in_sample_frame(rec, smp):
+    """The eligibility rule of a manifest's gc.sampling: phases (optional) + eligible."""
+    ph = smp.get('phases')
+    return (not ph or phase(rec) in ph) and eligible(rec, smp['eligible'])
 
 
 def rank(seed, item_id):
@@ -67,12 +97,14 @@ def why(rec, st):
 def select(man, units):
     """units {key: parsed unit}. Returns (items [{id, why, stratum}], strata {unit: {F: {N, n}, …}}, notes [str])."""
     smp = man['gc']['sampling']
-    seed, rule, quotas = smp['seed'], smp['eligible'], smp['quotas']
+    seed, quotas, scheme = smp['seed'], smp['quotas'], smp.get('scheme', 'flag')
     order = list(quotas)
+    if scheme not in SCHEMES or sorted(order) != sorted(SCHEMES[scheme]):
+        raise ValueError('quotas %s 가 scheme %r 의 층 %s 과 맞지 않습니다' % (order, scheme, list(SCHEMES.get(scheme, ()))))
     items, strata, notes = [], {}, []
     for key in ['%s_%s' % (p, m) for p in man['patients'] for m in man['models']]:
-        recs = [r for r in units[key]['all'].values() if eligible(r, rule)]
-        pool = {s: sorted([r for r in recs if stratum(r) == s], key=lambda r: rank(seed, r['id'])) for s in order}
+        recs = [r for r in units[key]['all'].values() if in_sample_frame(r, smp)]
+        pool = {s: sorted([r for r in recs if stratum(r, scheme) == s], key=lambda r: rank(seed, r['id'])) for s in order}
         want = dict(quotas)
         for i, s in enumerate(order):        # shortfall → the next strata in order (cyclic)
             short = want[s] - len(pool[s])

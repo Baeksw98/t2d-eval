@@ -9,8 +9,10 @@ every ✗, every △ a physician can check on screen, and risk-based ✓ (the ma
 Set v4 (built 2026-12-03, frozen; goes live when `cases/active.json` `gc_set` = `v4`, after backend v6 is pasted): the main run
 `20261202_ko_profile12_s7`, P011 + P051 × 4 CDSS, the PI's two Part documents (format 3), **two AI audits** and references, Parts A/B of
 4 blocks × 5 judgments each, chosen by seeded stratified random selection (below).
+Set v5 (built 2026-12-04, GC only, **the set to go live** instead of v4, frozen at go-live): the same sources, Parts, blocks and seed as
+v4, a different sample (Phases 3–5 only, references relaxed, F split by which audit flagged; below). Same instrument v4 and backend v6.
 
-## Instrument v4 — three questions per judgment (site `gc-v4.0`, backend `2026-12-03.gc-backend-v6`; sets with two AI audits)
+## Instrument v4 — three questions per judgment (site `gc-v4.0`, backend `2026-12-04.gc-backend-v6`; sets with two AI audits)
 Used whenever an item has `audits` with two entries (set v4); a set with one audit (v1, v3) keeps instrument v3 below, unchanged.
 `session.instrument_version` = `GC_CONFIG.INSTRUMENT_VERSIONS['2']`.
 Reading order: 채점 항목 (+ **가이드라인 출처**: name always shown, 원문 folded, `opened.source`) → **① CDSS 답변** → **② AI 채점**
@@ -49,7 +51,7 @@ reasons; [4-11] 질문 1·2 changed after ④ opened, consistency notes of audit
 [4-8]–[4-11] count only rows whose 질문 3 answer is in the sheet (a v4 row stored by backend v5 keeps it only in `GC_Raw.Payload`;
 the summary says how many such rows it left out).
 - **Backend v5 with the v4 site:** accepted, rows written with the v5 columns; 질문 3 and the audit-2 fields stay only in `GC_Raw`
-  (`tools/test_gc.js` checks it). So paste v6 **before** switching `gc_set` to v4.
+  (`tools/test_gc.js` checks it). So paste v6 **before** switching `gc_set` to v4 or v5.
 **Redeploy (v5 → v6):** paste the new `gas/GcCode.gs`, save, run `setup()` once (appends the columns), then 배포 → 배포 관리 → ✏️ → 버전
 「새 버전」 → 배포. The web-app URL stays the same.
 
@@ -60,6 +62,21 @@ marked as not found in its source. A stratum short of its quota passes the rest 
 rank by sha256(`"<seed>|<judgment id>"`), take the first. `gc.sampling.strata` keeps N (eligible) and n (selected) per block × stratum.
 Consequences of `full_refs` (PI to confirm): judgments without references never enter (no Phase 1 judgment, few Phase 2/4); the weighted
 estimates describe the eligible population, not every scored judgment. `"eligible": "all"` would sample every judgment.
+
+**Selection of set v5 (PI decision 2026-12-04; rule in `cases/sets/v5.json` `gc.sampling`):** `"phases": [3, 4, 5]` (Phases 1–2 are not
+validated), `"eligible": "cited"`, `"scheme": "by_audit"`, quotas **F1 1 · F2 1 · M 1 · N 2** per block, same seed as v4.
+- Why `cited`: in the source documents audit 1 gives a bare ✓ without a reference on almost every Not-met judgment of Phases 4–5
+  (Q4 388/396, Q5 331/341; Q3 0), so `full_refs` left almost no Phase 4–5 judgment. `cited` = the Rater gave ≥ 1 reference, every audit
+  that flagged (△/✗) gave ≥ 1 reference, at least one audit gave a reference, and no quote is marked not found. A ✓ audit may therefore
+  have no reference: the screen then shows 「이 판정에는 reference가 없습니다.」 under that audit (10 of the 40 judgments, all audit 1 ✓).
+- Strata (`by_audit`): **F1** = audit 1 △/✗; **F2** = audit 1 ✓ and audit 2 △/✗; **M** = both ✓ and the Rater deducted (Met (−1));
+  **N** = both ✓ and no deduction (Not met (0)). Splitting F by audit puts audit-2 flags into the sample (v4 had no audit-2 ✗).
+  A stratum short of its quota passes the rest to the next one, cyclically (F1 → F2 → M → N → F1).
+- Eligible pool (8 blocks): F1 32, F2 57, M 101, N 637. Sample: F1 7, F2 7, M 9, N 17 = 40 (Phase 3 15 · Phase 4 9 · Phase 5 16;
+  audit 1 ✗ 4 · △ 3, audit 2 △ 7 · ✗ 1, both audits flagged 1). Shortfalls: P011 DeepSeek F2 0 → M 2; P011 GLM F1 0 / F2 1 → M 2;
+  P051 GLM M 0 → N 3. `gc.sampling.strata` keeps N and n per block × stratum; the backend writes them into `Stratum` · `StratumN` ·
+  `StratumSampled` · `SampleWeight` (N/n) unchanged (the stratum code is free text, ≤ 4 chars), so [4-12] works for v5 without a change.
+- `tools/select_gc_items.py` keeps the v4 rule (`scheme` default `flag`, no `phases`) byte-identical; `tools/test_cases.py` checks both.
 
 ## Instrument v3 — two questions per judgment (site `gc-v3.0`, backend `2026-12-01.gc-backend-v5`)
 Reading order on every judgment screen: 채점 항목 → **① CDSS 답변** → **② AI 채점** (verdict, 판정 사유, quoted answer text)
