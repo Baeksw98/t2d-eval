@@ -223,6 +223,16 @@ def gc_block():
         '  set_id: ' + js_json(set_id) + ',',
         '  data_version: ' + js_json(data.get('data_version', '')) + ',',
         '  scope: ' + js_json(data.get('scope', '')) + ',',
+    ]
+    # every other top-level key of the backend copy, in its order (tracks sets: "tracks", "judges" — the fallback must equal the
+    # copy the backend fetches, or pilot rows would lose their judge names when the site cannot be reached)
+    for k, v in data.items():
+        if k in ('set_id', 'data_version', 'scope', 'parts', 'units'):
+            continue
+        if not k.isidentifier():
+            raise SystemExit('build_gas.py: unexpected key %r in %s' % (k, set_json.relative_to(base)))
+        lines.append('  ' + k + ': ' + js_json(v) + ',')
+    lines += [
         '  parts: ' + js_json(data.get('parts') or []) + ',',
         '  units: {',
     ]

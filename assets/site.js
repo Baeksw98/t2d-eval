@@ -78,7 +78,10 @@
     var r = range(d.minutes);
     if (r || track !== 'gc' || !d.parts || !d.parts.length) return r;
     var lo = Infinity, hi = 0;
-    d.parts.forEach(function (p) { var pr = range(p && p.minutes); if (pr) { lo = Math.min(lo, pr[0]); hi = Math.max(hi, pr[1]); } });
+    d.parts.forEach(function (p) {   // 사전 검증 Part(pilot, 세트 v6~)는 랜딩의 시간에 넣지 않음
+      var pr = p && !p.pilot ? range(p.minutes) : null;
+      if (pr) { lo = Math.min(lo, pr[0]); hi = Math.max(hi, pr[1]); }
+    });
     return hi ? [lo, hi] : null;
   }
   function renderMinutes() {

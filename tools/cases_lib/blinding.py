@@ -22,7 +22,8 @@ import re
 
 from .common import norm_alias
 
-VENDOR_WORDS = ['openai', 'chatgpt', 'anthropic', 'claude', 'gemini', 'deepseek', 'llama', 'mistral', 'qwen', 'gpt', 'copilot']
+VENDOR_WORDS = ['openai', 'chatgpt', 'anthropic', 'claude', 'gemini', 'deepseek', 'llama', 'mistral', 'qwen', 'gpt', 'copilot',
+                'moonshot', 'kimi']
 _SEP = r'[\s_\-]*'
 _B0, _B1 = r'(?<![A-Za-z0-9])', r'(?![A-Za-z0-9])'
 MAX_PER_UNIT = 6   # messages per unit and kind (the rest are counted in one line)
@@ -36,6 +37,8 @@ GC_FIELDS = [
     # format 3 (set v4): the element's guideline source, the Rater's references and the second AI audit (all shown on screen)
     (('source',), '채점 항목 가이드라인 출처', 'element'), (('rater', 'refs'), 'AI 채점 reference', 'row'),
     (('audits',), 'AI 감사 1·2 (의견·분류·reference)', 'row'),
+    # GC tracks (set v6): the two AI Raters of a Rater-comparison judgment (verdict reasons, quotes, references)
+    (('raters',), 'AI 채점 A·B (사유·인용·reference)', 'row'),
 ]
 
 
@@ -51,6 +54,17 @@ class Matcher:
         self.pats = []   # (compiled, kind, model code, shown term)
         covered = set()
         for m in models.entries:
+            code = m['code']
+            terms = {}
+            for a in [m.get('name', '')] + list(m.get('aliases') or []):
+                k = norm_alias(a)
+                if a and k and k != code and k not in terms:
+                    terms[k] = a
+            for k, a in sorted(terms.items(), key=lambda kv: -len(kv[0])):
+                self.pats.append((re.compile(_B0 + _flex(a) + _B1, re.I), 'name', code, a))
+            self.pats.append((re.compile(_B0 + re.escape(code) + _B1, re.I), 'code', code, code))
+            covered.add(code)
+        for m in getattr(models, 'judges', []):   # AI raters / auditors (cases/models.json "ai_models"): blinded the same way
             code = m['code']
             terms = {}
             for a in [m.get('name', '')] + list(m.get('aliases') or []):

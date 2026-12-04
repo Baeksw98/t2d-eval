@@ -62,6 +62,13 @@ Claude Example 1.0 P052                 ← "<모델 별칭> <환자>" 순서도
 v4 = `gc.sampling` 규칙으로 `python3 tools/select_gc_items.py --set v4 --write` 가 고른 판정(층화 무작위, seed 고정 — 같은 원본이면
 늘 같은 결과; `tools/test_cases.py` 가 매니페스트와 도구의 결과가 같은지 확인), v5 = 같은 도구에 `phases`(Phase 3–5)·
 `eligible: full_refs`·`scheme: by_audit`(층 F1 감사 1 지적 / F2 감사 1 ✓·감사 2 지적 / M / N) 규칙(`docs/GC_CONTRACT.md` "Selection of set v5").
+v6(트랙 세트, `gc.parts[].kind` 가 있음) = 같은 명령이 `tools/cases_lib/select_tracks.py` 를 씁니다: Part 마다 cell(판정 Met/Not met ×
+감사 ✓/△/✗, 비교 Part 는 두 Rater·두 감사의 조합) 할당을 정확히 채우고, cell 안에서는 **임상적으로 까다로운 판정부터**
+(`cases/expert/gc_complexity.json` 의 환자 × 채점 항목 복잡도 1–5, 독립 2회 평정 + 판정), 본평가 Part 는 CDSS 답변마다 정확히 5개,
+같은 채점 항목은 Part 당 2개까지 — 이 조건 아래의 **정확한 최적해**를 구합니다(min-cost flow + branch-and-bound; `docs/GC_CONTRACT.md`
+"Selection of set v6"). `gc.sampling.strata` = cell × 복잡도 층마다 N(후보)/n(선택) — 분석 가중치. 비교 Part 의 `left`(패턴 0 에서
+자리 A 의 정체)는 cell·답변·Part 마다 반씩입니다. 가이드라인 reference 의 출처 항목(Section·권고·표)은 `cases/expert/gc_sources.json`
+(독립 2회 매핑 + 판정, 원문 sha1 로 묶임 — 원문이 바뀌면 `[stale-source-map]` 오류)이 정합니다.
 `gc.sampling.audit_order: "balanced"` 이면 도구가 고른 판정마다 `audit_first`(1|2, 패턴 0 에서 먼저 보이는 보고서 감사)를 모델 × 층마다
 정확히 반씩 정합니다(고르는 판정은 그대로; `docs/GC_CONTRACT.md` "Audit display order"). 판정 이름은 `gc.verdict_style` 이 정합니다
 (`"criterion"` = Met (−1) / Not met (0); 저장 코드는 늘 `deducted` / `met`).
@@ -134,6 +141,9 @@ python3 tools/build_cases.py
 - 백엔드 코드(`gas/src/*.gs`, `gas/gc/*.gs`)를 고쳤을 때
 - 이번 단계의 첫 배포 한 번: CA `ca-backend-v6`(UiLang·SetId 열, 모델 자동 인식), GC `gc-backend-v4`(사이트에서 세트 읽기 — 새 권한 「외부 서비스에 연결」)
 - AI 감사가 둘인 세트(v4~)를 GC 에 처음 쓸 때 한 번: GC `gc-backend-v6`(질문 3 · 감사 2 · 층화 표본 열, 요약 [4-8]–[4-12]). v5 그대로면 질문 3 답은 `GC_Raw` 에만 남습니다.
+- 트랙 세트(v6~: AI Rater·AI Audit 비교 검증)를 GC 에 처음 쓸 때 한 번: GC `gc-backend-v8`(v6·v7 포함; 새 시트 `GC_Pilot`·`GC_PilotSummary`,
+  `GC_Sessions.Kind`). **붙여 넣고 `setup()` → 새 버전 배포 → 웹 앱 GET 으로 `gc-backend-v8` 확인 → 그다음에 `gc_set` 을 v6 으로.** 순서가 바뀌면
+  비교 검증 답이 본평가 시트(`GC_Judgments`)에 섞여 들어갑니다.
 
 ---
 
@@ -182,7 +192,7 @@ GC 보고서 형식: `[bad-element]` 채점 항목 줄 형식이 다름 · `[tab
    (3 patients × 3 fictional models) in `tools/fixtures/cases/`. `tools/parse_md.py`, `build_data.py`, `build_gc_data.py` are legacy wrappers.
 
 
-## 지금 평가 중인 세트 (2026-12-04) — CA v4, GC v3 (v5 준비 완료)
+## 지금 평가 중인 세트 (2026-12-04) — CA v4, GC v3 (v6 준비 완료 — GC 에 열 세트; v5 는 v6 로 대체)
 - `active.json` = `{ "set": "v4", "gc_set": "v3" }`. 세트 v2(P051 × 4모델, CA 만)·v3(P051 × 2모델, 7문장 GC)은 동결·보관본으로 남고,
   v2 로 시작한 평가자는 v2 로 끝까지 진행하며 다른 Type 도 v2 의 Type 으로 이어집니다.
 - **CA v4** — 본 실행 `20261202_ko_profile12_s7`(7문장 답안), 원본 `sources/ca/2026-12-03_E11_P011_s7_4models.md`,
@@ -198,7 +208,24 @@ GC 보고서 형식: `[bad-element]` 채점 항목 줄 형식이 다름 · `[tab
   바뀝니다(`audit_order: "balanced"`; 세션의 감사 순서 패턴은 백엔드 v7 이 배정).
   **GC 백엔드 v7(`2026-12-04.gc-backend-v7`; v6 는 붙여 넣지 않았고 v7 에 포함)를 붙여 넣은 뒤** `sets/v5.json` 에 `"status": "frozen"` → `gc_set` 을 `v5` 로 →
   다시 빌드(`gc/index.html` 의 og:description 시간도 Part당 약 40–45분으로, `qr/gc-*`·`qr/main-*` 다시 그리기).
+  → 열지 않고 **v6 로 대체**(PI 요청 2026-12-04: 본평가는 AI 채점 1 + AI 감사 1 로 고정, 그 전에 선임 평가자의 비교 검증).
+- **GC v6** (2026-12-04, GC 전용 트랙 세트, 아직 동결 전 — GC 에 열 세트) — v5 와 같은 Part 문서 + AI Rater 비교 문서
+  `sources/gc/2026-12-04_E11_P051_rater_compare.md`(같은 판정을 두 번째 Rater 가 채점, 같은 AI 감사). `/gc/` 시작 화면에서 넷 중 하나를 고릅니다:
+  - **AI Rater 비교 검증**(Part `RC`, P051, 46판정 = 두 Rater 판정이 다른 31 + 같은 15): 두 AI 채점을 나란히 → 질문 1 올바른 판정 →
+    질문 2 어느 쪽이 더 나은지(+ 이유). 약 70–75분.
+  - **AI Audit 비교 검증**(Part `AC`, P051, 41판정): AI 채점 → 질문 1 → 두 AI 감사를 나란히, 감사마다 동의 여부 → 어느 쪽이 더 나은지
+    (자기 강화 편향 검증). 약 90–95분.
+  - **본평가 Part A**(P051 × CDSS 4) · **Part B**(P011 × CDSS 4): 각 20판정(답변당 5), AI 채점 1 + AI 감사 1, Phase 3–5, 약 35–40분.
+  - 비교 검증 두 Part 는 선임 평가자용이며(허교수님 등; 본평가에는 참여하지 않으므로 본평가와 판정이 겹쳐도 됨), 끝나면
+    `assets/features.js` 의 `gc_pilot` 을 `false` 로 — 시작 화면에서 사라지고 본평가 Part 만 남습니다(진행 중 세션은 이어서 함).
+  - 판정 고르기: `docs/GC_CONTRACT.md` "Selection of set v6"(cell 할당 + 복잡도 우선의 정확한 최적해). 좌우 자리(A/B)는 cell·답변마다
+    반씩, 세션 패턴(`audit_pattern`)이 다시 뒤집습니다. 가이드라인 근거는 눌러서 여는 창에 Section·권고·표 단위 출처와 원문.
+  - 화면 미리 보기: `/gc/?preview=v6` (이 기기에서만, 서버로 아무것도 보내지 않음).
+  - 여는 순서: **GC 백엔드 v8 을 붙여 넣고** `setup()` → 새 버전 배포 → 웹 앱 GET 으로 `gc-backend-v8` 확인 → `sets/v6.json` 에
+    `"status": "frozen"` → `active.json` 의 `gc_set` = `v6` → 빌드 → `gc/index.html` og:description 시간 → `qr/gc-*`·`qr/main-*` 다시 그리기
+    (본평가 Part 둘) → 테스트 + `tools/e2e_gc_tracks.js` → 배포. v3 로 시작한 세션은 v3 로 끝납니다.
 - 분석: 응답 시트의 `SetId` 열로 세트를 구분합니다. CA 요약을 v4 만으로 보려면 스크립트 속성 `SUMMARY_SET` = `v4`.
+  v6 의 비교 검증 답은 `GC_Pilot` 시트(요약 `GC_PilotSummary`), 본평가 답은 지금처럼 `GC_Judgments` 로 갑니다.
 
 ## A GC-only set from final scoring reports (e.g. a CDSS re-run with another exam)
 When the GC answers are not the ones of a CA set (set v3: the 7-sentence exam), the CDSS answers come from the final reports themselves:

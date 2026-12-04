@@ -251,7 +251,8 @@ const H_GC_SESS = ['FirstSeenAt', 'ServerUpdatedAt', 'SessionId', 'IsTest', 'Eva
   'UiLang', 'UiLangStart', 'UiLangs', 'UiLangSwitches', 'SetId',   // v4: language + case set appended at the end
   'RaterAgreeN', 'RaterDisagreeN', 'AuditAgreeN', 'AuditDisagreeN',   // v5: two-question counts appended
   'Audit2AgreeN', 'Audit2DisagreeN',   // v6: question 3 (AI audit 2) counts appended
-  'AuditPattern', 'AuditPatternSource'];   // v7: audit display-order pattern (set v5~) appended
+  'AuditPattern', 'AuditPatternSource',   // v7: audit display-order pattern (set v5~) appended
+  'Kind'];   // v8: the session Part's kind (tracks set v6~: main / rater_compare / audit_compare) appended
 const H_GC_JUDG = ['ServerUpdatedAt', 'SessionId', 'IsTest', 'EvaluatorName', 'EvaluatorCode', 'EvaluatorId', 'Part', 'SequenceIndex',
   'SessionOrdinal', 'UnitOrder', 'ItemOrder', 'UnitKey', 'PatientId', 'Model', 'Combo', 'Question', 'Element', 'ItemId', 'TargetKey',
   'AuditMark', 'AuditCategory', 'RaterVerdict', 'AuditCorrected', 'AIFinal', 'Agree', 'PhysVerdict', 'PhysVerdict_code', 'AgreeWithRater',
@@ -266,6 +267,20 @@ const H_GC_JUDG = ['ServerUpdatedAt', 'SessionId', 'IsTest', 'EvaluatorName', 'E
   'Audit2TTFDSec', 'OpenedSource', 'Stratum', 'StratumN', 'StratumSampled', 'SampleWeight',
   // v7: audit display order (set v5~)
   'AuditOrder', 'PreAuditAudit2Agree'];
+// v8: GC_Pilot = one row per session × pilot judgment (tracks set v6~: Parts RC rater_compare / AC audit_compare)
+const H_GC_PILOT = ['ServerUpdatedAt', 'SessionId', 'IsTest', 'EvaluatorName', 'EvaluatorCode', 'EvaluatorId', 'Part', 'Kind', 'SequenceIndex',
+  'SidePattern', 'SessionOrdinal', 'UnitOrder', 'ItemOrder', 'UnitKey', 'PatientId', 'Model', 'Combo', 'Question', 'Element', 'ItemId',
+  'BaseItemId', 'TargetKey', 'Cell', 'Tier', 'Complexity', 'Stratum', 'StratumN', 'StratumSampled', 'SampleWeight',
+  'IdentityA', 'IdentityB', 'JudgeA', 'JudgeB', 'PhysVerdict', 'PhysVerdict_code',
+  'R1Verdict', 'R2Verdict', 'R1Correct', 'R2Correct', 'R1AuditMark', 'R1AuditCorrected', 'R2AuditMark', 'R2AuditCorrected',
+  'RaterVerdict', 'RaterAgree', 'RaterReasons', 'RaterReasonCodes', 'RaterOther', 'PreAuditRaterAgree', 'PreAuditPhysVerdict',
+  'A1Mark', 'A1Category', 'A1Corrected', 'A1Final', 'A1Kind', 'A1Agree', 'A1Reasons', 'A1ReasonCodes', 'A1Other', 'A1FinalMatch', 'A1ConsistencyNote',
+  'A2Mark', 'A2Category', 'A2Corrected', 'A2Final', 'A2Kind', 'A2Agree', 'A2Reasons', 'A2ReasonCodes', 'A2Other', 'A2FinalMatch', 'A2ConsistencyNote',
+  'AuditOrder', 'AuditRevealSec', 'A1TTFDSec', 'A2TTFDSec',
+  'PrefPosition', 'Pref', 'PrefJudge', 'PrefReasons', 'PrefReasonCodes', 'PrefOther', 'PrefTTFDSec',
+  'AnsweredAt', 'ItemSec', 'ActiveSec', 'TTFDSec', 'Changes', 'Visits', 'OpenedCriterion', 'OpenedFullAnswer', 'OpenedBasis', 'OpenedPatient',
+  'OpenedSource', 'OpenedRefs', 'ClientMismatch', 'AppVersion', 'DataVersion', 'BackendVersion', 'UiLang', 'UiLangs', 'SetId',
+  'RaterCorrect'];
 const H_RAW = ['ReceivedAt', 'Action', 'SessionId', 'MsgId', 'IsTest', 'Payload', 'ElapsedMs', 'Error'];
 const H_ADJ = ['ItemId', 'UnitKey', 'Element', 'Title', 'Combo', 'Question', 'AuditMark', 'AuditCategory', 'RaterVerdict', 'AIFinal', 'N',
   'AgreeN', 'Met', 'Deducted', 'NotApplicable', 'Adjudicated', 'Status', 'Comments', 'SetId', 'Model', 'RaterAgreeN', 'AuditAgreeN',
@@ -280,7 +295,7 @@ const PART_UNITS = {};
 GC_CONFIG.PARTS.forEach(p => { PART_UNITS[p.id] = p.sequences[0].slice(); });
 const partItems = part => PART_UNITS[part].reduce((a, k) => a.concat(GC_DATA.units[k].items.map(it => it.id)), []);
 const uuid = () => crypto.randomUUID();
-const BACKEND_NOW = '2026-12-04.gc-backend-v7';
+const BACKEND_NOW = '2026-12-04.gc-backend-v8';
 const T0 = Date.parse('2026-11-20T01:00:00Z');
 const iso = ms => new Date(T0 + ms).toISOString();
 
@@ -408,18 +423,23 @@ const endItems = (a, b) => ({
   eq('active set: embedded units / item counts = gc/data/gc_items.js', Object.keys(RG.units).map(k => k + ':' + RG.units[k].items.length).join(','),
     Object.keys(ACTIVE_GC.units).map(k => k + ':' + ACTIVE_GC.units[k].items.length).join(','));
   eq('GC set: data/sets/' + ACTIVE_ID + '/design.js set_id', ACT_DESIGN.set_id, ACTIVE_ID);
-  eq('GC set: embedded parts = its design.js gc.parts', JSON.stringify(RG.parts),
-    JSON.stringify(ACT_DESIGN.gc.parts.map(p => ({ id: p.id, sequences: p.sequences, items: p.items, minutes: p.minutes }))));
+  // (a tracks set's backend parts also carry kind + judges; judges are identities and never in design.js — compared separately)
+  const partView = p => ({ id: p.id, sequences: p.sequences, items: p.items, minutes: p.minutes });
+  eq('GC set: embedded parts = its design.js gc.parts', JSON.stringify(RG.parts.map(partView)), JSON.stringify(ACT_DESIGN.gc.parts.map(partView)));
+  eq('GC set: embedded part kinds = its design.js gc.parts kinds (none = main)', RG.parts.map(p => p.kind || 'main').join(','),
+    ACT_DESIGN.gc.parts.map(p => p.kind || 'main').join(','));
+  ok('GC set: no AI judge identity in design.js gc.parts (judges only in the backend copy)', ACT_DESIGN.gc.parts.every(p => !('judges' in p)));
   if (ACTIVE_ID !== 'v1') console.log('NOTE active set is ' + ACTIVE_ID + ': protocol and summary tests run on set v1 (archive gc/data/sets/v1/, embedded copy swapped in memory)');
   ok('deployment header names the one extra permission (외부 서비스에 연결)', /외부 서비스에 연결/.test(CODE.slice(0, 6000)) && /외부 서비스 연결/.test(CODE.slice(0, 6000)));
   const ends = GC_CONFIG.END_ITEMS.map(e => e.id).sort().join(',');
   ok('GC_CB_ITEMS covers END_ITEMS and PROFILE_FIELDS', ends === Object.keys(env.ctx.GC_CB_ITEMS).filter(k => env.ctx.GC_CB_ITEMS[k][0] === 'End_').sort().join(',') &&
     GC_CONFIG.PROFILE_FIELDS.every(f => env.ctx.GC_CB_ITEMS[f.id] && JSON.stringify(env.ctx.GC_OPT[f.id]) === JSON.stringify(f.options)));
 
-  eq('setup: sheets of the GC spreadsheet', env.SS.getSheets().map(s => s.getName()).join(','), 'Visits,GC_Sessions,GC_Judgments,GC_Raw');
+  eq('setup: sheets of the GC spreadsheet', env.SS.getSheets().map(s => s.getName()).join(','), 'Visits,GC_Sessions,GC_Judgments,GC_Pilot,GC_Raw');
   eq('setup: Visits headers (same columns as CA)', JSON.stringify(read(env.SS, 'Visits')[0]), JSON.stringify(['ReceivedAt', 'VisitId', 'DeviceId', 'Src', 'Site', 'Wave', 'TypeParam', 'FormFactor', 'InAppBrowser', 'ReferrerOrigin', 'IsTest', 'AppVersion', 'UiLang', 'SetId']));
   eq('setup: GC_Sessions headers = contract', JSON.stringify(read(env.SS, 'GC_Sessions')[0]), JSON.stringify(H_GC_SESS));
   eq('setup: GC_Judgments headers = contract', JSON.stringify(read(env.SS, 'GC_Judgments')[0]), JSON.stringify(H_GC_JUDG));
+  eq('setup: GC_Pilot headers = contract (v8)', JSON.stringify(read(env.SS, 'GC_Pilot')[0]), JSON.stringify(H_GC_PILOT));
   eq('setup: GC_Raw headers = contract', JSON.stringify(read(env.SS, 'GC_Raw')[0]), JSON.stringify(H_RAW));
   eq('setup: one GC summary trigger', env.triggers.map(t => t.getHandlerFunction()).join(','), 'refreshGcSummaryIfDirty');
   // setup again: same spreadsheet (no second create), still one trigger; test-only sheet rebuilt, real data kept
@@ -2076,6 +2096,578 @@ function makeV2() {
 })();
 
 // =====================================================================
+// 4e) Tracks set v6 + backend v8: pilot Parts RC (rater_compare) / AC (audit_compare) → GC_Pilot, main Parts → GC_Judgments,
+//     GC_Sessions.Kind, balanced side patterns, GC_PilotSummary (hand-checked numbers), codebook
+// =====================================================================
+(function setV6Tracks() {
+  const V6 = JSON.parse(fs.readFileSync(path.join(ROOT, 'gc', 'data', 'sets', 'v6.json'), 'utf8'));
+  const V6P = {};
+  V6.parts.forEach(p => { V6P[p.id] = p; });
+  ok('set v6: tracks set, Part RC = rater_compare (2 raters), Part AC = audit_compare (2 audits)', V6.tracks === true && !!V6P.RC && !!V6P.AC &&
+    V6P.RC.kind === 'rater_compare' && V6P.AC.kind === 'audit_compare' && ((V6P.RC.judges || {}).raters || []).length === 2 &&
+    ((V6P.AC.judges || {}).audits || []).length === 2);
+  if (!V6P.RC || !V6P.AC || !V6P.A) return;
+  const RJ = V6P.RC.judges.raters, AJ = V6P.AC.judges.audits;   // judge codes as the set file has them
+  const itemsOf = part => V6P[part].sequences[0].reduce((a, k) => a.concat(V6.units[k].items), []);
+  const RCI = itemsOf('RC'), ACI = itemsOf('AC'), MAI = itemsOf('A');
+  ok('set v6: every RC / AC judgment has left 1|2, both values occur', [RCI, ACI].every(a => a.length > 0 && a.every(m => m.left === 1 || m.left === 2) &&
+    a.some(m => m.left === 1) && a.some(m => m.left === 2)));
+  const other = v => (v === 'met' ? 'deducted' : 'met');
+  const flagged = mk => mk !== 'ok';
+  const fixes = (mk, corr, rv) => mk === 'major' && !!corr && corr !== rv;   // ✗ that changes the AI rater's verdict
+  const kindOfAudit = (mk, corr, rv) => (mk === 'ok' ? 'ok' : fixes(mk, corr, rv) ? 'major' : 'minor');
+  const sideIdx = (m, pat) => (m.left === 2 ? 1 : 0) ^ (pat === 1 ? 1 : 0);   // gc/gc.js idxAt(item, 'A')
+  const idAOf = (w, m, pat) => w + (sideIdx(m, pat) + 1);
+  const flip = id => id[0] + (id[1] === '1' ? '2' : '1');
+  const b6 = (ph, action, extra) => {
+    const o = { data_version: V6.data_version, n_sequences: 4 };
+    if (ph.kind) o.kind = ph.kind;
+    if (ph.pat === 0 || ph.pat === 1) { o.audit_pattern = ph.pat; o.audit_pattern_source = 'server'; }
+    if (ph.wave) o.entry = { src: 'qr', site: '', wave: ph.wave, part_preselected: false, in_app: '', referrer_origin: '' };
+    return base(ph, action, Object.assign(o, extra || {}));
+  };
+  const v6env = () => {
+    const e = makeEnv({ code: CODE_REAL, fetch: true });
+    e.site[INDEX_URL] = { code: 200, text: JSON.stringify({ active: 'v6', sets: ['v1', 'v3', 'v4', 'v5', 'v6'] }) };
+    e.cache = {};
+    return e;
+  };
+  // gc_start as the site sends it (pilot Parts: audit_patterns 2 → order + side pattern from the server)
+  const start = (e, ph) => {
+    const pilot = ph.kind === 'rater_compare' || ph.kind === 'audit_compare';
+    const r = e.post(b6(ph, 'gc_start', pilot ? { device: DEVICE, audit_patterns: 2 } : { device: DEVICE }));
+    ph.seq = r.seq_index; ph.pat = r.audit_pattern; ph.order = V6P[ph.part].sequences[r.seq_index].slice();
+    return r;
+  };
+  const itemOrder = (ph, m) => ph.order.reduce((a, k) => a.concat(V6.units[k].items.map(x => x.id)), []).indexOf(m.id) + 1;
+  // site records (gc/gc.js buildRcJudgment / buildJudgment + prefFields). a = the physician's answers by identity; s = a faulty site
+  const rcRec = (ph, m, a, s) => {
+    s = s || {};
+    const pat = s.pat !== undefined ? s.pat : ph.pat;   // the pattern the site drew the screen with
+    const idA = idAOf('r', m, pat), pv = a.pv;
+    return {
+      item_id: m.id, base_id: m.base_id, kind: s.kind || 'rater_compare', unit: m.unit, unit_order: ph.order.indexOf(m.unit) + 1,
+      item_order: itemOrder(ph, m), patient: m.patient, combo: m.combo, question: m.question, element: m.element, target_key: m.target_key,
+      audit_pattern: s.noPat ? null : ph.pat, r1_verdict: s.r1 || m.r1_verdict, r2_verdict: m.r2_verdict, phys_verdict: pv,
+      r1_correct: pv === m.r1_verdict, r2_correct: pv === m.r2_verdict,
+      answered_at: a.at || iso(3e5), item_ms: a.ms || ph.ms || 30000, active_ms: ph.active || 20000, ttfd_ms: 8000, changes: 0, visits: a.visits || 1,
+      ui_lang: 'ko', ui_langs: ['ko'], ui_lang_mixed: false,
+      opened: { criterion: true, full_answer: false, basis: false, patient: !!a.patient, source: false, refs: a.refs || 0 },
+      left_identity: idA, pref_position: a.pref === 'same' ? 'same' : a.pref === idA ? 'A' : 'B', pref: a.pref,
+      pref_reasons: a.reasons || [], pref_reasons_ko: [], pref_other: a.other || '', pref_ttfd_ms: 5000
+    };
+  };
+  const acRec = (ph, m, a, s) => {
+    s = s || {};
+    const pat = s.pat !== undefined ? s.pat : ph.pat;
+    const idA = idAOf('a', m, pat), a1first = idA === 'a1';
+    const pv = a.rAgree ? m.rater_verdict : a.pv;
+    return {
+      item_id: m.id, unit: m.unit, unit_order: ph.order.indexOf(m.unit) + 1, item_order: itemOrder(ph, m), patient: m.patient, combo: m.combo,
+      question: m.question, element: m.element, target_key: m.target_key,
+      audit_mark: m.audit_mark, audit_category: m.audit_category || '', rater_verdict: m.rater_verdict, audit_corrected: m.audit_corrected,
+      ai_final: m.final, rater_agree: !!a.rAgree, rater_verdict_agree: pv === m.rater_verdict,
+      rater_reasons: a.rAgree ? [] : (a.rReasons || ['missed']), rater_reasons_ko: [], rater_other: a.rOther || '',
+      audit_agree: a.a1 === true, audit_kind: kindOfAudit(m.audit_mark, m.audit_corrected, m.rater_verdict),
+      audit_reasons: a.a1 ? [] : (a.a1Reasons || ['other']), audit_reasons_ko: [],
+      audit_other: a.a1Other !== undefined ? a.a1Other : (a.a1 ? '' : 'a1 의견 이유'),
+      agree: pv === m.final, phys_verdict: pv, comment: '',
+      pre_audit_rater_agree: !!a.rAgree, pre_audit_phys_verdict: pv, consistency_note: '',
+      answered_at: a.at || iso(3e5), item_ms: a.ms || ph.ms || 40000, active_ms: ph.active || 30000, ttfd_ms: 9000,
+      reveal_ms: 15000, audit_ttfd_ms: a1first ? 4000 : 6000, changes: 0, visits: a.visits || 1,
+      ui_lang: 'ko', ui_langs: ['ko'], ui_lang_mixed: false,
+      opened: { criterion: true, full_answer: false, basis: false, patient: !!a.patient, source: true, refs: a.refs || 0 },
+      n_audits: 2, stratum: m.stratum, stratum_N: m.stratum_N, stratum_n: m.stratum_n,
+      audit2_mark: m.audit2_mark, audit2_category: m.audit2_category || '', audit2_corrected: m.audit2_corrected, ai_final2: m.final2,
+      audit2_agree: a.a2 === true, audit2_kind: kindOfAudit(m.audit2_mark, m.audit2_corrected, m.rater_verdict),
+      audit2_reasons: a.a2 ? [] : (a.a2Reasons || ['other']), audit2_reasons_ko: [],
+      audit2_other: a.a2Other !== undefined ? a.a2Other : (a.a2 ? '' : 'a2 의견 이유'),
+      agree2: pv === m.final2, consistency_note2: '', audit_order: a1first ? '1-2' : '2-1', audit_pattern: ph.pat,
+      pre_audit2_rater_agree: !!a.rAgree, pre_audit2_phys_verdict: pv, pre_audit2_audit_agree: null, pre_audit_audit2_agree: null,
+      reveal2_ms: 15000, audit2_ttfd_ms: a1first ? 6000 : 4000,
+      kind: 'audit_compare', base_id: m.base_id, left_identity: idA,
+      pref_position: a.pref === 'same' ? 'same' : a.pref === idA ? 'A' : 'B', pref: a.pref,
+      pref_reasons: a.reasons || [], pref_reasons_ko: [], pref_other: a.other || '', pref_ttfd_ms: 7000
+    };
+  };
+  const mainRec = (ph, m, pv, at) => {
+    const agreeR = pv === m.rater_verdict;
+    return {
+      item_id: m.id, unit: m.unit, unit_order: ph.order.indexOf(m.unit) + 1, item_order: itemOrder(ph, m), patient: m.patient, combo: m.combo,
+      question: m.question, element: m.element, target_key: m.target_key, audit_mark: m.audit_mark, audit_category: m.audit_category || '',
+      rater_verdict: m.rater_verdict, audit_corrected: m.audit_corrected, ai_final: m.final,
+      rater_agree: agreeR, rater_verdict_agree: agreeR, rater_reasons: agreeR ? [] : ['missed'], rater_reasons_ko: [], rater_other: '',
+      audit_agree: true, audit_kind: kindOfAudit(m.audit_mark, m.audit_corrected, m.rater_verdict), audit_reasons: [], audit_reasons_ko: [],
+      audit_other: '', agree: pv === m.final, phys_verdict: pv, comment: '', pre_audit_rater_agree: agreeR, pre_audit_phys_verdict: pv,
+      consistency_note: '', answered_at: at, item_ms: 30000, active_ms: 25000, ttfd_ms: 9000, reveal_ms: 12000, audit_ttfd_ms: 3000,
+      changes: 0, visits: 1, ui_lang: 'ko', ui_langs: ['ko'], ui_lang_mixed: false,
+      opened: { criterion: true, full_answer: false, basis: false, patient: false, source: false, refs: 0 },
+      n_audits: 1, stratum: m.stratum, stratum_N: m.stratum_N, stratum_n: m.stratum_n, kind: 'main', base_id: m.base_id
+    };
+  };
+  const sameVals = (got, want) => want.every((w, i) => (typeof w === 'number' ? typeof got[i] === 'number' && Math.abs(got[i] - w) < 1e-9 : got[i] === w));
+  const rowEq = (name, got, want) => ok(name, !!got && got.length >= want.length && sameVals(got, want),
+    'expected ' + JSON.stringify(want) + ', got ' + JSON.stringify((got || []).slice(0, want.length)));
+  const W = (x, n) => wilson(x, n).map(r3);
+
+  // ---- 1) constants: reasons = site config, exact sign test ----
+  const env = v6env();
+  const C = env.ctx;
+  eq('v8: version', C.GC_BACKEND_VERSION, BACKEND_NOW);
+  eq('v8: GC_PREF_REASONS kinds = gc-config PREF_REASONS', Object.keys(C.GC_PREF_REASONS).sort().join(','), Object.keys(GC_CONFIG.PREF_REASONS).sort().join(','));
+  Object.keys(GC_CONFIG.PREF_REASONS).forEach(k => eq('v8: GC_PREF_REASONS.' + k + ' = gc-config (id, Korean label, order)',
+    JSON.stringify(C.GC_PREF_REASONS[k]), JSON.stringify(GC_CONFIG.PREF_REASONS[k].map(r => [r.id, r.label]))));
+  [[5, 0, 0.0625], [8, 2, 0.109375], [2, 8, 0.109375], [3, 3, 1], [10, 0, 0.001953125], [1, 0, 1], [6, 1, 0.125], [4, 1, 0.375],
+    [6, 2, 0.2890625], [7, 1, 0.0703125], [4, 2, 0.6875], [3, 1, 0.625]].forEach(([a, b, p]) => eq('v8: gcp_signP_(' + a + ', ' + b + ') (exact, two-sided)', C.gcp_signP_(a, b), p));
+  ok('v8: gcp_signP_(0, 0) = NaN (no pairs → blank)', isNaN(C.gcp_signP_(0, 0)));
+
+  // ---- 2) gc_start: Parts RC / AC send audit_patterns 2 → order × side pattern balanced per Part; Kind on every session ----
+  {
+    const e = v6env();
+    ['RC', 'AC'].forEach(part => {
+      const cells = [];
+      for (let i = 0; i < 8; i++) {
+        const r = start(e, physician('배정' + part + i, part, { set: 'v6', kind: V6P[part].kind }));
+        cells.push([r.seq_index, r.audit_pattern]);
+      }
+      eq('v8 Part ' + part + ': 8 sessions = 4 orders × 2 side patterns, each once', new Set(cells.map(c => c.join(':'))).size, 8);
+      ok('v8 Part ' + part + ': the two side patterns alternate in each consecutive pair', [0, 2, 4, 6].every(i => cells[i][1] !== cells[i + 1][1] &&
+        [0, 1].includes(cells[i][1])), JSON.stringify(cells));
+      eq('v8 Part ' + part + ': its own counter GC_SEQ_COUNTER_' + part + '_v6', e.props['GC_SEQ_COUNTER_' + part + '_v6'], '8');
+    });
+    const S0 = objs(e.SS, 'GC_Sessions');
+    ok('v8 gc_start: Kind = Part kind, AuditPattern from the server, ItemsTotal = the Part\'s judgments (prefixed unit keys: RC ' + RCI.length +
+      ', AC ' + ACI.length + ')', S0.length === 16 && S0.every(x => {
+      const rc = x.Part === 'RC';
+      return x.Kind === (rc ? 'rater_compare' : 'audit_compare') && x.AuditPattern !== '' && [0, 1].includes(Number(x.AuditPattern)) &&
+        x.AuditPatternSource === 'server' && Number(x.ItemsTotal) === (rc ? RCI.length : ACI.length) && x.SetId === 'v6';
+    }), JSON.stringify(S0.map(x => [x.Part, x.Kind, x.AuditPattern, x.ItemsTotal])));
+    const mainPh = physician('본평가배정', 'A', { set: 'v6', kind: 'main' });
+    const rm = start(e, mainPh);
+    const v5ph = physician('세트5', 'A', { set: 'v5' });
+    e.post(base(v5ph, 'gc_start', { device: DEVICE, n_sequences: 4, data_version: JSON.parse(fs.readFileSync(path.join(ROOT, 'gc', 'data', 'sets', 'v5.json'), 'utf8')).data_version }));
+    const S1 = objs(e.SS, 'GC_Sessions');
+    const sm = S1.find(x => x.SessionId === mainPh.sid) || {}, s5 = S1.find(x => x.SessionId === v5ph.sid) || {};
+    ok('v8 gc_start: main Part of the tracks set → Kind main, no side pattern; set v5 (no tracks) → Kind blank',
+      rm.ok && !('audit_pattern' in rm) && sm.Kind === 'main' && sm.AuditPattern === '' && Number(sm.ItemsTotal) === MAI.length && s5.Kind === '',
+      JSON.stringify([rm, sm.Kind, sm.AuditPattern, sm.ItemsTotal, s5.Kind]));
+  }
+
+  // ---- 3) the study: RC physicians on opposite side patterns (one of them Wave=pilot), AC likewise, a main Part A physician, a test RC session ----
+  const pick = (arr, f, what) => { const m = arr.find(f); ok('set v6 has ' + what, !!m); return m; };
+  const d1 = pick(RCI, m => m.r1_verdict !== m.r2_verdict && m.left === 1 && !flagged(m.r1_audit_mark) && flagged(m.r2_audit_mark),
+    'an RC judgment: verdicts differ, left 1, hidden audit ✓ on r1 and △/✗ on r2');
+  const d2 = pick(RCI, m => m.r1_verdict !== m.r2_verdict && m.left === 2 && flagged(m.r1_audit_mark) && !flagged(m.r2_audit_mark),
+    'an RC judgment: verdicts differ, left 2, △/✗ on r1, ✓ on r2');
+  const s1 = pick(RCI, m => m.r1_verdict === m.r2_verdict && m.left === 1 && !flagged(m.r1_audit_mark) && !flagged(m.r2_audit_mark),
+    'an RC judgment: same verdict, left 1, ✓ on both');
+  const s2 = pick(RCI, m => m.r1_verdict === m.r2_verdict && m.left === 2 && flagged(m.r1_audit_mark) && !flagged(m.r2_audit_mark),
+    'an RC judgment: same verdict, left 2, △/✗ on r1, ✓ on r2');
+  const e1 = pick(ACI, m => m.left === 1 && fixes(m.audit_mark, m.audit_corrected, m.rater_verdict) && m.audit2_mark === 'ok',
+    'an AC judgment: left 1, audit a1 ✗ corrects, a2 ✓');
+  const e2 = pick(ACI, m => m.left === 2 && m.audit_mark === 'ok' && fixes(m.audit2_mark, m.audit2_corrected, m.rater_verdict),
+    'an AC judgment: left 2, a1 ✓, a2 ✗ corrects');
+  const e3 = pick(ACI, m => m.left === 1 && m.audit_mark === 'ok' && flagged(m.audit2_mark) && !fixes(m.audit2_mark, m.audit2_corrected, m.rater_verdict),
+    'an AC judgment: left 1, a1 ✓, a2 △ (verdict kept)');
+  const e4 = pick(ACI, m => m.left === 2 && flagged(m.audit_mark) && !fixes(m.audit_mark, m.audit_corrected, m.rater_verdict) && m.audit2_mark === 'ok',
+    'an AC judgment: left 2, a1 △ (verdict kept), a2 ✓');
+  const x1 = MAI[0], x2 = MAI.find(m => m.unit === x1.unit && m.id !== x1.id);
+  if (![d1, d2, s1, s2, e1, e2, e3, e4, x1, x2].every(Boolean)) return;
+  ok('set v6: AC finals = the audit\'s correction, else the AI rater verdict', [e1, e2, e3, e4].every(m =>
+    m.final === (m.audit_corrected || m.rater_verdict) && m.final2 === (m.audit2_corrected || m.rater_verdict)));
+
+  const rA = physician('비교채점가', 'RC', { set: 'v6', kind: 'rater_compare', ms: 30000, active: 20000 });
+  const rB = physician('비교채점나', 'RC', { set: 'v6', kind: 'rater_compare', ms: 50000, active: 40000, wave: 'pilot' });
+  const aA = physician('비교감사가', 'AC', { set: 'v6', kind: 'audit_compare', ms: 40000, active: 30000 });
+  const aB = physician('비교감사나', 'AC', { set: 'v6', kind: 'audit_compare', ms: 60000, active: 50000 });
+  [rA, rB, aA, aB].forEach(ph => start(env, ph));
+  ok('v8: the two RC sessions and the two AC sessions got opposite side patterns', [rA.pat, rB.pat].sort().join() === '0,1' &&
+    [aA.pat, aB.pat].sort().join() === '0,1', JSON.stringify([rA.pat, rB.pat, aA.pat, aB.pat]));
+  const R0 = rA.pat === 0 ? rA : rB, R1 = R0 === rA ? rB : rA, A0 = aA.pat === 0 ? aA : aB, A1 = A0 === aA ? aB : aA;
+  const rcPlan = [
+    [R0, d1, { pv: d1.r1_verdict, pref: 'r1', reasons: ['verdict', 'reason'] }],
+    [R0, d2, { pv: d2.r1_verdict, pref: 'r1', reasons: ['verdict'] }],
+    [R0, s1, { pv: s1.r1_verdict, pref: 'same', reasons: ['both_good'] }],
+    [R0, s2, { pv: other(s2.r1_verdict), pref: 'r2', reasons: ['other'], other: '둘 다 틀렸지만 덜 틀림' }],
+    [R1, d1, { pv: d1.r2_verdict, pref: 'r2', reasons: ['verdict', 'refs'] }],
+    [R1, d2, { pv: d2.r1_verdict, pref: 'r1', reasons: ['quotes'] }],
+    [R1, s1, { pv: s1.r1_verdict, pref: 'same', reasons: ['both_good'] }],
+    [R1, s2, { pv: s2.r1_verdict, pref: 'same', reasons: ['minor_diff'] }]
+  ].map(([ph, m, a], i) => [ph, m, Object.assign({ at: iso(3e5 + i * 1000) }, a)]);
+  const acPlan = [
+    [A0, e1, { rAgree: false, pv: e1.audit_corrected, rReasons: ['missed'], a1: true, a2: false, a2Reasons: ['missed_verdict'], a2Other: '',
+      pref: 'a1', reasons: ['caught', 'correction'] }],
+    [A0, e2, { rAgree: true, a1: true, a2: false, a2Reasons: ['wrong_correction'], a2Other: '', pref: 'a1', reasons: ['no_false'] }],
+    [A0, e3, { rAgree: true, a1: true, a2: true, pref: 'same', reasons: ['both_good'] }],
+    [A0, e4, { rAgree: true, a1: false, a1Reasons: ['no_problem'], a1Other: '', a2: true, pref: 'a2', reasons: ['no_false'] }],
+    [A1, e1, { rAgree: false, pv: e1.audit_corrected, rReasons: ['missed'], a1: true, a2: false, a2Reasons: ['missed_verdict'], a2Other: '',
+      pref: 'a1', reasons: ['caught'] }],
+    [A1, e2, { rAgree: false, pv: e2.audit2_corrected, rReasons: ['credited'], a1: false, a1Reasons: ['missed_verdict'], a1Other: '', a2: true,
+      pref: 'a2', reasons: ['caught', 'correction'] }],
+    [A1, e3, { rAgree: true, a1: true, a2: false, a2Reasons: ['no_problem'], a2Other: '', pref: 'a1', reasons: ['explanation'] }],
+    [A1, e4, { rAgree: true, a1: true, a2: true, pref: 'same', reasons: ['minor_diff'] }]
+  ].map(([ph, m, a], i) => [ph, m, Object.assign({ at: iso(4e5 + i * 1000) }, a)]);
+  const rcRecs = rcPlan.map(([ph, m, a]) => [ph, rcRec(ph, m, a)]), acRecs = acPlan.map(([ph, m, a]) => [ph, acRec(ph, m, a)]);
+  rcRecs.concat(acRecs).forEach(([ph, j]) => {
+    const r = env.post(b6(ph, 'gc_judgment', { judgment: j }));
+    if (!r.ok) ok('v8 judgment ' + j.item_id, false, JSON.stringify(r));
+  });
+  // R0 and A0 submit (gc_finish re-sends the same judgments); R1 and A1 stay in progress
+  [[R0, rcRecs], [A0, acRecs]].forEach(([ph, recs]) => {
+    const r = env.post(b6(ph, 'gc_finish', { judgments: recs.filter(x => x[0] === ph).map(x => x[1]), end_items: {},
+      session: { started_at: iso(0), finished_at: iso(9e5) } }));
+    ok('v8: ' + ph.part + ' physician (pattern 0) finished', r.ok, JSON.stringify(r));
+  });
+  const rT = physician('시험', 'RC', { set: 'v6', kind: 'rater_compare', test: true });
+  start(env, rT);
+  env.post(b6(rT, 'gc_judgment', { judgment: rcRec(rT, d1, { pv: d1.r1_verdict, pref: 'r1', reasons: ['reason'] }) }));
+  const mP = physician('본평가', 'A', { set: 'v6', kind: 'main' });
+  start(env, mP);
+  [[x1, x1.rater_verdict], [x2, other(x2.rater_verdict)]].forEach(([m, pv], i) => {
+    const r = env.post(b6(mP, 'gc_judgment', { judgment: mainRec(mP, m, pv, iso(5e5 + i * 1000)) }));
+    if (!r.ok) ok('v8 main judgment ' + m.id, false, JSON.stringify(r));
+  });
+
+  const P = objs(env.SS, 'GC_Pilot'), J = objs(env.SS, 'GC_Judgments'), S = objs(env.SS, 'GC_Sessions');
+  const prow = (ph, m) => P.find(x => x.SessionId === ph.sid && x.ItemId === m.id) || {};
+  eq('v8 routing: GC_Pilot = 8 RC + 8 AC + 1 test row (one row per session × judgment)', P.length, 17);
+  eq('v8 routing: GC_Judgments = only the main physician\'s 2 judgments (no RC/AC item)', J.map(x => x.ItemId).sort().join(' '), [x1.id, x2.id].sort().join(' '));
+  ok('v8 routing: v6 main rows as before (stratum, weight, no ClientMismatch)', J.every(x => {
+    const m = x.ItemId === x1.id ? x1 : x2;
+    return x.Stratum === m.stratum && Number(x.SampleWeight) === r4(m.stratum_N / m.stratum_n) && x.ClientMismatch === '' && x.SetId === 'v6';
+  }), JSON.stringify(J.map(x => [x.ItemId, x.Stratum, x.SampleWeight, x.ClientMismatch])));
+  eq('v8 GC_Pilot header = contract', JSON.stringify(read(env.SS, 'GC_Pilot')[0]), JSON.stringify(H_GC_PILOT));
+  const rcBad = rcPlan.filter(([ph, m, a]) => {
+    const x = prow(ph, m), idA = idAOf('r', m, ph.pat), jd = id => RJ[Number(id[1]) - 1];
+    return !(x.Kind === 'rater_compare' && x.Part === 'RC' && x.SidePattern !== '' && Number(x.SidePattern) === ph.pat &&
+      x.IdentityA === idA && x.IdentityB === flip(idA) && x.JudgeA === jd(idA) && x.JudgeB === jd(flip(idA)) && x.PhysVerdict === a.pv &&
+      x.R1Verdict === m.r1_verdict && x.R2Verdict === m.r2_verdict && x.R1Correct === (a.pv === m.r1_verdict) && x.R2Correct === (a.pv === m.r2_verdict) &&
+      x.R1AuditMark === m.r1_audit_mark && x.R2AuditMark === m.r2_audit_mark && x.Pref === a.pref &&
+      x.PrefPosition === (a.pref === 'same' ? 'same' : a.pref === idA ? 'A' : 'B') && x.PrefJudge === (a.pref === 'same' ? '' : jd(a.pref)) &&
+      x.PrefReasonCodes === a.reasons.join(';') && x.PrefOther === (a.other || '') && x.UnitKey === m.unit && x.PatientId === m.patient &&
+      x.Model === m.model && x.BaseItemId === m.base_id && x.TargetKey === m.target_key && x.Cell === m.cell && x.Tier === m.tier &&
+      x.Stratum === m.stratum && Number(x.SampleWeight) === r4(m.stratum_N / m.stratum_n) && x.RaterVerdict === '' && x.A1Mark === '' &&
+      x.AuditOrder === '' && x.RaterCorrect === '' && x.SetId === 'v6' && x.BackendVersion === BACKEND_NOW && x.ClientMismatch === '');
+  });
+  eq('v8 RC rows: identities = left XOR session pattern (server), judges from parts[].judges.raters, Pref = PrefPosition → identity, ' +
+    'R1/R2Correct by the server', rcBad.map(([ph, m]) => JSON.stringify(prow(ph, m))).join(' | '), '');
+  eq('v8 RC rows: PrefReasons in Korean (rater_compare / same lists)', [prow(R0, d1).PrefReasons, prow(R0, s1).PrefReasons, prow(R0, s2).PrefReasons].join(' / '),
+    '판정이 맞음; 판정 사유가 더 정확함 / 둘 다 적절함 / 기타');
+  const acBad = acPlan.filter(([ph, m, a]) => {
+    const x = prow(ph, m), idA = idAOf('a', m, ph.pat), jd = id => AJ[Number(id[1]) - 1], pv = a.rAgree ? m.rater_verdict : a.pv;
+    return !(x.Kind === 'audit_compare' && x.Part === 'AC' && Number(x.SidePattern) === ph.pat && x.IdentityA === idA && x.IdentityB === flip(idA) &&
+      x.JudgeA === jd(idA) && x.JudgeB === jd(flip(idA)) && x.AuditOrder === (idA === 'a1' ? '1-2' : '2-1') && x.PhysVerdict === pv &&
+      x.RaterVerdict === m.rater_verdict && x.RaterAgree === !!a.rAgree && x.RaterCorrect === (pv === m.rater_verdict) &&
+      x.RaterReasonCodes === (a.rAgree ? '' : a.rReasons.join(';')) && x.A1Mark === m.audit_mark && x.A2Mark === m.audit2_mark &&
+      x.A1Corrected === (m.audit_corrected || '') && x.A2Corrected === (m.audit2_corrected || '') && x.A1Final === m.final && x.A2Final === m.final2 &&
+      x.A1Kind === kindOfAudit(m.audit_mark, m.audit_corrected, m.rater_verdict) && x.A2Kind === kindOfAudit(m.audit2_mark, m.audit2_corrected, m.rater_verdict) &&
+      x.A1Agree === a.a1 && x.A2Agree === a.a2 && x.A1FinalMatch === (pv === m.final) && x.A2FinalMatch === (pv === m.final2) &&
+      x.A1ReasonCodes === (a.a1 ? '' : a.a1Reasons.join(';')) && x.A2ReasonCodes === (a.a2 ? '' : a.a2Reasons.join(';')) &&
+      x.Pref === a.pref && x.PrefPosition === (a.pref === 'same' ? 'same' : a.pref === idA ? 'A' : 'B') &&
+      x.PrefJudge === (a.pref === 'same' ? '' : jd(a.pref)) && x.PrefReasonCodes === a.reasons.join(';') &&
+      Number(x.A1TTFDSec) === (idA === 'a1' ? 4 : 6) && Number(x.A2TTFDSec) === (idA === 'a1' ? 6 : 4) && Number(x.AuditRevealSec) === 15 &&
+      x.OpenedSource === true && x.R1Verdict === '' && x.R1Correct === '' && x.ClientMismatch === '');
+  });
+  eq('v8 AC rows: identities by the server, AuditOrder from IdentityA, A1* = report audit 1 / A2* = audit 2 (answers by identity), FinalMatch, ' +
+    'RaterCorrect', acBad.map(([ph, m]) => JSON.stringify(prow(ph, m))).join(' | '), '');
+  const combos = new Set(rcPlan.concat(acPlan).map(([ph, m]) => m.left + ':' + ph.pat));
+  eq('v8: the study covers both left values × both side patterns', combos.size, 4);
+  const srow = ph => S.find(x => x.SessionId === ph.sid) || {};
+  ok('v8 GC_Sessions RC: Kind rater_compare, ItemsDone 4 (from GC_Pilot), agreement counts blank, R0 completed / R1 in progress',
+    [R0, R1].every(ph => { const x = srow(ph); return x.Kind === 'rater_compare' && Number(x.ItemsDone) === 4 && x.AgreeN === '' && x.DisagreeN === '' &&
+      x.RaterAgreeN === '' && x.AuditAgreeN === '' && x.Audit2AgreeN === '' && Number(x.ItemsTotal) === RCI.length; }) &&
+    srow(R0).Status === 'completed' && srow(R1).Status === 'in_progress', JSON.stringify([R0, R1].map(srow)));
+  const cnt = ph => { const x = srow(ph); return ['ItemsDone', 'RaterAgreeN', 'RaterDisagreeN', 'AuditAgreeN', 'AuditDisagreeN', 'Audit2AgreeN', 'Audit2DisagreeN']
+    .map(k => x[k]).join('/'); };
+  eq('v8 GC_Sessions AC (pattern 0): ItemsDone / Q1 agree / disagree / a1 agree / disagree / a2 agree / disagree', cnt(A0), '4/3/1/3/1/2/2');
+  eq('v8 GC_Sessions AC (pattern 1): same counts by identity', cnt(A1), '4/2/2/3/1/2/2');
+  ok('v8 GC_Sessions AC: Kind audit_compare, AgreeN blank, A0 completed', [A0, A1].every(ph => srow(ph).Kind === 'audit_compare' && srow(ph).AgreeN === '') &&
+    srow(A0).Status === 'completed');
+  ok('v8 GC_Sessions main: Kind main, ItemsDone 2 (GC_Judgments)', srow(mP).Kind === 'main' && Number(srow(mP).ItemsDone) === 2, JSON.stringify(srow(mP)));
+  ok('v8 GC_Sessions: Wave=pilot recorded for one RC session', srow(rB).Wave === 'pilot' && srow(rA).Wave === 'main');
+
+  // ---- 4) summaries ----
+  let okSum = true, err = '', res = null;
+  try { res = C.buildGcSummary(false); } catch (e) { okSum = false; err = e.stack; }
+  ok('v8: buildGcSummary builds GC_Summary + GC_PilotSummary', okSum && !!env.SS.getSheetByName('GC_PilotSummary'), err);
+  eq('v8: buildGcSummary result pilotJudgments = 16 (test row excluded)', res && res.pilotJudgments, 16);
+  const ADJ = objs(env.SS, 'GC_Adjudication'), CONC = objs(env.SS, 'GC_Concordance'), GS = read(env.SS, 'GC_Summary') || [];
+  ok('v8: no RC/AC judgment in GC_Adjudication / GC_Concordance', ADJ.length > 0 && CONC.length > 0 && ADJ.every(x => !/^(RC|AC)\//.test(String(x.ItemId)) &&
+    !/^(RC|AC)\//.test(String(x.UnitKey))) && CONC.every(x => !/^(RC|AC)\//.test(String(x.TargetKey))));
+  ok('v8 GC_Summary: no pilot Part in any table', !GS.some(r => r.some(c => /Part (RC|AC)\b|^(RC|AC)\//.test(String(c)))));
+  eq('v8 GC_Summary [0]: pilot Part sessions counted apart (2 RC + 2 AC, test excluded)',
+    (GS.find(r => /^사전 검증 Part 세션 수/.test(String(r[0]))) || [])[1], 4);
+  const s0 = section(GS, 0);
+  eq('v8 GC_Summary [0]: physicians / judgments counted = the main physician and his 2 judgments',
+    [(s0.find(r => /^참여 전문의 수/.test(String(r[0]))) || [])[1], (s0.find(r => /^집계한 전문의 판정 수/.test(String(r[0]))) || [])[1]].join('/'), '1/2');
+  const g12 = (() => { const i = GS.findIndex(r => String(r[0]).startsWith('[4-12]')); return i < 0 ? [] : GS.slice(i, i + 6); })();
+  const w1 = x1.stratum_N / x1.stratum_n, w2 = x2.stratum_N / x2.stratum_n;
+  const fin = (m, pv) => (pv === m.final ? 1 : 0);
+  rowEq('v8 GC_Summary [4-12] for a one-audit stratified set (main Part A of v6): weights N/n, rater / audit-1 match, Q1 / audit agree',
+    g12.find(r => String(r[0]) === String(x1.model)), [String(x1.model), 2, Math.round((w1 + w2) * 100) / 100, r3(w1 / (w1 + w2)),
+      r3((w1 * fin(x1, x1.rater_verdict) + w2 * fin(x2, other(x2.rater_verdict))) / (w1 + w2)), '', r3(w1 / (w1 + w2)), 1, '']);
+
+  const PS = read(env.SS, 'GC_PilotSummary') || [];
+  if (DUMP) {
+    fs.mkdirSync(DUMP, { recursive: true });
+    ['GC_PilotSummary', 'GC_Pilot'].forEach(n => fs.writeFileSync(path.join(DUMP, 'v8_' + n + '.tsv'),
+      read(env.SS, n).map(r => r.map(v => (v instanceof Date ? v.toISOString() : String(v))).join('\t').replace(/\t+$/, '')).join('\n') + '\n'));
+    console.log('dumped set v6 GC_PilotSummary / GC_Pilot as TSV to ' + DUMP);
+  }
+  const blk = t => {
+    const i = PS.findIndex(r => String(r[0]).startsWith(t + ' '));
+    if (i < 0) return [];
+    const j = PS.findIndex((r, k) => k > i && /^\[P-\d+\]/.test(String(r[0])));
+    return PS.slice(i, j < 0 ? PS.length : j);
+  };
+  const find = (B, label) => B.find(r => String(r[0]) === label);
+  ok('v8 GC_PilotSummary: tables [P-0] … [P-13] in order', Array.from({ length: 14 }, (_, i) => PS.findIndex(r => String(r[0]).startsWith('[P-' + i + '] ')))
+    .every((x, i, a) => x >= 0 && (i === 0 || x > a[i - 1])), JSON.stringify(PS.filter(r => /^\[P-/.test(String(r[0]))).map(r => String(r[0]).slice(0, 8))));
+  const B0 = blk('[P-0]'), B1 = blk('[P-1]');
+  const rcLabel = 'AI Rater 비교 (RC) · 세트 v6 · Part RC', acLabel = 'AI Audit 비교 (AC) · 세트 v6 · Part AC';
+  eq('v8 [P-0]: RC block counted judgments', (find(B0, rcLabel) || [])[1], 8);
+  eq('v8 [P-0]: AC block counted judgments', (find(B0, acLabel) || [])[1], 8);
+  const jrows = B0.filter(r => String(r[0]) === '  심사자 (code)').map(r => r[1]);
+  eq('v8 [P-0]: judge codes from the set file (RC: r1, r2, hidden audit; AC: rater, a1, a2)', jrows.join(' | '),
+    'r1 = ' + RJ[0] + ' · r2 = ' + RJ[1] + ' · 각 AI 채점의 감사 = ' + V6P.RC.judges.audit + ' | AI 채점 = ' + V6P.AC.judges.rater + ' · a1 = ' + AJ[0] + ' · a2 = ' + AJ[1]);
+  eq('v8 [P-0]: GC_Pilot rows / excluded test rows / no verdict / mismatch / Wave=pilot sessions', [
+    (B0.find(r => /^GC_Pilot 행/.test(String(r[0]))) || [])[1], (find(B0, '제외한 테스트 행') || [])[1],
+    (find(B0, '전문의 판정이 없는 행 (집계 제외)') || [])[1], (B0.find(r => /^사이트 값이 서버와 어긋난 행/.test(String(r[0]))) || [])[1],
+    (find(B0, '파일럿 차수(Wave=pilot) 세션 (포함)') || [])[1]].join('/'), '16/1/0/0/1');
+  ok('v8 [P-0]: rules mention the server mapping and the self-enhancement note without inferring model families',
+    B0.some(r => /서버가 계산/.test(String(r[0]))) && B0.some(r => /자기 선호\(self-enhancement\)/.test(String(r[0])) && /추론하지 않습니다/.test(String(r[0]))));
+  rowEq('v8 [P-1] RC: sessions, started / in progress / completed, sessions with rows, physicians, judgments, median ItemSec / ActiveSec',
+    find(B1, rcLabel), [rcLabel, 2, 0, 1, 1, 2, 2, 8, 40, 30]);
+  rowEq('v8 [P-1] AC: same', find(B1, acLabel), [acLabel, 2, 0, 1, 1, 2, 2, 8, 50, 40]);
+
+  // RC: R0 (pattern 0) and R1 (pattern 1) on d1 / d2 (verdicts differ) and s1 / s2 (same verdict) — numbers worked out by hand
+  const rn1 = 'r1 (' + RJ[0] + ')', rn2 = 'r2 (' + RJ[1] + ')';
+  const pair = (label, n, c1, c2, o1, o2, p) => [label, n, c1, r3(c1 / n)].concat(W(c1, n)).concat([c2, r3(c2 / n)]).concat(W(c2, n)).concat([o1, o2, p]);
+  const prefR = (label, n, c1, cs, c2, p) => [label, n, c1, r3(c1 / n), cs, r3(cs / n), c2, r3(c2 / n), p];
+  const B2 = blk('[P-2]'), B3 = blk('[P-3]'), B4 = blk('[P-4]'), B5 = blk('[P-5]'), B6 = blk('[P-6]');
+  rowEq('v8 [P-2] RC accuracy, all: r1 6/8, r2 4/8, discordant 3 vs 1, McNemar exact p 0.625', find(B2, '전체'), pair('전체', 8, 6, 4, 3, 1, 0.625));
+  rowEq('v8 [P-2] verdicts differ: r1 3/4, r2 1/4', find(B2, '두 판정이 다름'), pair('두 판정이 다름', 4, 3, 1, 3, 1, 0.625));
+  rowEq('v8 [P-2] same verdict: 3/4 each, no discordant pair → p blank', find(B2, '두 판정이 같음'), pair('두 판정이 같음', 4, 3, 3, 0, 0, ''));
+  const cellsRC = [d1, d2, s1, s2].reduce((o, m) => { o[m.cell] = (o[m.cell] || 0) + 2; return o; }, {});
+  ok('v8 [P-2]: one row per selection cell (n = 2 physicians × its judgments)', Object.keys(cellsRC).every(c => (find(B2, 'Cell ' + c) || [])[1] === cellsRC[c]),
+    JSON.stringify(cellsRC));
+  rowEq('v8 [P-3] RC preference, all: r1 3, similar 3, r2 2, sign test p 1', find(B3, '전체'), prefR('전체', 8, 3, 3, 2, 1));
+  rowEq('v8 [P-3] verdicts differ: r1 3, r2 1', find(B3, '두 판정이 다름'), prefR('두 판정이 다름', 4, 3, 0, 1, 0.625));
+  rowEq('v8 [P-3] same verdict: similar 3, r2 1', find(B3, '두 판정이 같음'), prefR('두 판정이 같음', 4, 0, 3, 1, 1));
+  rowEq('v8 [P-3] differ, only r1 right: all 3 preferred r1 (p 0.25)', find(B3, '다름 · ' + rn1 + ' 만 정답'), prefR('다름 · ' + rn1 + ' 만 정답', 3, 3, 0, 0, 0.25));
+  rowEq('v8 [P-3] differ, only r2 right: preferred r2', find(B3, '다름 · ' + rn2 + ' 만 정답'), prefR('다름 · ' + rn2 + ' 만 정답', 1, 0, 0, 1, 1));
+  ok('v8 [P-3]: empty group (both wrong) left out', !find(B3, '다름 · 둘 다 오답'));
+  rowEq('v8 [P-4] RC side, all: A 4, similar 3, B 1, p 0.375', find(B4, '전체'), prefR('전체', 8, 4, 3, 1, 0.375));
+  rowEq('v8 [P-4] r1 shown at A', find(B4, 'A = ' + rn1), prefR('A = ' + rn1, 4, 2, 2, 0, 0.5));
+  rowEq('v8 [P-4] r2 shown at A', find(B4, 'A = ' + rn2), prefR('A = ' + rn2, 4, 2, 1, 1, 1));
+  rowEq('v8 [P-4] session pattern 0', find(B4, '세션 패턴 0'), prefR('세션 패턴 0', 4, 2, 1, 1, 1));
+  rowEq('v8 [P-4] session pattern 1', find(B4, '세션 패턴 1'), prefR('세션 패턴 1', 4, 2, 2, 0, 0.5));
+  const rsn = (B, who, code) => B.find(r => String(r[0]) === who && String(r[3]) === code);
+  [[rn1, 'verdict', 3, '판정이 맞음', 2], [rn1, 'reason', 3, '판정 사유가 더 정확함', 1], [rn1, 'quotes', 3, '답변 인용이 더 정확함', 1], [rn1, 'refs', 3, '근거(Reference)가 더 적절함', 0],
+    [rn2, 'verdict', 2, '판정이 맞음', 1], [rn2, 'refs', 2, '근거(Reference)가 더 적절함', 1], [rn2, 'other', 2, '기타', 1], [rn2, 'reason', 2, '판정 사유가 더 정확함', 0],
+    ['비슷함', 'both_good', 3, '둘 다 적절함', 2], ['비슷함', 'minor_diff', 3, '차이가 사소함', 1], ['비슷함', 'both_flawed', 3, '둘 다 비슷한 문제가 있음', 0]]
+    .forEach(([who, code, n, label, c]) => rowEq('v8 [P-5] RC reason ' + who + ' · ' + code, rsn(B5, who, code), [who, n, label, code, c, r3(c / n)]));
+  rowEq('v8 [P-6] hidden audit on r1: TP 1, FP 3, FN 1, TN 3 → sensitivity 1/2, specificity 3/6', find(B6, rn1),
+    [rn1, 8, 1, 3, 1, 3, 0.5].concat(W(1, 2)).concat([0.5]).concat(W(3, 6)));
+  rowEq('v8 [P-6] hidden audit on r2: TP 1, FP 1, FN 3, TN 3 → 1/4, 3/4', find(B6, rn2), [rn2, 8, 1, 1, 3, 3, 0.25].concat(W(1, 4)).concat([0.75]).concat(W(3, 4)));
+
+  // AC: A0 (pattern 0) and A1 (pattern 1) on e1 (a1 ✗ corrects), e2 (a2 ✗ corrects), e3 (a2 △), e4 (a1 △)
+  const an1 = 'a1 (' + AJ[0] + ')', an2 = 'a2 (' + AJ[1] + ')';
+  const WRONG = 'AI 채점 오답 (전문의 ≠ AI 채점)', RIGHT = 'AI 채점 정답 (전문의 = AI 채점)';
+  const B7 = blk('[P-7]'), B8 = blk('[P-8]'), B9 = blk('[P-9]'), B10 = blk('[P-10]'), B11 = blk('[P-11]'), B12 = blk('[P-12]'), B13 = blk('[P-13]');
+  rowEq('v8 [P-7] AC agreement, all: a1 6/8, a2 4/8, discordant 4 vs 2, p 0.6875', find(B7, '전체'), pair('전체', 8, 6, 4, 4, 2, 0.6875));
+  rowEq('v8 [P-7] AI rater wrong (3): a1 2, a2 1', find(B7, WRONG), pair(WRONG, 3, 2, 1, 2, 1, 1));
+  rowEq('v8 [P-7] AI rater right (5): a1 4, a2 3', find(B7, RIGHT), pair(RIGHT, 5, 4, 3, 2, 1, 1));
+  rowEq('v8 [P-8] final = physician, all: a1 7/8, a2 5/8, 3 vs 1, rater = physician 5', find(B8, '전체'), pair('전체', 8, 7, 5, 3, 1, 0.625).concat([5, 0.625]));
+  rowEq('v8 [P-8] AI rater wrong: a1 2, a2 1, rater 0', find(B8, WRONG), pair(WRONG, 3, 2, 1, 2, 1, 1).concat([0, 0]));
+  rowEq('v8 [P-8] AI rater right: a1 5, a2 4, rater 5', find(B8, RIGHT), pair(RIGHT, 5, 5, 4, 1, 0, 1).concat([5, 1]));
+  rowEq('v8 [P-9] sensitivity (△/✗ when the AI rater is wrong): a1 2/3, a2 1/3', find(B9, 'AI 채점 오답 — △ · ✗ 표시 (민감도)'),
+    pair('AI 채점 오답 — △ · ✗ 표시 (민감도)', 3, 2, 1, 2, 1, 1));
+  rowEq('v8 [P-9] false alarms (△/✗ when right): a1 2/5, a2 3/5', find(B9, 'AI 채점 정답 — △ · ✗ 표시 (거짓 경보율)'),
+    pair('AI 채점 정답 — △ · ✗ 표시 (거짓 경보율)', 5, 2, 3, 2, 3, 1));
+  rowEq('v8 [P-9] correct correction when the AI rater is wrong: a1 2/3, a2 1/3', find(B9, 'AI 채점 오답 — 반영 판정 = 전문의 (✗ 가 바르게 보정)'),
+    pair('AI 채점 오답 — 반영 판정 = 전문의 (✗ 가 바르게 보정)', 3, 2, 1, 2, 1, 1));
+  rowEq('v8 [P-10] AC preference, all: a1 4, similar 2, a2 2, p 0.6875', find(B10, '전체'), prefR('전체', 8, 4, 2, 2, 0.6875));
+  rowEq('v8 [P-10] AI rater wrong: a1 2, a2 1', find(B10, WRONG), prefR(WRONG, 3, 2, 0, 1, 1));
+  rowEq('v8 [P-10] AI rater right: a1 2, similar 2, a2 1', find(B10, RIGHT), prefR(RIGHT, 5, 2, 2, 1, 1));
+  rowEq('v8 [P-11] AC side, all: A 2, similar 2, B 4, p 0.6875', find(B11, '전체'), prefR('전체', 8, 2, 2, 4, 0.6875));
+  rowEq('v8 [P-11] a1 shown at A', find(B11, 'A = ' + an1), prefR('A = ' + an1, 4, 1, 2, 1, 1));
+  rowEq('v8 [P-11] a2 shown at A', find(B11, 'A = ' + an2), prefR('A = ' + an2, 4, 1, 0, 3, 0.625));
+  rowEq('v8 [P-11] session pattern 0', find(B11, '세션 패턴 0'), prefR('세션 패턴 0', 4, 2, 1, 1, 1));
+  rowEq('v8 [P-11] session pattern 1', find(B11, '세션 패턴 1'), prefR('세션 패턴 1', 4, 0, 1, 3, 0.25));
+  [[an1, 'caught', 4, '실제 오류를 바르게 짚음', 2], [an1, 'no_false', 4, '문제없는 채점을 바르게 인정함', 1], [an1, 'correction', 4, '보정한 판정이 맞음', 1],
+    [an1, 'explanation', 4, '감사 의견이 더 정확하고 구체적임', 1], [an1, 'concise', 4, '더 간결하고 명확함', 0],
+    [an2, 'caught', 2, '실제 오류를 바르게 짚음', 1], [an2, 'no_false', 2, '문제없는 채점을 바르게 인정함', 1], [an2, 'correction', 2, '보정한 판정이 맞음', 1],
+    ['비슷함', 'both_good', 2, '둘 다 적절함', 1], ['비슷함', 'minor_diff', 2, '차이가 사소함', 1], ['비슷함', 'other', 2, '기타', 0]]
+    .forEach(([who, code, n, label, c]) => rowEq('v8 [P-12] AC reason ' + who + ' · ' + code, rsn(B12, who, code), [who, n, label, code, c, r3(c / n)]));
+  const ord = (label, nA, kA, nB, kB, d) => [label, nA, kA, r3(kA / nA)].concat(W(kA, nA)).concat([nB, kB, r3(kB / nB)]).concat(W(kB, nB)).concat([d]);
+  rowEq('v8 [P-13] a1 agreement at A 3/4 vs at B 3/4', find(B13, an1), ord(an1, 4, 3, 4, 3, 0));
+  rowEq('v8 [P-13] a2 agreement at A 1/4 vs at B 3/4', find(B13, an2), ord(an2, 4, 1, 4, 3, -0.5));
+  rowEq('v8 [P-13] position only: audit at A 4/8 vs at B 6/8', find(B13, '두 감사 합침 (자리만)'), ord('두 감사 합침 (자리만)', 8, 4, 8, 6, -0.25));
+
+  // ---- 5) GC_Codebook: GC_Pilot columns, GC_Sessions.Kind, GC_PilotSummary tables ----
+  const CB = objs(env.SS, 'GC_Codebook');
+  eq('v8 GC_Codebook: every GC_Pilot column described, InSheet Y', H_GC_PILOT.filter(c => {
+    const r = CB.find(x => x.Sheet === 'GC_Pilot' && x.Column === c);
+    return !r || r.InSheet !== 'Y' || /설명 없음/.test(String(r.Description));
+  }).join(','), '');
+  const ck = CB.find(x => x.Sheet === 'GC_Sessions' && x.Column === 'Kind') || {};
+  ok('v8 GC_Codebook: GC_Sessions.Kind described (main / rater_compare / audit_compare)', ck.InSheet === 'Y' && /rater_compare/.test(String(ck['Type / values'])) &&
+    !/설명 없음/.test(String(ck.Description)), JSON.stringify(ck));
+  eq('v8 GC_Codebook: GC_PilotSummary tables listed and present', CB.filter(x => x.Sheet === 'GC_PilotSummary' && x.InSheet === 'Y').map(x => x.Column).join(','),
+    Array.from({ length: 14 }, (_, i) => '[P-' + i + ']').join(','));
+
+  // ---- 6) edge cases on a separate spreadsheet ----
+  const E = v6env();
+  // every RC / AC judgment on both side patterns, sent in one gc_finish each
+  const eR = [physician('전체채점가', 'RC', { set: 'v6', kind: 'rater_compare' }), physician('전체채점나', 'RC', { set: 'v6', kind: 'rater_compare' })];
+  const eA = [physician('전체감사가', 'AC', { set: 'v6', kind: 'audit_compare' }), physician('전체감사나', 'AC', { set: 'v6', kind: 'audit_compare' })];
+  eR.concat(eA).forEach(ph => start(E, ph));
+  const rcCycle = ['r1', 'r2', 'same'], acCycle = ['a1', 'a2', 'same'];
+  eR.forEach(ph => {
+    const js = RCI.map((m, i) => rcRec(ph, m, { pv: m.r1_verdict, pref: rcCycle[i % 3], reasons: i % 3 === 2 ? ['both_good'] : ['reason'], at: iso(5e5 + i * 1000) }));
+    const r = E.post(b6(ph, 'gc_finish', { judgments: js, end_items: {}, session: { started_at: iso(0), finished_at: iso(9e5) } }));
+    ok('v8 all RC judgments (pattern ' + ph.pat + '): one gc_finish', r.ok, JSON.stringify(r));
+  });
+  eA.forEach(ph => {
+    const js = ACI.map((m, i) => acRec(ph, m, { rAgree: true, a1: true, a2: i % 2 === 0, pref: acCycle[i % 3],
+      reasons: i % 3 === 2 ? ['both_good'] : ['explanation'], at: iso(5e5 + i * 1000) }));
+    const r = E.post(b6(ph, 'gc_finish', { judgments: js, end_items: {}, session: { started_at: iso(0), finished_at: iso(9e5) } }));
+    ok('v8 all AC judgments (pattern ' + ph.pat + '): one gc_finish', r.ok, JSON.stringify(r));
+  });
+  const EP = () => objs(E.SS, 'GC_Pilot');
+  const erow = (ph, id) => EP().find(x => x.SessionId === ph.sid && x.ItemId === id) || {};
+  ok('v8 all judgments: the two sessions of each Part have opposite side patterns', eR[0].pat !== eR[1].pat && eA[0].pat !== eA[1].pat);
+  const P1 = EP();
+  const badRC = [], badAC = [];
+  eR.forEach(ph => RCI.forEach((m, i) => {
+    const x = P1.find(y => y.SessionId === ph.sid && y.ItemId === m.id) || {};
+    const idA = 'r' + (ph.pat === 1 ? 3 - m.left : m.left), pref = rcCycle[i % 3];
+    if (!(x.IdentityA === idA && x.IdentityB === flip(idA) && x.JudgeA === RJ[Number(idA[1]) - 1] && x.JudgeB === RJ[2 - Number(idA[1])] &&
+      x.Pref === pref && x.PrefJudge === (pref === 'same' ? '' : RJ[Number(pref[1]) - 1]) && x.R1Correct === true &&
+      x.R2Correct === (m.r2_verdict === m.r1_verdict) && x.ClientMismatch === '')) badRC.push(m.id + '@' + ph.pat + ' ' + JSON.stringify([x.IdentityA, x.Pref, x.ClientMismatch]));
+  }));
+  eA.forEach(ph => ACI.forEach((m, i) => {
+    const x = P1.find(y => y.SessionId === ph.sid && y.ItemId === m.id) || {};
+    const idA = 'a' + (ph.pat === 1 ? 3 - m.left : m.left), pref = acCycle[i % 3];
+    if (!(x.IdentityA === idA && x.JudgeA === AJ[Number(idA[1]) - 1] && x.AuditOrder === (idA === 'a1' ? '1-2' : '2-1') && x.Pref === pref &&
+      x.PhysVerdict === m.rater_verdict && x.RaterCorrect === true && x.A1Agree === true && x.A2Agree === (i % 2 === 0) &&
+      x.A2ReasonCodes === (i % 2 === 0 ? '' : 'other') && x.A2Other === (i % 2 === 0 ? '' : 'a2 의견 이유') &&
+      x.A1FinalMatch === (m.rater_verdict === m.final) && x.A2FinalMatch === (m.rater_verdict === m.final2) && x.ClientMismatch === '')) {
+      badAC.push(m.id + '@' + ph.pat + ' ' + JSON.stringify([x.IdentityA, x.AuditOrder, x.Pref, x.ClientMismatch]));
+    }
+  }));
+  eq('v8 all RC judgments × both patterns: IdentityA = r<left> on pattern 0, the other on pattern 1; Pref/PrefJudge; R1/R2Correct', badRC.join(' | '), '');
+  eq('v8 all AC judgments × both patterns: IdentityA, AuditOrder, answers by identity, FinalMatch', badAC.join(' | '), '');
+  const ES = () => objs(E.SS, 'GC_Sessions');
+  const esrow = ph => ES().find(x => x.SessionId === ph.sid) || {};
+  eq('v8 all judgments: GC_Sessions ItemsDone RC / RC / AC / AC', eR.concat(eA).map(ph => esrow(ph).ItemsDone).join('/'),
+    [RCI.length, RCI.length, ACI.length, ACI.length].join('/'));
+  eq('v8 all AC judgments: Q1 / a1 / a2 agree and disagree counts', ['RaterAgreeN', 'RaterDisagreeN', 'AuditAgreeN', 'AuditDisagreeN', 'Audit2AgreeN', 'Audit2DisagreeN']
+    .map(k => esrow(eA[0])[k]).join('/'), [ACI.length, 0, ACI.length, 0, Math.ceil(ACI.length / 2), Math.floor(ACI.length / 2)].join('/'));
+
+  // a faulty site: screen drawn with the other pattern → server identities kept, both noted
+  const wr = physician('오류', 'RC', { set: 'v6', kind: 'rater_compare' }), wa = physician('오류감사', 'AC', { set: 'v6', kind: 'audit_compare' });
+  start(E, wr); start(E, wa);
+  const siteA = idAOf('r', d1, 1 - wr.pat), servA = idAOf('r', d1, wr.pat);
+  E.post(b6(wr, 'gc_judgment', { judgment: rcRec(wr, d1, { pv: d1.r1_verdict, pref: siteA, reasons: ['reason'], at: iso(6e5) }, { pat: 1 - wr.pat }) }));
+  E.post(b6(wr, 'gc_judgment', { judgment: rcRec(wr, s1, { pv: s1.r1_verdict, pref: 'same', reasons: ['both_good'], at: iso(6e5 + 1) }, { pat: 1 - wr.pat }) }));
+  let x = erow(wr, d1.id);
+  ok('v8 wrong site mapping: IdentityA by the server, side A → the server\'s identity (Pref, PrefJudge), ClientMismatch notes left_identity and pref',
+    x.IdentityA === servA && x.PrefPosition === 'A' && x.Pref === servA && x.PrefJudge === RJ[Number(servA[1]) - 1] &&
+    x.ClientMismatch.indexOf('left_identity(사이트) ' + siteA + ' ≠ ' + servA) >= 0 && x.ClientMismatch.indexOf('pref(사이트) ' + siteA + ' ≠ ' + servA) >= 0, JSON.stringify(x));
+  x = erow(wr, s1.id);
+  ok('v8 wrong site mapping: \'same\' stays same (PrefJudge blank), only left_identity noted', x.Pref === 'same' && x.PrefPosition === 'same' &&
+    x.PrefJudge === '' && /left_identity\(사이트\)/.test(x.ClientMismatch) && !/pref\(사이트\)/.test(x.ClientMismatch), JSON.stringify(x));
+  E.post(b6(wa, 'gc_judgment', { judgment: acRec(wa, e1, { rAgree: true, a1: true, a2: true, pref: 'same', reasons: ['both_good'], at: iso(6e5) }, { pat: 1 - wa.pat }) }));
+  x = erow(wa, e1.id);
+  const servAA = idAOf('a', e1, wa.pat);
+  ok('v8 wrong site mapping (AC): AuditOrder from the server\'s IdentityA, audit_order(사이트) noted', x.IdentityA === servAA &&
+    x.AuditOrder === (servAA === 'a1' ? '1-2' : '2-1') && /audit_order\(사이트\)/.test(x.ClientMismatch) && /left_identity\(사이트\)/.test(x.ClientMismatch), JSON.stringify(x));
+
+  // reasons: checked against the lists; unknown codes noted, conditional reasons kept + noted, other-text only with 'other'
+  const rv = physician('이유', 'RC', { set: 'v6', kind: 'rater_compare' }), av = physician('이유감사', 'AC', { set: 'v6', kind: 'audit_compare' });
+  start(E, rv); start(E, av);
+  E.post(b6(rv, 'gc_judgment', { judgment: rcRec(rv, d1, { pv: d1.r1_verdict, pref: 'r1', reasons: ['reason', 'bogus', 'caught'], other: '쓰지 않는 글', at: iso(6e5) }) }));
+  E.post(b6(rv, 'gc_judgment', { judgment: rcRec(rv, s1, { pv: s1.r1_verdict, pref: 'same', reasons: ['both_good', 'verdict'], at: iso(6e5 + 1) }) }));
+  E.post(b6(rv, 'gc_judgment', { judgment: rcRec(rv, s2, { pv: s2.r1_verdict, pref: 'r1', reasons: ['verdict', 'other'], other: '직접 쓴 이유', at: iso(6e5 + 2) }) }));
+  x = erow(rv, d1.id);
+  ok('v8 reasons: unknown pref codes dropped and noted; pref_other without "other" not stored', x.PrefReasonCodes === 'reason' && x.PrefOther === '' &&
+    /모르는 이유 code bogus,caught/.test(x.ClientMismatch), JSON.stringify([x.PrefReasonCodes, x.PrefOther, x.ClientMismatch]));
+  x = erow(rv, s1.id);
+  ok('v8 reasons: \'same\' uses the same list (verdict unknown there)', x.PrefReasonCodes === 'both_good' && /모르는 이유 code verdict/.test(x.ClientMismatch),
+    JSON.stringify([x.PrefReasonCodes, x.ClientMismatch]));
+  x = erow(rv, s2.id);
+  ok('v8 reasons: "verdict" on a same-verdict judgment kept and noted; other-text stored with "other"', x.PrefReasonCodes === 'verdict;other' &&
+    x.PrefOther === '직접 쓴 이유' && /선호 이유 verdict/.test(x.ClientMismatch), JSON.stringify([x.PrefReasonCodes, x.PrefOther, x.ClientMismatch]));
+  E.post(b6(av, 'gc_judgment', { judgment: acRec(av, e2, { rAgree: false, pv: e2.audit2_corrected, rReasons: ['missed', 'zzz'], rOther: '안 씀', a1: false,
+    a1Reasons: ['wrong_correction', 'missed_verdict'], a1Other: '', a2: true, a2Other: '동의했는데 보낸 글', pref: 'a2', reasons: ['caught'], at: iso(6e5) }) }));
+  E.post(b6(av, 'gc_judgment', { judgment: acRec(av, e3, { rAgree: true, a1: true, a2: true, pref: 'a1', reasons: ['correction'], at: iso(6e5 + 1) }) }));
+  x = erow(av, e2.id);
+  ok('v8 reasons (AC): Q1 and audit codes checked against the audit\'s list (a1 = ✓ list), unknown noted, texts only with "other" and disagreement',
+    x.RaterReasonCodes === 'missed' && x.RaterOther === '' && x.A1Kind === 'ok' && x.A1ReasonCodes === 'missed_verdict' && x.A2Other === '' &&
+    x.A1Reasons === '감사가 AI 채점의 판정 오류를 놓침' && /모르는 이유 code zzz,wrong_correction/.test(x.ClientMismatch), JSON.stringify(x));
+  x = erow(av, e3.id);
+  ok('v8 reasons (AC): "correction" without any correcting audit kept and noted', x.PrefReasonCodes === 'correction' && /선호 이유 correction/.test(x.ClientMismatch),
+    JSON.stringify([x.PrefReasonCodes, x.ClientMismatch]));
+
+  // resends: a late older answer is ignored; a gc_finish copy of the same answer only merges timing / opened; a newer answer rewrites
+  const lt = physician('늦음', 'RC', { set: 'v6', kind: 'rater_compare' }), fi = physician('제출', 'AC', { set: 'v6', kind: 'audit_compare' });
+  start(E, lt); start(E, fi);
+  E.post(b6(lt, 'gc_judgment', { judgment: rcRec(lt, d2, { pv: d2.r1_verdict, pref: 'r1', reasons: ['reason'], at: iso(7e5) }) }));
+  E.post(b6(lt, 'gc_judgment', { judgment: rcRec(lt, d2, { pv: d2.r2_verdict, pref: 'r2', reasons: ['quotes'], at: iso(6e5) }) }));
+  x = erow(lt, d2.id);
+  ok('v8 resend: a late older answer does not overwrite the newer one', x.PhysVerdict === d2.r1_verdict && x.Pref === 'r1' && x.PrefReasonCodes === 'reason' &&
+    new Date(x.AnsweredAt).toISOString() === iso(7e5), JSON.stringify([x.PhysVerdict, x.Pref, x.AnsweredAt]));
+  const fj = acRec(fi, e1, { rAgree: true, a1: true, a2: true, pref: 'a1', reasons: ['caught'], at: iso(7e5), visits: 2, refs: 1, ms: 40000 });
+  E.post(b6(fi, 'gc_judgment', { judgment: fj }));
+  const fcopy = Object.assign({}, fj, { item_ms: 30000, visits: 3, opened: Object.assign({}, fj.opened, { refs: 4, patient: true }) });
+  E.post(b6(fi, 'gc_finish', { judgments: [fcopy], end_items: {}, session: { started_at: iso(0), finished_at: iso(9e5) } }));
+  x = erow(fi, e1.id);
+  ok('v8 gc_finish copy of the same answer: timing / opened merged upward only (ItemSec kept 40, Visits 3, OpenedRefs 4, OpenedPatient TRUE)',
+    Number(x.ItemSec) === 40 && Number(x.Visits) === 3 && Number(x.OpenedRefs) === 4 && x.OpenedPatient === true && x.Pref === 'a1', JSON.stringify(x));
+  const snap = JSON.stringify(erow(fi, e1.id));
+  E.post(b6(fi, 'gc_finish', { judgments: [fcopy], end_items: {}, session: { started_at: iso(0), finished_at: iso(9e5) } }));
+  eq('v8 gc_finish again: row unchanged (idempotent)', JSON.stringify(erow(fi, e1.id)), snap);
+  E.post(b6(fi, 'gc_finish', { judgments: [acRec(fi, e1, { rAgree: true, a1: true, a2: true, pref: 'a2', reasons: ['explanation'], at: iso(8e5) })],
+    end_items: {}, session: { started_at: iso(0), finished_at: iso(9e5) } }));
+  x = erow(fi, e1.id);
+  ok('v8 gc_finish with a newer, changed answer rewrites the row', x.Pref === 'a2' && x.PrefReasonCodes === 'explanation', JSON.stringify([x.Pref, x.PrefReasonCodes]));
+  eq('v8 resends: still one GC_Pilot row per session × judgment', EP().filter(y => [lt.sid, fi.sid].includes(y.SessionId)).length, 2);
+  eq('v8 resends: ItemsDone 1 / 1', [esrow(lt).ItemsDone, esrow(fi).ItemsDone].join('/'), '1/1');
+
+  // routing when the site's kind is wrong or the server does not know the item; side pattern from GC_Sessions
+  const km = physician('종류', 'RC', { set: 'v6', kind: 'rater_compare' });
+  start(E, km);
+  E.post(b6(km, 'gc_judgment', { judgment: rcRec(km, s2, { pv: s2.r1_verdict, pref: 'r1', reasons: ['reason'], at: iso(6e5) }, { kind: 'main', r1: other(s2.r1_verdict) }) }));
+  x = erow(km, s2.id);
+  ok('v8 routing by the set data: site kind main on an RC judgment → GC_Pilot, kind and r1_verdict notes, R1Verdict from the set',
+    x.Kind === 'rater_compare' && x.R1Verdict === s2.r1_verdict && /kind\(사이트\) main ≠ rater_compare/.test(x.ClientMismatch) &&
+    /r1_verdict\(사이트\)/.test(x.ClientMismatch) && !objs(E.SS, 'GC_Judgments').some(y => y.SessionId === km.sid), JSON.stringify(x));
+  const ghost = Object.assign({}, s1, { id: s1.unit + '|C9|Q9.9-99', base_id: s1.base_id.split('|')[0] + '|C9|Q9.9-99' });
+  E.post(b6(km, 'gc_judgment', { judgment: rcRec(km, ghost, { pv: 'met', pref: 'r2', reasons: ['reason'], at: iso(6e5 + 1) }) }));
+  x = erow(km, ghost.id);
+  ok('v8 routing: a judgment the server does not know goes by the site kind (GC_Pilot); identity = the site\'s, noted',
+    x.Kind === 'rater_compare' && x.IdentityA === idAOf('r', s1, km.pat) && /정하지 못함/.test(x.ClientMismatch) && x.UnitKey === s1.unit, JSON.stringify(x));
+  const np = physician('패턴없음', 'RC', { set: 'v6', kind: 'rater_compare' });
+  start(E, np);
+  const npPat = np.pat;
+  const npRec = rcRec(np, d2, { pv: d2.r2_verdict, pref: 'r2', reasons: ['reason'], at: iso(6e5) }, { noPat: true });
+  np.pat = undefined;   // payload without audit_pattern
+  E.post(b6(np, 'gc_judgment', { judgment: npRec }));
+  x = erow(np, d2.id);
+  ok('v8: no audit_pattern in the request → the session\'s AuditPattern (GC_Sessions) decides the sides', x.SidePattern !== '' && Number(x.SidePattern) === npPat &&
+    x.IdentityA === idAOf('r', d2, npPat) && x.ClientMismatch === '', JSON.stringify([x.SidePattern, npPat, x.IdentityA, x.ClientMismatch]));
+
+  let okE = true, errE = '';
+  try { E.ctx.buildGcSummary(false); } catch (e) { okE = false; errE = e.stack; }
+  const PE = read(E.SS, 'GC_PilotSummary') || [];
+  const mm = PE.find(r => /^사이트 값이 서버와 어긋난 행/.test(String(r[0]))) || [];
+  ok('v8 edge summary builds; [P-0] counts the mismatch rows and the side mismatches', okE && Number(mm[1]) > 0 && /화면 자리/.test(String(mm[2])), errE || JSON.stringify(mm));
+  ok('v8 edge summary: no GC_Judgments → GC_Summary still builds without pilot rows in it', !(read(E.SS, 'GC_Summary') || []).some(r => r.some(c => /^(RC|AC)\//.test(String(c)))));
+})();
+
+// =====================================================================
 // 5) CA unit tests must still pass
 // =====================================================================
 (function caTests() {
@@ -2107,7 +2699,7 @@ function makeV2() {
   C.resetAllGcResponses();
   eq('GC reset: one backup copy', (Spreadsheet.copied || []).length - before, 1);
   eq('GC reset: backup keeps the judgment row', Spreadsheet.copied[Spreadsheet.copied.length - 1].getSheetByName('GC_Judgments').getLastRow(), 2);
-  ['Visits', 'GC_Sessions', 'GC_Judgments', 'GC_Raw'].forEach(n => eq('GC reset: ' + n + ' header only', SS.getSheetByName(n).getLastRow(), 1));
+  ['Visits', 'GC_Sessions', 'GC_Judgments', 'GC_Pilot', 'GC_Raw'].forEach(n => eq('GC reset: ' + n + ' header only', SS.getSheetByName(n).getLastRow(), 1));
   ok('GC reset: codes/counters cleared', !Object.keys(env.props).some(k => /^(GCC_|GCT_|GC_SEQ_COUNTER|GC_SUMMARY_DIRTY$)/.test(k)));
   eq('GC reset: spreadsheet id kept', env.props.GC_SPREADSHEET_ID, id);
   eq('GC reset: lock released', env.lock.acquired, env.lock.released);

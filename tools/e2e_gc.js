@@ -42,6 +42,8 @@
  * Layout probes (unless --no-layout): Galaxy S8, iPhone SE (320 px, every item of every Part), iPad portrait + landscape,
  * iPhone 13 landscape, and a Phase 1 item (combo 0, injected into the data in the browser only; nothing is sent).
  * Every screen: no horizontal scroll, no model names on the page (tools/blinding_regex.js). Whole run: no console errors.
+ * When the active GC set is a tracks set (GC_DATA.tracks, set v6~) the suite prints SKIPPED and exits 0: tools/e2e_gc_tracks.js
+ * covers those sets.
  * Backend (GC spreadsheet via /__sheets?app=gc): GC_Sessions / GC_Judgments rows are checked field by field against what was
  * entered (both questions, reasons, '기타' text, pre-audit answer, conflict note, timing, Opened*, Eval_*, End_*), then
  * /__gcsummary builds the GC summary and GC_Adjudication / GC_Concordance are re-derived independently from GC_Judgments +
@@ -89,6 +91,12 @@ const T = (key, vars) => String(DICT[LANG][key] !== undefined ? DICT[LANG][key] 
 const CT = (o, k) => (LANG === 'en' && o.en && o.en[k] != null ? o.en[k] : o[k]);
 const GC_DATA = loadWindowScript('gc/data/gc_items.js').GC_DATA;
 const ACTIVE_SET = GC_DATA.set_id || 'v1';
+if (GC_DATA.tracks) {
+  // A tracks set (v6~: Parts of several kinds — AI Rater / AI audit comparison + main Parts; docs/GC_CONTRACT.md "Tracks") is
+  // covered by tools/e2e_gc_tracks.js (preview mode + --backend); this suite drives the one-kind instruments of sets v1–v5.
+  console.log('SKIPPED: the active GC set ' + ACTIVE_SET + ' is a tracks set — run tools/e2e_gc_tracks.js instead (see its header).');
+  process.exit(0);
+}
 // Parts as the page reads them: window.T2D_DESIGN of the GC track's set (the page loads data/sets/<set>/design.js —
 // cases/active.json "gc_set"; the CA track may use another set) when present, else the gc-config.js literals
 const DESIGN = loadWindowScript('data/sets/' + ACTIVE_SET + '/design.js').T2D_DESIGN;

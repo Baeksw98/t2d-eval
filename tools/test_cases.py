@@ -682,6 +682,324 @@ if b5 and b4:
     ok('v5 CA data = v4 apart from set_id and data_version (same answers on the GC screen)',
        {k: v for k, v in c4.items() if k not in ('set_id', 'data_version')} == {k: v for k, v in c5.items() if k not in ('set_id', 'data_version')})
 
+# =====================================================================
+# Set v6 (GC tracks, PI 2026-12-04): 'AI Rater 비교 검증' (RC, P051) and 'AI Audit 비교 검증' (AC, P051) for one senior reviewer,
+# then main Parts A (P051) / B (P011) with the AI Rater and one AI audit; cells × expert clinical complexity, element cap,
+# left/right halves; guideline references down to the source item. Every rule is re-derived here independently of
+# tools/cases_lib/select_tracks.py (cells, quotas, strata, optimality conditions, balance).
+# =====================================================================
+from cases_lib import guideline, select_tracks  # noqa: E402
+b6, P6 = build_in(common.CASES, 'v6')
+ok('v6 builds without errors', b6 is not None and P6.ok(), P6.report())
+if b6 and b5:
+    man6 = json.loads((common.CASES / 'sets' / 'v6.json').read_text(encoding='utf-8'))
+    g6 = man6['gc']
+    smp6 = g6['sampling']
+    cap6 = smp6['element_cap']
+    eq('v6: same CA sources, patients and models as v5', [man6['sources']['ca'], man6['patients'], man6['models']],
+       [man5['sources']['ca'], man5['patients'], man5['models']])
+    eq('v6: GC sources = the Part documents of v5 + the AI Rater comparison document',
+       [man6['sources']['gc'], man6['sources']['gc_rater_compare']], [man5['sources']['gc'], ['gc/2026-12-04_E11_P051_rater_compare.md']])
+    # PI decisions 2026-12-04: RC = Haiku vs Kimi (each audited by Opus), AC = Haiku's judgment audited by Opus and terra,
+    # main = Haiku + Opus only (the confirmed standard)
+    eq('v6: Parts RC, AC, A, B with their kinds and judges', [(p['id'], p['kind'], p['judges']) for p in g6['parts']], [
+        ('RC', 'rater_compare', {'raters': ['haiku', 'kimi'], 'audit': 'opus'}),
+        ('AC', 'audit_compare', {'rater': 'haiku', 'audits': ['opus', 'terra']}),
+        ('A', 'main', {'rater': 'haiku', 'audits': ['opus']}), ('B', 'main', {'rater': 'haiku', 'audits': ['opus']})])
+    eq('v6: the report judges (Rater, audit 1, audit 2) as in the Part documents', g6['judges'], {'rater': 'haiku', 'audits': ['opus', 'terra']})
+    eq('v6: RC, AC and Part A = P051, Part B = P011 (each of the 4 CDSS answers once per order)',
+       [(p['id'], sorted({k.split('_')[0] for s in p['sequences'] for k in s}), all(sorted(s) == sorted(p['sequences'][0]) for s in p['sequences']),
+         sorted(k.split('_')[1] for k in p['sequences'][0])) for p in g6['parts']],
+       [(pid, [pat], True, sorted(man6['models'])) for pid, pat in (('RC', 'P051'), ('AC', 'P051'), ('A', 'P051'), ('B', 'P011'))])
+    ok('v6: 4 orders per Part, every answer in every position once (Latin square)', all(
+        len(p['sequences']) == 4 and all(len({s[i] for s in p['sequences']}) == 4 for i in range(4)) for p in g6['parts']))
+    eq('v6 rule: Phases 3–5, every judgment eligible, tiers high ≥ 3.5 · mid ≥ 2.5, at most 2 per rubric element and Part',
+       [smp6['phases'], smp6['eligible'], smp6['tiers'], cap6], [[3, 4, 5], 'all', {'high': 3.5, 'mid': 2.5}, 2])
+    # --- expert complexity ratings: agreement statistics recomputed from the two passes
+    cxd, cx6 = select_tracks.load_complexity(common.CASES / smp6['complexity'])
+    rr = cxd['ratings']
+    pairs_ = [(r['r1']['overall'], r['r2']['overall']) for r in rr]
+    K = 5
+    O = [[0] * K for _ in range(K)]
+    for a, b_ in pairs_:
+        O[a - 1][b_ - 1] += 1
+    nR = len(pairs_)
+    rows_ = [sum(O[i]) for i in range(K)]
+    cols_ = [sum(O[i][j] for i in range(K)) for j in range(K)]
+    wO = sum((i - j) ** 2 * O[i][j] for i in range(K) for j in range(K))
+    wE = sum((i - j) ** 2 * rows_[i] * cols_[j] / float(nR) for i in range(K) for j in range(K))
+    kappa = 1 - wO / wE
+    agr = cxd['method']['agreement']
+    eq('v6 complexity: agreement of the two passes as recorded (n, exact, ±1, ≥2, quadratic weighted κ, adjudicated)',
+       [nR, sum(1 for a, b_ in pairs_ if a == b_), sum(1 for a, b_ in pairs_ if abs(a - b_) == 1), sum(1 for a, b_ in pairs_ if abs(a - b_) >= 2),
+        round(kappa, 3), sum(1 for r in rr if r.get('adjudicated'))],
+       [agr['n'], agr['overall_exact'], agr['overall_diff_1'], agr['overall_diff_ge2'], agr['overall_quadratic_weighted_kappa'], agr['adjudicated']])
+    ok('v6 complexity: overall_final = mean of the two passes for every rating that was not adjudicated',
+       all(r.get('adjudicated') or abs(r['overall_final'] - (r['r1']['overall'] + r['r2']['overall']) / 2.0) < 1e-9 for r in rr))
+    # --- sources and candidates; cells re-derived here from the records (definitions in select_tracks.py's docstring)
+    units6, rc6 = {}, {}
+    for f in man6['sources']['gc']:
+        for u in gc_parse.parse(common.CASES / 'sources' / f, mods, Pp):
+            units6[u['key']] = u
+    for f in man6['sources']['gc_rater_compare']:
+        rc6.update(gc_parse.parse_rater_compare(common.CASES / 'sources' / f, mods, Pp))
+    ok('v6 sources: the rater-comparison document holds the 4 P051 answers and parses without errors',
+       sorted(rc6) == sorted('P051_' + m for m in man6['models']) and not Pp.errors, Pp.errors[:3])
+
+    def cell6(kind, rec, pair):
+        if kind == 'rater_compare':
+            (v1, m1), (v2, m2) = [(pair[r]['rater']['verdict'], pair[r]['audit']['mark']) for r in ('r1', 'r2')]
+            if v1 != v2:
+                return 'disc-' + {(True, True): 'bothx', (True, False): 'r1x', (False, True): 'r2x', (False, False): 'nox'}[(m1 == 'major', m2 == 'major')]
+            return 'conc-' + {(True, True): 'bothf', (True, False): 'r1f', (False, True): 'r2f', (False, False): 'ok'}[(m1 != 'ok', m2 != 'ok')]
+        if kind == 'audit_compare':
+            m1, m2 = rec['audits'][0]['mark'], rec['audits'][1]['mark']
+            if 'major' in (m1, m2):
+                return 'a12x' if m1 == m2 else 'a1x' if m1 == 'major' else 'a2x'
+            return {('ok', 'ok'): 'a12ok', ('minor', 'minor'): 'a12minor', ('ok', 'minor'): 'a2minor', ('minor', 'ok'): 'a1minor'}[(m1, m2)]
+        return ('met-' if rec['rater']['verdict'] == 'deducted' else 'notmet-') + rec['audits'][0]['mark']
+
+    TR6 = {'high': 2, 'mid': 1, 'low': 0}
+    sel6 = g6['items']
+    eq('v6 GC: RC 46, AC 41, Part A 20, Part B 20 judgments', {k: len(v) for k, v in sel6.items()}, {'RC': 46, 'AC': 41, 'A': 20, 'B': 20})
+    items6, strata6, notes6 = select_tracks.select(man6, units6, rc6, cx6)
+    eq('v6 GC: gc.items = tools/select_gc_items.py output (reproducible)', sel6, items6)
+    eq('v6 GC: gc.sampling.strata = tool output', smp6['strata'], strata6)
+    cands6 = {}
+    for p in g6['parts']:
+        pid, kind = p['id'], p['kind']
+        spec = smp6['tracks'][pid]
+        cs_by = {c['id']: c for c in spec['cells']}
+        cand = {}
+        for bkey in p['sequences'][0]:
+            for iid, r in units6[bkey]['all'].items():
+                if int(r['question'].split('.')[0]) not in (3, 4, 5):
+                    continue
+                pair = rc6[bkey]['pairs'].get(iid) if kind == 'rater_compare' else None
+                if kind == 'rater_compare' and pair is None:
+                    continue
+                c = cell6(kind, r, pair)
+                x = float(cx6[(r['patient'], r['element'])]['overall_final'])
+                verdict = 'Met' if r['rater']['verdict'] == 'deducted' else 'NotMet'
+                spc = cs_by.get(c)
+                gid = None if spc is None else c if spc.get('census') or not isinstance(spc['n'], dict) else '%s:%s' % (c, verdict)
+                cand[iid] = {'cell': c, 'gid': gid, 'unit': bkey, 'element': r['element'], 'verdict': verdict, 'x': x,
+                             'tier': 'high' if x >= 3.5 else 'mid' if x >= 2.5 else 'low', 'rec': r, 'pair': pair,
+                             'census': bool(spc and spc.get('census'))}
+        cands6[pid] = cand
+        chosen = {i['id']: i for i in sel6[pid]}
+        ok('v6 %s: every judgment from Phases 3–5, in its cell, with its tier and complexity (recomputed)' % pid, all(
+            i in cand and it['cell'] == cand[i]['gid'] and it['tier'] == cand[i]['tier'] and it['complexity'] == cand[i]['x']
+            for i, it in chosen.items()), [i for i, it in chosen.items() if i not in cand or it['cell'] != cand[i]['gid']][:5])
+        # quotas: census cells in full, others exactly (verdict halves where split)
+        got_q, want_q = {}, {}
+        for spc in spec['cells']:
+            mem = [i for i in chosen if cand[i]['cell'] == spc['id']]
+            if spc.get('census'):
+                got_q[spc['id']] = sorted(mem)
+                want_q[spc['id']] = sorted(i for i in cand if cand[i]['cell'] == spc['id'])
+            elif isinstance(spc['n'], dict):
+                got_q[spc['id']] = {v: sum(1 for i in mem if cand[i]['verdict'] == v) for v in spc['n']}
+                want_q[spc['id']] = spc['n']
+            else:
+                got_q[spc['id']] = len(mem)
+                want_q[spc['id']] = spc['n']
+        eq('v6 %s: census cells complete, every other cell exactly at its quota' % pid, got_q, want_q)
+        # strata N/n recomputed (every candidate of a rule cell, by tier)
+        st = {}
+        for i, c in cand.items():
+            if c['gid'] is None:
+                continue
+            s = st.setdefault(c['gid'], {}).setdefault(c['tier'], {'N': 0, 'n': 0})
+            s['N'] += 1
+            s['n'] += i in chosen
+        eq('v6 %s: strata (N eligible / n selected per cell × tier) recomputed from the records' % pid, smp6['strata'][pid],
+           {gg: {t: st[gg][t] for t in ('high', 'mid', 'low') if t in st[gg]} for gg in st})
+        cnt = {}
+        for i in chosen:
+            cnt[cand[i]['element']] = cnt.get(cand[i]['element'], 0) + 1
+        # consequences of the exact optimum (select_tracks.py docstring): a better judgment left out must have its element at the cap
+        worse = []
+        for i, c in cand.items():
+            if i in chosen or c['gid'] is None or c['census'] or cnt.get(c['element'], 0) >= cap6:
+                continue
+            for s_ in chosen:
+                s = cand[s_]
+                if s['gid'] != c['gid'] or s['census']:
+                    continue
+                if (s['unit'] == c['unit'] and (TR6[c['tier']], c['x']) > (TR6[s['tier']], s['x'])) or (
+                        kind != 'main' and TR6[c['tier']] > TR6[s['tier']]):
+                    worse.append((i, s_))
+        ok('v6 %s: complexity first — no left-out judgment outranks a selected one of its cell (same answer; comparison Parts: '
+           'a higher tier from any answer) unless its rubric element is already at the cap' % pid, not worse, worse[:3])
+        over = sorted(e for e, n in cnt.items() if n > cap6)
+        ok('v6 %s: at most %d judgments per rubric element; the cap gives way only to census cells (%s)' % (pid, cap6, ', '.join(over) or 'none'),
+           all(cand[i]['census'] for i in chosen if cand[i]['element'] in over))
+        ok('v6 %s: an element over the cap is reported by the selection' % pid,
+           all(any(('Part %s' % pid) in n and e in n for n in notes6) for e in over))
+        if kind == 'main':
+            per = {}
+            for i in chosen:
+                per[cand[i]['unit']] = per.get(cand[i]['unit'], 0) + 1
+            eq('v6 %s: exactly 5 judgments per CDSS answer' % pid, per, {u: 5 for u in p['sequences'][0]})
+            ok('v6 %s: no left/right field (one audit)' % pid, all('left' not in it for it in chosen.values()))
+        else:
+            ok('v6 %s: left = 1 or 2 on every judgment' % pid, all(it.get('left') in (1, 2) for it in chosen.values()))
+            groupings = {'Part': lambda i: 'all', 'cell': lambda i: chosen[i]['cell'], 'answer': lambda i: cand[i]['unit']}
+            if kind == 'rater_compare':
+                groupings['direction of disagreement'] = lambda i: (cand[i]['pair']['r1']['rater']['verdict']
+                                                                    if cand[i]['cell'].startswith('disc-') else 'same')
+            for gname, f in groupings.items():
+                tally = {}
+                for i in chosen:
+                    a = tally.setdefault(f(i), [0, 0])
+                    a[chosen[i]['left'] - 1] += 1
+                ok('v6 %s: identity 1 / 2 on the left in halves within every %s (±1)' % (pid, gname),
+                   all(abs(x - y) <= 1 for x, y in tally.values()), str({k: v for k, v in tally.items() if abs(v[0] - v[1]) > 1}))
+    eq('v6 RC: every disagreement of the two Raters (Phases 3–5) + 15 agreements',
+       [sum(1 for i in sel6['RC'] if i['cell'].startswith('disc-')), sum(1 for c in cands6['RC'].values() if c['cell'].startswith('disc-')),
+        sum(1 for i in sel6['RC'] if i['cell'].startswith('conc-'))], [31, 31, 15])
+    # --- screen data (gc/data/sets/v6/gc_items.js) and backend copy (gc/data/sets/v6.json)
+    G6 = common.read_window_js(ROOT / 'gc/data/sets/v6/gc_items.js', 'GC_DATA')
+    B6 = json.loads((ROOT / 'gc/data/sets/v6.json').read_text(encoding='utf-8'))
+    ok('v6 generated files = this build (screen data, backend copy, design)', G6 == b6.gc_data and B6 == json.loads(build.backend_json(b6.gc_backend))
+       and common.read_window_js(ROOT / 'data/sets/v6/design.js', 'T2D_DESIGN') == b6.design)
+
+    def noseg(x):
+        """A Rater judgment / audit as the screen data carries it, without the pinned passages ('seg'): the screen copy has
+        no raw quote string (quotes_raw) and, once the references are parsed, no raw evidence string."""
+        x = json.loads(json.dumps(x))
+        if isinstance(x.get('refs'), list):
+            for r in x['refs']:
+                r.pop('seg', None)
+            x.pop('evidence', None)
+        x.pop('quotes_raw', None)
+        return x
+
+    kinds6 = {p['id']: p['kind'] for p in g6['parts']}
+    want_keys = {pid: sorted((u if kinds6[pid] == 'main' else '%s/%s' % (pid, u)) for u in p['sequences'][0]) for pid, p in
+                 ((p['id'], p) for p in g6['parts'])}
+    eq('v6 screen data: units = each Part\'s answers (comparison Parts prefixed with the Part id)', sorted(G6['units']),
+       sorted(k for v in want_keys.values() for k in v))
+    bad_shape, bad_r1 = [], []
+    for ukey, u in G6['units'].items():
+        pid, kind = u['part'], u['kind']
+        for it in u['items']:
+            base = it['base_id']
+            rec = units6[base.split('|')[0]]['all'][base]
+            if it['id'] != (base if kind == 'main' else '%s/%s' % (pid, base)) or u['out'] != base.split('|')[0] or kinds6[pid] != kind:
+                bad_shape.append(it['id'])
+            if kind == 'rater_compare':
+                pair = rc6[u['out']]['pairs'][base]
+                same = all(pair['r1']['rater'].get(k) == rec['rater'].get(k) for k in ('verdict', 'type', 'quotes', 'reason', 'refs')) and (
+                    pair['r1']['audit']['mark'], pair['r1']['audit'].get('corrected')) == (rec['audits'][0]['mark'], rec['audits'][0].get('corrected'))
+                if not same or [noseg(r) for r in it['raters']] != [noseg(rec['rater']), noseg(pair['r2']['rater'])]:
+                    bad_r1.append(it['id'])
+                if 'audits' in it or 'rater' in it or len(it.get('rater_nf') or []) != 2 or it.get('left') not in (1, 2):
+                    bad_shape.append(it['id'])
+            elif kind == 'audit_compare':
+                if (noseg(it['rater']) != noseg(rec['rater']) or [noseg(a) for a in it['audits']] != [noseg(a) for a in rec['audits']]
+                        or it['finals'] != rec['finals'] or it['final'] != rec['finals'][0] or it.get('left') not in (1, 2) or 'raters' in it):
+                    bad_shape.append(it['id'])
+            else:
+                if (noseg(it['rater']) != noseg(rec['rater']) or [noseg(a) for a in it['audits']] != [noseg(rec['audits'][0])]
+                        or it['final'] != rec['finals'][0] or 'left' in it or 'raters' in it):
+                    bad_shape.append(it['id'])
+    ok('v6 RC: Rater 1 of the comparison document = the Part documents\' Rater (verdict, type, quotes, reason, references, its audit) '
+       'and the screen shows those two judgments', not bad_r1, bad_r1[:3])
+    ok('v6 screen data by kind: RC two Raters + left (no audit shown) · AC the Rater + report audits 1 and 2 + left · main the Rater '
+       '+ report audit 1 only', not bad_shape, bad_shape[:3])
+    ok('v6 screen data: the judgments of each Part = its selection', all(
+        sorted(it['base_id'] for u in G6['units'].values() if u['part'] == pid for it in u['items']) == sorted(i['id'] for i in sel6[pid])
+        for pid in sel6))
+    # the judges' identities never reach the screen data (gc.judges, Part judges and the rater-comparison title stay in the
+    # manifest and the backend copy)
+    mj = json.loads((common.CASES / 'models.json').read_text(encoding='utf-8'))
+    judge_words = sorted({w for a in mj.get('ai_models') or [] for w in [a['code'], a['name']] + a.get('aliases', []) if len(w) >= 4}, key=len)
+    gtext = (ROOT / 'gc/data/sets/v6/gc_items.js').read_text(encoding='utf-8').lower()
+    ok('v6 screen data: no AI Rater / audit identity (code, name or alias of cases/models.json ai_models)',
+       not [w for w in judge_words if w.lower() in gtext], [w for w in judge_words if w.lower() in gtext][:5])
+    st6 = smp6['strata']
+    bk_bad = []
+    for u in B6['units'].values():
+        for m in u['items']:
+            st_ = st6[u['part']][m['cell']][m['tier']]
+            common_ok = (m['kind'] == u['kind'] and m['stratum'] == '%s|%s' % (m['cell'], m['tier']) and
+                         (m['stratum_N'], m['stratum_n']) == (st_['N'], st_['n']) and m['complexity'] == cx6[(m['patient'], m['element'])]['overall_final'])
+            rec = units6[m['base_id'].split('|')[0]]['all'][m['base_id']]
+            if u['kind'] == 'rater_compare':
+                pr = rc6[u['out']]['pairs'][m['base_id']]
+                kind_ok = (m['r1_verdict'], m['r2_verdict'], m['r1_audit_mark'], m['r2_audit_mark'], m['left']) == (
+                    rec['rater']['verdict'], pr['r2']['rater']['verdict'], rec['audits'][0]['mark'], pr['r2']['audit']['mark'],
+                    dict((i['id'], i.get('left')) for i in sel6['RC'])[m['base_id']])
+            elif u['kind'] == 'audit_compare':
+                kind_ok = (m['rater_verdict'], m['audit_mark'], m['audit2_mark'], m['final'], m['final2'], m['n_audits']) == (
+                    rec['rater']['verdict'], rec['audits'][0]['mark'], rec['audits'][1]['mark'], rec['finals'][0], rec['finals'][1], 2) and m['left'] in (1, 2)
+            else:
+                kind_ok = (m['rater_verdict'], m['audit_mark'], m['final'], m['n_audits']) == (
+                    rec['rater']['verdict'], rec['audits'][0]['mark'], rec['finals'][0], 1) and 'audit2_mark' not in m and 'left' not in m
+            if not (common_ok and kind_ok):
+                bk_bad.append(m['id'])
+    ok('v6 backend copy: kind, cell, tier, complexity, stratum N/n and the verdicts/marks of every judgment', not bk_bad, bk_bad[:3])
+    eq('v6 backend copy: identities = the manifest (report judges + per Part)', [B6['judges'], [(p['id'], p['judges']) for p in B6['parts']]],
+       [g6['judges'], [(p['id'], p['judges']) for p in g6['parts']]])
+    d6 = b6.design['gc']
+    eq('v6 design: pilot flags, judgments and minutes per Part (RC 1.6 · AC 2.2 · main 1.8 min per judgment)',
+       [(p['id'], p['pilot'], p['items'], p['minutes']) for p in d6['parts']],
+       [('RC', True, 46, [70, 75]), ('AC', True, 41, [90, 95]), ('A', False, 20, [35, 40]), ('B', False, 20, [35, 40])])
+    eq('v6 design: the landing / QR time = the main Parts only', d6['minutes'], [35, 40])
+    c6 = common.read_window_js(ROOT / 'data/sets/v6/cases.js', 'T2D_DATA')
+    ok('v6 CA data = v5 apart from set_id and data_version (the same CDSS answers)',
+       {k: v for k, v in c5.items() if k not in ('set_id', 'data_version')} == {k: v for k, v in c6.items() if k not in ('set_id', 'data_version')})
+    # --- guideline references: every located quote is in the passages named; an unlocated one is in none of them
+    srcs = G6['sources']
+    bad_seg, n_ref, n_loc = [], 0, 0
+    for u in G6['units'].values():
+        for it in u['items']:
+            segs = [guideline.norm(s) for s in guideline.segments_of(it['source'])]
+            refsets = [it['rater'].get('refs')] if 'rater' in it else []
+            refsets += [r.get('refs') for r in it.get('raters') or []] + [a.get('refs') for a in it.get('audits') or []]
+            for refs in refsets:
+                for x in refs or []:
+                    if 'seg' not in x:
+                        continue
+                    n_ref += 1
+                    parts = [q.strip() for q in guideline.norm(x.get('quote', '')).split('…') if q.strip()]
+                    if x['seg']:
+                        n_loc += 1
+                        if not parts or any(k < 0 or k >= len(segs) for k in x['seg']) or not all(any(q in segs[k] for k in x['seg']) for q in parts):
+                            bad_seg.append((it['id'], x.get('label')))
+                    elif parts and all(any(q in s for s in segs) for q in parts):
+                        bad_seg.append((it['id'], x.get('label'), 'not located but present'))
+    ok('v6 references: %d of %d guideline quotes located; every located quote is in the passage(s) named, no findable quote missed'
+       % (n_loc, n_ref), n_ref > 250 and n_loc >= 0.95 * n_ref and not bad_seg, bad_seg[:3])
+    els6 = sorted({it['element'] for u in G6['units'].values() for it in u['items']})
+    bad_map = []
+    for el in els6:
+        sm = srcs.get(el)
+        it0 = next(it for u in G6['units'].values() for it in u['items'] if it['element'] == el)
+        if not sm or [x['s'] for x in sm['items']] != guideline.items_of(it0['source']['label']) or len(sm['segs']) != len(guideline.segments_of(it0['source'])):
+            bad_map.append(el)
+            continue
+        for s in sm['segs']:
+            n_it = len(sm['items'])
+            if s['how'] in ('single', 'rec', 'consensus', 'agreed', 'adjudicated'):
+                good = s['i'] is not None and 0 <= s['i'] < n_it and s['c'] == []
+            elif s['how'] == 'uncertain':
+                good = s['i'] is None and len(s['c']) >= 1 and all(0 <= k < n_it for k in s['c'])
+            else:
+                good = s['how'] == 'none' and s['i'] is None and s['c'] == []
+            if not good:
+                bad_map.append((el, s))
+    ok('v6 source map: every element of the selection has its source items and one entry per guideline passage (item, candidates or none)',
+       not bad_map, bad_map[:3])
+    expert6 = json.loads((common.CASES / g6['expert']['sources']).read_text(encoding='utf-8')).get('elements') or {}
+    nonmapped = [(el, k) for el in els6 for k, s in enumerate(srcs[el]['segs']) if s['how'] == 'none']
+    if expert6:
+        ok('v6 source map: every guideline passage of the selection has its source item or (uncertain) its candidates', not nonmapped, nonmapped[:5])
+    else:
+        print('  ※ v6: cases/expert/gc_sources.json is still the placeholder — %d passages of the selection without a source item' % len(nonmapped))
+
 shutil.rmtree(SCRATCH, ignore_errors=True)
 print('\n%d passed, %d failed' % (passed, failed))
 sys.exit(1 if failed else 0)

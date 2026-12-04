@@ -44,7 +44,8 @@
   }
   function gcInfo() {
     var g = (design() || {}).gc || {};
-    var parts = (g.parts || []).filter(function (p) { return p && p.id; }).map(function (p) { return { p: String(p.id), r: rng(p.minutes) }; });
+    // 사전 검증 Part(세트 v6~ 의 pilot: AI Rater·AI Audit 비교 검증)는 시니어 한 분이 하는 것이라 QR·안내물에는 넣지 않음 (본평가 Part 만)
+    var parts = (g.parts || []).filter(function (p) { return p && p.id && !p.pilot; }).map(function (p) { return { p: String(p.id), r: rng(p.minutes) }; });
     if (!parts.length) parts = [{ p: 'A', r: [20, 25] }, { p: 'B', r: [10, 15] }];
     var time = parts.map(function (x) { return x.r ? t('qr.time.gc.part', { p: x.p, lo: x.r[0], hi: x.r[1] }) : 'Part ' + x.p; }).join(' · ');
     var all = parts.filter(function (x) { return x.r; }).map(function (x) { return x.r; });

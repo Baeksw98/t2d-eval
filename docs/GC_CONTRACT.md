@@ -13,6 +13,119 @@ Set v5 (built 2026-12-04, GC only, **the set to go live** instead of v4, frozen 
 the PI's re-scored Part documents of 2026-12-04 (`cases/sources/gc/2026-12-04_Part{A,B}_s7_report.md`: the Rater and **both audits cite a
 guideline reference on every judgment**); Phases 3–5 only, strata by which audit flagged (below). Instrument v4 with the **two audits'
 display order counterbalanced per judgment** (instrument v4.1, below); backend v7 (v6 was never pasted).
+Set v6 (draft 2026-12-04, **replaces v5 as the set to go live**): four evaluations ("tracks") on the same CDSS answers — a senior
+pilot that compares two AI Raters and two AI audits, then the main evaluation with the AI Rater and one AI audit (next section).
+
+## Tracks — set v6 (site `gc-v6.0`, backend `2026-12-04.gc-backend-v8`)
+`/gc/` offers four evaluations (Parts); the evaluator picks one on the start screen (cards grouped 사전 검증 / 본평가):
+
+| Part | kind | label | who | content | judgments |
+|---|---|---|---|---|---|
+| RC | `rater_compare` | AI Rater 비교 검증 | senior pilot | P051 × 4 CDSS: two AI Raters' judgments of the same element, side by side | 46 |
+| AC | `audit_compare` | AI Audit 비교 검증 | senior pilot | P051 × 4 CDSS: the AI Rater's judgment and two AI audits of it, side by side | 41 |
+| A | `main` | 본평가 Part A | endocrinologists | P051 × 4 CDSS: AI Rater + one AI audit (instrument v3 flow with references) | 20 |
+| B | `main` | 본평가 Part B | endocrinologists | P011 × 4 CDSS, same | 20 |
+
+- **Pilot gate**: parts with `pilot: true` (design.js `gc.parts[]`, every non-main kind) are offered only while
+  `window.T2D_FEATURES.gc_pilot !== false` (`assets/features.js`). With the flag off they disappear from the start screen, from the
+  done screen's "이어서" buttons and from `?part=`; a pilot session already in progress still resumes and finishes (its Part stays known).
+  The done screen offers only Parts of the same group (pilot → the other pilot Part, main → the other main Part).
+- **Identities** (cases/models.json `ai_models` codes) are in the manifest (`gc.judges`, `gc.parts[].judges`) and in the backend copy
+  `gc/data/sets/v6.json` only — never on screen, never in the screen data: Rater `haiku`, audits [`opus`, `terra`]; RC Raters
+  [`haiku` = r1 (the report Rater), `kimi` = r2] with each Rater's audit `opus` (backend copy only, not shown); AC audits a1 = `opus`
+  (report audit 1), a2 = `terra` (report audit 2). Main Parts show audit a1 (`opus`).
+- **Positions A / B** (A = left on a wide screen, top on a phone). `item.left` (1|2) = the identity (r1/r2 for `raters`, report audit
+  1/2 for `audits`) shown at A in pattern 0; the session pattern `audit_pattern` (0|1) flips it: index (0-based, into `raters` /
+  `audits`) at A = (`left` − 1) XOR `audit_pattern`, and B shows the other one (`gc.js idxAt`). Pilot sessions get the
+  pattern from the backend together with the presentation order (gc_start `audit_patterns: 2` — the v7 mechanism; balanced per Part),
+  fallback `seq_index % 2` (`audit_pattern_source` = server | seq | test; test links `?apattern=0|1`). `left` is balanced 50:50 per
+  selection cell (and per unit, Part and, in RC, the direction of a verdict disagreement), so with any pattern every cell shows each
+  identity at A half of the time.
+- Screen data `GC_DATA` (`tracks: true`): `units[key]` = `{key, out, part, kind, patient, model, run, items, concordance_base}` where
+  `out` = the `T2D_DATA.outputs` key of the answer shown (main unit keys = the answer key `P051_claude`; pilot keys are prefixed
+  `RC/P051_claude`, item ids `RC/P051_claude|C1|Q3.3-01`, `base_id` = the source judgment id). Items: common `{id, base_id, unit, patient,
+  combo, question, question_text, element, title, criterion, source {label, quote}, target_key, basis, nf}`; main `+ rater, audits [1],
+  final, finals`; audit_compare `+ rater, audits [2], final, finals, left`; rater_compare `+ raters [2], rater_nf, left`.
+  **Guideline references**: every guideline reference has `seg` = the indices of the element's source passages (`source.quote` split on
+  `' … '`) its quote is taken from (`[]` = not found verbatim). `GC_DATA.sources[element]` = `{items: [{s, doc, year, kind, sec, num, grade,
+  sub}], segs: [{i, c, how}]}` (`tools/cases_lib/guideline.py`): the element's source items and, per passage, its item `i` (or candidate
+  items `c` when uncertain), `how` = single | rec | consensus | agreed | adjudicated | uncertain | none.
+- **Flows** (reading order top → bottom; questions are in the page under what they ask about):
+  - `main`: 채점 항목 → ① CDSS 답변 → ② AI 채점 → 질문 1 (AI 채점에 동의?) → ③ AI 감사 (locked until 질문 1 is complete) →
+    질문 2 (AI 감사에 동의?). Questions, reasons and payload = instrument v3 (one audit) plus references and pop-ups.
+  - `rater_compare`: 채점 항목 → ① CDSS 답변 → ② **AI 채점 A · B** side by side (verdict, 감점 유형, 판정 사유, 인용, references) →
+    **질문 1 "이 판정 항목의 올바른 판정은 무엇입니까?"** (Met (−1) / Not met (0)) → **질문 2 "어느 AI 채점이 더 낫습니까?"**
+    (A가 더 나음 / 비슷함 / B가 더 나음) + reasons (≥ 1; `GC_CONFIG.PREF_REASONS.rater_compare` for A/B, `PREF_REASONS.same` for 비슷함;
+    'verdict' is offered only when the two verdicts differ; 기타 needs text).
+  - `audit_compare`: 채점 항목 → ① → ② AI 채점 → 질문 1 (= main 질문 1) → ③ **AI 감사 A · B** side by side (both open together when
+    질문 1 is complete), each followed by its own question **질문 2-A / 2-B "AI 감사 A(B)의 의견에 동의하십니까?"** (main 질문 2
+    reasons of that audit's kind) → **질문 3 "어느 AI 감사가 더 낫습니까?"** (A / 비슷함 / B) + reasons (`PREF_REASONS.audit_compare`
+    / `PREF_REASONS.same`; 'correction' only when an audit changed the verdict).
+  - **Reference pop-ups** (every kind): each reference (Rater, audit, the element's guideline source) opens a dialog — a guideline
+    reference shows the source item(s) it comes from (e.g. "ADA 2026 · Section 9 · 권고 9.10 (근거 수준 A)", "Table 9.2", "Section 9
+    본문", "ADA/EASD 2026 합의문 · Fig. 4", "HIRA 고시 2026-117 · 가.2)가)(1)"), the passage with the quoted words highlighted and
+    (folded) every passage of the element; a CDSS-answer reference shows that answer with the quote highlighted; a criterion reference
+    the criterion; a patient-record reference the quote and a button to the record. Uncertain items are shown as candidates, never guessed.
+  - End items: main Parts ask `GC_CONFIG.END_ITEMS`; pilot Parts ask none (optional comment only).
+- **Payloads** (every payload of a tracks set carries `kind`; other sets unchanged):
+  - `gc_start`: pilot Parts send `audit_patterns: 2` (response `audit_pattern` = the session's side pattern); main Parts of v6 send none.
+  - `judgment`, kind `main`: the instrument v3 record + `kind`, `base_id`, `n_audits` (1), `opened.source`, `opened.refs`.
+  - `judgment`, kind `rater_compare`:
+    ```
+    item_id, base_id, kind, unit, unit_order, item_order, patient, combo, question, element, target_key,
+    audit_pattern (0|1), left_identity ('r1'|'r2' = the Rater shown at A), r1_verdict, r2_verdict (as shown),
+    phys_verdict ('met'|'deducted' = 질문 1), r1_correct, r2_correct (bool: Rater verdict = phys_verdict),
+    pref_position ('A'|'B'|'same'), pref ('r1'|'r2'|'same'), pref_reasons [codes], pref_reasons_ko [labels], pref_other,
+    answered_at, item_ms, active_ms, ttfd_ms, pref_ttfd_ms, changes, visits, ui_lang, ui_langs, ui_lang_mixed,
+    opened {criterion, full_answer, basis, patient, source, refs (number of reference pop-ups opened)}
+    ```
+  - `judgment`, kind `audit_compare`: the instrument v4.1 record (`rater_*`, `audit_*` = a1 = report audit 1, `audit2_*` = a2, `agree`,
+    `agree2`, `phys_verdict`, `n_audits` 2, `audit_order` '1-2' = a1 at A / '2-1' = a2 at A, `audit_pattern`; `pre_audit_*` /
+    `pre_audit2_*` = 질문 1 at the moment both audits opened, `pre_audit2_audit_agree` = `pre_audit_audit2_agree` = null) + `kind`,
+    `base_id`, `left_identity` ('a1'|'a2'), `pref_position`, `pref` ('a1'|'a2'|'same'), `pref_reasons`, `pref_reasons_ko`,
+    `pref_other`, `pref_ttfd_ms`, `opened.refs`.
+  - `instrument_version` = `GC_CONFIG.INSTRUMENT_VERSIONS` `main6` / `rc6` / `ac6`.
+- **Backend v8** (`GC_BACKEND_VERSION 2026-12-04.gc-backend-v8`; contains v7): main rows → `GC_Judgments` as before (one audit); pilot
+  rows (rater_compare, audit_compare) → new sheet **`GC_Pilot`** (one row per session × item, same upsert rules), never in the main
+  adjudication/concordance; `GC_Sessions` + `Kind` (appended; ItemsDone of a pilot session counted from GC_Pilot); new sheet
+  **`GC_PilotSummary`** (judge names from the set JSON): RC — each Rater's accuracy vs the physician verdict (Wilson 95% CI, paired
+  McNemar), preference r1 / same / r2 (exact sign test on non-ties) overall and by cell, position effect, reason counts, each Rater's
+  hidden audit vs the physician; AC — each audit's agreement and verdict match with the physician, detection of Rater errors
+  (sensitivity / false alarm, paired McNemar), preference a1 / same / a2, position effect, reason counts. Details: `gas/gc/gc_pilot.gs`.
+
+**Selection of set v6** (`tools/select_gc_items.py` → `tools/cases_lib/select_tracks.py`; rule in `cases/sets/v6.json` `gc.sampling`;
+`tools/test_cases.py` re-derives every property below independently):
+- **Frame**: Phases 3–5 (`"phases": [3, 4, 5]`), every judgment of those Phases (`"eligible": "all"`; a quote the report marks as not
+  found stays in and is flagged on screen). RC: the judgments of the rater-comparison document (one pair per element × combination).
+- **Cells** (the coverage the PI asked for: Met / Not met × ✓ / △ / ✗ for every Rater and audit). RC: `disc-r1x` · `disc-r2x` ·
+  `disc-bothx` · `disc-nox` (the two Raters' verdicts differ; which judgment the hidden audit marked ✗) — **all 31 in full** — and
+  `conc-ok` 3 + 3 · `conc-r1f` 1 + 2 · `conc-r2f` 1 + 2 · `conc-bothf` in full (same verdict; which judgment the audit flagged △/✗;
+  "a + b" = Met + Not met) = 46. AC: `a1x` (audit 1 ✗ only) and `a2x` (audit 2 ✗ only) in full, `a12x` 3 + 3, `a2minor` (✓ / △) 4 + 4,
+  `a1minor` (△ / ✓) in full, `a12minor` 2 + 2, `a12ok` 3 + 3 = 41. Main A and B: Rater verdict × the shown audit's mark — Met ✓ 4 ·
+  Met △ 3 · Met ✗ 4 · Not met ✓ 4 · Not met △ 3 · Not met ✗ 2 = 20, **exactly 5 per CDSS answer**.
+- **Complexity first** (`cases/expert/gc_complexity.json`): every patient × rubric element of Phases 3–5 (144) is rated 1–5 for how
+  demanding it is for a diabetes specialist to judge for this patient (sub-scores reasoning, nuance, stakes, patient fit). Two
+  independent passes, each **blind to every CDSS answer, AI Rater verdict and AI audit** (only the element's title, criterion, Phase and
+  the patient record), instructed as senior diabetes specialists (ADA Standards of Care 2026, ADA/EASD 2026 consensus, HIRA 2026-117);
+  a third pass adjudicates |Δ| ≥ 2 or patient fit 1 vs 3 (none needed); otherwise `overall_final` = mean of the two. Agreement:
+  108 / 144 exact, 36 differ by 1, 0 by ≥ 2, quadratic weighted κ 0.907. **These are AI-proxy expert ratings** (`method.status`): the PI
+  spot-checks them; they only rank judgments inside a cell. Tiers: high ≥ 3.5, mid ≥ 2.5, low below.
+- **The exact rule**: priority = 10 × tier (high 2 · mid 1 · low 0) + `overall_final` + a seeded tie-break below 0.001; per Part the
+  selection maximises Σ priority − 0.4 × Σ m(m − 1)/2 (m = judgments from the same CDSS answer in the same cell: comparison Parts spread
+  each cell over the answers) subject to the cell quotas (census cells in full), exactly 5 per answer (main Parts) and **at most 2
+  judgments of one rubric element per Part** (`element_cap`, for diversity; soft: exceeded only where the quotas cannot be met otherwise
+  — in v6 only by census cells: RC Q3.8-11, Q3.8-15, Q5.3-04, Q5.4-10, AC Q3.2-05 — and reported by the tool). Solved exactly: the
+  comparison Parts by one min-cost flow (S → rubric element [cap] → cell × answer → cell [quota] → T), the main Parts by
+  branch-and-bound over that flow with a Lagrangian bound for the per-answer counts. The result equals an independent MILP solution
+  (HiGHS) on all four Parts. Consequence (tested): no left-out judgment outranks a selected one of the same cell and answer — or, in a
+  comparison Part, is of a higher tier in the same cell — unless its rubric element is already at the cap. (A first greedy cap rule
+  excluded some top-rated judgments; it was replaced before anything went live.)
+- **Weights**: `gc.sampling.strata[Part][cell][tier]` = {N eligible, n selected} (census: n = N) — the selection is a disproportionate
+  stratified sample, so Part-level rates are reported per cell × tier or re-weighted by N/n (backend: `stratum`, `stratum_N`,
+  `stratum_n` on every judgment). The complexity-first choice inside a cell means the sample represents the **clinically demanding**
+  judgments of each cell, not a random sample of the cell: say so when generalising.
+- **Left / right**: comparison Parts get `left` (1|2) halved (±1) per cell, per CDSS answer, per Part and (RC) per direction of the
+  verdict disagreement (seeded attempts, `assign_left`); the session's `audit_pattern` flips it, so each identity is at A equally often.
 
 ## Instrument v4 — three questions per judgment (site `gc-v4.0`/`gc-v4.0.1`, backend `2026-12-04.gc-backend-v6`; sets with two AI audits; v4.1 = site `gc-v4.1`, backend v7, counterbalanced audit order, below)
 Used whenever an item has `audits` with two entries (set v4); a set with one audit (v1, v3) keeps instrument v3 below, unchanged.

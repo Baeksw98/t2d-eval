@@ -63,8 +63,9 @@ def manifest(m, path, models, problems):
 
     src = m.get('sources') or {}
     out['sources'] = {}
-    for kind in ('ca', 'gc'):
-        v = src.get(kind, ['%s/**/*.md' % kind])
+    for kind in ('ca', 'gc', 'gc_rater_compare'):
+        # gc_rater_compare (v6~): AI Rater comparison documents (two Raters per judgment); no default glob (older sets have none)
+        v = src.get(kind, ['%s/**/*.md' % kind] if kind in ('ca', 'gc') else [])
         if isinstance(v, str):
             v = [v]
         if not isinstance(v, list) or not all(isinstance(x, str) and x for x in v):
@@ -98,7 +99,13 @@ def manifest(m, path, models, problems):
             problems.error(where, '"gc.minutes_per_item" 은 양수여야 합니다 [bad-minutes]')
             mpi = 1.2
         items = gc.get('items')
-        if items is not None:   # explicit selection: [{"id": "P051_claude|C1|Q3.3-01", "why": "…"}, …] (strings also accepted)
+        # v6~: Parts of different kinds (cases_lib/tracks.py): a part with "kind", or gc.items = {"<Part id>": [items]}
+        tracks = isinstance(items, dict) or (isinstance(gc.get('parts'), list) and any(isinstance(p, dict) and 'kind' in p for p in gc['parts']))
+        items_by_part = None
+        if tracks:
+            items_by_part = _track_items(items, where, problems) if isinstance(items, dict) else {}
+            items = None
+        elif items is not None:   # explicit selection: [{"id": "P051_claude|C1|Q3.3-01", "why": "…"}, …] (strings also accepted)
             ok = isinstance(items, list) and items and all(
                 (isinstance(x, str) and x) or (isinstance(x, dict) and isinstance(x.get('id'), str) and x['id']) for x in items)
             if not ok:
@@ -130,6 +137,24 @@ def manifest(m, path, models, problems):
             # 판정 이름: '' = 충족 / 감점 (v1–v3) · 'criterion' = 감점 기준 Not met (0) / Met (−1) (보고서 문구, v4~). code 는 같음
             'verdict_style': gc.get('verdict_style') if gc.get('verdict_style') in ('', 'criterion') else '',
         }
+        if tracks:
+            g = out['gc']
+            g['tracks'] = True
+            g['items_by_part'] = items_by_part or {}
+            g['judges'] = _judges(gc.get('judges'), models, where, problems)
+            g['parts'] = _track_parts(gc.get('parts'), g, out['units'], models, where, problems)
+            g['expert'] = _expert(gc.get('expert'), where, problems)
+            pids = [p['id'] for p in g['parts']]
+            extra = sorted(set(g['items_by_part']) - set(pids))
+            if extra:
+                problems.error(where, '"gc.items" 에 gc.parts 에 없는 Part 가 있습니다: %s [unknown-part]' % ', '.join(extra))
+            for p in g['parts']:
+                lst = g['items_by_part'].get(p['id']) or []
+                badl = [x['id'] for x in lst if (x.get('left') in (1, 2)) != (p['kind'] != 'main')]
+                if badl:
+                    problems.error(where, '"gc.items.%s" 의 left 가 %s: %s [bad-left]' % (
+                        p['id'], '1 또는 2 여야 합니다 (비교 Part)' if p['kind'] != 'main' else '본평가 Part 에는 없어야 합니다',
+                        ', '.join(badl[:5])), 'python3 tools/select_gc_items.py --set <세트> --write 로 다시 만드세요')
     for k, v in (('ca', out['ca']), ('gc', out['gc'])):
         if v and out['units'] and v['per_session'] > len(out['units']):
             problems.error(where, '%s.per_session (%d) 이 단위 수 (환자 %d × 모델 %d = %d) 보다 큽니다 [per-session]' %
@@ -151,7 +176,7 @@ def _range(v, where, name, problems):
     return v
 
 
-def groups(gs, unit_keys, word, where, problems):
+def groups(gs, unit_keys, word, where, problems, check_balance=True):
     """Check explicit Types/Parts ([{id, sequences, label?}]). Returns the normalised list (labels filled in)."""
     if not isinstance(gs, list) or not gs:
         problems.error(where, '%s 목록이 비어 있습니다 [no-groups]' % word)
@@ -190,9 +215,124 @@ def groups(gs, unit_keys, word, where, problems):
     for g in out:
         for k in g['sequences'][0]:
             cnt[k] = cnt.get(k, 0) + 1
+    if not check_balance:   # GC tracks: one answer is in several Parts of different kinds by design
+        return out
     missing = [k for k in unit_keys if k not in cnt]
     if missing:
         problems.warn(where, '%s 에 들어가지 않은 unit: %s [unit-not-assigned]' % (word, ', '.join(missing)))
     if len(set(cnt.values())) > 1:
         problems.warn(where, '%s 마다 unit 이 나오는 횟수가 다릅니다: %s [unbalanced]' % (word, ', '.join('%s×%d' % kv for kv in sorted(cnt.items()))))
     return out
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# GC tracks (set v6~): Parts of different kinds (main / rater_compare / audit_compare) — see cases_lib/tracks.py
+# ---------------------------------------------------------------------------------------------------------------------
+GC_KINDS = ('main', 'rater_compare', 'audit_compare')
+
+
+def _track_items(items, where, problems):
+    """{"<Part id>": [{"id": "P051_claude|C1|Q3.3-01", "cell": …, "tier": …, "left": 1|2, "why": …}, …]} → the same, checked."""
+    out = {}
+    for pid, lst in items.items():
+        ok = isinstance(lst, list) and lst and all(isinstance(x, dict) and isinstance(x.get('id'), str) and x['id'] for x in lst)
+        if not ok:
+            problems.error(where, '"gc.items.%s" 는 판정 목록이어야 합니다 — 예: [{"id": "P051_claude|C1|Q3.3-01", "cell": "…"}] [bad-gc-items]' % pid)
+            continue
+        ids = [x['id'] for x in lst]
+        dup = sorted(set(i for i in ids if ids.count(i) > 1))
+        if dup:
+            problems.error(where, '"gc.items.%s" 에 같은 판정이 두 번 있습니다: %s [dup-gc-item]' % (pid, ', '.join(dup)))
+        out[pid] = lst
+    return out
+
+
+def _judge(code, role, models, where, name, problems):
+    if not isinstance(code, str) or models.judge_by_code.get(code, {}).get('role') != role:
+        problems.error(where, '"%s" 는 cases/models.json "ai_models" 의 %s code 여야 합니다 — 받은 값 %r [bad-judge]' % (
+            name, {'rater': 'AI Rater', 'audit': 'AI 감사'}[role], code), '등록된 code: %s' % ', '.join(
+            sorted(c for c, j in models.judge_by_code.items() if j.get('role') == role)))
+        return None
+    return code
+
+
+def _judges(j, models, where, problems):
+    """gc.judges = {"rater": <rater code>, "audits": [<audit code>, …]} — who wrote the format-3 documents' Rater column and audit
+    columns (in column order). Recorded in the backend copy (sheets) only; never shown."""
+    if not isinstance(j, dict):
+        problems.error(where, '"gc.judges" 가 필요합니다 — 예: {"rater": "haiku", "audits": ["opus", "terra"]} [no-judges]')
+        return {}
+    r = _judge(j.get('rater'), 'rater', models, where, 'gc.judges.rater', problems)
+    a = j.get('audits')
+    if not isinstance(a, list) or not a:
+        problems.error(where, '"gc.judges.audits" 는 감사 code 목록이어야 합니다 (보고서의 감사 열 순서) [bad-judge]')
+        a = []
+    a = [_judge(x, 'audit', models, where, 'gc.judges.audits', problems) for x in a]
+    if len(set(a)) != len(a):
+        problems.error(where, '"gc.judges.audits" 에 같은 감사가 두 번 있습니다 [bad-judge]')
+    return {'rater': r, 'audits': a}
+
+
+def _track_parts(raw, g, unit_keys, models, where, problems):
+    """gc.parts of a tracks set: groups() + kind, judges, minutes_per_item."""
+    if not isinstance(raw, list):
+        problems.error(where, '"gc.parts" 는 Part 목록이어야 합니다 (트랙 세트: Part 마다 kind) [bad-parts]')
+        return []
+    norm = groups(raw, unit_keys, 'Part', where + ' gc.parts', problems, check_balance=False)
+    by_id = {p.get('id'): p for p in raw if isinstance(p, dict)}
+    dj = g.get('judges') or {}
+    main_units = {}
+    for p in norm:
+        r = by_id.get(p['id']) or {}
+        w = '%s gc.parts %s' % (where, p['id'])
+        kind = r.get('kind', 'main')
+        if kind not in GC_KINDS:
+            problems.error(w, '"kind" 는 %s 중 하나여야 합니다 — 받은 값 %r [bad-kind]' % (' / '.join(GC_KINDS), kind))
+            kind = 'main'
+        p['kind'] = kind
+        mpi = r.get('minutes_per_item')
+        if mpi is not None and (not isinstance(mpi, (int, float)) or mpi <= 0):
+            problems.error(w, '"minutes_per_item" 은 양수여야 합니다 [bad-minutes]')
+            mpi = None
+        p['minutes_per_item'] = mpi
+        j = r.get('judges') or {}
+        if not isinstance(j, dict):
+            problems.error(w, '"judges" 는 객체여야 합니다 [bad-judge]')
+            j = {}
+        if kind == 'main':
+            aud = j.get('audits', dj.get('audits'))
+            if not isinstance(aud, list) or not aud or any(x not in (dj.get('audits') or []) for x in aud):
+                problems.error(w, '본평가 Part 의 judges.audits 는 gc.judges.audits 중에서 골라야 합니다 — 받은 값 %r [bad-judge]' % (aud,))
+                aud = list(dj.get('audits') or [])[:1]
+            p['judges'] = {'rater': dj.get('rater'), 'audits': aud}
+            for k in p['sequences'][0]:
+                if k in main_units:
+                    problems.error(w, '답변 %s 가 본평가 Part %s 와 %s 에 모두 있습니다 (본평가 unit 은 Part 하나에만) [unit-in-two-parts]' % (
+                        k, main_units[k], p['id']))
+                main_units[k] = p['id']
+        elif kind == 'rater_compare':
+            rs = j.get('raters')
+            if not isinstance(rs, list) or len(rs) != 2 or rs[0] == rs[1]:
+                problems.error(w, 'AI Rater 비교 Part 의 judges.raters 는 서로 다른 Rater code 두 개여야 합니다 [bad-judge]')
+                rs = [None, None]
+            rs = [_judge(x, 'rater', models, w, 'judges.raters', problems) for x in rs]
+            if rs[0] != dj.get('rater'):
+                problems.error(w, 'judges.raters[0] (%s) 은 보고서의 AI Rater gc.judges.rater (%s) 여야 합니다 [rc-judges]' % (rs[0], dj.get('rater')))
+            p['judges'] = {'raters': rs, 'audit': _judge(j.get('audit'), 'audit', models, w, 'judges.audit', problems)}
+        else:
+            aud = j.get('audits')
+            if not isinstance(aud, list) or len(aud) != 2 or aud[0] == aud[1] or any(x not in (dj.get('audits') or []) for x in aud):
+                problems.error(w, 'AI 감사 비교 Part 의 judges.audits 는 gc.judges.audits 의 서로 다른 감사 두 개여야 합니다 [bad-judge]')
+                aud = list(dj.get('audits') or [])[:2]
+            p['judges'] = {'rater': dj.get('rater'), 'audits': aud}
+    return norm
+
+
+def _expert(e, where, problems):
+    """gc.expert = {"complexity": "expert/<file>.json", "sources": "expert/<file>.json"} (paths under cases/)."""
+    if e is None:
+        return {}
+    if not isinstance(e, dict) or not all(isinstance(v, str) and v.endswith('.json') for v in e.values()):
+        problems.error(where, '"gc.expert" 는 {"complexity": "expert/….json", "sources": "expert/….json"} 이어야 합니다 [bad-expert]')
+        return {}
+    return dict(e)

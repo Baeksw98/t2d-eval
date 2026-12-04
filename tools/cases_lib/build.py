@@ -3,7 +3,7 @@ import hashlib
 import json
 import pathlib
 
-from . import blinding, ca_parse, design, gc_parse, validate
+from . import blinding, ca_parse, design, gc_parse, tracks, validate
 from .common import CASES, SET_ID_RE, load_json, rel, window_js
 
 
@@ -185,7 +185,13 @@ def build_set(sid, models, problems, cases_dir=CASES):
 
     # ---------------- GC ----------------
     gc_design = None
-    if man['gc'] is not None:
+    blind_units = []
+    if man['gc'] is not None and man['gc'].get('tracks'):
+        res = _build_gc_tracks(b, man, models, src_base, problems, where, sid, cases_dir)
+        if res is None:
+            return None
+        gc_design, blind_units = res
+    elif man['gc'] is not None:
         gc_files = resolve(man['sources']['gc'], src_base, problems, where, 'gc')
         units, where_unit = {}, {}
         for f in gc_files:
@@ -261,12 +267,13 @@ def build_set(sid, models, problems, cases_dir=CASES):
             problems.warn(where, 'GC 백엔드용 gc/data/sets/%s.json 이 %d자입니다 — Apps Script 캐시 한도(%d자) 이상이라 GC 응답마다 사이트에서 '
                                  '다시 읽습니다 (동작은 하지만 느려질 수 있음) [gc-json-large]' % (sid, size, GC_CACHE_MAX_CHARS),
                           '세트를 둘로 나누거나 gas/gc/gc.gs 의 캐시 방식을 바꾸세요 (예: 단위별로 나눠 캐시)')
+        blind_units = list(units.values())
 
     # ---------------- blinding: no model name / code / run id in any text the evaluators see ----------------
     blinding.check(models, problems,
                    ca_outputs={k2: o for k2, o in outputs_raw.items() if k2 in man['units']},
                    ca_patients=set_patients, ca_loc=loc,
-                   gc_units=list(units.values()) if man['gc'] is not None else [])
+                   gc_units=blind_units)
 
     b.design = {
         'set_id': sid,
@@ -285,6 +292,75 @@ def build_set(sid, models, problems, cases_dir=CASES):
 
 def _num(x):
     return int(x) if float(x).is_integer() else x
+
+
+def _build_gc_tracks(b, man, models, src_base, problems, where, sid, cases_dir):
+    """GC of a tracks set (v6~, cases_lib/tracks.py). Sets b.gc_data / b.gc_backend; returns (gc_design, units for the blinding
+    check) or None on error."""
+    gc = man['gc']
+    units3, where_unit = {}, {}
+    for f in resolve(man['sources']['gc'], src_base, problems, where, 'gc'):
+        for u in gc_parse.parse(f, models, problems):
+            if u['key'] not in man['units']:
+                continue
+            if u['key'] in units3:
+                problems.error(u['where'], '%s 검증 보고서가 두 번 있습니다 (처음: %s) [duplicate-key]' % (u['key'], where_unit[u['key']]))
+                continue
+            units3[u['key']] = u
+            where_unit[u['key']] = u['where']
+    rc_units = {}
+    if any(p['kind'] == 'rater_compare' for p in gc['parts']):
+        rc_files = resolve(man['sources']['gc_rater_compare'], src_base, problems, where, 'gc_rater_compare')
+        if not rc_files:
+            problems.error(where, 'AI Rater 비교 Part 가 있는데 sources.gc_rater_compare 가 비어 있습니다 [no-rc-source]')
+        for f in rc_files:
+            for k, u in gc_parse.parse_rater_compare(f, models, problems).items():
+                if k in rc_units:
+                    problems.error(u['where'], '%s 가 AI Rater 비교 자료 두 곳에 있습니다 [duplicate-key]' % k)
+                    continue
+                rc_units[k] = u
+    expert_sources = {}
+    if gc['expert'].get('sources'):
+        d = load_json(pathlib.Path(cases_dir) / gc['expert']['sources'], problems)
+        expert_sources = (d or {}).get('elements') or {}
+    if len(problems.errors):
+        return None
+    res = tracks.build(man, models, units3, rc_units, expert_sources, problems, where)
+    if res is None:
+        return None
+    gc_units, parts, backend_units, sources, stats = res
+    front = tracks.front_units(gc_units)
+    content = {'units': front, 'sources': sources}
+    gdv = man['data_version']['gc'] or content_version(sid, 'gc', content)
+    b.gc_data = {'data_version': gdv, 'set_id': sid, 'scope': gc.get('scope') or '', 'tracks': True, 'units': front,
+                 'sources': sources}
+    if gc.get('verdict_style'):
+        b.gc_data['verdict_style'] = gc['verdict_style']
+    for p in parts:
+        p['minutes'] = design.gc_minutes(p['items'], p['minutes_per_item'])
+    b.gc_backend = {
+        'set_id': sid, 'data_version': gdv, 'scope': b.gc_data['scope'], 'tracks': True, 'judges': gc['judges'],
+        'parts': [{'id': p['id'], 'kind': p['kind'], 'judges': p['judges'], 'sequences': p['sequences'], 'items': p['items'],
+                   'minutes': p['minutes']} for p in parts],
+        'units': backend_units,
+    }
+    size = len(backend_json(b.gc_backend))
+    if size >= GC_CACHE_MAX_CHARS:
+        problems.warn(where, 'GC 백엔드용 gc/data/sets/%s.json 이 %d자입니다 — Apps Script 캐시 한도(%d자) 이상 [gc-json-large]' % (
+            sid, size, GC_CACHE_MAX_CHARS))
+    mains = [p['minutes'] for p in parts if p['kind'] == 'main'] or [p['minutes'] for p in parts]
+    gc_design = {
+        'per_session': gc['per_session'], 'minutes_per_item': gc['minutes_per_item'], 'tracks': True,
+        # landing / QR pages: the main evaluation's times (the comparison Parts are for the senior reviewers only)
+        'minutes': [min(m[0] for m in mains), max(m[1] for m in mains)] if mains else None,
+        'parts': [{'id': p['id'], 'kind': p['kind'], 'pilot': p['pilot'], 'label': p['label'], 'sequences': p['sequences'],
+                   'items': p['items'], 'minutes': p['minutes']} for p in parts],
+    }
+    b.notes.append('GC 가이드라인 reference %d건 중 %d건을 출처 원문에서 찾았습니다 (못 찾은 %d건은 출처 표시만)' % (
+        stats['found'] + stats['not_found'], stats['found'], stats['not_found']))
+    blind = [{'model': u['model'], 'run': u['run'], 'items': u['items'], 'lines': u['_lines'], 'where': u['_where']}
+             for u in gc_units.values()]
+    return gc_design, blind
 
 
 def summary_lines(b):

@@ -97,20 +97,39 @@ def norm_alias(s):
 
 
 class Models:
-    def __init__(self, entries):
-        self.entries = entries            # [{code, name, aliases}]
+    def __init__(self, entries, judges=None):
+        self.entries = entries            # [{code, name, aliases}] — the CDSS models
         self.by_code = {m['code']: m for m in entries}
         self.alias = {}
         for m in entries:
             for a in [m['code'], m.get('name', '')] + list(m.get('aliases') or []):
                 if a:
                     self.alias[norm_alias(a)] = m['code']
+        # AI raters / auditors / rubric writers (cases/models.json "ai_models"): blinded like the CDSS models, never unit keys
+        self.judges = list(judges or [])  # [{code, role, name, aliases}]
+        self.judge_by_code = {m['code']: m for m in self.judges}
+        self.judge_alias = {}
+        for m in self.judges:
+            for a in [m['code'], m.get('name', '')] + list(m.get('aliases') or []):
+                if a:
+                    self.judge_alias[norm_alias(a)] = m['code']
 
     def code_of(self, text):
         return self.alias.get(norm_alias(text))
 
     def name_of(self, code):
         m = self.by_code.get(code)
+        return (m.get('name') or code) if m else code
+
+    def judge_code_of(self, text, role=None):
+        """The code of an AI rater / auditor named in a report ('Claude Haiku 5.5' → 'haiku'); role limits the match."""
+        code = self.judge_alias.get(norm_alias(text))
+        if code and role and self.judge_by_code[code].get('role') != role:
+            return None
+        return code
+
+    def judge_name_of(self, code):
+        m = self.judge_by_code.get(code)
         return (m.get('name') or code) if m else code
 
 
@@ -145,4 +164,43 @@ def load_models(problems, path=None):
                                '한 별칭은 한 모델에만 둘 수 있습니다')
             seen_alias[k] = code
         good.append(m)
-    return Models(good)
+    judges = _load_judges(d, where, seen_code, seen_alias, problems)
+    return Models(good, judges)
+
+
+JUDGE_ROLES = ('rater', 'audit', 'rubric')
+
+
+def _load_judges(d, where, seen_code, seen_alias, problems):
+    """cases/models.json "ai_models": the AI raters / auditors / rubric writers (optional). Same code and alias rules as the
+    CDSS models; a code or alias may not also name a CDSS model (the two registries are matched separately)."""
+    raw = d.get('ai_models', []) if isinstance(d, dict) else []
+    if not isinstance(raw, list):
+        problems.error(where, '"ai_models" 는 목록이어야 합니다 [bad-ai-models]')
+        return []
+    good, own = [], {}
+    for i, m in enumerate(raw):
+        w = '%s ai_models[%d]' % (where, i)
+        code = m.get('code') if isinstance(m, dict) else None
+        if not isinstance(code, str) or not re.match(r'^[a-z][a-z0-9]{0,23}$', code):
+            problems.error(w, 'code 는 영문 소문자로 시작하는 짧은 이름이어야 합니다 (예: haiku) — 받은 값 %r [bad-model-code]' % (code,))
+            continue
+        if code in seen_code or code in own:
+            problems.error(w, '모델 code "%s" 가 두 번 있습니다 (CDSS 모델과 AI 채점·감사 모델은 code 를 함께 쓸 수 없음) [duplicate-model]' % code)
+            continue
+        if m.get('role') not in JUDGE_ROLES:
+            problems.error(w, 'role 은 %s 중 하나여야 합니다 — 받은 값 %r [bad-ai-role]' % (' / '.join(JUDGE_ROLES), m.get('role')))
+            continue
+        own[code] = 1
+        bad = False
+        for a in [code, m.get('name', '')] + list(m.get('aliases') or []):
+            if not a:
+                continue
+            k = norm_alias(a)
+            if seen_alias.get(k, code) != code:
+                problems.error(w, '별칭 "%s" 가 모델 %s 와 %s 에 함께 있습니다 [duplicate-alias]' % (a, seen_alias[k], code))
+                bad = True
+            seen_alias[k] = code
+        if not bad:
+            good.append(m)
+    return good

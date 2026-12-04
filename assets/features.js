@@ -6,10 +6,12 @@
  *
  *   gc    → /gc/     가이드라인 부합도 검증 (guideline-concordance validation)
  *   about → /about/  벤치마크 소개 (About the benchmark)
+ *   gc_pilot          /gc/ 의 사전 검증 Part (AI Rater 비교 검증 · AI Audit 비교 검증, 세트 v6~). false = 시작 화면에서 숨김
+ *                     (진행 중이던 사전 검증 세션은 끝까지 이어서 할 수 있음). 본평가 Part 에는 영향 없음.
  *
  * To open an area later: set its flag to true (one line) and push. Nothing else needs to change.
  */
-window.T2D_FEATURES = window.T2D_FEATURES || { gc: true, about: false };   // gc opened 2026-12-02 (set v3, 7-sentence answers)
+window.T2D_FEATURES = window.T2D_FEATURES || { gc: true, gc_pilot: true, about: false };   // gc opened 2026-12-02 (set v3, 7-sentence answers)
 
 (function () {
   'use strict';

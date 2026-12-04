@@ -21,7 +21,7 @@
  *      → 실행 로그 마지막 줄이 '✅ GC 응답 시트 준비 완료' 인지 확인 ('⚠️' 로 끝나면 setup 을 한 번 더 실행)
  *   4) 아래 [실행 로그]에 나오는 시트 링크(https://docs.google.com/spreadsheets/…)를 눌러 확인
  *      → 내 드라이브에 새 스프레드시트 '가이드라인 부합도 검증 (GC) 응답' 이 만들어져 있습니다
- *        (Visits · GC_Sessions · GC_Judgments · GC_Raw 시트, 10분마다 요약을 갱신하는 트리거 1개 포함)
+ *        (Visits · GC_Sessions · GC_Judgments · GC_Pilot · GC_Raw 시트, 10분마다 요약을 갱신하는 트리거 1개 포함)
  *   5) 오른쪽 위 [배포] → [새 배포] → 유형 선택(⚙) → [웹 앱]
  *      → 설명: 'GC v1' / 다음 사용자 인증 정보로 실행: '나' / 액세스 권한이 있는 사용자: '모든 사용자' → [배포]
  *   6) 나타난 '웹 앱 URL'(https://script.google.com/macros/s/…/exec)을 복사
@@ -37,6 +37,12 @@
  *    버전: '새 버전' → [배포] (웹 앱 URL 이 그대로라 사이트 설정은 바꾸지 않아도 됩니다). setup 은 GC_Sessions · GC_Judgments 오른쪽 끝에
  *    새 열(Audit2*, NAudits, OpenedSource, Stratum* · SampleWeight 등)만 덧붙이고, 기존 응답·열 위치는 그대로 둡니다.
  *    v6 를 붙여 넣기 전에 사이트가 세트 v4 로 바뀌면 판정은 저장되지만 질문 3(AI 감사 2)의 답은 GC_Raw 에만 남습니다.
+ *  · v5 → v8 로 바꿀 때 (v6 · v7 은 붙여 넣은 적이 없음 — v8 에 둘 다 들어 있음, 2026-12-04): 이 파일 전체를 붙여넣기 → 저장 →
+ *    setup 실행 → [배포 관리] → ✏️ → 버전: '새 버전' → [배포] (같은 배포 · 같은 웹 앱 URL). setup 은 GC_Sessions · GC_Judgments 오른쪽 끝에
+ *    새 열(감사 2 · 층화 표본 · 감사 순서 열과 GC_Sessions.Kind)만 덧붙이고, 사전 검증 Part 의 판정 시트 GC_Pilot 을 만듭니다.
+ *    끝나면 웹 앱 URL 을 브라우저 주소창에 열어 "backend":"2026-12-04.gc-backend-v8" 이 보이는지 확인하세요.
+ *    ⚠️ 사이트의 GC 세트가 트랙 세트(v6: 사전 검증 Part RC · AC 포함)로 바뀌기 전에 v8 을 붙여 넣으세요. 그 전 백엔드(v5 · v7)는
+ *    사전 검증 판정을 본평가 판정처럼 GC_Judgments 에 적어 GC_Adjudication · GC_Summary 에 섞습니다.
  *  · 이미 만들어 둔 GC 전용 빈 스프레드시트를 쓰려면 아래 GC_SPREADSHEET_ID 에 시트 주소의 /d/ 와 /edit 사이 ID 를 넣고 저장하세요
  *    (주소 전체를 붙여넣어도 ID 만 골라 씁니다).
  *    임상 수용성 평가(CA) 응답 스프레드시트의 ID 는 절대 넣지 마세요 (두 평가의 Visits 가 섞입니다). 넣으면 오류로 멈춥니다.
@@ -46,8 +52,11 @@
  *   Visits          GC 소개 화면 방문 1건당 1행 (참여 흐름 분모)
  *   GC_Sessions     검증 세션(Part 1개) 1건당 1행: 전문의 정보(Eval_*), 진행 상태, 소요 시간, 마지막 문항(End_*)
  *   GC_Judgments    세션 × 검증 대상 판정 1행: 질문 1–3 의 답·이유, 전문의 판정, 판정별 시간, 층화 표본 가중치(세트 v4~)
+ *   GC_Pilot        사전 검증 Part(트랙 세트 v6~: AI Rater 비교 RC · AI Audit 비교 AC)의 세션 × 판정 1행: 올바른 판정, 화면 자리 A·B 의
+ *                   정체(서버 계산), 더 나은 쪽 · 이유, AC 의 감사별 동의 (백엔드 v8~; 본평가 시트 · 요약에는 들어가지 않음)
  *   GC_Raw          받은 요청 원문 (감사 추적용)
  *   GC_Adjudication · GC_Concordance · GC_Summary · GC_Codebook  — buildGcSummary 가 만드는 요약 (docs/GC_CONTRACT.md)
+ *   GC_PilotSummary 사전 검증 요약 [P-0]–[P-13] (GC_Pilot 에 판정이 생기면 buildGcSummary 가 함께 만듦)
  */
 
 // ============================================================
@@ -56,7 +65,7 @@
 // GC 응답 스프레드시트 ID. 비워 두면 setup 이 새 스프레드시트를 만들고 그 ID 를 스크립트 속성(GC_SPREADSHEET_ID)에 저장합니다.
 var GC_SPREADSHEET_ID = "";
 var GC_SPREADSHEET_NAME = '가이드라인 부합도 검증 (GC) 응답';
-var GC_BACKEND_VERSION = '2026-12-04.gc-backend-v7';
+var GC_BACKEND_VERSION = '2026-12-04.gc-backend-v8';
 
 // ============================================================
 // HTTP ENTRY POINTS
@@ -253,13 +262,13 @@ function setup() {
 /** GC 응답 데이터 시트와 헤더 (setup·resetAllGcResponses 공용) */
 function gcDataSheets_() {
   return [[GC_SHEET.VISITS, visitsHeaders_()], [GC_SHEET.SESS, gcSessHeaders_()], [GC_SHEET.JUDG, gcJudgHeaders_()],
-    [GC_SHEET.RAW, rawHeaders_()]];
+    [GC_SHEET.PILOT, gcPilotHeaders_()], [GC_SHEET.RAW, rawHeaders_()]];
 }
 
 /**
  * ⚠️ 모든 GC 응답 삭제 (처음부터 다시 수집할 때만 실행)
  *  1) 지금 GC 스프레드시트 전체를 '… (백업 yyyy-MM-dd HH:mm:ss)' 사본으로 내 드라이브에 저장
- *  2) Visits · GC_Sessions · GC_Judgments · GC_Raw 의 응답 행을 모두 지우고 최신 헤더만 남김
+ *  2) Visits · GC_Sessions · GC_Judgments · GC_Pilot · GC_Raw 의 응답 행을 모두 지우고 최신 헤더만 남김
  *  3) 전문의 가명 코드(G001…, GT001…)·순서 배정 카운터 초기화, GC 요약 시트를 빈 데이터로 다시 만듦
  */
 function resetAllGcResponses() {

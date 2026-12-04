@@ -14,14 +14,18 @@ window.GC_CONFIG = {
   ENDPOINT: 'https://script.google.com/macros/s/AKfycbxOt_v1HSggbixpV5jTVluytf_NfOWZWLVYNX0jQfCLjWhAKPdczQLePmEd7Rn8dfJ0hQ/exec',
 
   STUDY_ID: 'T2D-GC-2026',
-  APP_VERSION: '2026-12-04.gc-v4.1',
+  APP_VERSION: '2026-12-04.gc-v6.0',
   // 응답의 instrument_version: 세트의 AI 감사 수로 고릅니다 (감사 1개 = v3 문항, 감사 2개 = v4 문항, 감사 2개 + 판정의 audit_first
   // (세트 v5~) = '2o' v4.1 문항: 두 감사의 제시 순서를 판정마다 균형 있게 바꿈). 없으면 INSTRUMENT_VERSION. 백엔드는 120자까지 저장.
   INSTRUMENT_VERSION: 'GC physician validation v3 (Q1 AI rater, Q2 AI audit; structured reasons)',
   INSTRUMENT_VERSIONS: {
     '1': 'GC physician validation v3 (Q1 AI rater, Q2 AI audit; structured reasons)',
     '2': 'GC physician validation v4 (Q1 AI rater, Q2 AI audit 1, Q3 AI audit 2; references; structured reasons)',
-    '2o': 'GC physician validation v4.1 (Q1 AI rater, Q2-Q3 two AI audits, counterbalanced order; references; structured reasons)'
+    '2o': 'GC physician validation v4.1 (Q1 AI rater, Q2-Q3 two AI audits, counterbalanced order; references; structured reasons)',
+    // 세트 v6~ (tracks): Part 의 kind 로 고릅니다 — main = 본평가, rc6 / ac6 = 사전 검증(선임 검증자)
+    'main6': 'GC physician validation v6 (Q1 AI rater, Q2 AI audit; guideline reference pop-ups; structured reasons)',
+    'rc6': 'GC pilot v6 rater comparison (Q1 correct verdict, Q2 preference between two AI raters; counterbalanced sides)',
+    'ac6': 'GC pilot v6 audit comparison (Q1 AI rater, Q2-A/B two AI audits side by side, Q3 preference; counterbalanced sides)'
   },
   CONSENT_VERSION: 'gc-2026-11-19-v2',
   IRB_NO: '',
@@ -133,6 +137,52 @@ window.GC_CONFIG = {
         en: { label: 'Right correction, wrong reason', hint: 'The corrected verdict is right, but not for the reason the audit gives' } },
       { id: 'misread', label: '감사가 기록·기준을 잘못 해석함', hint: '환자 기록, CDSS 답변 또는 감점 기준을 잘못 읽음',
         en: { label: 'The audit misread the record or the criterion', hint: 'Misread the patient record, the CDSS answer or the deduction criterion' } },
+      { id: 'other', label: '기타', hint: '직접 적기', other: true, en: { label: 'Other', hint: 'Describe below' } }
+    ]
+  },
+
+  // ---- 사전 검증(세트 v6~, Part kind rater_compare / audit_compare): 두 AI 를 나란히 보고 '어느 쪽이 더 낫습니까?' ----
+  // A 또는 B 를 고르면 그쪽이 더 나은 이유, '비슷함'을 고르면 same 목록. 하나 이상 필수, '기타'는 내용 필수.
+  // id 는 분석 코드이므로 바꾸지 마세요(백엔드 gas/gc/gc.gs GC_PREF_REASONS 와 같은 id·label). 문구 = 초안(PI 검토 대상).
+  //   when: 'differ' = 두 AI 채점의 판정이 다를 때만, 'corrected' = 어느 감사든 판정을 보정(✗)했을 때만 보이는 이유
+  PREF_REASONS: {
+    rater_compare: [
+      { id: 'verdict', label: '판정이 맞음', hint: '다른 쪽의 판정은 틀림', when: 'differ',
+        en: { label: 'Its verdict is right', hint: 'The other verdict is wrong' } },
+      { id: 'reason', label: '판정 사유가 더 정확함', hint: '감점 기준을 더 바르게 해석하고 적용함',
+        en: { label: 'More accurate reasoning', hint: 'Interprets and applies the deduction criterion more correctly' } },
+      { id: 'quotes', label: '답변 인용이 더 정확함', hint: '판정에 필요한 답변 문장을 더 정확히 인용함',
+        en: { label: 'More accurate quotes', hint: 'Quotes the answer sentences that matter more accurately' } },
+      { id: 'refs', label: '근거(Reference)가 더 적절함', hint: '가이드라인 근거가 판정을 더 잘 뒷받침함',
+        en: { label: 'Better references', hint: 'The guideline references support the verdict better' } },
+      { id: 'patient', label: '환자 정보를 더 정확히 반영함', hint: '검사 수치·병력·복용 약을 더 정확히 봄',
+        en: { label: 'Reflects the patient more accurately', hint: 'Gets labs, history and current medications more accurately' } },
+      { id: 'concise', label: '더 간결하고 명확함', hint: '같은 내용을 더 알아보기 쉽게 씀',
+        en: { label: 'Clearer and more concise', hint: 'Says the same thing in a way that is easier to follow' } },
+      { id: 'other', label: '기타', hint: '직접 적기', other: true, en: { label: 'Other', hint: 'Describe below' } }
+    ],
+    audit_compare: [
+      { id: 'caught', label: '실제 오류를 바르게 짚음', hint: 'AI 채점의 판정·근거 오류를 정확히 찾아냄',
+        en: { label: 'Catches the real error', hint: 'Correctly finds the error in the AI rater’s verdict or support' } },
+      { id: 'no_false', label: '문제없는 채점을 바르게 인정함', hint: '없는 오류를 지적하지 않음',
+        en: { label: 'Rightly accepts a sound judgment', hint: 'Does not point out an error that is not there' } },
+      { id: 'correction', label: '보정한 판정이 맞음', hint: '판정을 바르게 바로잡음', when: 'corrected',
+        en: { label: 'Its corrected verdict is right', hint: 'Corrects the verdict correctly' } },
+      { id: 'explanation', label: '감사 의견이 더 정확하고 구체적임', hint: '무엇이 왜 문제인지 더 분명히 설명함',
+        en: { label: 'More accurate, more specific opinion', hint: 'Explains more clearly what the problem is and why' } },
+      { id: 'refs', label: '근거(Reference)가 더 적절함', hint: '가이드라인 근거가 의견을 더 잘 뒷받침함',
+        en: { label: 'Better references', hint: 'The guideline references support the opinion better' } },
+      { id: 'concise', label: '더 간결하고 명확함', hint: '같은 내용을 더 알아보기 쉽게 씀',
+        en: { label: 'Clearer and more concise', hint: 'Says the same thing in a way that is easier to follow' } },
+      { id: 'other', label: '기타', hint: '직접 적기', other: true, en: { label: 'Other', hint: 'Describe below' } }
+    ],
+    same: [
+      { id: 'both_good', label: '둘 다 적절함', hint: '판정과 근거가 모두 맞음',
+        en: { label: 'Both are sound', hint: 'Verdict and support are right in both' } },
+      { id: 'both_flawed', label: '둘 다 비슷한 문제가 있음', hint: '같은 정도로 부족함',
+        en: { label: 'Both have similar problems', hint: 'Both fall short to the same degree' } },
+      { id: 'minor_diff', label: '차이가 사소함', hint: '핵심 판단과 근거가 같음',
+        en: { label: 'The differences are minor', hint: 'The key judgment and support are the same' } },
       { id: 'other', label: '기타', hint: '직접 적기', other: true, en: { label: 'Other', hint: 'Describe below' } }
     ]
   },

@@ -222,6 +222,8 @@ def main(argv):
         for e in probs.errors:
             print('오류:', e, file=sys.stderr)
         return 1
+    if isinstance((man['gc'].get('sampling') or {}).get('tracks'), dict):
+        return main_tracks(argv, sid, path, man, units, models, probs)
     items, strata, notes = select(man, units)
     for key in strata:
         st = strata[key]
@@ -235,6 +237,42 @@ def main(argv):
     if '--write' in argv:
         if man.get('status') == 'frozen':
             print('오류: 세트 %s 는 frozen 입니다 — 선정을 바꾸지 않습니다' % sid, file=sys.stderr)
+            return 1
+        man['gc']['items'] = items
+        man['gc']['sampling']['strata'] = strata
+        path.write_text(json.dumps(man, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+        print('wrote', path)
+    return 0
+
+
+def main_tracks(argv, sid, path, man, units, models, probs):
+    """Tracks sets (v6~): cases_lib/select_tracks.py. --complexity PATH overrides gc.sampling.complexity (dry runs only)."""
+    from cases_lib import select_tracks
+    rc_units = {}
+    for f in man['sources'].get('gc_rater_compare') or []:
+        rc_units.update(gc_parse.parse_rater_compare(common.ROOT / 'cases' / 'sources' / f, models, probs))
+    if probs.errors:
+        for e in probs.errors:
+            print('오류:', e, file=sys.stderr)
+        return 1
+    cpath = pathlib.Path(argv[argv.index('--complexity') + 1]) if '--complexity' in argv else common.ROOT / 'cases' / man['gc']['sampling']['complexity']
+    _d, cx = select_tracks.load_complexity(cpath)
+    items, strata, notes = select_tracks.select(man, units, rc_units, cx)
+    for pid, lst in items.items():
+        st = strata[pid]
+        print('Part %s: %d건' % (pid, len(lst)))
+        for g in st:
+            print('    %-18s %s' % (g, '  '.join('%s %d/%d' % (t, v['n'], v['N']) for t, v in st[g].items())))
+        for it in lst:
+            print('      %-36s %s%s' % (it['id'], it['why'], ' · left %d' % it['left'] if it.get('left') else ''))
+    for n in notes:
+        print('※', n)
+    if '--write' in argv:
+        if man.get('status') == 'frozen':
+            print('오류: 세트 %s 는 frozen 입니다 — 선정을 바꾸지 않습니다' % sid, file=sys.stderr)
+            return 1
+        if '--complexity' in argv:
+            print('오류: --complexity (시험용 평정) 로는 --write 하지 않습니다', file=sys.stderr)
             return 1
         man['gc']['items'] = items
         man['gc']['sampling']['strata'] = strata

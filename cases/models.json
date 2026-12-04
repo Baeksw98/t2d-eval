@@ -39,5 +39,62 @@
         "GLM-5.3"
       ]
     }
+  ],
+  "ai_models_comment": "AI raters and auditors of the GC reports (role: rater | audit | rubric) — the models that SCORE the CDSS answers, not CDSS models. code = their identity code in the GC response sheets (GC_Pilot RaterId / AuditId). Like the CDSS models they are NEVER shown to evaluators: the build refuses any name, alias or code of these models in evaluator-visible text (tools/cases_lib/blinding.py). Matching ignores case, spaces, hyphens and underscores; codes match as whole words.",
+  "ai_models": [
+    {
+      "code": "haiku",
+      "role": "rater",
+      "name": "Claude Haiku 5.5",
+      "aliases": [
+        "Claude Haiku 5.5",
+        "Claude Haiku",
+        "Haiku 5.5",
+        "Haiku"
+      ]
+    },
+    {
+      "code": "kimi",
+      "role": "rater",
+      "name": "Kimi K3.1 Pro",
+      "aliases": [
+        "Kimi K3.1 Pro",
+        "Kimi K3.1",
+        "Kimi"
+      ]
+    },
+    {
+      "code": "opus",
+      "role": "audit",
+      "name": "Claude Opus 5.5",
+      "aliases": [
+        "Claude Opus 5.5",
+        "Claude Opus",
+        "Opus 5.5",
+        "Opus"
+      ]
+    },
+    {
+      "code": "terra",
+      "role": "audit",
+      "name": "OpenAI gpt-6.1-terra",
+      "aliases": [
+        "OpenAI gpt-6.1-terra",
+        "gpt-6.1-terra",
+        "GPT-6.1 Terra",
+        "terra"
+      ]
+    },
+    {
+      "code": "sonnet",
+      "role": "rubric",
+      "name": "Claude Sonnet 5.5",
+      "aliases": [
+        "Claude Sonnet 5.5",
+        "Claude Sonnet",
+        "Sonnet 5.5",
+        "Sonnet"
+      ]
+    }
   ]
 }
