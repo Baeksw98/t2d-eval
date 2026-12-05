@@ -56,14 +56,25 @@
  *                into the v7 preview start screen (name prefilled, Part A preselected) and a v7 session starts.
  *   unpark       (d) a v6 test session of the live code, then /gc/?test=1&part=B: parked ('이전 검증 이어서 하기') → unpark resumes it
  *                on v6 without asking (resumed toast). The GC web app is stubbed (answers as backend v9).
+ *   peer-rules   (static, first) the oracle's cite parser = the shared cases tools/fixtures/gc_peer_cites.json; the three peers
+ *                runs together open every cited judgment's pop-up (all 32 of v7, the 3 checked ones included).
  *   peers        iPhone 13 (390 px), light: Part A → Part B choosing the combinations whose judgments cite other judgments
  *                (item.peers, PLANS.peers): every peer marker opened — pop-up blocks in order (채점 항목 → AI 채점 → CDSS 답변 →
  *                note), title / line ('모델 A · 조합 1 · 같은 채점 항목'), element, criterion (same element: first sentence +
  *                「감점 기준 전체 보기」 toggle), the cited AI rater's verdict and reason (no nested markers), the answer of that
  *                combination with the rater's quotes highlighted (other answers when the quotes are there), drug chips, legend,
- *                note; Escape / backdrop / button return the focus; opened.refs and opened.peers in the state and the payloads.
- *   peers-se     the same on an iPhone SE (320 px), dark, with the other combinations (incl. the AI rater's cite of P051 deepseek C1).
- *   peers-en     English: marker labels ('Regimen 1 verdict' / 'Q3.8-11 verdict'), hints, pop-up title / line / note / legend.
+ *                note; a cited judgment the physician checks in the same combination (peer 'checked', decision D4a): line
+ *                '… · 판정 n', its AI 감사 mark + line (as its ①) and the physician's own answer from the run ('선생님 답: 동의 ·
+ *                기록된 판정 …' / '비동의 · <reason> · …') after AI 채점, note 「이 판정은 이 조합의 판정 n에서 검증합니다.」; the
+ *                body is in the Tab order (tabindex 0, region); Escape / backdrop / button return the focus; opened.refs and
+ *                opened.peers in the state and the payloads.
+ *   peers-se     the same on an iPhone SE (320 px), dark, with other combinations (incl. the AI rater's cite of P051 deepseek C1 and
+ *                the checked P051 gpt C1 / glm C2).
+ *   peers-desk   the same on a desktop with the rest (P051 deepseek C3: the checked Q3.8-15 → Q3.8-11 = 판정 3, answered one screen
+ *                before; P011 claude C3, glm C2), plus the keyboard (finding S2): Tab from the close button reaches the pop-up
+ *                body, PageDown / End / Home scroll it, Tab / Shift+Tab stay in the dialog.
+ *   peers-en     English: marker labels ('Regimen 1 verdict' / 'Q3.8-11 verdict'), hints, pop-up title / line / note / legend,
+ *                the checked P051 glm C2 ('… · verdict 3', 'Your answer: Agree · recorded verdict …', its note).
  *   Every judgment screen of every run: one peer marker per item.peers entry, after the sentence that holds its cite (the cite parser
  *   of tools/cases_lib/peers.py, ported, run on the displayed text), label, and the hints of ① and ②.
  * Every v7 session: per model the choice screen (pill '모델 A · 1/4', h1, lead, model 1: how-to + full patient record, later models:
@@ -863,9 +874,7 @@ async function checkItem(R, sess, u, it, k, n, label, review) {
     `[${label}] step headings "${d.s1h}" / "${d.s2h}"`);
   R.check(/gc-ak-audit/.test(d.s1cls) && new RegExp('\\b' + markKey(a.mark) + '\\b').test(d.s1cls) && d.mk === MARK[markKey(a.mark)] + ' ' + T(`gc.instrument.mark.${markKey(a.mark)}.label`),
     `[${label}] audit mark "${d.mk}" (${d.s1cls})`);
-  const line = kind === 'major' ? TX('gc.ak.lineMajorHtml', { from: vLabel(rv) + T('gc.vd.struckSr'), to: vLabel(fin) })
-    : kind === 'minor' ? TX('gc.ak.lineMinorHtml', { vd: vLabel(rv), eun: josa(vLabel(rv), 'eun') })
-      : TX('gc.ak.lineOkHtml', { vd: vLabel(rv), gwa: josa(vLabel(rv), 'gwa') });
+  const line = akLineText(it, 'ko');   // the same expectation as the pop-up of a checked peer (inspectPeer)
   R.check(d.line === line, `[${label}] audit line "${d.line}" (expected "${line}")`);
   R.check(a.category ? d.cat === T('gc.ak.type') + screenTerms(a.category) : d.cat === null, `[${label}] category "${d.cat}"`);
   const expl = screenTerms(a.explanation || '').trim(), refs = (a.refs || []).length, pa = (it.peers || []).filter(p => p.by === 'audit').length;
@@ -995,7 +1004,7 @@ async function openOneRef(R, sess, u, it, b, label, inspect) {   // inspect = mo
     const p = (it.peers || [])[Number(b.peer)];
     if (R.check(!!p && p.by === b.where, `[${L}] marker data-peer ${b.peer} in ${b.where}: ${p && p.by}`)) {
       const want = T(p.by === 'rater' ? 'gc.refdlg.peerTitleR' : 'gc.refdlg.peerTitle');
-      const who = T(p.same_element ? 'gc.refdlg.peerSame' : 'gc.refdlg.peerOther', { m: LET[u], k: p.combo });
+      const who = peerWho(T, u, p);
       R.check(d.title === want && d.who === who && d.active === 'refDlgClose', `[${L}] title "${d.title}" who "${d.who}" (expected "${want}" / "${who}") focus ${d.active}`);
     }
   } else {
@@ -1129,7 +1138,7 @@ async function runItem(R, sess, u, it, k, n) {
   if (k === 1 && cfg.revisit && cfg.revisit(u)) await revisitChoice(R, sess, u, it);
   if (cfg.shots && cfg.shots(u, k)) await shot(R, `item_${label}`, true);
   if (cfg.refs) await openRefs(R, sess, u, it, cfg.refs(K), label);
-  if (cfg.peers && (it.peers || []).length) await checkPeerDialogs(R, sess, u, it, label);
+  if (cfg.peers && (it.peers || []).length) await checkPeerDialogs(R, sess, u, it, label, !!cfg.kbd);
   if (cfg.extras && cfg.extras(K)) await openExtras(R, sess, it, label);
   const plan = sess.planner(it, K);
   const resumeHere = cfg.resumeAt && cfg.resumeAt.u === u && cfg.resumeAt.k === k;
@@ -1162,21 +1171,30 @@ async function runItem(R, sess, u, it, k, n) {
 // ---------------------------------------------------------------------------------------------------------------------------
 // Judgments a text cites (peers): marker placement on every judgment screen, the pop-up in full ('peers' runs)
 // ---------------------------------------------------------------------------------------------------------------------------
-// the cite parser of tools/cases_lib/peers.py (ported: the same two regular expressions, order and de-duplication) — run on the
-// DISPLAYED text, it says where each cite is; the page itself searches the cite text with boundary rules (gc.js citeAt)
+// the cite parser of tools/cases_lib/peers.py (ported: the same regular expression, order and de-duplication; the 'peer-rules' run
+// checks it on the shared cases tools/fixtures/gc_peer_cites.json) — run on the DISPLAYED text, it says where each cite is; the page
+// reads the text with its own copy (gc.js peerCites, checked by tools/test_gc.js)
+const CITE_N = '[1-9](?![.0-9])', CITE_AND = '\\s*(?:와|과|및)\\s*', CITE_AFTER = '(?=[\\s은는이가의도에을를,·)]|$)';
+const CITE_LIST = `${CITE_N}(?:\\s*[·,]\\s*${CITE_N}|${CITE_AND}${CITE_N}${CITE_AFTER})*`;
+const CITE_EL = 'Q[0-9]\\.[0-9]+-[0-9]+', CITE_ELS = `${CITE_EL}(?:(?:\\s*[·,]\\s*|${CITE_AND})${CITE_EL})*`;
+const CITE_RE = `조합\\s*(?<l1>${CITE_LIST})\\s*의\\s*(?<e1>${CITE_ELS})|(?<e2>${CITE_EL})\\s*\\(\\s*조합\\s*(?<l2>${CITE_LIST})\\s*\\)` +
+  `|(?<e3>${CITE_EL})|조합\\s*(?<l4>${CITE_LIST})`;
 function citesOf(text, combo, element) {
-  const hits = [];
+  const s = String(text || ''), re = new RegExp(CITE_RE, 'g'), ks = (x) => (x.match(/[1-9]/g) || []).map(Number), hits = [];
   let m;
-  const ER = /(?:조합\s*([1-9])\s*의\s*)?(Q\d\.\d+-\d+)/g;
-  while ((m = ER.exec(text))) { const c = m[1] ? Number(m[1]) : combo; if (!(c === combo && m[2] === element)) hits.push([m.index, c, m[2], m[0]]); }
-  const CR = /조합\s*([1-9])(?![.\d])((?:\s*[·,]\s*[1-9](?![.\d]))*)/g;
-  while ((m = CR.exec(text))) {
-    if (/^\s*의\s*Q\d/.test(text.slice(m.index + m[0].length))) continue;
-    [Number(m[1])].concat(((m[2] || '').match(/[1-9]/g) || []).map(Number)).forEach(c => { if (c !== combo) hits.push([m.index, c, element, m[0]]); });
+  while ((m = re.exec(s))) {
+    const g = m.groups;
+    let pairs;
+    if (g.e1 !== undefined) pairs = ks(g.l1).flatMap(k => g.e1.match(new RegExp(CITE_EL, 'g')).map(e => [k, e]));   // 1. 조합 2·3의 Q…·Q…
+    else if (g.e2 !== undefined) pairs = ks(g.l2).map(k => [k, g.e2]);                                             // 2. Q…(조합 2)
+    else if (g.e3 !== undefined) pairs = [[combo, g.e3]];                                                         // 3. Q… (its combination)
+    else if (/^\s*의\s*Q[0-9]/.test(s.slice(m.index + m[0].length))) continue;                                   // '조합 2의 Q3.8 …': none
+    else pairs = ks(g.l4).map(k => [k, element]);                                                                 // 4. 조합 2 · 조합 1과 3
+    pairs.forEach(([c, e], n) => { if (!(c === combo && e === element)) hits.push([m.index, c, n, e, m[0]]); });
   }
-  hits.sort((a, b) => a[0] - b[0] || a[1] - b[1] || (a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : 0));
+  hits.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
   const seen = new Set(), out = [];
-  hits.forEach(h => { const k = h[1] + '|' + h[2]; if (!seen.has(k)) { seen.add(k); out.push({ pos: h[0], combo: h[1], element: h[2], cite: h[3] }); } });
+  hits.forEach(h => { const k = h[1] + '|' + h[3]; if (!seen.has(k)) { seen.add(k); out.push({ pos: h[0], combo: h[1], element: h[3], cite: h[4] }); } });
   return out;
 }
 function splitSentsT(text) {   // gc.js splitSents
@@ -1227,6 +1245,28 @@ async function checkPeerMarks(R, it, label, lang) {
   const h2 = !rr && !pr ? null : TT(!pr ? 'gc.mk.hint' : rr ? 'gc.mk.hintPeer' : 'gc.mk.hintPeerOnly');
   R.check(hints[0] === h1 && hints[1] === h2, `[${label}] marker hints ${JSON.stringify(hints)} (expected ${JSON.stringify([h1, h2])})`);
 }
+// the pop-up line of peer p ('모델 A · 조합 1 · 다른 채점 항목', + ' · 판정 n' when the physician checks it in this combination)
+const peerWho = (TT, u, p) => TT(p.same_element ? 'gc.refdlg.peerSame' : 'gc.refdlg.peerOther', { m: LET[u], k: p.combo }) +
+  (p.checked ? TT('gc.refdlg.peerOrd', { n: p.ordinal }) : '');
+// the one-line summary of a judgment's AI audit as ① shows it (✗ before → after / △ verdict kept / ✓ no problem)
+function akLineText(it, lang) {
+  const TT = lang === 'en' ? (k, v) => strip(TE(k, v)) : TX, vl = (id) => vLabel(id, lang), kind = auditKind(it), rv = it.rater.verdict, fin = it.final;
+  const jo = (w, k) => (lang === 'en' ? '' : josa(w, k));
+  return kind === 'major' ? TT('gc.ak.lineMajorHtml', { from: vl(rv) + (lang === 'en' ? TE('gc.vd.struckSr') : T('gc.vd.struckSr')), to: vl(fin) })
+    : kind === 'minor' ? TT('gc.ak.lineMinorHtml', { vd: vl(rv), eun: jo(vl(rv), 'eun') })
+      : TT('gc.ak.lineOkHtml', { vd: vl(rv), gwa: jo(vl(rv), 'gwa') });
+}
+// the cited judgment of a checked peer (a screen item of the same answer and combination), else null
+const peerCited = (it, p) => (p.checked ? ITEM[`${it.unit}|C${p.combo}|${p.element}`] || null : null);
+// the physician's own answer to it as the pop-up states it, from the run's simulation (gc.js peerMineHTML = akState)
+function peerMineText(ci, s, lang) {
+  const TT = lang === 'en' ? TE : T, st = simState(ci, s || newSim());
+  if (st.agree === null) return TT('gc.refdlg.peerMineNone');
+  const r = st.code ? st.list.find(x => x.id === st.code) : null;
+  const rl = r ? (lang === 'en' && r.en && r.en.label ? r.en.label : r.label) : '';
+  return `${TT('gc.refdlg.peerMine')} ${TT(st.agree ? 'gc.instrument.agree' : 'gc.instrument.disagree')}` + (r ? ' · ' + rl : '') + ' · ' +
+    (st.phys ? `${TT('gc.refdlg.peerMineRec')} ${vLabel(st.phys, lang)}` : TT('gc.refdlg.peerMineOpen'));
+}
 // where the AI rater of a cited judgment quoted the answer: per quote 'here' (its question) or the first other question of its
 // combination that has it (gc.js findQuote), '' = nowhere
 function ansText(key, combo, q) {
@@ -1241,8 +1281,9 @@ function quoteLoc(key, combo, question, q) {
   if (has(question)) return 'here';
   return ALL_Q.find(x => x !== question && has(x)) || '';
 }
-// the pop-up of peer p, open: title, line, then 채점 항목 → AI 채점 → CDSS 답변 → note (the toggle of a same-element criterion)
-async function inspectPeer(R, u, it, p, L) {
+// the pop-up of peer p, open: title, line, then 채점 항목 → AI 채점 → (a judgment the physician checks in this combination: its AI
+// 감사 mark + line and the physician's own answer, live) → CDSS 답변 → note (the toggle of a same-element criterion)
+async function inspectPeer(R, sess, u, it, p, L) {
   const page = R.page;
   const x = await page.evaluate(() => {
     const D = document.getElementById('refDlgBody'), q = (s) => D.querySelector(s), tx = (s) => { const e = q(s); return e ? e.textContent : null; };
@@ -1251,15 +1292,39 @@ async function inspectPeer(R, u, it, p, L) {
       order: Array.from(D.querySelectorAll('.gc-rd-peer > *')).map(e => e.className), elemT: tx('.gc-rd-peer .gc-ak-elem-t'),
       crit: tx('.gc-rd-peer .gc-ak-crit'), rest: q('#rdPeerRest') ? { hidden: q('#rdPeerRest').hidden, t: q('#rdPeerRest').textContent } : null,
       toggle: tg ? { t: tg.textContent, ex: tg.getAttribute('aria-expanded') } : null,
-      vd: tx('.gc-rd-peer .gc-ak-rater-h .vd'), reason: tx('.gc-rd-peer .gc-ak-rater .gc-why'), nested: D.querySelectorAll('.gc-refmk, [data-ref], .mk').length,
+      vd: tx('.gc-rd-peer .gc-ak-rater-h .vd'), reason: tx('.gc-rd-peer .gc-ak-rater .gc-why'),
+      // no reference markers in a pop-up, and no audit mark but the checked judgment's own (its AI 감사 block)
+      nested: D.querySelectorAll('.gc-refmk, [data-ref]').length + Array.from(D.querySelectorAll('.mk')).filter(e => !e.closest('.gc-rd-peer-audit')).length,
       where: tx('.gc-rd-peer .gc-ak-where'), drugs: Array.from(D.querySelectorAll('.gc-rd-peer .gc-ak-ans .cc-drugs .drug b')).map(b => b.textContent),
       ans: tx('.gc-rd-peer .gc-ak-ans > .gc-ans-body'), hl: Array.from(D.querySelectorAll('.gc-rd-peer .gc-ak-ans mark.gc-hl.r')).map(m => m.textContent),
       cited: Array.from(D.querySelectorAll('.gc-rd-peer .gc-cited-row')).map(r => r.getAttribute('data-q')), citedK: tx('.gc-rd-peer .gc-cited .mini'),
-      legend: tx('.gc-rd-peer .gc-hl-legend'), miss: D.querySelectorAll('.gc-rd-peer .qloc.miss').length, note: tx('.gc-rd-peer-note')
+      legend: tx('.gc-rd-peer .gc-hl-legend'), miss: D.querySelectorAll('.gc-rd-peer .qloc.miss').length, note: tx('.gc-rd-peer-note'),
+      auK: tx('.gc-rd-peer-audit .gc-ak-k'), auMk: tx('.gc-rd-peer-audit .mk'), auLine: tx('.gc-rd-peer-audit .gc-ak-line'),
+      mine: tx('.gc-rd-peer-audit .gc-rd-peer-mine'), mineVd: tx('.gc-rd-peer-mine .vd'),
+      body: { tab: D.getAttribute('tabindex'), role: D.getAttribute('role'), lab: D.getAttribute('aria-labelledby') }
     };
   });
-  R.check(JSON.stringify(x.order) === JSON.stringify(['gc-ak-blk gc-ak-elem', 'gc-ak-blk gc-ak-rater', 'gc-ak-blk gc-ak-ans', 'gc-rd-peer-note']),
-    `[${L}] pop-up blocks ${JSON.stringify(x.order)}`);
+  const ci = peerCited(it, p), ca = ci && ci.audits[0];
+  R.check(!p.checked || !!ci, `[${L}] checked peer without its judgment on screen`);
+  R.check(JSON.stringify(x.order) === JSON.stringify(['gc-ak-blk gc-ak-elem', 'gc-ak-blk gc-ak-rater']
+    .concat(ca ? ['gc-ak-blk gc-rd-peer-audit gc-ak-audit ' + markKey(ca.mark)] : [], ['gc-ak-blk gc-ak-ans', 'gc-rd-peer-note'])),
+    `[${L}] pop-up blocks ${JSON.stringify(x.order)} (checked ${!!p.checked})`);
+  R.check(x.body.tab === '0' && x.body.role === 'region' && x.body.lab === 'refDlgTitle', `[${L}] pop-up body focusable for the keyboard: ${JSON.stringify(x.body)}`);
+  if (ca) {   // the cited judgment's AI audit as its ① shows it, and the physician's own answer to it (the run's simulation)
+    const mine = peerMineText(ci, sess.sim[ci.id], 'ko'), st = simState(ci, sess.sim[ci.id] || newSim());
+    R.check(x.auK === T('gc.refdlg.peerAuditK') && x.auMk === MARK[markKey(ca.mark)] + ' ' + T(`gc.instrument.mark.${markKey(ca.mark)}.label`),
+      `[${L}] AI 감사 of the checked judgment: "${x.auK}" "${x.auMk}"`);
+    R.check(x.auLine === akLineText(ci, 'ko'), `[${L}] its audit line "${x.auLine}" (expected "${akLineText(ci, 'ko')}")`);
+    R.check(x.mine === mine && x.mineVd === (st.phys ? vLabel(st.phys) : null), `[${L}] the physician's answer "${x.mine}" (expected "${mine}")`);
+    (R.checkedSeen = R.checkedSeen || new Map()).set(`${it.id}>${ci.id}`, { mine: x.mine, agree: st.agree, phys: st.phys });
+    if (!R.ckShot) {   // the block for review (screenshot), then back to the top of the pop-up
+      R.ckShot = true;
+      await page.evaluate(() => { const e = document.querySelector('#refDlgBody .gc-rd-peer-audit'); if (e) e.scrollIntoView({ block: 'center' }); });
+      await sleep(200);
+      await shot(R, `dlg_peer_checked_${it.id.split('|').join('_')}`);
+      await page.evaluate(() => { document.getElementById('refDlgBody').scrollTop = 0; });
+    }
+  } else R.check(x.auK === null && x.mine === null, `[${L}] an AI 감사 block for a judgment the physician does not check here`);
   R.check(x.elemT === `${p.element} · ${p.title}`, `[${L}] element "${x.elemT}"`);
   const crit = String(p.criterion || ''), lbl = /^\s*감점/.test(crit) ? '' : T('gc.elem.crit'), cs = p.same_element ? splitSentsT(crit) : [];
   R.check(x.crit === lbl + crit, `[${L}] criterion "${String(x.crit).slice(0, 60)}…"`);
@@ -1287,10 +1352,48 @@ async function inspectPeer(R, u, it, p, L) {
   R.check(marked.every(q => x.hl.some(h => h.includes(String(q).trim()))), `[${L}] quotes not highlighted: ${JSON.stringify(marked.filter(q => !x.hl.some(h => h.includes(String(q).trim()))))}`);
   R.check(marked.length ? x.legend === T('gc.ans.legendR') + ' ' + T('gc.refdlg.peerLegend') : x.legend === null, `[${L}] legend "${x.legend}" (${marked.length} quotes marked)`);
   R.check(x.miss === locs.filter(l => !l).length, `[${L}] ${x.miss} quotes marked as not found (expected ${locs.filter(l => !l).length})`);
-  R.check(x.note === T(p.by === 'rater' ? 'gc.refdlg.peerNoteR' : 'gc.refdlg.peerNote'), `[${L}] note "${x.note}"`);
+  const note = p.checked ? T('gc.refdlg.peerNoteChecked', { n: p.ordinal }) : T(p.by === 'rater' ? 'gc.refdlg.peerNoteR' : 'gc.refdlg.peerNote');
+  R.check(x.note === note, `[${L}] note "${x.note}" (expected "${note}")`);
+}
+// the pop-up with the keyboard (finding S2): Tab from the close button reaches the body, which then scrolls with PageDown / End /
+// Home; Tab and Shift+Tab never leave the dialog. Run once per run that asks for it (cfg.kbd), on the first pop-up that scrolls.
+async function peerKeys(R, L) {
+  const page = R.page;
+  const g = await page.evaluate(() => { const b = document.getElementById('refDlgBody'); return { sh: b.scrollHeight, ch: b.clientHeight, st: b.scrollTop }; });
+  if (g.sh <= g.ch + 40) return false;
+  await page.focus('#refDlgClose');
+  await page.keyboard.press('Tab');
+  const f = await page.evaluate(() => document.activeElement && document.activeElement.id);
+  R.check(f === 'refDlgBody', `[${L} keys] Tab from the close button → ${f} (expected the pop-up body)`);
+  const top = () => page.evaluate(() => document.getElementById('refDlgBody').scrollTop);
+  const settle = async () => { let a = -1, b = await top(); for (let k = 0; k < 20 && a !== b; k++) { await sleep(60); a = b; b = await top(); } return b; };
+  await page.keyboard.press('PageDown');
+  const t1 = await settle();
+  R.check(t1 > 0, `[${L} keys] PageDown on the focused body scrolls it (scrollTop ${t1}, ${g.sh}/${g.ch})`);
+  await page.keyboard.press('End');
+  const t2 = await settle();
+  R.check(Math.abs(t2 - (g.sh - g.ch)) <= 2, `[${L} keys] End → the bottom (scrollTop ${t2}, expected ${g.sh - g.ch})`);
+  await page.keyboard.press('Home');
+  const t3 = await settle();
+  R.check(t3 === 0, `[${L} keys] Home → the top (scrollTop ${t3})`);
+  const n = await page.evaluate(() => document.querySelectorAll('#refDlg button, #refDlg [href], #refDlg [tabindex="0"]').length);
+  let out = [];
+  for (let k = 0; k < n + 2; k++) {
+    await page.keyboard.press('Tab');
+    const inside = await page.evaluate(() => document.getElementById('refDlg').contains(document.activeElement));
+    if (!inside) out.push('Tab ' + k);
+  }
+  for (let k = 0; k < n + 2; k++) {
+    await page.keyboard.press('Shift+Tab');
+    const inside = await page.evaluate(() => document.getElementById('refDlg').contains(document.activeElement));
+    if (!inside) out.push('Shift+Tab ' + k);
+  }
+  R.check(!out.length, `[${L} keys] focus left the pop-up: ${out.join(', ')}`);
+  R.log(`keyboard: pop-up body ${g.sh}/${g.ch} px scrolled by PageDown / End / Home; Tab / Shift+Tab stay inside (${n} focusable)`);
+  return true;
 }
 // open every peer marker of the judgment with the full pop-up check (openOneRef: dialog, focus, close, back-focus, opened counts)
-async function checkPeerDialogs(R, sess, u, it, label) {
+async function checkPeerDialogs(R, sess, u, it, label, kbd) {
   const btns = (await refButtons(R.page)).filter(b => b.type === 'peer');
   R.check(btns.length === it.peers.length, `[${label}] ${btns.length} peer markers (expected ${it.peers.length})`);
   if ((R.peerShots = (R.peerShots || 0) + 1) <= 5) {   // the text with its markers (screenshots for review)
@@ -1301,7 +1404,10 @@ async function checkPeerDialogs(R, sess, u, it, label) {
   for (const b of btns) {
     const p = it.peers[Number(b.peer)];
     if (!p) continue;
-    await openOneRef(R, sess, u, it, b, label, () => inspectPeer(R, u, it, p, `${label} peer ${b.peer} ${p.cite}`));
+    await openOneRef(R, sess, u, it, b, label, async () => {
+      await inspectPeer(R, sess, u, it, p, `${label} peer ${b.peer} ${p.cite}`);
+      if (kbd && !R.kbdDone) R.kbdDone = await peerKeys(R, `${label} peer ${b.peer}`);
+    });
     (R.peersSeen = R.peersSeen || new Set()).add(it.id + '#' + b.peer);
   }
 }
@@ -1577,8 +1683,12 @@ const PLANS = {
   // (the cited judgment quotes other answers), glm C1 + deepseek C2 Q4.2-11. 'peers-se' = the AI rater's cite (P051 deepseek C1
   // Q3.8-15), claude C3 (two), gpt C1, glm C2; P011 claude C2, gpt C1 (two), glm C3, deepseek C3
   peers: { A: { P051_claude: 2, P051_gpt: 2, P051_glm: 3, P051_deepseek: 2 }, B: { P011_claude: 1, P011_gpt: 2, P011_glm: 1, P011_deepseek: 2 } },
-  'peers-se': { A: { P051_claude: 3, P051_gpt: 1, P051_glm: 2, P051_deepseek: 1 }, B: { P011_claude: 2, P011_gpt: 1, P011_glm: 3, P011_deepseek: 3 } }
+  'peers-se': { A: { P051_claude: 3, P051_gpt: 1, P051_glm: 2, P051_deepseek: 1 }, B: { P011_claude: 2, P011_gpt: 1, P011_glm: 3, P011_deepseek: 3 } },
+  // 'peers-desk' = the rest (P051 deepseek C3: Q3.8-11, the checked Q3.8-15 → Q3.8-11 = 판정 3, Q4.2-11; P011 claude C3, glm C2)
+  // and again the checked P051 gpt C1 / glm C2; together the three plans open every cited judgment's pop-up (all 32)
+  'peers-desk': { A: { P051_claude: 2, P051_gpt: 1, P051_glm: 2, P051_deepseek: 3 }, B: { P011_claude: 3, P011_gpt: 1, P011_glm: 2, P011_deepseek: 3 } }
 };
+const PEER_PLANS = ['peers', 'peers-se', 'peers-desk'];
 Object.entries(PLANS.four).forEach(([part, pl]) => Object.entries(pl).forEach(([k, c]) => {
   if (akItems(k, c).length < 4) throw new Error(`PLANS.four.${part}: ${k} C${c} has ${akItems(k, c).length} judgments`);
 }));
@@ -1611,13 +1721,45 @@ async function chain(browser, name, dev, ctxOpts, first, second, cfgs, o = {}) {
 
 // Part A → Part B with every peer pop-up of the chosen combinations opened and checked in full (checkPeerDialogs)
 async function peersChain(browser, name, dev, ctxOpts, o) {
-  const cf = { peers: true, refs: () => 'none' };
+  const cf = { peers: true, refs: () => 'none', kbd: !!o.kbd };
   const R = await chain(browser, name, dev, ctxOpts, 'A', 'B', { A: cf, B: cf }, o);
   const want = [];
   ['A', 'B'].forEach(part => Object.entries(PLANS[name][part]).forEach(([k, c]) => akItems(k, c).forEach(it => (it.peers || []).forEach((_, n) => want.push(it.id + '#' + n)))));
   const seen = R.peersSeen || new Set(), miss = want.filter(x => !seen.has(x));
   R.check(want.length >= 10 && !miss.length, `[${name}] peer pop-ups not opened: ${miss.join(', ')} (${want.length} planned)`);
   R.log(`peer pop-ups checked: ${seen.size} of ${want.length} planned`);
+  // the checked peers of the plan (decision D4a): each pop-up showed the answer the run gave one screen or more earlier
+  const chk = [];
+  ['A', 'B'].forEach(part => Object.entries(PLANS[name][part]).forEach(([k, c]) => akItems(k, c).forEach(it => (it.peers || []).forEach(p => {
+    const ci = peerCited(it, p);
+    if (ci) chk.push(`${it.id}>${ci.id}`);
+  }))));
+  const cs = R.checkedSeen || new Map(), notAns = chk.filter(x => !cs.has(x) || cs.get(x).agree === null || !cs.get(x).phys);
+  R.check(!notAns.length, `[${name}] checked peers not shown with the physician's earlier answer: ${notAns.join(', ')}`);
+  if (chk.length) R.log(`checked peers: ${chk.map(x => `${x} = "${(cs.get(x) || {}).mine}"`).join(' | ')}`);
+  if (o.kbd) R.check(!!R.kbdDone, `[${name}] no peer pop-up scrolled, so the keyboard was never tried`);
+  return R;
+}
+
+// static (no browser): the oracle's cite rules (citesOf) on the shared cases of tools/fixtures/gc_peer_cites.json (the build's
+// peers.py and the page's peerCites are checked on the same cases by test_cases.py / test_gc.js), and the peers runs together open
+// every cited judgment's pop-up, the checked ones included
+function runPeerRules() {
+  const R = makeRun('peer-rules');
+  const fx = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools', 'fixtures', 'gc_peer_cites.json'), 'utf8'));
+  fx.cases.forEach(c => {
+    const got = citesOf(c.text, c.combo, c.element || fx.element).map(x => [x.combo, x.element, x.cite]);
+    R.check(JSON.stringify(got) === JSON.stringify(c.want), `citesOf("${c.text}", C${c.combo}) = ${JSON.stringify(got)} (expected ${JSON.stringify(c.want)})`);
+  });
+  const all = [], cov = new Set();
+  Object.values(G.units).forEach(u => u.items.forEach(it => (it.peers || []).forEach((_, n) => all.push(it.id + '#' + n))));
+  PEER_PLANS.forEach(nm => ['A', 'B'].forEach(part => Object.entries(PLANS[nm][part]).forEach(([k, c]) =>
+    akItems(k, c).forEach(it => (it.peers || []).forEach((_, n) => cov.add(it.id + '#' + n))))));
+  const miss = all.filter(x => !cov.has(x));
+  R.check(all.length > 0 && !miss.length, `the peers runs (${PEER_PLANS.join(', ')}) leave ${miss.length} of ${all.length} cited judgments' pop-ups unopened: ${miss.join(', ')}`);
+  const chk = all.filter(x => { const [id, n] = x.split('#'); return ITEM[id].peers[Number(n)].checked; });
+  R.check(chk.length > 0 && chk.every(x => cov.has(x)), `checked peers ${chk.join(', ')} not all in the peers runs`);
+  R.log(`citesOf = the ${fx.cases.length} shared cases; the peers runs open ${cov.size} of ${all.length} cited judgments' pop-ups (${chk.length} checked)`);
   return R;
 }
 
@@ -1627,10 +1769,11 @@ async function runPeersEn(browser) {
   R.lang = 'en';
   const page = await newPage(browser, R, 'iPhone 13', { noLang: true });
   try {
-    const plan = { P051_claude: 2, P051_gpt: 2, P051_glm: 1, P051_deepseek: 1 };
+    const plan = { P051_claude: 2, P051_gpt: 2, P051_glm: 2, P051_deepseek: 1 };
     const sess = await intro(R, { part: 'A', urlPart: 'A', lang: 'en', planner: makePlanner(5), cfg: { choice: plan } });
-    // audit · same element (claude C2 Q4.2-04), audit · other element (gpt C2 Q3.8-15), AI rater (deepseek C1 Q3.8-15)
-    const targets = new Set(['P051_claude|C2|Q4.2-04', 'P051_gpt|C2|Q3.8-15', 'P051_deepseek|C1|Q3.8-15']);
+    // audit · same element (claude C2 Q4.2-04), audit · other element (gpt C2 Q3.8-15), AI rater (deepseek C1 Q3.8-15), a judgment
+    // the physician checks in this regimen (glm C2 Q3.8-15 → Q3.8-11 = verdict 3, agreed one screen earlier)
+    const targets = new Set(['P051_claude|C2|Q4.2-04', 'P051_gpt|C2|Q3.8-15', 'P051_deepseek|C1|Q3.8-15', 'P051_glm|C2|Q3.8-15']);
     for (let u = 0; u < sess.order.length && targets.size; u++) {
       const key = sess.order[u], combo = plan[key], list = akItems(key, combo);
       await page.click(`[data-pick="${combo}"]`);
@@ -1651,14 +1794,23 @@ async function runPeersEn(browser) {
               const D = document.getElementById('refDlgBody'), tx = (sl) => { const e = D.querySelector(sl); return e ? e.textContent : null; };
               const w = document.getElementById('refDlgWho');
               return { title: document.getElementById('refDlgTitle').textContent, who: w.hidden ? null : w.textContent, note: tx('.gc-rd-peer-note'),
+                mine: tx('.gc-rd-peer-mine'), auLine: tx('.gc-rd-peer-audit .gc-ak-line'),
                 legend: tx('.gc-hl-legend'), toggle: tx('[data-pd]'), where: tx('.gc-ak-where'), k: Array.from(D.querySelectorAll('.gc-ak-k')).map(e => e.textContent),
                 srcNote: !!D.querySelector('.src-note'), text: document.getElementById('refDlg').innerText, sw: D.scrollWidth, cw: D.clientWidth };
             });
             const title = TE(p.by === 'rater' ? 'gc.refdlg.peerTitleR' : 'gc.refdlg.peerTitle');
-            const who = TE(p.same_element ? 'gc.refdlg.peerSame' : 'gc.refdlg.peerOther', { m: LET[u], k: p.combo });
+            const who = peerWho(TE, u, p), ci = peerCited(it, p);
             R.check(d.title === title && d.who === who, `[${L}] title "${d.title}" / "${d.who}" (expected "${title}" / "${who}")`);
-            R.check(d.note === TE(p.by === 'rater' ? 'gc.refdlg.peerNoteR' : 'gc.refdlg.peerNote') && d.srcNote, `[${L}] note "${d.note}", source-language note ${d.srcNote}`);
-            R.check(JSON.stringify(d.k) === JSON.stringify([TE('gc.ak.elemK'), TE('gc.ak.raterK'), TE('gc.ak.ansK')]), `[${L}] block headings ${JSON.stringify(d.k)}`);
+            const note = p.checked ? TE('gc.refdlg.peerNoteChecked', { n: p.ordinal }) : TE(p.by === 'rater' ? 'gc.refdlg.peerNoteR' : 'gc.refdlg.peerNote');
+            R.check(d.note === note && d.srcNote, `[${L}] note "${d.note}" (expected "${note}"), source-language note ${d.srcNote}`);
+            R.check(JSON.stringify(d.k) === JSON.stringify([TE('gc.ak.elemK'), TE('gc.ak.raterK')].concat(ci ? [TE('gc.refdlg.peerAuditK')] : [], [TE('gc.ak.ansK')])),
+              `[${L}] block headings ${JSON.stringify(d.k)}`);
+            if (ci) {   // agreed one screen earlier: 'Your answer: Agree · recorded verdict …'
+              const mine = peerMineText(ci, sess.sim[ci.id], 'en');
+              R.check(d.mine === mine && /^Your answer: Agree · recorded verdict /.test(d.mine || '') && d.auLine === akLineText(ci, 'en'),
+                `[${L}] the physician's answer "${d.mine}" (expected "${mine}"), audit line "${d.auLine}" (expected "${akLineText(ci, 'en')}")`);
+              R.enChecked = true;
+            }
             R.check(String(d.where || '').startsWith(TE('gc.ak.ansWhere', { m: LET[u], c: p.combo, q: p.question })), `[${L}] answer location "${d.where}"`);
             R.check(d.legend === null || d.legend === TE('gc.ans.legendR') + ' ' + TE('gc.refdlg.peerLegend'), `[${L}] legend "${d.legend}"`);
             R.check(d.toggle === null || d.toggle === TE('gc.ak.critAll'), `[${L}] criterion toggle "${d.toggle}"`);
@@ -1676,10 +1828,12 @@ async function runPeersEn(browser) {
         }
         if (!targets.size) break;
         await page.click('#gcQ1 [data-aka="1"]');
+        simAgree(sess.sim[it.id] = sess.sim[it.id] || newSim(), true);   // what the checked peer's pop-up states later
         await clickNext(R, `en ${it.id} next`);
       }
     }
     R.check(!targets.size, `[peers-en] judgments never reached: ${[...targets].join(', ')}`);
+    R.check(!!R.enChecked, `[peers-en] the pop-up of a judgment checked in this regimen was never opened`);
   } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
   await R.ctx.close();
   return R;
@@ -2627,6 +2781,10 @@ async function runBeSafety(browser) {
     if (!sim || sim.v === undefined) { console.error('the mock has no /__gcbackend flag (tools/mock_gas_server.js of the working tree is needed)'); process.exit(1); }
   }
   console.log(`GC v7 e2e — ${BACKEND ? 'backend' : 'preview'} mode, ${BASE}, live ${LIVE_REV}, screenshots → ${OUT}`);
+  if (!BACKEND) {
+    const R0 = runPeerRules();
+    console.log(`■ peer-rules: ${R0.passed} passed, ${R0.failed} failed`);
+  }
   const browser = await chromium.launch();
   const base = { walkChoice: (u) => u === 0 };
   const RUNS = BACKEND ? {
@@ -2656,9 +2814,10 @@ async function runBeSafety(browser) {
     unpark: () => runUnpark(browser),
     peers: () => peersChain(browser, 'peers', 'iPhone 13', {}, { urlPart: 'A', offset: 3 }),
     'peers-se': () => peersChain(browser, 'peers-se', 'iPhone SE', { colorScheme: 'dark' }, { urlPart: 'A', offset: 4 }),
+    'peers-desk': () => peersChain(browser, 'peers-desk', 'desktop', {}, { urlPart: 'A', offset: 5, kbd: true }),
     'peers-en': () => runPeersEn(browser)
   };
-  const known = Object.keys(RUNS).concat(BACKEND ? ['be-safety'] : []);
+  const known = Object.keys(RUNS).concat(BACKEND ? ['be-safety'] : ['peer-rules']);   // peer-rules (static) runs first in every preview run
   const unknown = (ONLY || []).filter(n => !known.includes(n));
   if (unknown.length) {   // a mistyped name must not end as "0 passed, 0 failed"
     console.error(`unknown run(s) for ${BACKEND ? 'backend' : 'preview'} mode: ${unknown.join(', ')} (runs: ${known.join(', ')})`);

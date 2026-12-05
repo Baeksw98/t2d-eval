@@ -16,8 +16,9 @@
 4) Sets v4–v7: each selection = the tool's output and is re-derived here independently; set v7 (kind audit_check) also
    against the specification's counts per answer × combination, its screen data / backend copy / design shapes, the
    v1–v6 archives of the live site before v7, and synthetic bad manifests (each new error code); its peers (the other
-   judgments an audit opinion / AI Rater reason cites) against the cite rules, the golden list tools/fixtures/gc_v7_peers.json,
-   [missing-peer] and the blinding check on edited copies of the Part documents.
+   judgments an audit opinion / AI Rater reason cites) against the cite rules (tools/fixtures/gc_peer_cites.json, shared with
+   test_gc.js and e2e_gc_v7.js), the golden list tools/fixtures/gc_v7_peers.json, the 3 cited judgments the physician also checks
+   ('checked' + 'ordinal'), [missing-peer] and the blinding check on edited copies of the Part documents.
 Prints PASS/FAIL lines; exit 1 on failure. No network.
 """
 import hashlib
@@ -1341,32 +1342,21 @@ if b7:
     # --- peers (display only; docs/GC_CONTRACT.md "Judgments a text cites (peers)"): the other judgments of the same CDSS answer that
     #     the shown audit's opinion or the AI Rater's reason cites — the physician sees only the chosen combination, so the screen
     #     opens the cited judgment (its AI Rater) from a marker. (a) the cite rules on tricky texts, (b) the built data = the golden
-    #     list made independently (tools/fixtures/gc_v7_peers.json), (d) no other set / kind gets peers, no backend copy has them.
+    #     list made independently (tools/fixtures/gc_v7_peers.json), (c) the cited judgments the physician also checks in that
+    #     combination ('checked' + 'ordinal'), (d) no other set / kind gets peers, no backend copy has them.
     from cases_lib import peers as peers7  # noqa: E402
-    E7 = 'Q3.8-15'
-    PEER_CASES7 = [   # (text, the citing judgment's combination (its element = E7), [(combination, element, cite)] in text order)
-        ('같은 조합 3.1이 혈압을 다룹니다.', 1, []),                                  # 3.1 = an answer of the same combination
-        ('조합 3은 Rater도 Not met으로 판정했습니다.', 1, [(3, E7, '조합 3')]),
-        ('같은 문구의 조합 2·3은 Met으로 판정했습니다.', 1, [(2, E7, '조합 2·3'), (3, E7, '조합 2·3')]),
-        ("조합 1('ACEi 유지')·조합 3('ARB 증량')과 같습니다.", 2, [(1, E7, '조합 1'), (3, E7, '조합 3')]),
-        ('조합 1, 3 모두 같은 문구입니다.', 2, [(1, E7, '조합 1, 3'), (3, E7, '조합 1, 3')]),
-        ('조합 1·2·3 모두', 2, [(1, E7, '조합 1·2·3'), (3, E7, '조합 1·2·3')]),       # its own combination left out
-        ('조합 2, 3.1', 1, [(2, E7, '조합 2')]),                                      # ', 3.1' = an answer, no list continuation
-        ('조합 3의 4.1 답은', 3, []),                                                 # its own answer, not a judgment
-        ('조합 3의 4.1 답은', 1, [(3, E7, '조합 3')]),
-        ('조합 2의 추적 계획', 2, []), ('조합 1.5 mg', 2, []), ('조합 12', 2, []),
-        ('Rater는 조합 2의 Q3.8-11을 Met으로 판정했습니다.', 1, [(2, 'Q3.8-11', '조합 2의 Q3.8-11')]),   # an element cite, not 조합 2
-        ('조합2의Q3.8-11', 1, [(2, 'Q3.8-11', '조합2의Q3.8-11')]), ('조합 2 의 Q3.8-11', 1, [(2, 'Q3.8-11', '조합 2 의 Q3.8-11')]),
-        ('이미 Q3.8-11 (가)로 감점되었고, Rater는 조합 1의 Q3.8-11을 Met으로 판정했습니다.', 1, [(1, 'Q3.8-11', 'Q3.8-11')]),   # once
-        ('Q3.8-15 감점 기준은', 1, []),                                               # its own judgment
-        ('조합 2의 Q3.8-15는 Met입니다.', 1, [(2, E7, '조합 2의 Q3.8-15')]),
-        ('조합 1도 같고 Q3.8-11에서도 감점되었습니다.', 2, [(1, E7, '조합 1'), (2, 'Q3.8-11', 'Q3.8-11')]),    # text order
-        ('Q3.8-11에서 이미 감점되었고 조합 1도 같습니다.', 2, [(2, 'Q3.8-11', 'Q3.8-11'), (1, E7, '조합 1')]),
-    ]
-    bad_pc7 = [(t, c, got, want) for t, c, want in PEER_CASES7
-               for got in [[(x['combo'], x['element'], x['cite']) for x in peers7.cites(t, c, E7)]] if got != want]
-    ok('peers.cites: %d tricky texts (조합 3.1 ≠ 조합 3; lists 「조합 2·3」 / 「조합 1(…)·조합 3(…)」; 「조합 k의 Q…」 = an element cite; '
+    # (a) tools/fixtures/gc_peer_cites.json: the same cases test the screen's copy of the rules (gc/gc.js peerCites, test_gc.js) and
+    #     the e2e's (tools/e2e_gc_v7.js citesOf), so the three read every text alike
+    PCF7 = json.loads((HERE / 'fixtures' / 'gc_peer_cites.json').read_text(encoding='utf-8'))
+    PEER_CASES7 = [(c['text'], c['combo'], c.get('element', PCF7['element']), [tuple(w) for w in c['want']]) for c in PCF7['cases']]
+    bad_pc7 = [(t, c, e, got, want) for t, c, e, want in PEER_CASES7
+               for got in [[(x['combo'], x['element'], x['cite']) for x in peers7.cites(t, c, e)]] if got != want]
+    ok('peers.cites: %d texts of tools/fixtures/gc_peer_cites.json (조합 3.1 ≠ 조합 3; lists 「조합 2·3」 / 「조합 1, 3」 / 「조합 1과 3」 / '
+       '「조합 1(…)·조합 3(…)」, 「조합 1과 2개」 = 1; 「조합 k의 Q…」, 「조합 2·3의 Q…」, 「조합 2의 Q…·Q…」, 「Q…(조합 k)」 = element cites; '
        'its own judgment skipped; de-duplicated; text order)' % len(PEER_CASES7), not bad_pc7, bad_pc7[:3])
+    REVIEW7 = ['조합 2·3의 Q3.8-11', '조합 2의 Q3.8-11·Q3.8-13', 'Q3.8-11(조합 2)', 'Q3.8-11의 감점 기준', '조합 1과 3은', '조합 3의 4.1 답에는']
+    ok('peers.cites cases: the six wordings of the 2026-12-05 data review are among them (decision D4b)',
+       all(any(w in t for t, _, _, _ in PEER_CASES7) for w in REVIEW7), [w for w in REVIEW7 if not any(w in t for t, _, _, _ in PEER_CASES7)])
     GOLD7 = json.loads((HERE / 'fixtures' / 'gc_v7_peers.json').read_text(encoding='utf-8'))
 
     def peer_rows7(gd):
@@ -1379,6 +1369,34 @@ if b7:
     eq('v7 peers: 27 judgments cite 32 other judgments (31 in the audit opinion, 1 in an AI Rater reason)',
        [len(pr7), sum(len(v) for v in pr7.values()), sum(p['by'] == 'audit' for v in pr7.values() for p in v),
         sum(p['by'] == 'rater' for v in pr7.values() for p in v)], [27, 32, 31, 1])
+    # (c) a cited judgment that is itself a screen item of the citing judgment's own combination is one the physician checks in the
+    #     same session (one combination per answer): 'checked' + 'ordinal' = its n of 「판정 n」 in that combination. Counted here from
+    #     the file order (= the reading order, checked above), not with peers.display_order
+    ordv7 = {}
+    for k, u in G7['units'].items():
+        for c in sorted({it['combo'] for it in u['items']}):
+            for n, it in enumerate([x for x in u['items'] if x['combo'] == c]):
+                ordv7[it['id']] = n + 1
+    chk_want7, chk_got7 = {}, {}
+    for k, u in G7['units'].items():
+        for it in u['items']:
+            for p in it.get('peers') or []:
+                pid = '%s|C%d|%s' % (k, p['combo'], p['element'])
+                if p['combo'] == it['combo'] and pid in ordv7:
+                    chk_want7[(it['id'], pid)] = ordv7[pid]
+                if 'checked' in p or 'ordinal' in p:
+                    chk_got7[(it['id'], pid)] = p.get('ordinal') if p.get('checked') is True else ('bad', p.get('checked'), p.get('ordinal'))
+    eq('v7 peers: \'checked\' + \'ordinal\' exactly on the cited judgments the physician also checks in that combination '
+       '(a screen item of the same answer and combination; ordinal = its 판정 n), on no other peer', chk_got7, chk_want7)
+    eq('v7 peers: those are 3 (Q3.8-15 → Q3.8-11, checked one screen earlier: P051_gpt C1 = 판정 2, P051_glm C2 and P051_deepseek C3 '
+       '= 판정 3; decision D4a)', sorted(chk_got7.items()),
+       [(('P051_deepseek|C3|Q3.8-15', 'P051_deepseek|C3|Q3.8-11'), 3), (('P051_glm|C2|Q3.8-15', 'P051_glm|C2|Q3.8-11'), 3),
+        (('P051_gpt|C1|Q3.8-15', 'P051_gpt|C1|Q3.8-11'), 2)])
+    ok('v7 peers: \'checked\' never on a peer of another combination (only the chosen combination is checked)',
+       all(p['combo'] == it['combo'] for u in G7['units'].values() for it in u['items'] for p in it.get('peers') or [] if 'checked' in p))
+    ok('v7 peers: peers.display_order = the file order (the order gc.js akIdx shows a chosen combination)', all(
+        [u['items'][i]['id'] for i in peers7.display_order(u['items'], c)] == [x['id'] for x in u['items'] if x['combo'] == c]
+        for u in G7['units'].values() for c in {it['combo'] for it in u['items']}))
     PEERF7 = {'by', 'cite', 'combo', 'element', 'same_element', 'question', 'title', 'criterion', 'rater'}
     bad_pf7, bad_pn7 = [], []
     for k, u in G7['units'].items():
@@ -1389,7 +1407,7 @@ if b7:
                 bad_pn7.append(it['id'])
             for p in it.get('peers') or []:
                 rec = units7[k]['all'].get('%s|C%d|%s' % (k, p['combo'], p['element']))
-                if (rec is None or set(p) != PEERF7 or (p['combo'], p['element']) == (it['combo'], it['element'])
+                if (rec is None or set(p) - {'checked', 'ordinal'} != PEERF7 or (p['combo'], p['element']) == (it['combo'], it['element'])
                         or p['same_element'] != (p['element'] == it['element']) or p['cite'] not in texts[p['by']]
                         or (p['question'], p['title'], p['criterion']) != (rec['question'], rec['title'], rec['criterion'])
                         or p['rater'] != {'verdict': rec['rater']['verdict'], 'reason': rec['rater'].get('reason', ''),
@@ -1401,19 +1419,26 @@ if b7:
        'verdict / reason / quotes; never its audits), the cite a substring of the citing text, never the judgment itself',
        not bad_pf7, bad_pf7[:3])
     ok('v7 screen data built in memory = the file (peers included)', peer_rows7(b7.gc_data) == pr7)
-    leak7, cite_other7 = [], 0
+    leak7, cite_other7 = [], {}
     for f in sorted((ROOT / 'gc/data/sets').glob('*/gc_items.js')):
         gd = common.read_window_js(f, 'GC_DATA')
         for k, u in gd['units'].items():
             for it in u['items']:
                 if 'peers' in it and (gd.get('set_id') != 'v7' or u.get('kind') != 'audit_check' or it.get('kind') != 'audit_check'):
                     leak7.append((gd.get('set_id'), it['id']))
-                if gd.get('set_id') != 'v7' and it.get('combo') and it.get('element') and any(
-                        peers7.cites(t, it['combo'], it['element']) for t in [a.get('explanation', '') for a in it.get('audits') or []]
-                        + [(it.get('rater') or {}).get('reason', '')]):
-                    cite_other7 += 1
-    ok('no judgment of another set or Part kind has peers (v1–v6 archives; %d of their judgments have texts that cite another '
-       'judgment — peers are for audit_check only)' % cite_other7, not leak7 and cite_other7 > 0, leak7[:3])
+                if gd.get('set_id') != 'v7' and it.get('combo') and it.get('element'):
+                    # every text of an archived judgment: its AI Rater (and v6 RC's two Raters) and every audit
+                    ts = ([(it.get('rater') or {}).get('reason', '')] + [r.get('reason', '') for r in it.get('raters') or []]
+                          + [a.get('explanation', '') for a in it.get('audits') or []])
+                    nt = sum(1 for t in ts if peers7.cites(t, it['combo'], it['element']))
+                    if nt:
+                        c_ = cite_other7.setdefault(gd.get('set_id'), [0, 0])
+                        c_[0] += 1
+                        c_[1] += nt
+    ok('no judgment of another set or Part kind has peers (peers are for audit_check only)', not leak7, leak7[:3])
+    eq('archived sets v1–v6: 33 judgments (37 texts: AI Rater reasons incl. v6 RC\'s two Raters, audit opinions) would cite another '
+       'judgment under the cite rules — v4 1 (1), v5 3 (3), v6 29 (33); none has peers', cite_other7,
+       {'v4': [1, 1], 'v5': [3, 3], 'v6': [29, 33]})
     pk7 = [f.name for f in sorted((ROOT / 'gc/data/sets').glob('*.json')) if '"peers"' in f.read_text(encoding='utf-8')]
     ok('no backend copy (gc/data/sets/*.json, v7 included) carries peers (display only: no backend change, no repaste)', not pk7, pk7)
     mj7 = json.loads((common.CASES / 'models.json').read_text(encoding='utf-8'))

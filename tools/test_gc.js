@@ -2932,5 +2932,67 @@ function makeV2() {
   eq('natCmp: sort', ['Q3.10-2', 'Q3.4-06', 'Q3.4-1', 'Q2.9', 'Q3.4'].sort(F.natCmp).join(' '), 'Q2.9 Q3.4 Q3.4-1 Q3.4-06 Q3.10-2');
 })();
 
+// ---- Peers (set v7 audit_check, display only; docs/GC_CONTRACT.md "Judgments a text cites (peers)"): the screen's copy of the
+// cite rules (gc.js peerCites / peerAt, which place the 「조합 k 판정」 / 「Qx 판정」 markers) must read every text as the build does
+// (tools/cases_lib/peers.py cites): the shared cases tools/fixtures/gc_peer_cites.json (also run by test_cases.py and e2e_gc_v7.js),
+// and every v7 judgment's audit opinion / AI Rater reason — raw and as shown (screenTerms) — gives exactly its 'peers'. A 'checked'
+// peer's ordinal = the cited judgment's place in akIdx (the screen order of that combination: its 「판정 n」).
+(function () {
+  const src = fs.readFileSync(path.join(ROOT, 'gc', 'gc.js'), 'utf8');
+  const fn = (name) => {   // a whole function by brace matching (none of these has a brace inside a string or regex)
+    const i = src.indexOf('function ' + name + '(');
+    if (i < 0) throw new Error('gc.js: function ' + name + ' not found');
+    for (let k = src.indexOf('{', i), d = 0; k < src.length; k++) {
+      if (src[k] === '{') d++;
+      else if (src[k] === '}' && --d === 0) return src.slice(i, k + 1);
+    }
+    throw new Error('gc.js: function ' + name + ' not closed');
+  };
+  const grab = (re, what) => { const m = src.match(re); if (!m) throw new Error('gc.js: ' + what + ' not found'); return m[0]; };
+  const w = {};
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'gc', 'data', 'sets', 'v7', 'gc_items.js'), 'utf8'), { window: w });
+  const GD = w.GC_DATA;
+  const box = { unitItems: (k) => GD.units[k].items };
+  vm.runInNewContext([grab(/var FIELD_TERMS = \{[^\n]*\};/, 'FIELD_TERMS'), grab(/var AFTER_CONSONANT = \{[^\n]*\};/, 'AFTER_CONSONANT'),
+    grab(/var PEER_N = [\s\S]*?var PEER_RE = [^;]*;/, 'PEER_N … PEER_RE'), fn('screenTerms'), fn('natCmp'), fn('akIdx'), fn('peerCites'), fn('peerAt'),
+    'this.f = { screenTerms: screenTerms, akIdx: akIdx, peerCites: peerCites, peerAt: peerAt };'].join('\n'), box);
+  const F = box.f;
+  const fx = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools', 'fixtures', 'gc_peer_cites.json'), 'utf8'));
+  const bad = [], badPos = [];
+  fx.cases.forEach((c) => {
+    const got = F.peerCites(c.text, c.combo, c.element || fx.element);
+    if (JSON.stringify(got.map(x => [x.combo, x.element, x.cite])) !== JSON.stringify(c.want)) bad.push(c.text + ' → ' + JSON.stringify(got.map(x => [x.combo, x.element, x.cite])));
+    got.forEach((x) => { if (c.text.slice(x.pos, x.pos + x.cite.length) !== x.cite) badPos.push(c.text + ' @' + x.pos); });
+  });
+  ok('peers (screen): gc.js peerCites = the build\'s cite rules on the ' + fx.cases.length + ' cases of tools/fixtures/gc_peer_cites.json', fx.cases.length >= 40 && !bad.length, bad.slice(0, 3).join(' | '));
+  ok('peers (screen): each cite\'s position = where its text starts', !badPos.length, badPos.slice(0, 3).join(' | '));
+  let nItems = 0, nPeers = 0, nChecked = 0;
+  const badData = [], badShown = [], badAt = [], badChk = [];
+  Object.keys(GD.units).forEach((k) => GD.units[k].items.forEach((it) => {
+    const raw = { audit: (it.audits[0] || {}).explanation || '', rater: (it.rater || {}).reason || '' };
+    const want = (it.peers || []);
+    if (want.length) { nItems++; nPeers += want.length; }
+    const gotRaw = [], gotShown = [];
+    ['audit', 'rater'].forEach((by) => {
+      F.peerCites(raw[by], Number(it.combo), it.element).forEach(x => gotRaw.push([by, x.combo, x.element, x.cite]));
+      F.peerCites(F.screenTerms(raw[by]), Number(it.combo), it.element).forEach(x => gotShown.push([by, x.combo, x.element]));
+    });
+    if (JSON.stringify(gotRaw) !== JSON.stringify(want.map(p => [p.by, p.combo, p.element, p.cite]))) badData.push(it.id);
+    if (JSON.stringify(gotShown) !== JSON.stringify(want.map(p => [p.by, p.combo, p.element]))) badShown.push(it.id);
+    want.forEach((p) => {
+      if (F.peerAt(F.screenTerms(raw[p.by]), it, p) < 0) badAt.push(it.id + ' → ' + p.cite);
+      const list = F.akIdx(k, Number(p.combo)), at = GD.units[k].items.findIndex(x => x.id === k + '|C' + p.combo + '|' + p.element);
+      const shouldCheck = Number(p.combo) === Number(it.combo) && at >= 0;
+      if (p.checked) nChecked++;
+      if (shouldCheck ? !(p.checked === true && p.ordinal === list.indexOf(at) + 1) : ('checked' in p || 'ordinal' in p)) badChk.push(it.id + ' → ' + p.cite);
+    });
+  }));
+  eq('peers (screen): v7 has 27 judgments citing 32 others, 3 of them checked in the same combination', [nItems, nPeers, nChecked].join(','), '27,32,3');
+  ok('peers (screen): peerCites over every v7 audit opinion / AI Rater reason (raw) = its peers (by, combination, element, cite; order)', !badData.length, badData.slice(0, 3).join(' | '));
+  ok('peers (screen): … and over the text as shown (screenTerms) the same judgments', !badShown.length, badShown.slice(0, 3).join(' | '));
+  ok('peers (screen): every marker finds its cite in the shown text (never the last-sentence fallback)', !badAt.length, badAt.slice(0, 3).join(' | '));
+  ok('peers (screen): a peer is checked exactly when it is a judgment of the same combination on screen; its ordinal = its place in akIdx (판정 n)', !badChk.length, badChk.slice(0, 3).join(' | '));
+})();
+
 console.log(`\n${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);

@@ -17,7 +17,8 @@
                         Part documents (the frame) and n = the judgments taken; items sorted by combination, then reading order.
                         Screen items also get 'peers' (when non-empty): the other judgments of the same answer that the shown
                         audit's opinion or the AI Rater's reason cites (cases_lib/peers.py; display only, not in the backend
-                        copy); a cite of a judgment the Part documents lack → [missing-peer].
+                        copy; a peer that is a screen item of the citing item's own combination = 'checked' + 'ordinal'); a cite
+                        of a judgment the Part documents lack → [missing-peer].
 
 Keys: a main (and audit_check) Part's unit is the answer's key (P051_claude); a comparison Part prefixes its Part id (RC/P051_claude), so one
 answer can appear in several Parts with different judgments and the backend's item index stays unique. Item ids follow the same
@@ -278,6 +279,8 @@ def build(man, models, units3, rc_units, expert_sources, problems, where, n_comb
                                                                  items[i]['element']))
                 items = [items[i] for i in order]
                 bitems = [bitems[i] for i in order]
+                # a cited judgment the physician also checks in that combination: 'checked' + its 'ordinal' (판정 n)
+                peers.mark_checked(items)
             # run = the CDSS answer's run (every kind; the second Rater's identity stays in the manifest and the backend copy)
             gc_units[ukey] = {'key': ukey, 'out': b, 'part': pid, 'kind': kind, 'patient': u3['patient'], 'model': u3['model'],
                               'run': u3['run'],

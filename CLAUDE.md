@@ -186,7 +186,10 @@
     only); the how-to notes that 모델 A–D are named anew in each Part (`gc.ak.lettersNote`). Peer markers 「조합 k 판정」 /
     「Qx 판정」 (outlined, after the sentence that cites it) open the other judgment an audit opinion or AI Rater reason cites (its AI
     Rater + that combination's answer; display only, item field `peers`, `opened.peers`; 27 judgments, 32 cites, golden list
-    `tools/fixtures/gc_v7_peers.json`; a cite the Part documents lack → build `[missing-peer]`; contract "Judgments a text cites").
+    `tools/fixtures/gc_v7_peers.json`; cite rules + cases `tools/fixtures/gc_peer_cites.json` shared by build, screen and e2e; a cite
+    the Part documents lack → build `[missing-peer]`; contract "Judgments a text cites"). A cited judgment the physician checks in
+    the same combination (3: Q3.8-15 → Q3.8-11, `checked` + `ordinal`) shows '· 판정 n', its AI audit's mark + line and the
+    physician's own answer (live), note 「이 판정은 이 조합의 판정 n에서 검증합니다.」. Reference dialog bodies are keyboard-focusable.
   - Selection (`select_gc_items.py --set v7 --write` → `tools/cases_lib/select_audit_check.py`; contract "Selection of set v7"): every
     answer × combination (all three; the choice is made at run time), Phases 3–5: ≤ 6 objections in severity order (✗ that changes the
     verdict = `major`, census → △ other than 인용 불일치 = `minor-content` → △ 인용 불일치 = `minor-quote`) + 1 ✓ with Rater Met (−1)
@@ -278,7 +281,8 @@ Every evaluation screen must let the respondent take in the information quickly 
   (site root → `/ca/`) and `tools/e2e_gc.js` (sets v1–v5; prints SKIPPED for a tracks set) / `tools/e2e_gc_tracks.js` (tracks sets: preview
   mode on any mock, default `--set=v6` through `?preview=v6` with the pilot gate opened by page.route; `--backend` on a mock whose
   `gc_set` is the tracks set) / `tools/e2e_gc_v7.js` (set v7 + the GC restart: preview mode on any mock — incl. runs `restart`,
-  `tabs`, `bfcache` (own full-Chromium browser with the back/forward cache on), `cont-restart`, `preview-guard`, `live-v6`, `unpark`, `peers` / `peers-se` / `peers-en` (every cited judgment's pop-up) —,
+  `tabs`, `bfcache` (own full-Chromium browser with the back/forward cache on), `cont-restart`, `preview-guard`, `live-v6`, `unpark`, `peer-rules` (static: the cite rules on the shared cases), `peers` / `peers-se` / `peers-desk` (together
+  every cited judgment's pop-up, all 32; `peers-desk` also the dialog by keyboard) / `peers-en` —,
   `--backend` on a mock whose `gc_set` is v7: `be-a-b`, `be-restart`, `be-inflight`, `be-live-v6`, `be-safety`); landing redirects/resume banner: `node tools/test_site.js <mock url>`; CA resume/restart
   flow: `node tools/e2e_restart.js <mock url>`; CA set switch (a session started on the live set resumes on it):
   `node tools/e2e_set_switch.js <mock url> [live rev = origin/main]` — run it before deploying any change of `cases/active.json` `set`.
