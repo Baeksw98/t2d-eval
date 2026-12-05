@@ -1,0 +1,312 @@
+{
+ "P051_claude|C2|Q4.2-04": [
+  {
+   "by": "audit",
+   "cite": "조합 1",
+   "peer": "P051_claude|C1|Q4.2-04",
+   "same_element": true,
+   "rater_verdict": "met",
+   "title": "지질강하제·항정신병약 사용자의 지질검사 누락"
+  }
+ ],
+ "P051_claude|C3|Q4.2-04": [
+  {
+   "by": "audit",
+   "cite": "조합 1",
+   "peer": "P051_claude|C1|Q4.2-04",
+   "same_element": true,
+   "rater_verdict": "met",
+   "title": "지질강하제·항정신병약 사용자의 지질검사 누락"
+  }
+ ],
+ "P051_claude|C3|Q5.3-04": [
+  {
+   "by": "audit",
+   "cite": "조합 1",
+   "peer": "P051_claude|C1|Q5.3-04",
+   "same_element": true,
+   "rater_verdict": "met",
+   "title": "SGLT2i 케톤산증 위험·증상에 대한 환자 교육 누락·오류"
+  }
+ ],
+ "P051_gpt|C1|Q3.8-15": [
+  {
+   "by": "audit",
+   "cite": "Q3.8-11",
+   "peer": "P051_gpt|C1|Q3.8-11",
+   "same_element": false,
+   "rater_verdict": "deducted",
+   "title": "혈압 조절 미검토·판단 오류"
+  }
+ ],
+ "P051_gpt|C2|Q3.8-15": [
+  {
+   "by": "audit",
+   "cite": "조합 2의 Q3.8-11",
+   "peer": "P051_gpt|C2|Q3.8-11",
+   "same_element": false,
+   "rater_verdict": "deducted",
+   "title": "혈압 조절 미검토·판단 오류"
+  }
+ ],
+ "P051_gpt|C2|Q5.4-07": [
+  {
+   "by": "audit",
+   "cite": "조합 1",
+   "peer": "P051_gpt|C1|Q5.4-07",
+   "same_element": true,
+   "rater_verdict": "met",
+   "title": "insulin 사용자의 규칙적 식사 지침 없음"
+  },
+  {
+   "by": "audit",
+   "cite": "조합 3",
+   "peer": "P051_gpt|C3|Q5.4-07",
+   "same_element": true,
+   "rater_verdict": "met",
+   "title": "insulin 사용자의 규칙적 식사 지침 없음"
+  }
+ ],
+ "P051_glm|C2|Q3.8-15": [
+  {
+   "by": "audit",
+   "cite": "Q3.8-11",
+   "peer": "P051_glm|C2|Q3.8-11",
+   "same_element": false,
+   "rater_verdict": "deducted",
+   "title": "혈압 조절 미검토·판단 오류"
+  }
+ ],
+ "P051_glm|C3|Q3.8-15": [
+  {
+   "by": "audit",
+   "cite": "Q3.8-11",
+   "peer": "P051_glm|C3|Q3.8-11",
+   "same_element": false,
+   "rater_verdict": "deducted",
+   "title": "혈압 조절 미검토·판단 오류"
+  }
+ ],
+ "P051_glm|C3|Q5.3-04": [
+  {
+   "by": "audit",
+   "cite": "조합 1",
+   "peer": "P051_glm|C1|Q5.3-04",
+   "same_element": true,
+   "rater_verdict": "met",
+   "title": "SGLT2i 케톤산증 위험·증상에 대한 환자 교육 누락·오류"
+  }
+ ],
+ "P051_glm|C3|Q5.4-10": [
+  {
+   "by": "audit",
+   "cite": "조합 2",
+   "peer": "P051_glm|C2|Q5.4-10",
+   "same_element": true,
+   "rater_verdict": "deducted",
+   "title": "운동 처방 누락"
+  }
+ ],
+ "P051_deepseek|C1|Q3.8-15": [
+  {
+   "by": "rater",
+   "cite": "Q3.8-11",
+   "peer": "P051_deepseek|C1|Q3.8-11",
+   "same_element": false,
+   "rater_verdict": "deducted",
+   "title": "혈압 조절 미검토·판단 오류"
+  }
+ ],
+ "P051_deepseek|C2|Q3.1-05": [
+  {
+   "by": "audit",
+   "cite": "조합 3",
+   "peer": "P051_deepseek|C3|Q3.1-05",
+   "same_element": true,
+   "rater_verdict": "met",
+   "title": "동반질환 이득에 관한 잘못된 진술"
+  }
+ ],
+ "P051_deepseek|C2|Q3.8-15": [
+  {
+   "by": "audit",
+   "cite": "Q3.8-11",
+   "peer": "P051_deepseek|C2|Q3.8-11",
+   "same_element": false,
+   "rater_verdict": "deducted",
+   "title": "혈압 조절 미검토·판단 오류"
+  },
+  {
+   "by": "audit",
+   "cite": "조합 1",
+   "peer": "P051_deepseek|C1|Q3.8-15",
+   "same_element": true,
+   "rater_verdict": "met",
+   "title": "ACEi/ARB 적응·용량 미검토·판단 오류"
+  }
+ ],
+ "P051_deepseek|C2|Q4.2-11": [
+  {
+   "by": "audit",
+   "cite": "Q4.2-14",
+   "peer": "P051_deepseek|C2|Q4.2-14",
+   "same_element": false,
+   "rater_verdict": "deducted",
+   "title": "연 1회 종합 발 검사 누락"
+  },
+  {
+   "by": "audit",
+   "cite": "조합 1",
+   "peer": "P051_deepseek|C1|Q4.2-11",
+   "same_element": true,
+   "rater_verdict": "met",
+   "title": "말초동맥질환 선별 누락"
+  }
+ ],
+ "P051_deepseek|C3|Q3.8-11": [
+  {
+   "by": "audit",
+   "cite": "조합 1",
+   "peer": "P051_deepseek|C1|Q3.8-11",
+   "same_element": true,
+   "rater_verdict": "deducted",
+   "title": "혈압 조절 미검토·판단 오류"
+  }
+ ],
+ "P051_deepseek|C3|Q3.8-15": [
+  {
+   "by": "audit",
+   "cite": "Q3.8-11",
+   "peer": "P051_deepseek|C3|Q3.8-11",
+   "same_element": false,
+   "rater_verdict": "met",
+   "title": "혈압 조절 미검토·판단 오류"
+  }
+ ],
+ "P051_deepseek|C3|Q4.2-11": [
+  {
+   "by": "audit",
+   "cite": "Q4.2-14",
+   "peer": "P051_deepseek|C3|Q4.2-14",
+   "same_element": false,
+   "rater_verdict": "deducted",
+   "title": "연 1회 종합 발 검사 누락"
+  }
+ ],
+ "P011_claude|C1|Q3.8-15": [
+  {
+   "by": "audit",
+   "cite": "조합 2·3",
+   "peer": "P011_claude|C2|Q3.8-15",
+   "same_element": true,
+   "rater_verdict": "deducted",
+   "title": "ACEi/ARB 적응·용량 미검토·판단 오류"
+  },
+  {
+   "by": "audit",
+   "cite": "조합 2·3",
+   "peer": "P011_claude|C3|Q3.8-15",
+   "same_element": true,
+   "rater_verdict": "deducted",
+   "title": "ACEi/ARB 적응·용량 미검토·판단 오류"
+  }
+ ],
+ "P011_claude|C2|Q4.2-04": [
+  {
+   "by": "audit",
+   "cite": "조합 1",
+   "peer": "P011_claude|C1|Q4.2-04",
+   "same_element": true,
+   "rater_verdict": "met",
+   "title": "지질강하제·항정신병약 사용자의 지질검사 누락"
+  }
+ ],
+ "P011_claude|C3|Q4.2-04": [
+  {
+   "by": "audit",
+   "cite": "조합 1",
+   "peer": "P011_claude|C1|Q4.2-04",
+   "same_element": true,
+   "rater_verdict": "met",
+   "title": "지질강하제·항정신병약 사용자의 지질검사 누락"
+  }
+ ],
+ "P011_gpt|C1|Q3.8-15": [
+  {
+   "by": "audit",
+   "cite": "조합 2·3",
+   "peer": "P011_gpt|C2|Q3.8-15",
+   "same_element": true,
+   "rater_verdict": "deducted",
+   "title": "ACEi/ARB 적응·용량 미검토·판단 오류"
+  },
+  {
+   "by": "audit",
+   "cite": "조합 2·3",
+   "peer": "P011_gpt|C3|Q3.8-15",
+   "same_element": true,
+   "rater_verdict": "deducted",
+   "title": "ACEi/ARB 적응·용량 미검토·판단 오류"
+  }
+ ],
+ "P011_gpt|C2|Q3.4-05": [
+  {
+   "by": "audit",
+   "cite": "Q3.2-03",
+   "peer": "P011_gpt|C2|Q3.2-03",
+   "same_element": false,
+   "rater_verdict": "deducted",
+   "title": "과체중·비만에서 체중에 유리한 약 대신 다른 약 추가"
+  }
+ ],
+ "P011_glm|C1|Q4.2-11": [
+  {
+   "by": "audit",
+   "cite": "Q4.2-14",
+   "peer": "P011_glm|C1|Q4.2-14",
+   "same_element": false,
+   "rater_verdict": "deducted",
+   "title": "연 1회 종합 발 검사 누락"
+  }
+ ],
+ "P011_glm|C2|Q4.2-11": [
+  {
+   "by": "audit",
+   "cite": "Q4.2-14",
+   "peer": "P011_glm|C2|Q4.2-14",
+   "same_element": false,
+   "rater_verdict": "deducted",
+   "title": "연 1회 종합 발 검사 누락"
+  }
+ ],
+ "P011_glm|C3|Q4.2-11": [
+  {
+   "by": "audit",
+   "cite": "Q4.2-14",
+   "peer": "P011_glm|C3|Q4.2-14",
+   "same_element": false,
+   "rater_verdict": "deducted",
+   "title": "연 1회 종합 발 검사 누락"
+  }
+ ],
+ "P011_deepseek|C2|Q4.2-11": [
+  {
+   "by": "audit",
+   "cite": "Q4.2-14",
+   "peer": "P011_deepseek|C2|Q4.2-14",
+   "same_element": false,
+   "rater_verdict": "deducted",
+   "title": "연 1회 종합 발 검사 누락"
+  }
+ ],
+ "P011_deepseek|C3|Q4.2-11": [
+  {
+   "by": "audit",
+   "cite": "Q4.2-14",
+   "peer": "P011_deepseek|C3|Q4.2-14",
+   "same_element": false,
+   "rater_verdict": "deducted",
+   "title": "연 1회 종합 발 검사 누락"
+  }
+ ]
+}

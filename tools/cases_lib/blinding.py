@@ -3,7 +3,9 @@
 Evaluators must never learn which CDSS model wrote an answer (cases/models.json: names are analysis-only). The CA screens
 show the patient record and every field of a model's output (Phase 1, combination names, prescriptions, answers 2.1–5.4);
 the GC item screens show the element title and criterion, the rubric question, the AI rater's verdict type, quotes and
-reason, the AI audit's category, explanation and evidence, and the rubric basis. Every one of these strings is scanned for
+reason, the AI audit's category, explanation and evidence, and the rubric basis (set v7~: also the judgments an audit opinion
+or Rater reason cites — item 'peers', each with its element title, criterion and AI Rater). Every one of these strings is
+scanned for
 
   - every model in cases/models.json (not only the set's): its name and aliases, matched ignoring case, spaces, hyphens and
     underscores ('GPT 6.1 Sol' = 'gpt-6.1-sol'), and its code as a whole word ('alpha' but not 'alphabet')
@@ -40,6 +42,10 @@ GC_FIELDS = [
     # GC tracks (set v6): the two AI Raters of a Rater-comparison judgment (verdict reasons, quotes, references)
     (('raters',), 'AI 채점 A·B (사유·인용·reference)', 'row'),
 ]
+# set v7~ (audit_check): item 'peers' = the other judgments a text cites (cases_lib/peers.py) — scanned in check() with the
+# line of the cited judgment's own field (top-level key of a peer → which line of its record)
+PEER_LABEL = '인용된 다른 판정'
+PEER_LINE = {'title': 'element', 'criterion': 'element', 'question': 'question', 'rater': 'row'}
 
 
 def _flex(text):
@@ -243,6 +249,18 @@ def check(models, problems, ca_outputs=None, ca_patients=None, ca_loc=None, gc_u
                     for h in mt.hits(s):
                         where = '%s:%s' % (base, ln.get(which)) if ln.get(which) else u['where']
                         _report(problems, where, it['id'], 'GC ' + label, h, counts)
+            # set v7~ (audit_check): the other judgments the audit opinion / AI Rater reason cites (shown in a pop-up) — every
+            # string of each, reported at that judgment's own line (title / criterion: its element line, question: its question
+            # line, its AI Rater: its row; the cite itself: the citing judgment's row)
+            for n, pr in enumerate(it.get('peers') or []):
+                pln = ((ln.get('peers') or [])[n:n + 1] or [{}])[0]
+                for path, s in _strings(pr):
+                    which = PEER_LINE.get(path[0])
+                    num = pln.get(which) if which else ln.get('row')
+                    for h in mt.hits(s):
+                        where = '%s:%s' % (base, num) if num else u['where']
+                        _report(problems, where, it['id'], 'GC %s (조합 %s · %s) › %s' % (PEER_LABEL, pr.get('combo'), pr.get('element'),
+                                                                                       ' › '.join(path)), h, counts)
     for (label, kind), n in sorted(counts.items()):
         if n > MAX_PER_UNIT:
             sev = _MSG[kind][0]

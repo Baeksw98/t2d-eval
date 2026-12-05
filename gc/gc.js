@@ -1254,7 +1254,9 @@
       item_ms: Math.round(j.active_ms + j.idle_ms), active_ms: Math.round(j.active_ms),
       ttfd_ms: j.ttfd_ms, changes: j.changes, visits: j.visits,
       ui_lang: j.ui_lang || null, ui_langs: (j.ui_langs || []).slice(), ui_lang_mixed: (j.ui_langs || []).length > 1,
-      opened: { criterion: !!o.criterion, full_answer: !!o.full_answer, patient: !!o.patient, source: !!o.source, refs: Number(o.refs) || 0 }
+      // peers = 감사 의견·AI 채점 사유가 든 다른 판정을 연 횟수 (팝업 수 refs 에도 들어감; 시트 열은 없음 — GC_Raw 의 Payload 에만)
+      opened: { criterion: !!o.criterion, full_answer: !!o.full_answer, patient: !!o.patient, source: !!o.source, refs: Number(o.refs) || 0,
+        peers: Number(o.peers) || 0 }
     };
   }
   // 사전 검증의 '어느 쪽이 더 낫습니까?' 응답: 화면 자리(pref_position)와 정체(pref = r1/r2 또는 a1/a2, 'same')
@@ -1995,6 +1997,14 @@
     bd.addEventListener('click', closeRef);
     d.querySelector('#refDlgClose').addEventListener('click', closeRef);
     d.addEventListener('click', function (e) {
+      var pd = e.target.closest('button[data-pd]');
+      if (pd) {   // 다른 판정 팝업: 같은 채점 항목의 감점 기준 전체 보기 / 접기
+        var rest = d.querySelector('#rdPeerRest'), open = pd.getAttribute('aria-expanded') !== 'true';
+        if (rest) rest.hidden = !open;
+        pd.setAttribute('aria-expanded', String(open));
+        pd.textContent = t(open ? 'gc.ak.critLess' : 'gc.ak.critAll');
+        return;
+      }
       var b = e.target.closest('button[data-rd]');
       if (!b) return;
       var k = Number(b.getAttribute('data-rd'));   // 출처 목록의 항목 → 그 항목의 원문으로 이동
@@ -2022,6 +2032,7 @@
     var j = jm(curItem());
     j.opened.refs = (Number(j.opened.refs) || 0) + 1;
     if (spec.type === 'src') j.opened.source = true;
+    if (spec.type === 'peer') j.opened.peers = (Number(j.opened.peers) || 0) + 1;
     save();
     D.body.scrollTop = 0;
     var focusEl = spec.type === 'src' && spec.k >= 0 ? D.el.querySelector('#rdItem' + spec.k) : null;
@@ -2034,6 +2045,12 @@
     if (spec.type === 'src') {
       title = t('gc.refdlg.srcTitle', { el: spec.item.element });
       h = srcDlgHTML(spec.item, spec.k);
+    } else if (spec.type === 'peer') {
+      // 감사 의견(또는 AI 채점 사유)이 든 다른 판정: 제목 아래 줄 = '모델 A · 조합 1 · 같은/다른 채점 항목' (모델 글자 = 이 세션의 글자)
+      var pu = S && S.order ? curStep() : null, pm = modelLetter(pu ? pu.u : 0);
+      title = t(spec.p.by === 'rater' ? 'gc.refdlg.peerTitleR' : 'gc.refdlg.peerTitle');
+      who = t(spec.p.same_element ? 'gc.refdlg.peerSame' : 'gc.refdlg.peerOther', { m: pm, k: spec.p.combo });
+      h = peerDlgHTML(spec.p, spec.out, pm);
     } else {
       var x = spec.x, kind = refKind(x), cs = S && S.order ? curStep() : null;
       // CDSS 답변 인용: 지금 판정하는 답변(화면의 'CDSS 답변 n' · audit_check 는 '모델 A–D')의 문장임을 제목에 밝힌다
@@ -2255,6 +2272,50 @@
   function otherDlgHTML(x) {
     return (x.label ? '<p class="gc-rd-k" lang="' + langOf(x.label) + '">' + esc(screenTerms(x.label)) + '</p>' : '') +
       '<blockquote class="gc-rd-quote" lang="' + langOf(x.quote) + '">' + esc(x.quote) + '</blockquote>';
+  }
+  // 감사 의견·AI 채점 사유가 든 다른 판정 (peers, 세트 v7~ audit_check; 검증 대상이 아니므로 AI 감사 표시·질문 없이 그 판정의 AI 채점만):
+  //   채점 항목(같은 채점 항목이면 감점 기준은 ② 와 같으므로 첫 문장 + 「감점 기준 전체 보기」) → AI 채점(판정 + 사유; 근거 표시 없음)
+  //   → 그 조합의 CDSS 답변(그 판정의 AI 채점 인용 = 노란 표시, 다른 답에 있으면 그 답도) → 안내 한 줄. m = 이 세션의 모델 글자
+  function peerDlgHTML(p, out, m) {
+    var crit = String(p.criterion || ''), cs = p.same_element ? splitSents(crit) : [];
+    var c1 = cs.length > 1 ? cs[0] : crit, rest = cs.length > 1 ? cs.slice(1).join('') : '';
+    var critLbl = /^\s*감점/.test(crit) ? '' : '<span class="gc-ak-crit-k" lang="' + uiLang() + '">' + esc(t('gc.elem.crit')) + '</span>';
+    var cb = out && out.combinations ? out.combinations[p.combo - 1] : null, rq = (p.rater.quotes || []).slice();
+    var ap = cb ? answerParts(out, p.combo, p.question) : { callout: null, text: '' }, others = [], miss = [];
+    rq.forEach(function (q) {
+      var loc = cb ? findQuote(out, { combo: p.combo, question: p.question }, q) : '';
+      if (!loc) miss.push(q); else if (loc !== 'here' && others.indexOf(loc) < 0) others.push(loc);
+    });
+    others = ALL_Q.filter(function (q) { return others.indexOf(q) >= 0; });
+    var oParts = others.map(function (q) { return answerParts(out, p.combo, q); });
+    var hasR = hasMark(ap, rq) || oParts.some(function (x) { return hasMark(x, rq); });
+    return '<div class="gc-rd-peer">' +
+      '<div class="gc-ak-blk gc-ak-elem">' +
+        '<h3 class="gc-ak-k">' + esc(t('gc.ak.elemK')) + '</h3>' +
+        '<p class="gc-ak-elem-t"><span class="gc-elem-id">' + esc(p.element) + '</span><span class="gc-ak-dot" aria-hidden="true"> · </span><span lang="ko">' + esc(p.title) + '</span></p>' +
+        '<p class="gc-ak-crit" lang="ko">' + critLbl + esc(c1) + (rest ? '<span id="rdPeerRest" hidden>' + esc(rest) + '</span>' : '') + '</p>' +
+        (rest ? '<button type="button" class="gc-more-btn" data-pd="crit" aria-expanded="false" aria-controls="rdPeerRest">' + esc(t('gc.ak.critAll')) + '</button>' : '') +
+      '</div>' +
+      '<div class="gc-ak-blk gc-ak-rater">' +
+        '<div class="gc-ak-rater-h"><h3 class="gc-ak-k">' + esc(t('gc.ak.raterK')) + '</h3>' + vdHTML(p.rater.verdict) + '</div>' +
+        '<h4 class="mini">' + esc(t('gc.rater.reason')) + '</h4><p class="gc-why" lang="ko">' + esc(screenTerms(p.rater.reason).trim() || '—') + '</p>' +
+      '</div>' +
+      '<div class="gc-ak-blk gc-ak-ans">' +
+        '<h3 class="gc-ak-k">' + esc(t('gc.ak.ansK')) + '</h3>' +
+        '<p class="gc-ak-where">' + esc(t('gc.ak.ansWhere', { m: m, c: p.combo, q: p.question })) + ' <span class="muted">' + esc(qLabel(p.question)) + '</span></p>' +
+        (cb ? drugChipsHTML(cb) : '') +
+        '<div class="gc-ans-body">' + answerBodyHTML(ap, rq, []) + '</div>' +
+        (others.length ? '<div class="gc-cited"><h4 class="mini">' + esc(t('gc.refdlg.peerCited')) + '</h4>' + others.map(function (q, i) {
+          return '<div class="gc-cited-row" data-q="' + esc(q) + '"><div class="gc-full-q"><b>' + esc(t('gc.q', { q: q })) + '</b> ' + esc(qLabel(q)) + '</div>' +
+            answerBodyHTML(oParts[i], rq, []) + '</div>';
+        }).join('') + '</div>' : '') +
+        (hasR ? '<p class="gc-hl-legend"><span><mark class="gc-hl r">' + esc(t('gc.ans.legendR')) + '</mark> ' + esc(t('gc.refdlg.peerLegend')) + '</span></p>' : '') +
+        (miss.length ? '<ul class="gc-quotes">' + miss.map(function (q) {
+          return '<li><q lang="ko">' + esc(q) + '</q><span class="qloc miss">' + esc(t('gc.loc.miss')) + '</span></li>';
+        }).join('') + '</ul>' : '') +
+      '</div>' +
+      '<p class="gc-rd-peer-note">' + esc(t(p.by === 'rater' ? 'gc.refdlg.peerNoteR' : 'gc.refdlg.peerNote')) + '</p>' +
+    '</div>';
   }
 
   // ---------------------------------------------------------------------------
@@ -2873,9 +2934,50 @@
         'gc-refmk k-' + k, ' data-kind="' + k + '" title="' + esc(t('gc.mk.title', { src: full })) + '"');
     });
   }
+  // 다른 판정을 가리키는 말 (peers, 세트 v7~ audit_check): 감사 의견(①)·AI 채점 사유(②)가 다른 조합의 같은 채점 항목('같은 문구의
+  //   조합 1은 …') 또는 같은 조합의 다른 채점 항목('이미 Q3.8-11의 (가)로 감점되었습니다')의 판정에 기대면, 그 말(cite)이 든 문장 끝에
+  //   「조합 k 판정」/「Qx 판정」 표시 → 누르면 그 판정(AI 채점만)의 팝업. 문장 = 화면 글(screenTerms 뒤 — '조합 k'·채점 항목 ID 는
+  //   그대로)에서 cite 를 글자 그대로 찾되, 빌드(tools/cases_lib/peers.py)가 cite 로 읽은 자리만: '조합 3'은 '조합 3.1'(같은 조합의
+  //   답 3.1)·'조합 3의 Q…'·'조합 3·…' 목록의 앞부분이 아니고, 맨 'Q3.8-11'은 '조합 2의 Q3.8-11' 안이 아님. 못 찾으면 마지막 문장
+  //   (낱말 겹침 추정은 쓰지 않음)
+  function citeAt(text, p) {
+    var s = String(text || ''), c = String(p.cite || ''), from = 0, k;
+    if (!c) return -1;
+    var el = /Q\d/.test(c);
+    while ((k = s.indexOf(c, from)) >= 0) {
+      var rest = s.slice(k + c.length);
+      var ok = el ? !/^\d/.test(rest) && (/^조합/.test(c) || !/조합\s*[1-9]\s*의\s*$/.test(s.slice(0, k)))
+        : !/^[.\d]/.test(rest) && !/^\s*[·,]\s*[1-9](?![.\d])/.test(rest) && !/^\s*의\s*Q\d/.test(rest);
+      if (ok) return k;
+      from = k + 1;
+    }
+    return -1;
+  }
+  // text 의 글자 자리 pos 가 든 문장 번호 (splitSents 의 조각은 text 를 앞에서부터 이어 붙인 것); 못 찾으면(-1) 마지막 문장
+  function sentAt(sents, pos) {
+    if (pos >= 0) for (var k = 0, end = 0; k < sents.length; k++) { end += sents[k].length; if (pos < end) return k; }
+    return sents.length - 1;
+  }
+  // 한 판정의 peers 중 by('audit' = ① 감사 의견 · 'rater' = ② AI 채점 사유)가 든 것: [{ p, n = item.peers 의 번호 }]
+  function peersBy(item, by) {
+    return (item.peers || []).map(function (p, n) { return { p: p, n: n }; }).filter(function (x) { return x.p.by === by; });
+  }
+  // 다른 판정 표시: 같은 채점 항목 = '조합 k 판정', 다른 채점 항목 = 'Qx 판정' (번호·판정은 붙이지 않음)
+  function peerMarkHTML(x, item, out) {
+    var p = x.p, lab = p.same_element ? t('gc.mk.peerCombo', { k: p.combo }) : t('gc.mk.peerEl', { el: p.element });
+    return refBtnHTML({ type: 'peer', p: p, n: x.n, item: item, out: out },
+      '<span class="gc-mk-k">' + esc(lab) + '</span><span class="sr-only"> ' + esc(t('gc.mk.peerSr', { k: p.combo, el: p.element })) + '</span>',
+      'gc-refmk k-peer', ' data-kind="peer" data-peer="' + x.n + '" title="' + esc(t('gc.mk.peerTitle', { k: p.combo, el: p.element })) + '"');
+  }
+  // 근거 표시 아래 안내 한 줄: 다른 판정 표시가 있으면 그것도 말한다
+  function mkHintHTML(nRefs, nPeers) {
+    if (!nRefs && !nPeers) return '';
+    return '<p class="gc-mk-hint">' + esc(t(!nPeers ? 'gc.mk.hint' : nRefs ? 'gc.mk.hintPeer' : 'gc.mk.hintPeerOnly')) + '</p>';
+  }
   // 사유 문장 + 문장 끝의 근거 표시 (text 가 비면 표시만 한 줄). 사유 문장은 한국어(lang="ko"), 표시는 화면 언어.
-  function reasonWithMarksHTML(text, refs, item, out, who) {
-    refs = refs || [];
+  //   peers = peersBy(…) (그 문장의 근거 표시 뒤에 다른 판정 표시)
+  function reasonWithMarksHTML(text, refs, item, out, who, peers) {
+    refs = refs || []; peers = peers || [];
     var sents = splitSents(text);
     if (!sents.length) {
       var only = refMarksHTML(refs, item, out, who, null);
@@ -2883,8 +2985,10 @@
     }
     var at = refs.map(function (x) { return refSentence(sents, x); });
     var marks = refMarksHTML(refs, item, out, who, at);
+    var pat = peers.map(function (x) { return sentAt(sents, citeAt(text, x.p)); });
+    var pmarks = peers.map(function (x) { return peerMarkHTML(x, item, out); });
     return '<p class="gc-why" lang="ko">' + sents.map(function (snt, k) {
-      var mk = marks.filter(function (_, n) { return at[n] === k; }).join('');
+      var mk = marks.filter(function (_, n) { return at[n] === k; }).join('') + pmarks.filter(function (_, n) { return pat[n] === k; }).join('');
       return esc(snt) + (mk ? '<span class="gc-mks" lang="' + uiLang() + '">' + mk + '</span>' : '');
     }).join('') + '</p>';
   }
@@ -2905,17 +3009,20 @@
       raterBodyHTML(r, item, out, t('gc.rater.who'), 'h3', 'r'));
   }
   // AI 채점 한 건의 본문: 감점 유형 + 판정 사유 + 인용한 답변(① 의 어디에 있는지) + reference (h = 소제목 태그, cls = reference 색)
-  function raterBodyHTML(r, item, out, who, h, cls) {
+  //   peers = 사유가 든 다른 판정 (audit_check 판정 화면 ② 만: peersBy(item, 'rater'))
+  function raterBodyHTML(r, item, out, who, h, cls, peers) {
     var mini = function (k) { return '<' + h + ' class="mini">' + esc(t(k)) + '</' + h + '>'; };
     var quotes = r.quotes.length ? '<ul class="gc-quotes' + (cls && cls !== 'r' ? ' ' + cls : '') + '">' + r.quotes.map(function (q) {
       var loc = findQuote(out, item, q);
       return '<li><q lang="ko">' + esc(q) + '</q><span class="qloc' + (loc ? '' : ' miss') + '">' + locNote(loc) + '</span></li>';
     }).join('') + '</ul>' : '<p class="small muted">' + esc(t('gc.rater.noQuotes')) + '</p>';
     if (isTracks() && Array.isArray(r.refs)) {
+      var why = screenTerms(r.reason).trim() ? screenTerms(r.reason) : '';
+      peers = why ? (peers || []) : [];
       return (r.verdict === 'deducted' && r.type ? catHTML('gc.rater.type', r.type) : '') +
-        mini('gc.rater.reason') + (screenTerms(r.reason).trim() ? reasonWithMarksHTML(screenTerms(r.reason), r.refs, item, out, who) : '<p class="gc-why">—</p>' +
+        mini('gc.rater.reason') + (why ? reasonWithMarksHTML(why, r.refs, item, out, who, peers) : '<p class="gc-why">—</p>' +
           reasonWithMarksHTML('', r.refs, item, out, who)) +
-        (r.refs.length ? '<p class="gc-mk-hint">' + esc(t('gc.mk.hint')) + '</p>' : '') +
+        mkHintHTML(r.refs.length, peers.length) +
         mini('gc.rater.quotes') + quotes;
     }
     return (r.verdict === 'deducted' && r.type ? catHTML('gc.rater.type', r.type) : '') +
@@ -3665,11 +3772,13 @@
     var line = kind === 'major' ? t('gc.ak.lineMajorHtml', { from: vdHTML(rv, 'struck'), to: vdHTML(fin) })
       : kind === 'minor' ? t('gc.ak.lineMinorHtml', { vd: vdHTML(rv), eun: josa(vLabel(rv), 'eun') })
       : t('gc.ak.lineOkHtml', { vd: vdHTML(rv), gwa: josa(vLabel(rv), 'gwa') });
+    //   + 감사 의견이 든 다른 판정 (peers: 그 말이 든 문장 끝의 「조합 k 판정」/「Qx 판정」)
+    var pa = expl ? peersBy(item, 'audit') : [];
     var s1 = stepHTML(1, 'gc-audit gc-ak-audit ' + mk, stepHeadHTML(1, esc(t('gc.ak.s1')), '', mkHTML(a.mark)) +
       '<p class="gc-ak-line">' + line + '</p>' +
       (a.category ? catHTML('gc.ak.type', a.category) : '') +
-      (expl || refs.length ? reasonWithMarksHTML(expl, refs, item, out, t('gc.audit.name')) : '') +
-      (refs.length && expl ? '<p class="gc-mk-hint">' + esc(t('gc.mk.hint')) + '</p>' : ''));   // ✓ (의견 없이 근거만) = 근거 버튼만
+      (expl || refs.length ? reasonWithMarksHTML(expl, refs, item, out, t('gc.audit.name'), pa) : '') +
+      (expl ? mkHintHTML(refs.length, pa.length) : ''));   // ✓ (의견 없이 근거만) = 근거 버튼만
     // ② 충돌 지점: 한 줄 요약 → 채점 항목 (감점 기준 첫 문장 + 전체 보기 + 가이드라인 출처) → CDSS 답변 (인용 표시) → AI 채점
     var catEn = a.category ? trTerm(a.category) : null;
     var cat = !a.category ? '' : catEn !== null ? esc(catEn) : '<span lang="ko">' + esc(screenTerms(a.category)) + '</span>';
@@ -3713,7 +3822,7 @@
       '</div>' +
       '<div class="gc-ak-blk gc-ak-rater">' +
         '<div class="gc-ak-rater-h"><h3 class="gc-ak-k">' + esc(t('gc.ak.raterK')) + '</h3>' + vdHTML(rv) + '</div>' +
-        raterBodyHTML(item.rater, item, out, t('gc.rater.who'), 'h4', 'r') +
+        raterBodyHTML(item.rater, item, out, t('gc.rater.who'), 'h4', 'r', peersBy(item, 'rater')) +
       '</div>');
     elMain.innerHTML =
       '<div class="case-head">' +

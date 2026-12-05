@@ -4276,7 +4276,7 @@ function r3_(v) { return sm_round_(v, 3); }
 // ============================================================
 var GC_ITEMS = {
   set_id: "v7",
-  data_version: "v7.gc-a468574f",
+  data_version: "v7.gc-66875bf7",
   scope: "Main evaluation only: Parts A (P051) and B (P011) of kind audit_check; per CDSS answer the physician picks one of its three drug combinations and checks the AI audit's objections (at most 6, ✗ first) and 2 judgments the audit found unproblematic (✓) for that combination; Phases 3–5; one AI audit (cases/sets/v7.json)",
   tracks: true,
   judges: {"rater":"haiku","audits":["opus","terra"]},

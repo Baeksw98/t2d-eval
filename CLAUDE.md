@@ -183,7 +183,10 @@
     '모델 2/4 · 조합 고르기' / '모델 2/4 · 판정 3/5'; no count per combination anywhere. ② shows one button 「가이드라인 출처 n곳
     보기」 (no chip per source); the question text drops exam field-name suffixes (`questionText`, e.g. 「(next_visit 답변에 포함)」);
     a revisited locked choice asks nothing (heading 「처방 조합 3개」, kicker 「모델 A · 조합 k」; unchosen cards muted by background
-    only); the how-to notes that 모델 A–D are named anew in each Part (`gc.ak.lettersNote`).
+    only); the how-to notes that 모델 A–D are named anew in each Part (`gc.ak.lettersNote`). Peer markers 「조합 k 판정」 /
+    「Qx 판정」 (outlined, after the sentence that cites it) open the other judgment an audit opinion or AI Rater reason cites (its AI
+    Rater + that combination's answer; display only, item field `peers`, `opened.peers`; 27 judgments, 32 cites, golden list
+    `tools/fixtures/gc_v7_peers.json`; a cite the Part documents lack → build `[missing-peer]`; contract "Judgments a text cites").
   - Selection (`select_gc_items.py --set v7 --write` → `tools/cases_lib/select_audit_check.py`; contract "Selection of set v7"): every
     answer × combination (all three; the choice is made at run time), Phases 3–5: ≤ 6 objections in severity order (✗ that changes the
     verdict = `major`, census → △ other than 인용 불일치 = `minor-content` → △ 인용 불일치 = `minor-quote`) + 1 ✓ with Rater Met (−1)
@@ -275,7 +278,7 @@ Every evaluation screen must let the respondent take in the information quickly 
   (site root → `/ca/`) and `tools/e2e_gc.js` (sets v1–v5; prints SKIPPED for a tracks set) / `tools/e2e_gc_tracks.js` (tracks sets: preview
   mode on any mock, default `--set=v6` through `?preview=v6` with the pilot gate opened by page.route; `--backend` on a mock whose
   `gc_set` is the tracks set) / `tools/e2e_gc_v7.js` (set v7 + the GC restart: preview mode on any mock — incl. runs `restart`,
-  `tabs`, `bfcache` (own full-Chromium browser with the back/forward cache on), `cont-restart`, `preview-guard`, `live-v6`, `unpark` —,
+  `tabs`, `bfcache` (own full-Chromium browser with the back/forward cache on), `cont-restart`, `preview-guard`, `live-v6`, `unpark`, `peers` / `peers-se` / `peers-en` (every cited judgment's pop-up) —,
   `--backend` on a mock whose `gc_set` is v7: `be-a-b`, `be-restart`, `be-inflight`, `be-live-v6`, `be-safety`); landing redirects/resume banner: `node tools/test_site.js <mock url>`; CA resume/restart
   flow: `node tools/e2e_restart.js <mock url>`; CA set switch (a session started on the live set resumes on it):
   `node tools/e2e_set_switch.js <mock url> [live rev = origin/main]` — run it before deploying any change of `cases/active.json` `set`.

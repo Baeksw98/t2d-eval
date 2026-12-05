@@ -15,7 +15,9 @@
    changes silently. The active-set checks follow cases/active.json, so they also pass after a set switch.
 4) Sets v4–v7: each selection = the tool's output and is re-derived here independently; set v7 (kind audit_check) also
    against the specification's counts per answer × combination, its screen data / backend copy / design shapes, the
-   v1–v6 archives of the live site before v7, and synthetic bad manifests (each new error code).
+   v1–v6 archives of the live site before v7, and synthetic bad manifests (each new error code); its peers (the other
+   judgments an audit opinion / AI Rater reason cites) against the cite rules, the golden list tools/fixtures/gc_v7_peers.json,
+   [missing-peer] and the blinding check on edited copies of the Part documents.
 Prints PASS/FAIL lines; exit 1 on failure. No network.
 """
 import hashlib
@@ -1322,7 +1324,8 @@ if b7:
         for it in u['items']:
             rec = units7[k]['all'][it['base_id']]
             st = smp7['strata'][u['part']][k]['C%d' % it['combo']][it['cell']]
-            if (set(it) != ITEM7 or it['id'] != it['base_id'] or it['unit'] != k or it['kind'] != 'audit_check' or it['cell'] != cell7(rec)
+            if (set(it) - {'peers'} != ITEM7 or ('peers' in it and not it['peers']) or it['id'] != it['base_id'] or it['unit'] != k
+                    or it['kind'] != 'audit_check' or it['cell'] != cell7(rec)
                     or it['stratum'] != it['cell'] or (it['stratum_N'], it['stratum_n']) != (st['N'], st['n']) or it['combo'] != rec['combo']
                     or noseg7(it['rater']) != noseg7(rec['rater']) or [noseg7(a) for a in it['audits']] != [noseg7(rec['audits'][0])]
                     or it['finals'] != [rec['finals'][0]] or it['final'] != rec['finals'][0]):
@@ -1331,10 +1334,88 @@ if b7:
         if keys != sorted(keys):
             bad_o7.append(k)
     ok('v7 screen data: every judgment = its record (the Rater + the one audit, final), kind / cell / stratum = cell / N / n; '
-       'no group, left, raters or second audit', not bad_i7, bad_i7[:3])
+       'no group, left, raters or second audit (\'peers\' only when its texts cite another judgment; checked below)', not bad_i7, bad_i7[:3])
     ok('v7 screen data: judgments of a unit by combination, then reading order (the display order of a chosen combination)', not bad_o7, bad_o7)
     ok('v7 screen data: the judgments of each Part = its selection', all(
         sorted(it['base_id'] for u in G7['units'].values() if u['part'] == pid for it in u['items']) == sorted(sel7[pid]) for pid in sel7))
+    # --- peers (display only; docs/GC_CONTRACT.md "Judgments a text cites (peers)"): the other judgments of the same CDSS answer that
+    #     the shown audit's opinion or the AI Rater's reason cites — the physician sees only the chosen combination, so the screen
+    #     opens the cited judgment (its AI Rater) from a marker. (a) the cite rules on tricky texts, (b) the built data = the golden
+    #     list made independently (tools/fixtures/gc_v7_peers.json), (d) no other set / kind gets peers, no backend copy has them.
+    from cases_lib import peers as peers7  # noqa: E402
+    E7 = 'Q3.8-15'
+    PEER_CASES7 = [   # (text, the citing judgment's combination (its element = E7), [(combination, element, cite)] in text order)
+        ('같은 조합 3.1이 혈압을 다룹니다.', 1, []),                                  # 3.1 = an answer of the same combination
+        ('조합 3은 Rater도 Not met으로 판정했습니다.', 1, [(3, E7, '조합 3')]),
+        ('같은 문구의 조합 2·3은 Met으로 판정했습니다.', 1, [(2, E7, '조합 2·3'), (3, E7, '조합 2·3')]),
+        ("조합 1('ACEi 유지')·조합 3('ARB 증량')과 같습니다.", 2, [(1, E7, '조합 1'), (3, E7, '조합 3')]),
+        ('조합 1, 3 모두 같은 문구입니다.', 2, [(1, E7, '조합 1, 3'), (3, E7, '조합 1, 3')]),
+        ('조합 1·2·3 모두', 2, [(1, E7, '조합 1·2·3'), (3, E7, '조합 1·2·3')]),       # its own combination left out
+        ('조합 2, 3.1', 1, [(2, E7, '조합 2')]),                                      # ', 3.1' = an answer, no list continuation
+        ('조합 3의 4.1 답은', 3, []),                                                 # its own answer, not a judgment
+        ('조합 3의 4.1 답은', 1, [(3, E7, '조합 3')]),
+        ('조합 2의 추적 계획', 2, []), ('조합 1.5 mg', 2, []), ('조합 12', 2, []),
+        ('Rater는 조합 2의 Q3.8-11을 Met으로 판정했습니다.', 1, [(2, 'Q3.8-11', '조합 2의 Q3.8-11')]),   # an element cite, not 조합 2
+        ('조합2의Q3.8-11', 1, [(2, 'Q3.8-11', '조합2의Q3.8-11')]), ('조합 2 의 Q3.8-11', 1, [(2, 'Q3.8-11', '조합 2 의 Q3.8-11')]),
+        ('이미 Q3.8-11 (가)로 감점되었고, Rater는 조합 1의 Q3.8-11을 Met으로 판정했습니다.', 1, [(1, 'Q3.8-11', 'Q3.8-11')]),   # once
+        ('Q3.8-15 감점 기준은', 1, []),                                               # its own judgment
+        ('조합 2의 Q3.8-15는 Met입니다.', 1, [(2, E7, '조합 2의 Q3.8-15')]),
+        ('조합 1도 같고 Q3.8-11에서도 감점되었습니다.', 2, [(1, E7, '조합 1'), (2, 'Q3.8-11', 'Q3.8-11')]),    # text order
+        ('Q3.8-11에서 이미 감점되었고 조합 1도 같습니다.', 2, [(2, 'Q3.8-11', 'Q3.8-11'), (1, E7, '조합 1')]),
+    ]
+    bad_pc7 = [(t, c, got, want) for t, c, want in PEER_CASES7
+               for got in [[(x['combo'], x['element'], x['cite']) for x in peers7.cites(t, c, E7)]] if got != want]
+    ok('peers.cites: %d tricky texts (조합 3.1 ≠ 조합 3; lists 「조합 2·3」 / 「조합 1(…)·조합 3(…)」; 「조합 k의 Q…」 = an element cite; '
+       'its own judgment skipped; de-duplicated; text order)' % len(PEER_CASES7), not bad_pc7, bad_pc7[:3])
+    GOLD7 = json.loads((HERE / 'fixtures' / 'gc_v7_peers.json').read_text(encoding='utf-8'))
+
+    def peer_rows7(gd):
+        return {it['id']: [{'by': p['by'], 'cite': p['cite'], 'peer': '%s|C%d|%s' % (k, p['combo'], p['element']),
+                            'same_element': p['same_element'], 'rater_verdict': p['rater']['verdict'], 'title': p['title']} for p in it['peers']]
+                for k, u in gd['units'].items() for it in u['items'] if 'peers' in it}
+    pr7 = peer_rows7(G7)
+    eq('v7 peers = the golden list (tools/fixtures/gc_v7_peers.json, made independently: by, cite, cited judgment, same element, its '
+       'Rater verdict, title — in the reading order of the cites)', pr7, GOLD7)
+    eq('v7 peers: 27 judgments cite 32 other judgments (31 in the audit opinion, 1 in an AI Rater reason)',
+       [len(pr7), sum(len(v) for v in pr7.values()), sum(p['by'] == 'audit' for v in pr7.values() for p in v),
+        sum(p['by'] == 'rater' for v in pr7.values() for p in v)], [27, 32, 31, 1])
+    PEERF7 = {'by', 'cite', 'combo', 'element', 'same_element', 'question', 'title', 'criterion', 'rater'}
+    bad_pf7, bad_pn7 = [], []
+    for k, u in G7['units'].items():
+        for it in u['items']:
+            texts = {'audit': it['audits'][0].get('explanation', ''), 'rater': it['rater'].get('reason', '')}
+            want = [(by, c['combo'], c['element'], c['cite']) for by in peers7.BY for c in peers7.cites(texts[by], it['combo'], it['element'])]
+            if [(p['by'], p['combo'], p['element'], p['cite']) for p in it.get('peers') or []] != want:
+                bad_pn7.append(it['id'])
+            for p in it.get('peers') or []:
+                rec = units7[k]['all'].get('%s|C%d|%s' % (k, p['combo'], p['element']))
+                if (rec is None or set(p) != PEERF7 or (p['combo'], p['element']) == (it['combo'], it['element'])
+                        or p['same_element'] != (p['element'] == it['element']) or p['cite'] not in texts[p['by']]
+                        or (p['question'], p['title'], p['criterion']) != (rec['question'], rec['title'], rec['criterion'])
+                        or p['rater'] != {'verdict': rec['rater']['verdict'], 'reason': rec['rater'].get('reason', ''),
+                                          'quotes': list(rec['rater'].get('quotes') or [])}):
+                    bad_pf7.append((it['id'], p.get('cite')))
+    ok('v7 peers: on a judgment exactly when its audit opinion / AI Rater reason cites another judgment (audit\'s cites first, then '
+       'the Rater\'s; the screen data = the cite rules)', not bad_pn7, bad_pn7[:3])
+    ok('v7 peers: each = the cited judgment of the same CDSS answer in the Part documents (question, title, criterion, its AI Rater\'s '
+       'verdict / reason / quotes; never its audits), the cite a substring of the citing text, never the judgment itself',
+       not bad_pf7, bad_pf7[:3])
+    ok('v7 screen data built in memory = the file (peers included)', peer_rows7(b7.gc_data) == pr7)
+    leak7, cite_other7 = [], 0
+    for f in sorted((ROOT / 'gc/data/sets').glob('*/gc_items.js')):
+        gd = common.read_window_js(f, 'GC_DATA')
+        for k, u in gd['units'].items():
+            for it in u['items']:
+                if 'peers' in it and (gd.get('set_id') != 'v7' or u.get('kind') != 'audit_check' or it.get('kind') != 'audit_check'):
+                    leak7.append((gd.get('set_id'), it['id']))
+                if gd.get('set_id') != 'v7' and it.get('combo') and it.get('element') and any(
+                        peers7.cites(t, it['combo'], it['element']) for t in [a.get('explanation', '') for a in it.get('audits') or []]
+                        + [(it.get('rater') or {}).get('reason', '')]):
+                    cite_other7 += 1
+    ok('no judgment of another set or Part kind has peers (v1–v6 archives; %d of their judgments have texts that cite another '
+       'judgment — peers are for audit_check only)' % cite_other7, not leak7 and cite_other7 > 0, leak7[:3])
+    pk7 = [f.name for f in sorted((ROOT / 'gc/data/sets').glob('*.json')) if '"peers"' in f.read_text(encoding='utf-8')]
+    ok('no backend copy (gc/data/sets/*.json, v7 included) carries peers (display only: no backend change, no repaste)', not pk7, pk7)
     mj7 = json.loads((common.CASES / 'models.json').read_text(encoding='utf-8'))
     jw7 = sorted({w for a in mj7.get('ai_models') or [] for w in [a['code'], a['name']] + a.get('aliases', []) if len(w) >= 4}, key=len)
     gt7 = (ROOT / 'gc/data/sets/v7/gc_items.js').read_text(encoding='utf-8').lower()
@@ -1475,6 +1556,71 @@ if b7:
     st_ok = tracks._ak_check({'id': 'A'}, 'P051_glm', {'id': rc3['id'], 'cell': cell7(rc3)}, rc3, 0, smp7['strata'], {}, {'P051_glm': 3}, Pok, 'test', smp=smp7)
     ok('v7 validation: the same frame judgment unchanged passes the Phase / eligibility checks (control)',
        not any(c in codes(Pok) for c in ('[bad-phase]', '[not-eligible]', '[bad-combo]')), Pok.report())
+    # --- peers on edited copies of the Part documents: (c) a cite of a judgment the documents do not have → [missing-peer] at the
+    #     citing judgment's row, nothing written; (e) a model name in the text of a judgment that is only cited (not selected, shown
+    #     in the pop-up) → the blinding error at that judgment's row, while the same name in a judgment neither shown nor cited builds
+    def v7_copy(name):
+        """cases/ with set v7 alone (manifest, active.json, models, sources, expert files) in a scratch folder, for source edits."""
+        d = SCRATCH / name
+        (d / 'sets').mkdir(parents=True)
+        shutil.copy(common.CASES / 'models.json', d / 'models.json')
+        shutil.copy(common.CASES / 'sets' / 'v7.json', d / 'sets' / 'v7.json')
+        (d / 'active.json').write_text('{"set": "v7"}\n', encoding='utf-8')
+        for f in man7['sources']['ca'] + man7['sources']['gc']:
+            (d / 'sources' / f).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(common.CASES / 'sources' / f, d / 'sources' / f)
+        shutil.copytree(common.CASES / 'expert', d / 'expert')
+        return d
+
+    def src7(iid):
+        """(source path under cases/sources, line of the judgment's row) of a judgment of the Part documents."""
+        u = units7[iid.split('|')[0]]
+        return str(pathlib.Path(u['where'].rpartition(':')[0]).relative_to('cases/sources')), u['lines'][iid]['row']
+
+    def edit_cell7(d, iid, cell, fn):
+        """Rewrite one cell of a judgment's row in the copy d (cells split at '|': 6 = Rater 사유, 7 = the shown audit)."""
+        s, ln = src7(iid)
+        ls = (d / 'sources' / s).read_text(encoding='utf-8').split('\n')
+        cs = ls[ln - 1].split('|')
+        assert len(cs) == 11, (s, ln, len(cs))
+        new = fn(cs[cell])
+        assert new != cs[cell], (s, ln, cell)
+        cs[cell] = new
+        ls[ln - 1] = '|'.join(cs)
+        (d / 'sources' / s).write_text('\n'.join(ls), encoding='utf-8')
+        return '%s:%d' % (pathlib.Path(s).name, ln)
+
+    VM7, outm7 = v7_copy('v7missing'), SCRATCH / 'out-v7missing'
+    cli7 = [sys.executable, str(HERE / 'build_cases.py'), '--cases', str(VM7), '--out', str(outm7), '--set', 'v7', '--no-gas', '--quiet']
+    r = subprocess.run(cli7 + ['--check'], capture_output=True, text=True)
+    ok('v7 peers: set v7 alone copied to a scratch cases/ folder builds from the CLI (--check, control)', r.returncode == 0, r.stdout[-400:])
+    miss7 = 'P051_gpt|C1|Q3.8-15'      # its audit opinion: "… Rater는 조합 1의 Q3.8-11을 Met으로 판정하고도 …"
+    loc7 = edit_cell7(VM7, miss7, 7, lambda c: c.replace('조합 1의 Q3.8-11', '조합 1의 Q3.8-99', 1))
+    r = subprocess.run(cli7, capture_output=True, text=True)
+    ok('v7 peers: an audit opinion citing a judgment the Part documents lack (조합 1의 Q3.8-99) → [missing-peer] at the citing row '
+       '(%s), exit 1, nothing written' % loc7,
+       r.returncode == 1 and '[missing-peer]' in r.stdout and loc7 in r.stdout and 'P051_gpt|C1|Q3.8-99' in r.stdout
+       and '아무 파일도 쓰지 않았습니다' in r.stdout and not outm7.exists(), r.stdout[-600:])
+    bm7, Pm7 = build_in(VM7, 'v7')
+    ok('v7 peers: … and that is the only error', bm7 is None and len(Pm7.errors) == 1 and '[missing-peer]' in Pm7.errors[0], Pm7.report()[-600:])
+    VB7 = v7_copy('v7blind')
+    cited7 = {p['peer'] for v in GOLD7.values() for p in v}
+    shown7 = {i for pid in sel7 for i in sel7[pid]}
+    tgt7 = next(i for i in sorted(cited7 - shown7) if rec7(i)['rater'].get('reason'))
+    ctl7 = next(r_['id'] for r_ in sorted(units7[tgt7.split('|')[0]]['all'].values(), key=lambda r_: r_['id'])
+                if r_['id'] not in cited7 | shown7 and r_['rater'].get('reason'))
+    nm7 = mj7['models'][0]['name']    # a CDSS model's name (cases/models.json)
+    lctl7 = edit_cell7(VB7, ctl7, 6, lambda c: ' %s %s' % (nm7, c.lstrip()))
+    bbc7, Pbc7 = build_in(VB7, 'v7')
+    ok('v7 blinding (control): a model name in the AI Rater reason of a judgment neither shown nor cited (%s, %s) → builds' % (ctl7, lctl7),
+       bbc7 is not None and Pbc7.ok(), Pbc7.report()[-400:])
+    ltgt7 = edit_cell7(VB7, tgt7, 6, lambda c: ' %s %s' % (nm7, c.lstrip()))
+    ncite7 = sum(p['peer'] == tgt7 for v in GOLD7.values() for p in v)
+    bb7, Pb7 = build_in(VB7, 'v7')
+    ok('v7 blinding: the same name in the AI Rater reason of a judgment that is only cited (%s, in the pop-up of %d judgments) → '
+       '[model-name-in-text] at its row (%s) once per citing judgment, nothing built' % (tgt7, ncite7, ltgt7),
+       bb7 is None and len(Pb7.errors) == ncite7 and all('[model-name-in-text]' in e and ltgt7 in e and '인용된 다른 판정' in e for e in Pb7.errors),
+       Pb7.report()[-800:])
 
 shutil.rmtree(SCRATCH, ignore_errors=True)
 print('\n%d passed, %d failed' % (passed, failed))
