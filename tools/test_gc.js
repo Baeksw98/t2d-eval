@@ -2741,5 +2741,43 @@ function makeV2() {
   eq('GC screen words: particle after a field name', box.screenTerms('deduct_if를 적용'), '감점 기준을 적용');
 })();
 
+// ---- Evidence markers (tracks sets, display only): the sentence of a reasoning a reference is placed after (gc.js refSentence):
+// the sentence that shares the most words with the reference (score ≥ 2); a tie → the later of the tied sentences; else the last
+// sentence. The e2e suites check that markers exist and open, not where they sit, so the rule is pinned here.
+(function () {
+  const src = fs.readFileSync(path.join(ROOT, 'gc', 'gc.js'), 'utf8');
+  const fn = (name) => {   // a whole function by brace matching (none of these has a brace inside a string or regex)
+    const i = src.indexOf('function ' + name + '(');
+    if (i < 0) throw new Error('gc.js: function ' + name + ' not found');
+    for (let k = src.indexOf('{', i), d = 0; k < src.length; k++) {
+      if (src[k] === '{') d++;
+      else if (src[k] === '}' && --d === 0) return src.slice(i, k + 1);
+    }
+    throw new Error('gc.js: function ' + name + ' not closed');
+  };
+  const grab = (re, what) => { const m = src.match(re); if (!m) throw new Error('gc.js: ' + what + ' not found'); return m[0]; };
+  const box = {};
+  vm.runInNewContext([grab(/var FIELD_TERMS = \{[^\n]*\};/, 'FIELD_TERMS'), grab(/var AFTER_CONSONANT = \{[^\n]*\};/, 'AFTER_CONSONANT'),
+    fn('screenTerms'), fn('splitSents'), fn('mkTokens'), fn('refSentence'),
+    'this.f = { screenTerms: screenTerms, splitSents: splitSents, refSentence: refSentence };'].join('\n'), box);
+  const { screenTerms, splitSents, refSentence } = box.f;
+  const at = (text, quote) => refSentence(splitSents(text), { quote: quote, label: '' });
+  eq('markers: three sentences', splitSents('Metformin dose is fine. Metformin dose is fine. Nothing else here.').length, 3);
+  eq('markers: a tie → the later tied sentence, not the last sentence', at('Metformin dose is fine. Metformin dose is fine. Nothing else here.', 'metformin dose'), 1);
+  eq('markers: the one best sentence', at('Alpha beta gamma. Delta epsilon zeta. Eta theta iota.', 'delta epsilon'), 1);
+  eq('markers: no sentence shares 2 words → the last sentence', at('One two. Three four. Five six.', 'seven eight'), 2);
+  eq('markers: one sentence', at('Only one sentence here', 'only one'), 0);
+  // set v6: the only reasoning where the tie rule decides (Part B audit, 3rd reference = the CDSS answer quote → sentence 2 of 3)
+  const w = {};
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'gc', 'data', 'sets', 'v6', 'gc_items.js'), 'utf8'), { window: w });
+  const it = ((w.GC_DATA.units.P011_claude || {}).items || []).find(m => m.id === 'P011_claude|C1|Q3.8-15');
+  ok('markers v6: Part B P011_claude|C1|Q3.8-15 with one audit and 4 references', !!it && it.audits.length === 1 && it.audits[0].refs.length === 4);
+  if (it) {
+    const sents = splitSents(screenTerms(it.audits[0].explanation).trim());
+    eq('markers v6: its audit opinion has 3 sentences', sents.length, 3);
+    eq('markers v6: references placed after sentences 1, 1, 2, 2', it.audits[0].refs.map(x => refSentence(sents, x) + 1).join(','), '1,1,2,2');
+  }
+})();
+
 console.log(`\n${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);
