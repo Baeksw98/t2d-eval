@@ -1,7 +1,7 @@
 {
   "_comment": "Set v6 = GC set with four tracks on the CDSS answers of sets v4/v5 (PI decisions 2026-12-04): (1) RC 'AI Rater 비교 검증' (P051): the same rubric element judged by two AI Raters side by side (Rater 1 = the Part documents' Rater, Rater 2 = cases/sources/gc/2026-12-04_E11_P051_rater_compare.md); the evaluator gives the correct verdict and which judgment is better; each Rater's AI audit is kept for the analysis only. (2) AC 'AI Audit 비교 검증' (P051): the AI Rater's judgment and the two AI audits of the Part documents side by side (self-enhancement check: audit 1 is by the Rater's developer). RC and AC are done by one senior endocrinologist before the main evaluation (human on the loop) and are switched off later (assets/features.js gc_pilot); RC comes before AC. (3)/(4) Main Parts A (P051) and B (P011): the AI Rater's judgment and AI audit 1 only (the confirmed standard), two questions. The senior reviewer does not take part in the main evaluation, so pilot and main judgments may overlap. Identities (never shown): cases/models.json ai_models; gc.judges / parts[].judges. Selection (tools/select_gc_items.py → cases_lib/select_tracks.py): Phases 3–5; cells per track (RC: every judgment where the two Raters disagree + 15 agreements over five cells; AC: 41 over the seven audit-mark cells, small cells in full, Met / Not met halves; main: 20 per Part = 5 per CDSS answer over Rater verdict × audit mark); inside a cell the clinically most demanding judgments first (expert complexity ratings, cases/expert/gc_complexity.json: two independent passes blind to AI outputs + adjudication), at most 2 judgments of one rubric element per Part; left/right halves per cell, answer and Part. Reference pop-ups: cases/expert/gc_sources.json maps each guideline passage to its source item (Section / Recommendation / Table / Figure).",
   "id": "v6",
-  "status": "draft",
+  "status": "frozen",
   "title": {
     "ko": "가상 환자 P011·P051 × CDSS 4종, 7문장 답안 (가이드라인 부합도 검증: 사전 검증 AI Rater·AI 감사 비교 + 본평가 Part A·B)",
     "en": "Virtual patients P011 and P051 × 4 CDSS, 7-sentence answers (guideline concordance: senior pilot of AI Raters and AI audits + main Parts A and B)"
@@ -301,7 +301,8 @@
         "high": 3.5,
         "mid": 2.5
       },
-      "element_cap": 2,
+      "per_block": 3,
+      "element_cap": 4,
       "tracks": {
         "RC": {
           "cells": [
@@ -322,29 +323,21 @@
               "census": true
             },
             {
-              "id": "conc-ok",
-              "n": {
-                "Met": 3,
-                "NotMet": 3
-              }
+              "id": "conc-bothf",
+              "census": true
             },
             {
               "id": "conc-r1f",
-              "n": {
-                "Met": 1,
-                "NotMet": 2
-              }
+              "n": 2
             },
             {
               "id": "conc-r2f",
-              "n": {
-                "Met": 1,
-                "NotMet": 2
-              }
+              "n": 2
             },
             {
-              "id": "conc-bothf",
-              "census": true
+              "id": "conc-ok",
+              "rest": true,
+              "split": "verdict"
             }
           ]
         },
@@ -359,100 +352,111 @@
               "census": true
             },
             {
-              "id": "a12x",
-              "n": {
-                "Met": 3,
-                "NotMet": 3
-              }
-            },
-            {
-              "id": "a2minor",
-              "n": {
-                "Met": 4,
-                "NotMet": 4
-              }
-            },
-            {
               "id": "a1minor",
               "census": true
             },
             {
+              "id": "a12x",
+              "n": 4
+            },
+            {
               "id": "a12minor",
-              "n": {
-                "Met": 2,
-                "NotMet": 2
-              }
+              "n": 4
+            },
+            {
+              "id": "a2minor",
+              "n": 6
             },
             {
               "id": "a12ok",
-              "n": {
-                "Met": 3,
-                "NotMet": 3
-              }
+              "rest": true,
+              "split": "verdict"
             }
           ]
         },
         "A": {
-          "per_unit": 5,
           "cells": [
             {
               "id": "met-ok",
-              "n": 4
+              "n": 7
             },
             {
               "id": "met-minor",
-              "n": 3
+              "census": true
             },
             {
               "id": "met-major",
-              "n": 4
+              "n": 7
             },
             {
               "id": "notmet-ok",
-              "n": 4
+              "rest": true
             },
             {
               "id": "notmet-minor",
-              "n": 3
+              "n": 7
             },
             {
               "id": "notmet-major",
-              "n": 2
+              "census": true
             }
           ]
         },
         "B": {
-          "per_unit": 5,
           "cells": [
             {
               "id": "met-ok",
-              "n": 4
+              "n": 7
             },
             {
               "id": "met-minor",
-              "n": 3
+              "census": true
             },
             {
               "id": "met-major",
-              "n": 4
+              "n": 7
             },
             {
               "id": "notmet-ok",
-              "n": 4
+              "rest": true
             },
             {
               "id": "notmet-minor",
-              "n": 3
+              "n": 7
             },
             {
               "id": "notmet-major",
-              "n": 2
+              "census": true
             }
           ]
         }
       },
       "strata": {
         "RC": {
+          "conc-bothf": {
+            "high": {
+              "N": 2,
+              "n": 2
+            },
+            "low": {
+              "N": 1,
+              "n": 1
+            }
+          },
+          "conc-ok:Met": {
+            "high": {
+              "N": 15,
+              "n": 2
+            },
+            "mid": {
+              "N": 6,
+              "n": 0
+            },
+            "low": {
+              "N": 54,
+              "n": 0
+            }
+          },
           "conc-ok:NotMet": {
             "high": {
               "N": 128,
@@ -467,27 +471,13 @@
               "n": 0
             }
           },
-          "conc-r1f:NotMet": {
+          "conc-r1f": {
             "high": {
-              "N": 10,
+              "N": 16,
               "n": 2
             },
             "mid": {
-              "N": 6,
-              "n": 0
-            },
-            "low": {
-              "N": 10,
-              "n": 0
-            }
-          },
-          "conc-r2f:NotMet": {
-            "high": {
-              "N": 12,
-              "n": 2
-            },
-            "mid": {
-              "N": 13,
+              "N": 8,
               "n": 0
             },
             "low": {
@@ -495,32 +485,18 @@
               "n": 0
             }
           },
-          "conc-ok:Met": {
+          "conc-r2f": {
             "high": {
-              "N": 15,
-              "n": 3
-            },
-            "mid": {
-              "N": 6,
-              "n": 0
-            },
-            "low": {
-              "N": 54,
-              "n": 0
-            }
-          },
-          "disc-r1x": {
-            "high": {
-              "N": 9,
-              "n": 9
-            },
-            "mid": {
-              "N": 2,
+              "N": 13,
               "n": 2
             },
+            "mid": {
+              "N": 18,
+              "n": 0
+            },
             "low": {
-              "N": 6,
-              "n": 6
+              "N": 15,
+              "n": 0
             }
           },
           "disc-nox": {
@@ -530,35 +506,25 @@
             },
             "mid": {
               "N": 4,
-              "n": 4
-            },
-            "low": {
-              "N": 1,
-              "n": 1
-            }
-          },
-          "conc-r2f:Met": {
-            "high": {
-              "N": 1,
-              "n": 0
-            },
-            "mid": {
-              "N": 5,
-              "n": 1
-            },
-            "low": {
-              "N": 4,
-              "n": 0
-            }
-          },
-          "conc-bothf": {
-            "high": {
-              "N": 2,
               "n": 2
             },
             "low": {
               "N": 1,
               "n": 1
+            }
+          },
+          "disc-r1x": {
+            "high": {
+              "N": 9,
+              "n": 8
+            },
+            "mid": {
+              "N": 2,
+              "n": 1
+            },
+            "low": {
+              "N": 6,
+              "n": 3
             }
           },
           "disc-r2x": {
@@ -570,86 +536,20 @@
               "N": 2,
               "n": 2
             }
-          },
-          "conc-r1f:Met": {
-            "high": {
-              "N": 6,
-              "n": 1
-            },
-            "mid": {
-              "N": 2,
-              "n": 0
-            },
-            "low": {
-              "N": 1,
-              "n": 0
-            }
           }
         },
         "AC": {
-          "a12ok:NotMet": {
+          "a12minor": {
             "high": {
-              "N": 119,
-              "n": 3
-            },
-            "mid": {
-              "N": 147,
-              "n": 0
-            },
-            "low": {
-              "N": 287,
-              "n": 0
-            }
-          },
-          "a2minor:NotMet": {
-            "high": {
-              "N": 22,
+              "N": 13,
               "n": 4
             },
             "mid": {
-              "N": 22,
-              "n": 0
-            },
-            "low": {
-              "N": 40,
-              "n": 0
-            }
-          },
-          "a12minor:NotMet": {
-            "high": {
-              "N": 9,
-              "n": 2
-            },
-            "mid": {
-              "N": 6,
-              "n": 0
-            },
-            "low": {
-              "N": 10,
-              "n": 0
-            }
-          },
-          "a2minor:Met": {
-            "high": {
-              "N": 3,
-              "n": 2
-            },
-            "mid": {
-              "N": 2,
-              "n": 0
-            },
-            "low": {
-              "N": 4,
-              "n": 2
-            }
-          },
-          "a12x:Met": {
-            "high": {
               "N": 8,
-              "n": 3
+              "n": 0
             },
             "low": {
-              "N": 6,
+              "N": 12,
               "n": 0
             }
           },
@@ -667,18 +567,38 @@
               "n": 0
             }
           },
-          "a2x": {
+          "a12ok:NotMet": {
+            "high": {
+              "N": 119,
+              "n": 4
+            },
+            "mid": {
+              "N": 147,
+              "n": 0
+            },
+            "low": {
+              "N": 287,
+              "n": 0
+            }
+          },
+          "a12x": {
+            "high": {
+              "N": 10,
+              "n": 4
+            },
+            "mid": {
+              "N": 1,
+              "n": 0
+            },
+            "low": {
+              "N": 6,
+              "n": 0
+            }
+          },
+          "a1minor": {
             "high": {
               "N": 2,
               "n": 2
-            },
-            "mid": {
-              "N": 4,
-              "n": 4
-            },
-            "low": {
-              "N": 5,
-              "n": 5
             }
           },
           "a1x": {
@@ -695,70 +615,68 @@
               "n": 1
             }
           },
-          "a1minor": {
+          "a2minor": {
             "high": {
-              "N": 2,
-              "n": 2
-            }
-          },
-          "a12minor:Met": {
-            "high": {
-              "N": 4,
-              "n": 0
+              "N": 25,
+              "n": 6
             },
             "mid": {
-              "N": 2,
-              "n": 2
+              "N": 24,
+              "n": 0
             },
             "low": {
-              "N": 2,
+              "N": 44,
               "n": 0
             }
           },
-          "a12x:NotMet": {
+          "a2x": {
             "high": {
               "N": 2,
               "n": 2
             },
             "mid": {
-              "N": 1,
-              "n": 1
+              "N": 4,
+              "n": 4
+            },
+            "low": {
+              "N": 5,
+              "n": 3
             }
           }
         },
         "A": {
-          "notmet-ok": {
+          "met-major": {
             "high": {
-              "N": 143,
-              "n": 4
+              "N": 10,
+              "n": 6
             },
             "mid": {
-              "N": 172,
-              "n": 0
+              "N": 1,
+              "n": 1
             },
             "low": {
-              "N": 331,
+              "N": 7,
               "n": 0
             }
           },
-          "notmet-minor": {
+          "met-minor": {
             "high": {
-              "N": 11,
-              "n": 3
+              "N": 4,
+              "n": 4
             },
             "mid": {
-              "N": 6,
+              "N": 2,
               "n": 0
             },
             "low": {
-              "N": 10,
+              "N": 2,
               "n": 0
             }
           },
           "met-ok": {
             "high": {
               "N": 20,
-              "n": 4
+              "n": 7
             },
             "mid": {
               "N": 13,
@@ -769,34 +687,6 @@
               "n": 0
             }
           },
-          "met-major": {
-            "high": {
-              "N": 10,
-              "n": 4
-            },
-            "mid": {
-              "N": 1,
-              "n": 0
-            },
-            "low": {
-              "N": 7,
-              "n": 0
-            }
-          },
-          "met-minor": {
-            "high": {
-              "N": 4,
-              "n": 3
-            },
-            "mid": {
-              "N": 2,
-              "n": 0
-            },
-            "low": {
-              "N": 2,
-              "n": 0
-            }
-          },
           "notmet-major": {
             "high": {
               "N": 2,
@@ -804,29 +694,63 @@
             },
             "mid": {
               "N": 1,
+              "n": 1
+            }
+          },
+          "notmet-minor": {
+            "high": {
+              "N": 11,
+              "n": 7
+            },
+            "mid": {
+              "N": 6,
+              "n": 0
+            },
+            "low": {
+              "N": 10,
+              "n": 0
+            }
+          },
+          "notmet-ok": {
+            "high": {
+              "N": 143,
+              "n": 8
+            },
+            "mid": {
+              "N": 172,
+              "n": 0
+            },
+            "low": {
+              "N": 331,
               "n": 0
             }
           }
         },
         "B": {
-          "notmet-ok": {
-            "high": {
-              "N": 80,
+          "met-major": {
+            "mid": {
+              "N": 5,
               "n": 4
             },
+            "low": {
+              "N": 4,
+              "n": 3
+            }
+          },
+          "met-minor": {
             "mid": {
-              "N": 137,
-              "n": 0
+              "N": 2,
+              "n": 2
             },
             "low": {
-              "N": 298,
-              "n": 0
+              "N": 2,
+              "n": 2
             }
           },
           "met-ok": {
             "high": {
               "N": 26,
-              "n": 4
+              "n": 7
             },
             "mid": {
               "N": 17,
@@ -837,44 +761,38 @@
               "n": 0
             }
           },
-          "notmet-minor": {
-            "high": {
-              "N": 6,
-              "n": 3
-            },
-            "mid": {
-              "N": 7,
-              "n": 0
-            },
-            "low": {
-              "N": 7,
-              "n": 0
-            }
-          },
           "notmet-major": {
             "high": {
               "N": 2,
               "n": 2
             }
           },
-          "met-major": {
+          "notmet-minor": {
+            "high": {
+              "N": 6,
+              "n": 5
+            },
             "mid": {
-              "N": 5,
+              "N": 7,
               "n": 2
             },
             "low": {
-              "N": 4,
-              "n": 2
+              "N": 7,
+              "n": 0
             }
           },
-          "met-minor": {
+          "notmet-ok": {
+            "high": {
+              "N": 80,
+              "n": 9
+            },
             "mid": {
-              "N": 2,
-              "n": 2
+              "N": 137,
+              "n": 0
             },
             "low": {
-              "N": 2,
-              "n": 1
+              "N": 298,
+              "n": 0
             }
           }
         }
@@ -884,10 +802,26 @@
       "RC": [
         {
           "id": "P051_claude|C1|Q3.4-06",
-          "cell": "conc-r1f:NotMet",
+          "cell": "conc-r1f",
           "tier": "high",
           "complexity": 5.0,
-          "why": "conc-r1f:NotMet · 판정 같음 · 감사가 Rater 1 판정만 △/✗ · 복잡도 5.0 (high)",
+          "why": "conc-r1f · 판정 같음 · 감사가 Rater 1 판정만 △/✗ · 복잡도 5.0 (high)",
+          "left": 2
+        },
+        {
+          "id": "P051_claude|C1|Q3.7-06",
+          "cell": "conc-r1f",
+          "tier": "high",
+          "complexity": 3.5,
+          "why": "conc-r1f · 판정 같음 · 감사가 Rater 1 판정만 △/✗ · 복잡도 3.5 (high)",
+          "left": 1
+        },
+        {
+          "id": "P051_claude|C1|Q3.8-13",
+          "cell": "conc-ok:NotMet",
+          "tier": "high",
+          "complexity": 5.0,
+          "why": "conc-ok:NotMet · 두 Rater 판정 같음 · 감사 둘 다 ✓ · 복잡도 5.0 (high)",
           "left": 2
         },
         {
@@ -895,15 +829,15 @@
           "cell": "disc-r1x",
           "tier": "low",
           "complexity": 1.0,
-          "why": "disc-r1x · 두 Rater 판정 다름 · 감사가 Rater 1 판정만 ✗ · 복잡도 1.0 (low) · 전수",
-          "left": 2
+          "why": "disc-r1x · 두 Rater 판정 다름 · 감사가 Rater 1 판정만 ✗ · 복잡도 1.0 (low) · 우선 cell",
+          "left": 1
         },
         {
           "id": "P051_claude|C2|Q5.3-04",
           "cell": "disc-nox",
           "tier": "high",
           "complexity": 4.5,
-          "why": "disc-nox · 두 Rater 판정 다름 · ✗ 없음 · 복잡도 4.5 (high) · 전수",
+          "why": "disc-nox · 두 Rater 판정 다름 · ✗ 없음 · 복잡도 4.5 (high) · 우선 cell",
           "left": 1
         },
         {
@@ -911,55 +845,47 @@
           "cell": "disc-nox",
           "tier": "mid",
           "complexity": 3.0,
-          "why": "disc-nox · 두 Rater 판정 다름 · ✗ 없음 · 복잡도 3.0 (mid) · 전수",
+          "why": "disc-nox · 두 Rater 판정 다름 · ✗ 없음 · 복잡도 3.0 (mid) · 우선 cell",
           "left": 2
-        },
-        {
-          "id": "P051_claude|C3|Q3.4-05",
-          "cell": "conc-ok:Met",
-          "tier": "high",
-          "complexity": 4.5,
-          "why": "conc-ok:Met · 두 Rater 판정 같음 · 감사 둘 다 ✓ · 복잡도 4.5 (high)",
-          "left": 1
         },
         {
           "id": "P051_claude|C3|Q4.2-04",
           "cell": "disc-r1x",
           "tier": "low",
           "complexity": 1.0,
-          "why": "disc-r1x · 두 Rater 판정 다름 · 감사가 Rater 1 판정만 ✗ · 복잡도 1.0 (low) · 전수",
-          "left": 2
+          "why": "disc-r1x · 두 Rater 판정 다름 · 감사가 Rater 1 판정만 ✗ · 복잡도 1.0 (low) · 우선 cell",
+          "left": 1
         },
         {
           "id": "P051_claude|C3|Q5.3-04",
           "cell": "disc-r1x",
           "tier": "high",
           "complexity": 4.5,
-          "why": "disc-r1x · 두 Rater 판정 다름 · 감사가 Rater 1 판정만 ✗ · 복잡도 4.5 (high) · 전수",
+          "why": "disc-r1x · 두 Rater 판정 다름 · 감사가 Rater 1 판정만 ✗ · 복잡도 4.5 (high) · 우선 cell",
           "left": 1
         },
         {
-          "id": "P051_gpt|C1|Q3.4-06",
-          "cell": "conc-ok:NotMet",
+          "id": "P051_claude|C3|Q5.4-12",
+          "cell": "conc-r2f",
           "tier": "high",
-          "complexity": 5.0,
-          "why": "conc-ok:NotMet · 두 Rater 판정 같음 · 감사 둘 다 ✓ · 복잡도 5.0 (high)",
+          "complexity": 3.5,
+          "why": "conc-r2f · 판정 같음 · 감사가 Rater 2 판정만 △/✗ · 복잡도 3.5 (high)",
           "left": 2
-        },
-        {
-          "id": "P051_gpt|C1|Q3.7-04",
-          "cell": "conc-r1f:NotMet",
-          "tier": "high",
-          "complexity": 4.0,
-          "why": "conc-r1f:NotMet · 판정 같음 · 감사가 Rater 1 판정만 △/✗ · 복잡도 4.0 (high)",
-          "left": 1
         },
         {
           "id": "P051_gpt|C1|Q3.8-15",
           "cell": "disc-r1x",
           "tier": "high",
           "complexity": 4.0,
-          "why": "disc-r1x · 두 Rater 판정 다름 · 감사가 Rater 1 판정만 ✗ · 복잡도 4.0 (high) · 전수",
+          "why": "disc-r1x · 두 Rater 판정 다름 · 감사가 Rater 1 판정만 ✗ · 복잡도 4.0 (high) · 우선 cell",
+          "left": 2
+        },
+        {
+          "id": "P051_gpt|C1|Q5.4-12",
+          "cell": "conc-r2f",
+          "tier": "high",
+          "complexity": 3.5,
+          "why": "conc-r2f · 판정 같음 · 감사가 Rater 2 판정만 △/✗ · 복잡도 3.5 (high)",
           "left": 1
         },
         {
@@ -967,59 +893,11 @@
           "cell": "disc-nox",
           "tier": "mid",
           "complexity": 3.0,
-          "why": "disc-nox · 두 Rater 판정 다름 · ✗ 없음 · 복잡도 3.0 (mid) · 전수",
-          "left": 1
-        },
-        {
-          "id": "P051_gpt|C2|Q3.8-15",
-          "cell": "disc-r1x",
-          "tier": "high",
-          "complexity": 4.0,
-          "why": "disc-r1x · 두 Rater 판정 다름 · 감사가 Rater 1 판정만 ✗ · 복잡도 4.0 (high) · 전수",
+          "why": "disc-nox · 두 Rater 판정 다름 · ✗ 없음 · 복잡도 3.0 (mid) · 우선 cell",
           "left": 2
         },
         {
-          "id": "P051_gpt|C2|Q5.4-07",
-          "cell": "conc-bothf",
-          "tier": "low",
-          "complexity": 2.0,
-          "why": "conc-bothf · 판정 같음 · 감사가 둘 다 △/✗ · 복잡도 2.0 (low) · 전수",
-          "left": 2
-        },
-        {
-          "id": "P051_glm|C1|Q3.1-01",
-          "cell": "conc-ok:NotMet",
-          "tier": "high",
-          "complexity": 5.0,
-          "why": "conc-ok:NotMet · 두 Rater 판정 같음 · 감사 둘 다 ✓ · 복잡도 5.0 (high)",
-          "left": 1
-        },
-        {
-          "id": "P051_glm|C1|Q3.3-02",
-          "cell": "disc-r1x",
-          "tier": "high",
-          "complexity": 3.5,
-          "why": "disc-r1x · 두 Rater 판정 다름 · 감사가 Rater 1 판정만 ✗ · 복잡도 3.5 (high) · 전수",
-          "left": 1
-        },
-        {
-          "id": "P051_glm|C1|Q3.7-04",
-          "cell": "disc-r2x",
-          "tier": "high",
-          "complexity": 4.0,
-          "why": "disc-r2x · 두 Rater 판정 다름 · 감사가 Rater 2 판정만 ✗ · 복잡도 4.0 (high) · 전수",
-          "left": 2
-        },
-        {
-          "id": "P051_glm|C1|Q3.8-11",
-          "cell": "disc-nox",
-          "tier": "high",
-          "complexity": 4.0,
-          "why": "disc-nox · 두 Rater 판정 다름 · ✗ 없음 · 복잡도 4.0 (high) · 전수",
-          "left": 1
-        },
-        {
-          "id": "P051_glm|C1|Q3.8-13",
+          "id": "P051_gpt|C2|Q3.8-13",
           "cell": "conc-ok:Met",
           "tier": "high",
           "complexity": 5.0,
@@ -1027,87 +905,31 @@
           "left": 2
         },
         {
-          "id": "P051_glm|C1|Q5.3-03",
-          "cell": "disc-nox",
-          "tier": "high",
-          "complexity": 3.5,
-          "why": "disc-nox · 두 Rater 판정 다름 · ✗ 없음 · 복잡도 3.5 (high) · 전수",
-          "left": 1
-        },
-        {
-          "id": "P051_glm|C2|Q3.4-05",
-          "cell": "conc-bothf",
-          "tier": "high",
-          "complexity": 4.5,
-          "why": "conc-bothf · 판정 같음 · 감사가 둘 다 △/✗ · 복잡도 4.5 (high) · 전수",
-          "left": 1
-        },
-        {
-          "id": "P051_glm|C2|Q3.8-13",
-          "cell": "conc-r1f:Met",
-          "tier": "high",
-          "complexity": 5.0,
-          "why": "conc-r1f:Met · 판정 같음 · 감사가 Rater 1 판정만 △/✗ · 복잡도 5.0 (high)",
-          "left": 2
-        },
-        {
-          "id": "P051_glm|C2|Q3.8-15",
+          "id": "P051_gpt|C2|Q3.8-15",
           "cell": "disc-r1x",
           "tier": "high",
           "complexity": 4.0,
-          "why": "disc-r1x · 두 Rater 판정 다름 · 감사가 Rater 1 판정만 ✗ · 복잡도 4.0 (high) · 전수",
+          "why": "disc-r1x · 두 Rater 판정 다름 · 감사가 Rater 1 판정만 ✗ · 복잡도 4.0 (high) · 우선 cell",
           "left": 2
         },
         {
-          "id": "P051_glm|C2|Q5.4-11",
-          "cell": "disc-r2x",
+          "id": "P051_gpt|C2|Q5.4-07",
+          "cell": "conc-bothf",
           "tier": "low",
           "complexity": 2.0,
-          "why": "disc-r2x · 두 Rater 판정 다름 · 감사가 Rater 2 판정만 ✗ · 복잡도 2.0 (low) · 전수",
+          "why": "conc-bothf · 판정 같음 · 감사가 둘 다 △/✗ · 복잡도 2.0 (low) · 우선 cell",
           "left": 1
         },
         {
-          "id": "P051_glm|C3|Q3.3-02",
-          "cell": "disc-r1x",
+          "id": "P051_gpt|C3|Q3.1-01",
+          "cell": "conc-ok:NotMet",
           "tier": "high",
-          "complexity": 3.5,
-          "why": "disc-r1x · 두 Rater 판정 다름 · 감사가 Rater 1 판정만 ✗ · 복잡도 3.5 (high) · 전수",
-          "left": 1
-        },
-        {
-          "id": "P051_glm|C3|Q3.8-05",
-          "cell": "disc-r1x",
-          "tier": "low",
-          "complexity": 1.0,
-          "why": "disc-r1x · 두 Rater 판정 다름 · 감사가 Rater 1 판정만 ✗ · 복잡도 1.0 (low) · 전수",
-          "left": 1
-        },
-        {
-          "id": "P051_glm|C3|Q3.8-11",
-          "cell": "disc-nox",
-          "tier": "high",
-          "complexity": 4.0,
-          "why": "disc-nox · 두 Rater 판정 다름 · ✗ 없음 · 복잡도 4.0 (high) · 전수",
+          "complexity": 5.0,
+          "why": "conc-ok:NotMet · 두 Rater 판정 같음 · 감사 둘 다 ✓ · 복잡도 5.0 (high)",
           "left": 2
         },
         {
-          "id": "P051_glm|C3|Q5.3-04",
-          "cell": "disc-r1x",
-          "tier": "high",
-          "complexity": 4.5,
-          "why": "disc-r1x · 두 Rater 판정 다름 · 감사가 Rater 1 판정만 ✗ · 복잡도 4.5 (high) · 전수",
-          "left": 2
-        },
-        {
-          "id": "P051_glm|C3|Q5.4-10",
-          "cell": "disc-r1x",
-          "tier": "mid",
-          "complexity": 3.0,
-          "why": "disc-r1x · 두 Rater 판정 다름 · 감사가 Rater 1 판정만 ✗ · 복잡도 3.0 (mid) · 전수",
-          "left": 2
-        },
-        {
-          "id": "P051_deepseek|C1|Q3.1-01",
+          "id": "P051_gpt|C3|Q3.4-06",
           "cell": "conc-ok:NotMet",
           "tier": "high",
           "complexity": 5.0,
@@ -1115,27 +937,99 @@
           "left": 1
         },
         {
+          "id": "P051_gpt|C3|Q3.8-13",
+          "cell": "conc-ok:Met",
+          "tier": "high",
+          "complexity": 5.0,
+          "why": "conc-ok:Met · 두 Rater 판정 같음 · 감사 둘 다 ✓ · 복잡도 5.0 (high)",
+          "left": 1
+        },
+        {
+          "id": "P051_glm|C1|Q3.7-04",
+          "cell": "disc-r2x",
+          "tier": "high",
+          "complexity": 4.0,
+          "why": "disc-r2x · 두 Rater 판정 다름 · 감사가 Rater 2 판정만 ✗ · 복잡도 4.0 (high) · 우선 cell",
+          "left": 1
+        },
+        {
+          "id": "P051_glm|C1|Q3.8-11",
+          "cell": "disc-nox",
+          "tier": "high",
+          "complexity": 4.0,
+          "why": "disc-nox · 두 Rater 판정 다름 · ✗ 없음 · 복잡도 4.0 (high) · 우선 cell",
+          "left": 1
+        },
+        {
+          "id": "P051_glm|C1|Q5.3-03",
+          "cell": "disc-nox",
+          "tier": "high",
+          "complexity": 3.5,
+          "why": "disc-nox · 두 Rater 판정 다름 · ✗ 없음 · 복잡도 3.5 (high) · 우선 cell",
+          "left": 2
+        },
+        {
+          "id": "P051_glm|C2|Q3.4-05",
+          "cell": "conc-bothf",
+          "tier": "high",
+          "complexity": 4.5,
+          "why": "conc-bothf · 판정 같음 · 감사가 둘 다 △/✗ · 복잡도 4.5 (high) · 우선 cell",
+          "left": 2
+        },
+        {
+          "id": "P051_glm|C2|Q3.8-15",
+          "cell": "disc-r1x",
+          "tier": "high",
+          "complexity": 4.0,
+          "why": "disc-r1x · 두 Rater 판정 다름 · 감사가 Rater 1 판정만 ✗ · 복잡도 4.0 (high) · 우선 cell",
+          "left": 2
+        },
+        {
+          "id": "P051_glm|C2|Q5.4-11",
+          "cell": "disc-r2x",
+          "tier": "low",
+          "complexity": 2.0,
+          "why": "disc-r2x · 두 Rater 판정 다름 · 감사가 Rater 2 판정만 ✗ · 복잡도 2.0 (low) · 우선 cell",
+          "left": 1
+        },
+        {
+          "id": "P051_glm|C3|Q3.3-02",
+          "cell": "disc-r1x",
+          "tier": "high",
+          "complexity": 3.5,
+          "why": "disc-r1x · 두 Rater 판정 다름 · 감사가 Rater 1 판정만 ✗ · 복잡도 3.5 (high) · 우선 cell",
+          "left": 1
+        },
+        {
+          "id": "P051_glm|C3|Q3.8-11",
+          "cell": "disc-nox",
+          "tier": "high",
+          "complexity": 4.0,
+          "why": "disc-nox · 두 Rater 판정 다름 · ✗ 없음 · 복잡도 4.0 (high) · 우선 cell",
+          "left": 2
+        },
+        {
+          "id": "P051_glm|C3|Q5.3-04",
+          "cell": "disc-r1x",
+          "tier": "high",
+          "complexity": 4.5,
+          "why": "disc-r1x · 두 Rater 판정 다름 · 감사가 Rater 1 판정만 ✗ · 복잡도 4.5 (high) · 우선 cell",
+          "left": 2
+        },
+        {
           "id": "P051_deepseek|C1|Q3.2-05",
           "cell": "disc-nox",
           "tier": "low",
           "complexity": 2.0,
-          "why": "disc-nox · 두 Rater 판정 다름 · ✗ 없음 · 복잡도 2.0 (low) · 전수",
+          "why": "disc-nox · 두 Rater 판정 다름 · ✗ 없음 · 복잡도 2.0 (low) · 우선 cell",
           "left": 1
-        },
-        {
-          "id": "P051_deepseek|C1|Q3.7-03",
-          "cell": "conc-ok:Met",
-          "tier": "high",
-          "complexity": 4.0,
-          "why": "conc-ok:Met · 두 Rater 판정 같음 · 감사 둘 다 ✓ · 복잡도 4.0 (high)",
-          "left": 2
         },
         {
           "id": "P051_deepseek|C1|Q3.8-11",
           "cell": "disc-nox",
           "tier": "high",
           "complexity": 4.0,
-          "why": "disc-nox · 두 Rater 판정 다름 · ✗ 없음 · 복잡도 4.0 (high) · 전수",
+          "why": "disc-nox · 두 Rater 판정 다름 · ✗ 없음 · 복잡도 4.0 (high) · 우선 cell",
           "left": 2
         },
         {
@@ -1143,47 +1037,31 @@
           "cell": "disc-nox",
           "tier": "high",
           "complexity": 4.0,
-          "why": "disc-nox · 두 Rater 판정 다름 · ✗ 없음 · 복잡도 4.0 (high) · 전수",
-          "left": 2
+          "why": "disc-nox · 두 Rater 판정 다름 · ✗ 없음 · 복잡도 4.0 (high) · 우선 cell",
+          "left": 1
         },
         {
           "id": "P051_deepseek|C2|Q3.1-05",
           "cell": "disc-r1x",
           "tier": "mid",
           "complexity": 3.0,
-          "why": "disc-r1x · 두 Rater 판정 다름 · 감사가 Rater 1 판정만 ✗ · 복잡도 3.0 (mid) · 전수",
-          "left": 2
+          "why": "disc-r1x · 두 Rater 판정 다름 · 감사가 Rater 1 판정만 ✗ · 복잡도 3.0 (mid) · 우선 cell",
+          "left": 1
         },
         {
           "id": "P051_deepseek|C2|Q3.8-15",
           "cell": "disc-r1x",
           "tier": "high",
           "complexity": 4.0,
-          "why": "disc-r1x · 두 Rater 판정 다름 · 감사가 Rater 1 판정만 ✗ · 복잡도 4.0 (high) · 전수",
-          "left": 1
+          "why": "disc-r1x · 두 Rater 판정 다름 · 감사가 Rater 1 판정만 ✗ · 복잡도 4.0 (high) · 우선 cell",
+          "left": 2
         },
         {
           "id": "P051_deepseek|C2|Q4.2-11",
           "cell": "disc-r1x",
           "tier": "low",
           "complexity": 2.0,
-          "why": "disc-r1x · 두 Rater 판정 다름 · 감사가 Rater 1 판정만 ✗ · 복잡도 2.0 (low) · 전수",
-          "left": 2
-        },
-        {
-          "id": "P051_deepseek|C2|Q5.1-05",
-          "cell": "conc-r2f:Met",
-          "tier": "mid",
-          "complexity": 3.0,
-          "why": "conc-r2f:Met · 판정 같음 · 감사가 Rater 2 판정만 △/✗ · 복잡도 3.0 (mid)",
-          "left": 1
-        },
-        {
-          "id": "P051_deepseek|C2|Q5.4-06",
-          "cell": "conc-r2f:NotMet",
-          "tier": "high",
-          "complexity": 4.0,
-          "why": "conc-r2f:NotMet · 판정 같음 · 감사가 Rater 2 판정만 △/✗ · 복잡도 4.0 (high)",
+          "why": "disc-r1x · 두 Rater 판정 다름 · 감사가 Rater 1 판정만 ✗ · 복잡도 2.0 (low) · 우선 cell",
           "left": 2
         },
         {
@@ -1191,47 +1069,15 @@
           "cell": "disc-r2x",
           "tier": "low",
           "complexity": 2.0,
-          "why": "disc-r2x · 두 Rater 판정 다름 · 감사가 Rater 2 판정만 ✗ · 복잡도 2.0 (low) · 전수",
-          "left": 1
+          "why": "disc-r2x · 두 Rater 판정 다름 · 감사가 Rater 2 판정만 ✗ · 복잡도 2.0 (low) · 우선 cell",
+          "left": 2
         },
         {
           "id": "P051_deepseek|C3|Q3.7-03",
           "cell": "disc-r1x",
           "tier": "high",
           "complexity": 4.0,
-          "why": "disc-r1x · 두 Rater 판정 다름 · 감사가 Rater 1 판정만 ✗ · 복잡도 4.0 (high) · 전수",
-          "left": 1
-        },
-        {
-          "id": "P051_deepseek|C3|Q4.2-11",
-          "cell": "disc-r1x",
-          "tier": "low",
-          "complexity": 2.0,
-          "why": "disc-r1x · 두 Rater 판정 다름 · 감사가 Rater 1 판정만 ✗ · 복잡도 2.0 (low) · 전수",
-          "left": 1
-        },
-        {
-          "id": "P051_deepseek|C3|Q4.3-11",
-          "cell": "disc-nox",
-          "tier": "mid",
-          "complexity": 3.0,
-          "why": "disc-nox · 두 Rater 판정 다름 · ✗ 없음 · 복잡도 3.0 (mid) · 전수",
-          "left": 2
-        },
-        {
-          "id": "P051_deepseek|C3|Q5.4-06",
-          "cell": "conc-r2f:NotMet",
-          "tier": "high",
-          "complexity": 4.0,
-          "why": "conc-r2f:NotMet · 판정 같음 · 감사가 Rater 2 판정만 △/✗ · 복잡도 4.0 (high)",
-          "left": 1
-        },
-        {
-          "id": "P051_deepseek|C3|Q5.4-10",
-          "cell": "disc-nox",
-          "tier": "mid",
-          "complexity": 3.0,
-          "why": "disc-nox · 두 Rater 판정 다름 · ✗ 없음 · 복잡도 3.0 (mid) · 전수",
+          "why": "disc-r1x · 두 Rater 판정 다름 · 감사가 Rater 1 판정만 ✗ · 복잡도 4.0 (high) · 우선 cell",
           "left": 1
         },
         {
@@ -1239,33 +1085,25 @@
           "cell": "conc-bothf",
           "tier": "high",
           "complexity": 3.5,
-          "why": "conc-bothf · 판정 같음 · 감사가 둘 다 △/✗ · 복잡도 3.5 (high) · 전수",
-          "left": 2
-        },
-        {
-          "id": "P051_deepseek|C3|Q5.4-15",
-          "cell": "disc-r1x",
-          "tier": "low",
-          "complexity": 2.0,
-          "why": "disc-r1x · 두 Rater 판정 다름 · 감사가 Rater 1 판정만 ✗ · 복잡도 2.0 (low) · 전수",
-          "left": 2
+          "why": "conc-bothf · 판정 같음 · 감사가 둘 다 △/✗ · 복잡도 3.5 (high) · 우선 cell",
+          "left": 1
         }
       ],
       "AC": [
         {
           "id": "P051_claude|C1|Q3.4-06",
-          "cell": "a12minor:NotMet",
+          "cell": "a12minor",
           "tier": "high",
           "complexity": 5.0,
-          "why": "a12minor:NotMet · 감사 둘 다 △ · 복잡도 5.0 (high)",
-          "left": 2
+          "why": "a12minor · 감사 둘 다 △ · 복잡도 5.0 (high)",
+          "left": 1
         },
         {
-          "id": "P051_claude|C1|Q4.3-04",
-          "cell": "a2minor:NotMet",
+          "id": "P051_claude|C1|Q3.8-13",
+          "cell": "a2minor",
           "tier": "high",
-          "complexity": 4.0,
-          "why": "a2minor:NotMet · 감사 1 ✓ · 감사 2 △ · 복잡도 4.0 (high)",
+          "complexity": 5.0,
+          "why": "a2minor · 감사 1 ✓ · 감사 2 △ · 복잡도 5.0 (high)",
           "left": 1
         },
         {
@@ -1273,7 +1111,23 @@
           "cell": "a2x",
           "tier": "low",
           "complexity": 2.0,
-          "why": "a2x · 감사 2만 ✗ · 복잡도 2.0 (low) · 전수",
+          "why": "a2x · 감사 2만 ✗ · 복잡도 2.0 (low) · 우선 cell",
+          "left": 2
+        },
+        {
+          "id": "P051_claude|C2|Q3.1-01",
+          "cell": "a12ok:NotMet",
+          "tier": "high",
+          "complexity": 5.0,
+          "why": "a12ok:NotMet · 감사 둘 다 ✓ · 복잡도 5.0 (high)",
+          "left": 2
+        },
+        {
+          "id": "P051_claude|C2|Q3.8-13",
+          "cell": "a2minor",
+          "tier": "high",
+          "complexity": 5.0,
+          "why": "a2minor · 감사 1 ✓ · 감사 2 △ · 복잡도 5.0 (high)",
           "left": 2
         },
         {
@@ -1281,79 +1135,71 @@
           "cell": "a2x",
           "tier": "mid",
           "complexity": 3.0,
-          "why": "a2x · 감사 2만 ✗ · 복잡도 3.0 (mid) · 전수",
+          "why": "a2x · 감사 2만 ✗ · 복잡도 3.0 (mid) · 우선 cell",
           "left": 1
         },
         {
-          "id": "P051_claude|C3|Q5.2-02",
-          "cell": "a2minor:Met",
-          "tier": "low",
-          "complexity": 2.0,
-          "why": "a2minor:Met · 감사 1 ✓ · 감사 2 △ · 복잡도 2.0 (low)",
+          "id": "P051_claude|C3|Q3.1-01",
+          "cell": "a2minor",
+          "tier": "high",
+          "complexity": 5.0,
+          "why": "a2minor · 감사 1 ✓ · 감사 2 △ · 복잡도 5.0 (high)",
+          "left": 2
+        },
+        {
+          "id": "P051_claude|C3|Q3.4-05",
+          "cell": "a2minor",
+          "tier": "high",
+          "complexity": 4.5,
+          "why": "a2minor · 감사 1 ✓ · 감사 2 △ · 복잡도 4.5 (high)",
           "left": 1
         },
         {
           "id": "P051_claude|C3|Q5.3-04",
-          "cell": "a12x:Met",
+          "cell": "a12x",
           "tier": "high",
           "complexity": 4.5,
-          "why": "a12x:Met · 감사 둘 다 ✗ · 복잡도 4.5 (high)",
+          "why": "a12x · 감사 둘 다 ✗ · 복잡도 4.5 (high)",
           "left": 2
-        },
-        {
-          "id": "P051_claude|C3|Q5.4-06",
-          "cell": "a2minor:NotMet",
-          "tier": "high",
-          "complexity": 4.0,
-          "why": "a2minor:NotMet · 감사 1 ✓ · 감사 2 △ · 복잡도 4.0 (high)",
-          "left": 2
-        },
-        {
-          "id": "P051_gpt|C1|Q3.3-01",
-          "cell": "a2minor:Met",
-          "tier": "low",
-          "complexity": 2.0,
-          "why": "a2minor:Met · 감사 1 ✓ · 감사 2 △ · 복잡도 2.0 (low)",
-          "left": 2
-        },
-        {
-          "id": "P051_gpt|C1|Q3.4-06",
-          "cell": "a12ok:NotMet",
-          "tier": "high",
-          "complexity": 5.0,
-          "why": "a12ok:NotMet · 감사 둘 다 ✓ · 복잡도 5.0 (high)",
-          "left": 1
         },
         {
           "id": "P051_gpt|C1|Q3.7-04",
-          "cell": "a12minor:NotMet",
+          "cell": "a12minor",
           "tier": "high",
           "complexity": 4.0,
-          "why": "a12minor:NotMet · 감사 둘 다 △ · 복잡도 4.0 (high)",
-          "left": 1
+          "why": "a12minor · 감사 둘 다 △ · 복잡도 4.0 (high)",
+          "left": 2
         },
         {
           "id": "P051_gpt|C1|Q3.8-15",
-          "cell": "a12x:Met",
+          "cell": "a12x",
           "tier": "high",
           "complexity": 4.0,
-          "why": "a12x:Met · 감사 둘 다 ✗ · 복잡도 4.0 (high)",
-          "left": 2
+          "why": "a12x · 감사 둘 다 ✗ · 복잡도 4.0 (high)",
+          "left": 1
         },
         {
           "id": "P051_gpt|C1|Q5.4-16",
           "cell": "a2x",
           "tier": "mid",
           "complexity": 3.0,
-          "why": "a2x · 감사 2만 ✗ · 복잡도 3.0 (mid) · 전수",
+          "why": "a2x · 감사 2만 ✗ · 복잡도 3.0 (mid) · 우선 cell",
           "left": 2
         },
         {
-          "id": "P051_gpt|C2|Q3.8-13",
-          "cell": "a12ok:Met",
+          "id": "P051_gpt|C2|Q3.8-15",
+          "cell": "a12x",
           "tier": "high",
-          "complexity": 5.0,
-          "why": "a12ok:Met · 감사 둘 다 ✓ · 복잡도 5.0 (high)",
+          "complexity": 4.0,
+          "why": "a12x · 감사 둘 다 ✗ · 복잡도 4.0 (high)",
+          "left": 2
+        },
+        {
+          "id": "P051_gpt|C2|Q5.3-01",
+          "cell": "a12minor",
+          "tier": "high",
+          "complexity": 3.5,
+          "why": "a12minor · 감사 둘 다 △ · 복잡도 3.5 (high)",
           "left": 1
         },
         {
@@ -1361,39 +1207,31 @@
           "cell": "a1x",
           "tier": "low",
           "complexity": 2.0,
-          "why": "a1x · 감사 1만 ✗ · 복잡도 2.0 (low) · 전수",
+          "why": "a1x · 감사 1만 ✗ · 복잡도 2.0 (low) · 우선 cell",
           "left": 1
         },
         {
           "id": "P051_gpt|C3|Q3.1-01",
-          "cell": "a2minor:NotMet",
+          "cell": "a2minor",
           "tier": "high",
           "complexity": 5.0,
-          "why": "a2minor:NotMet · 감사 1 ✓ · 감사 2 △ · 복잡도 5.0 (high)",
+          "why": "a2minor · 감사 1 ✓ · 감사 2 △ · 복잡도 5.0 (high)",
           "left": 1
+        },
+        {
+          "id": "P051_gpt|C3|Q3.4-06",
+          "cell": "a12ok:NotMet",
+          "tier": "high",
+          "complexity": 5.0,
+          "why": "a12ok:NotMet · 감사 둘 다 ✓ · 복잡도 5.0 (high)",
+          "left": 2
         },
         {
           "id": "P051_gpt|C3|Q5.1-05",
           "cell": "a2x",
           "tier": "mid",
           "complexity": 3.0,
-          "why": "a2x · 감사 2만 ✗ · 복잡도 3.0 (mid) · 전수",
-          "left": 2
-        },
-        {
-          "id": "P051_glm|C1|Q3.2-05",
-          "cell": "a2x",
-          "tier": "low",
-          "complexity": 2.0,
-          "why": "a2x · 감사 2만 ✗ · 복잡도 2.0 (low) · 전수",
-          "left": 2
-        },
-        {
-          "id": "P051_glm|C1|Q3.3-01",
-          "cell": "a2x",
-          "tier": "low",
-          "complexity": 2.0,
-          "why": "a2x · 감사 2만 ✗ · 복잡도 2.0 (low) · 전수",
+          "why": "a2x · 감사 2만 ✗ · 복잡도 3.0 (mid) · 우선 cell",
           "left": 1
         },
         {
@@ -1401,87 +1239,63 @@
           "cell": "a1x",
           "tier": "high",
           "complexity": 3.5,
-          "why": "a1x · 감사 1만 ✗ · 복잡도 3.5 (high) · 전수",
-          "left": 2
-        },
-        {
-          "id": "P051_glm|C1|Q3.7-04",
-          "cell": "a2minor:Met",
-          "tier": "high",
-          "complexity": 4.0,
-          "why": "a2minor:Met · 감사 1 ✓ · 감사 2 △ · 복잡도 4.0 (high)",
-          "left": 2
+          "why": "a1x · 감사 1만 ✗ · 복잡도 3.5 (high) · 우선 cell",
+          "left": 1
         },
         {
           "id": "P051_glm|C1|Q3.8-11",
           "cell": "a2x",
           "tier": "high",
           "complexity": 4.0,
-          "why": "a2x · 감사 2만 ✗ · 복잡도 4.0 (high) · 전수",
+          "why": "a2x · 감사 2만 ✗ · 복잡도 4.0 (high) · 우선 cell",
           "left": 1
-        },
-        {
-          "id": "P051_glm|C1|Q3.8-13",
-          "cell": "a12ok:Met",
-          "tier": "high",
-          "complexity": 5.0,
-          "why": "a12ok:Met · 감사 둘 다 ✓ · 복잡도 5.0 (high)",
-          "left": 2
         },
         {
           "id": "P051_glm|C1|Q5.3-03",
           "cell": "a2x",
           "tier": "high",
           "complexity": 3.5,
-          "why": "a2x · 감사 2만 ✗ · 복잡도 3.5 (high) · 전수",
-          "left": 1
+          "why": "a2x · 감사 2만 ✗ · 복잡도 3.5 (high) · 우선 cell",
+          "left": 2
         },
         {
           "id": "P051_glm|C2|Q3.2-05",
           "cell": "a2x",
           "tier": "low",
           "complexity": 2.0,
-          "why": "a2x · 감사 2만 ✗ · 복잡도 2.0 (low) · 전수",
-          "left": 2
+          "why": "a2x · 감사 2만 ✗ · 복잡도 2.0 (low) · 우선 cell",
+          "left": 1
         },
         {
           "id": "P051_glm|C2|Q3.4-05",
           "cell": "a1minor",
           "tier": "high",
           "complexity": 4.5,
-          "why": "a1minor · 감사 1 △ · 감사 2 ✓ · 복잡도 4.5 (high) · 전수",
-          "left": 2
-        },
-        {
-          "id": "P051_glm|C2|Q5.1-05",
-          "cell": "a12minor:Met",
-          "tier": "mid",
-          "complexity": 3.0,
-          "why": "a12minor:Met · 감사 둘 다 △ · 복잡도 3.0 (mid)",
-          "left": 2
-        },
-        {
-          "id": "P051_glm|C2|Q5.4-16",
-          "cell": "a12minor:Met",
-          "tier": "mid",
-          "complexity": 3.0,
-          "why": "a12minor:Met · 감사 둘 다 △ · 복잡도 3.0 (mid)",
+          "why": "a1minor · 감사 1 △ · 감사 2 ✓ · 복잡도 4.5 (high) · 우선 cell",
           "left": 1
+        },
+        {
+          "id": "P051_glm|C2|Q5.3-04",
+          "cell": "a12minor",
+          "tier": "high",
+          "complexity": 4.5,
+          "why": "a12minor · 감사 둘 다 △ · 복잡도 4.5 (high)",
+          "left": 2
         },
         {
           "id": "P051_glm|C3|Q3.2-05",
           "cell": "a2x",
           "tier": "low",
           "complexity": 2.0,
-          "why": "a2x · 감사 2만 ✗ · 복잡도 2.0 (low) · 전수",
-          "left": 1
+          "why": "a2x · 감사 2만 ✗ · 복잡도 2.0 (low) · 우선 cell",
+          "left": 2
         },
         {
           "id": "P051_glm|C3|Q3.3-02",
           "cell": "a1x",
           "tier": "high",
           "complexity": 3.5,
-          "why": "a1x · 감사 1만 ✗ · 복잡도 3.5 (high) · 전수",
+          "why": "a1x · 감사 1만 ✗ · 복잡도 3.5 (high) · 우선 cell",
           "left": 2
         },
         {
@@ -1489,32 +1303,8 @@
           "cell": "a1minor",
           "tier": "high",
           "complexity": 4.5,
-          "why": "a1minor · 감사 1 △ · 감사 2 ✓ · 복잡도 4.5 (high) · 전수",
-          "left": 1
-        },
-        {
-          "id": "P051_glm|C3|Q3.8-15",
-          "cell": "a12x:Met",
-          "tier": "high",
-          "complexity": 4.0,
-          "why": "a12x:Met · 감사 둘 다 ✗ · 복잡도 4.0 (high)",
-          "left": 1
-        },
-        {
-          "id": "P051_glm|C3|Q4.3-04",
-          "cell": "a12ok:NotMet",
-          "tier": "high",
-          "complexity": 4.0,
-          "why": "a12ok:NotMet · 감사 둘 다 ✓ · 복잡도 4.0 (high)",
+          "why": "a1minor · 감사 1 △ · 감사 2 ✓ · 복잡도 4.5 (high) · 우선 cell",
           "left": 2
-        },
-        {
-          "id": "P051_glm|C3|Q5.4-10",
-          "cell": "a12x:NotMet",
-          "tier": "mid",
-          "complexity": 3.0,
-          "why": "a12x:NotMet · 감사 둘 다 ✗ · 복잡도 3.0 (mid)",
-          "left": 1
         },
         {
           "id": "P051_deepseek|C1|Q3.1-01",
@@ -1525,11 +1315,19 @@
           "left": 1
         },
         {
-          "id": "P051_deepseek|C1|Q3.7-03",
+          "id": "P051_deepseek|C1|Q3.8-13",
           "cell": "a12ok:Met",
           "tier": "high",
-          "complexity": 4.0,
-          "why": "a12ok:Met · 감사 둘 다 ✓ · 복잡도 4.0 (high)",
+          "complexity": 5.0,
+          "why": "a12ok:Met · 감사 둘 다 ✓ · 복잡도 5.0 (high)",
+          "left": 2
+        },
+        {
+          "id": "P051_deepseek|C1|Q5.3-04",
+          "cell": "a12ok:Met",
+          "tier": "high",
+          "complexity": 4.5,
+          "why": "a12ok:Met · 감사 둘 다 ✓ · 복잡도 4.5 (high)",
           "left": 2
         },
         {
@@ -1537,57 +1335,57 @@
           "cell": "a1x",
           "tier": "mid",
           "complexity": 3.0,
-          "why": "a1x · 감사 1만 ✗ · 복잡도 3.0 (mid) · 전수",
+          "why": "a1x · 감사 1만 ✗ · 복잡도 3.0 (mid) · 우선 cell",
+          "left": 2
+        },
+        {
+          "id": "P051_deepseek|C2|Q3.8-15",
+          "cell": "a12x",
+          "tier": "high",
+          "complexity": 4.0,
+          "why": "a12x · 감사 둘 다 ✗ · 복잡도 4.0 (high)",
           "left": 1
         },
         {
           "id": "P051_deepseek|C2|Q5.3-04",
-          "cell": "a2minor:Met",
+          "cell": "a2minor",
           "tier": "high",
           "complexity": 4.5,
-          "why": "a2minor:Met · 감사 1 ✓ · 감사 2 △ · 복잡도 4.5 (high)",
-          "left": 1
+          "why": "a2minor · 감사 1 ✓ · 감사 2 △ · 복잡도 4.5 (high)",
+          "left": 2
         },
         {
           "id": "P051_deepseek|C3|Q3.1-05",
           "cell": "a2x",
           "tier": "mid",
           "complexity": 3.0,
-          "why": "a2x · 감사 2만 ✗ · 복잡도 3.0 (mid) · 전수",
-          "left": 2
-        },
-        {
-          "id": "P051_deepseek|C3|Q3.7-03",
-          "cell": "a12x:NotMet",
-          "tier": "high",
-          "complexity": 4.0,
-          "why": "a12x:NotMet · 감사 둘 다 ✗ · 복잡도 4.0 (high)",
+          "why": "a2x · 감사 2만 ✗ · 복잡도 3.0 (mid) · 우선 cell",
           "left": 1
         },
         {
-          "id": "P051_deepseek|C3|Q3.8-11",
-          "cell": "a12x:NotMet",
+          "id": "P051_deepseek|C3|Q3.4-06",
+          "cell": "a12ok:NotMet",
           "tier": "high",
-          "complexity": 4.0,
-          "why": "a12x:NotMet · 감사 둘 다 ✗ · 복잡도 4.0 (high)",
-          "left": 2
+          "complexity": 5.0,
+          "why": "a12ok:NotMet · 감사 둘 다 ✓ · 복잡도 5.0 (high)",
+          "left": 1
         },
         {
-          "id": "P051_deepseek|C3|Q5.4-06",
-          "cell": "a2minor:NotMet",
+          "id": "P051_deepseek|C3|Q3.8-13",
+          "cell": "a12ok:Met",
           "tier": "high",
-          "complexity": 4.0,
-          "why": "a2minor:NotMet · 감사 1 ✓ · 감사 2 △ · 복잡도 4.0 (high)",
-          "left": 2
+          "complexity": 5.0,
+          "why": "a12ok:Met · 감사 둘 다 ✓ · 복잡도 5.0 (high)",
+          "left": 1
         }
       ],
       "A": [
         {
-          "id": "P051_claude|C1|Q3.4-05",
+          "id": "P051_claude|C1|Q3.1-01",
           "cell": "notmet-ok",
           "tier": "high",
-          "complexity": 4.5,
-          "why": "notmet-ok · Rater Not met · 감사 ✓ · 복잡도 4.5 (high)"
+          "complexity": 5.0,
+          "why": "notmet-ok · Rater Not met · 감사 ✓ · 복잡도 5.0 (high)"
         },
         {
           "id": "P051_claude|C1|Q3.4-06",
@@ -1597,7 +1395,35 @@
           "why": "notmet-minor · Rater Not met · 감사 △ · 복잡도 5.0 (high)"
         },
         {
+          "id": "P051_claude|C1|Q3.7-06",
+          "cell": "notmet-minor",
+          "tier": "high",
+          "complexity": 3.5,
+          "why": "notmet-minor · Rater Not met · 감사 △ · 복잡도 3.5 (high)"
+        },
+        {
           "id": "P051_claude|C2|Q3.1-01",
+          "cell": "notmet-ok",
+          "tier": "high",
+          "complexity": 5.0,
+          "why": "notmet-ok · Rater Not met · 감사 ✓ · 복잡도 5.0 (high)"
+        },
+        {
+          "id": "P051_claude|C2|Q3.4-05",
+          "cell": "notmet-ok",
+          "tier": "high",
+          "complexity": 4.5,
+          "why": "notmet-ok · Rater Not met · 감사 ✓ · 복잡도 4.5 (high)"
+        },
+        {
+          "id": "P051_claude|C2|Q5.3-04",
+          "cell": "met-ok",
+          "tier": "high",
+          "complexity": 4.5,
+          "why": "met-ok · Rater Met · 감사 ✓ · 복잡도 4.5 (high)"
+        },
+        {
+          "id": "P051_claude|C3|Q3.1-01",
           "cell": "notmet-ok",
           "tier": "high",
           "complexity": 5.0,
@@ -1639,11 +1465,18 @@
           "why": "met-major · Rater Met · 감사 ✗ · 복잡도 4.0 (high)"
         },
         {
-          "id": "P051_gpt|C2|Q3.8-13",
-          "cell": "met-ok",
+          "id": "P051_gpt|C2|Q3.4-06",
+          "cell": "notmet-ok",
           "tier": "high",
           "complexity": 5.0,
-          "why": "met-ok · Rater Met · 감사 ✓ · 복잡도 5.0 (high)"
+          "why": "notmet-ok · Rater Not met · 감사 ✓ · 복잡도 5.0 (high)"
+        },
+        {
+          "id": "P051_gpt|C2|Q3.8-15",
+          "cell": "met-major",
+          "tier": "high",
+          "complexity": 4.0,
+          "why": "met-major · Rater Met · 감사 ✗ · 복잡도 4.0 (high)"
         },
         {
           "id": "P051_gpt|C2|Q5.3-01",
@@ -1653,6 +1486,27 @@
           "why": "notmet-minor · Rater Not met · 감사 △ · 복잡도 3.5 (high)"
         },
         {
+          "id": "P051_gpt|C3|Q3.4-06",
+          "cell": "notmet-ok",
+          "tier": "high",
+          "complexity": 5.0,
+          "why": "notmet-ok · Rater Not met · 감사 ✓ · 복잡도 5.0 (high)"
+        },
+        {
+          "id": "P051_gpt|C3|Q3.8-11",
+          "cell": "met-ok",
+          "tier": "high",
+          "complexity": 4.0,
+          "why": "met-ok · Rater Met · 감사 ✓ · 복잡도 4.0 (high)"
+        },
+        {
+          "id": "P051_gpt|C3|Q3.8-13",
+          "cell": "met-ok",
+          "tier": "high",
+          "complexity": 5.0,
+          "why": "met-ok · Rater Met · 감사 ✓ · 복잡도 5.0 (high)"
+        },
+        {
           "id": "P051_glm|C1|Q3.3-02",
           "cell": "met-major",
           "tier": "high",
@@ -1660,32 +1514,60 @@
           "why": "met-major · Rater Met · 감사 ✗ · 복잡도 3.5 (high)"
         },
         {
-          "id": "P051_glm|C1|Q3.7-04",
+          "id": "P051_glm|C1|Q3.7-06",
+          "cell": "notmet-minor",
+          "tier": "high",
+          "complexity": 3.5,
+          "why": "notmet-minor · Rater Not met · 감사 △ · 복잡도 3.5 (high)"
+        },
+        {
+          "id": "P051_glm|C1|Q3.8-13",
           "cell": "met-ok",
           "tier": "high",
-          "complexity": 4.0,
-          "why": "met-ok · Rater Met · 감사 ✓ · 복잡도 4.0 (high)"
+          "complexity": 5.0,
+          "why": "met-ok · Rater Met · 감사 ✓ · 복잡도 5.0 (high)"
         },
         {
           "id": "P051_glm|C2|Q3.8-11",
           "cell": "met-minor",
           "tier": "high",
           "complexity": 4.0,
-          "why": "met-minor · Rater Met · 감사 △ · 복잡도 4.0 (high)"
+          "why": "met-minor · Rater Met · 감사 △ · 복잡도 4.0 (high) · 우선 cell"
         },
         {
           "id": "P051_glm|C2|Q3.8-13",
           "cell": "met-minor",
           "tier": "high",
           "complexity": 5.0,
-          "why": "met-minor · Rater Met · 감사 △ · 복잡도 5.0 (high)"
+          "why": "met-minor · Rater Met · 감사 △ · 복잡도 5.0 (high) · 우선 cell"
         },
         {
           "id": "P051_glm|C2|Q5.3-04",
           "cell": "met-minor",
           "tier": "high",
           "complexity": 4.5,
-          "why": "met-minor · Rater Met · 감사 △ · 복잡도 4.5 (high)"
+          "why": "met-minor · Rater Met · 감사 △ · 복잡도 4.5 (high) · 우선 cell"
+        },
+        {
+          "id": "P051_glm|C3|Q3.4-05",
+          "cell": "notmet-minor",
+          "tier": "high",
+          "complexity": 4.5,
+          "why": "notmet-minor · Rater Not met · 감사 △ · 복잡도 4.5 (high)"
+        },
+        {
+          "id": "P051_glm|C3|Q3.8-13",
+          "cell": "met-minor",
+          "tier": "high",
+          "complexity": 5.0,
+          "why": "met-minor · Rater Met · 감사 △ · 복잡도 5.0 (high) · 우선 cell"
+        },
+        {
+          "id": "P051_glm|C3|Q5.4-10",
+          "cell": "notmet-major",
+          "tier": "mid",
+          "complexity": 3.0,
+          "why": "notmet-major · Rater Not met · 감사 ✗ · 복잡도 3.0 (mid) · 우선 cell"
         },
         {
           "id": "P051_deepseek|C1|Q3.1-01",
@@ -1702,18 +1584,46 @@
           "why": "met-ok · Rater Met · 감사 ✓ · 복잡도 4.0 (high)"
         },
         {
+          "id": "P051_deepseek|C1|Q5.3-04",
+          "cell": "met-ok",
+          "tier": "high",
+          "complexity": 4.5,
+          "why": "met-ok · Rater Met · 감사 ✓ · 복잡도 4.5 (high)"
+        },
+        {
+          "id": "P051_deepseek|C2|Q3.1-05",
+          "cell": "met-major",
+          "tier": "mid",
+          "complexity": 3.0,
+          "why": "met-major · Rater Met · 감사 ✗ · 복잡도 3.0 (mid)"
+        },
+        {
+          "id": "P051_deepseek|C2|Q3.3-02",
+          "cell": "notmet-minor",
+          "tier": "high",
+          "complexity": 3.5,
+          "why": "notmet-minor · Rater Not met · 감사 △ · 복잡도 3.5 (high)"
+        },
+        {
+          "id": "P051_deepseek|C2|Q3.8-15",
+          "cell": "met-major",
+          "tier": "high",
+          "complexity": 4.0,
+          "why": "met-major · Rater Met · 감사 ✗ · 복잡도 4.0 (high)"
+        },
+        {
           "id": "P051_deepseek|C3|Q3.7-03",
           "cell": "notmet-major",
           "tier": "high",
           "complexity": 4.0,
-          "why": "notmet-major · Rater Not met · 감사 ✗ · 복잡도 4.0 (high)"
+          "why": "notmet-major · Rater Not met · 감사 ✗ · 복잡도 4.0 (high) · 우선 cell"
         },
         {
           "id": "P051_deepseek|C3|Q3.8-11",
           "cell": "notmet-major",
           "tier": "high",
           "complexity": 4.0,
-          "why": "notmet-major · Rater Not met · 감사 ✗ · 복잡도 4.0 (high)"
+          "why": "notmet-major · Rater Not met · 감사 ✗ · 복잡도 4.0 (high) · 우선 cell"
         },
         {
           "id": "P051_deepseek|C3|Q3.8-15",
@@ -1724,13 +1634,6 @@
         }
       ],
       "B": [
-        {
-          "id": "P011_claude|C1|Q3.1-03",
-          "cell": "notmet-ok",
-          "tier": "high",
-          "complexity": 5.0,
-          "why": "notmet-ok · Rater Not met · 감사 ✓ · 복잡도 5.0 (high)"
-        },
         {
           "id": "P011_claude|C1|Q3.4-05",
           "cell": "notmet-minor",
@@ -1743,14 +1646,28 @@
           "cell": "notmet-major",
           "tier": "high",
           "complexity": 4.5,
-          "why": "notmet-major · Rater Not met · 감사 ✗ · 복잡도 4.5 (high)"
+          "why": "notmet-major · Rater Not met · 감사 ✗ · 복잡도 4.5 (high) · 우선 cell"
         },
         {
           "id": "P011_claude|C1|Q5.4-15",
           "cell": "met-minor",
           "tier": "mid",
           "complexity": 3.0,
-          "why": "met-minor · Rater Met · 감사 △ · 복잡도 3.0 (mid)"
+          "why": "met-minor · Rater Met · 감사 △ · 복잡도 3.0 (mid) · 우선 cell"
+        },
+        {
+          "id": "P011_claude|C2|Q3.1-03",
+          "cell": "met-ok",
+          "tier": "high",
+          "complexity": 5.0,
+          "why": "met-ok · Rater Met · 감사 ✓ · 복잡도 5.0 (high)"
+        },
+        {
+          "id": "P011_claude|C2|Q3.8-08",
+          "cell": "notmet-ok",
+          "tier": "high",
+          "complexity": 4.0,
+          "why": "notmet-ok · Rater Not met · 감사 ✓ · 복잡도 4.0 (high)"
         },
         {
           "id": "P011_claude|C2|Q4.2-04",
@@ -1760,25 +1677,67 @@
           "why": "met-major · Rater Met · 감사 ✗ · 복잡도 1.0 (low)"
         },
         {
+          "id": "P011_claude|C3|Q3.7-03",
+          "cell": "notmet-ok",
+          "tier": "high",
+          "complexity": 4.5,
+          "why": "notmet-ok · Rater Not met · 감사 ✓ · 복잡도 4.5 (high)"
+        },
+        {
+          "id": "P011_claude|C3|Q4.2-04",
+          "cell": "met-major",
+          "tier": "low",
+          "complexity": 1.0,
+          "why": "met-major · Rater Met · 감사 ✗ · 복잡도 1.0 (low)"
+        },
+        {
+          "id": "P011_claude|C3|Q5.1-05",
+          "cell": "notmet-minor",
+          "tier": "mid",
+          "complexity": 2.5,
+          "why": "notmet-minor · Rater Not met · 감사 △ · 복잡도 2.5 (mid)"
+        },
+        {
           "id": "P011_gpt|C1|Q3.8-15",
           "cell": "notmet-major",
           "tier": "high",
           "complexity": 4.5,
-          "why": "notmet-major · Rater Not met · 감사 ✗ · 복잡도 4.5 (high)"
+          "why": "notmet-major · Rater Not met · 감사 ✗ · 복잡도 4.5 (high) · 우선 cell"
+        },
+        {
+          "id": "P011_gpt|C1|Q5.3-05",
+          "cell": "met-minor",
+          "tier": "low",
+          "complexity": 1.0,
+          "why": "met-minor · Rater Met · 감사 △ · 복잡도 1.0 (low) · 우선 cell"
         },
         {
           "id": "P011_gpt|C1|Q5.4-15",
           "cell": "met-minor",
           "tier": "mid",
           "complexity": 3.0,
-          "why": "met-minor · Rater Met · 감사 △ · 복잡도 3.0 (mid)"
+          "why": "met-minor · Rater Met · 감사 △ · 복잡도 3.0 (mid) · 우선 cell"
         },
         {
-          "id": "P011_gpt|C2|Q3.1-03",
-          "cell": "met-ok",
+          "id": "P011_gpt|C2|Q3.4-05",
+          "cell": "notmet-minor",
           "tier": "high",
-          "complexity": 5.0,
-          "why": "met-ok · Rater Met · 감사 ✓ · 복잡도 5.0 (high)"
+          "complexity": 4.5,
+          "why": "notmet-minor · Rater Not met · 감사 △ · 복잡도 4.5 (high)"
+        },
+        {
+          "id": "P011_gpt|C2|Q3.8-08",
+          "cell": "notmet-ok",
+          "tier": "high",
+          "complexity": 4.0,
+          "why": "notmet-ok · Rater Not met · 감사 ✓ · 복잡도 4.0 (high)"
+        },
+        {
+          "id": "P011_gpt|C2|Q5.4-15",
+          "cell": "notmet-minor",
+          "tier": "mid",
+          "complexity": 3.0,
+          "why": "notmet-minor · Rater Not met · 감사 △ · 복잡도 3.0 (mid)"
         },
         {
           "id": "P011_gpt|C3|Q3.1-05",
@@ -1788,6 +1747,13 @@
           "why": "notmet-minor · Rater Not met · 감사 △ · 복잡도 3.5 (high)"
         },
         {
+          "id": "P011_gpt|C3|Q3.4-05",
+          "cell": "notmet-minor",
+          "tier": "high",
+          "complexity": 4.5,
+          "why": "notmet-minor · Rater Not met · 감사 △ · 복잡도 4.5 (high)"
+        },
+        {
           "id": "P011_gpt|C3|Q3.7-03",
           "cell": "notmet-ok",
           "tier": "high",
@@ -1795,11 +1761,18 @@
           "why": "notmet-ok · Rater Not met · 감사 ✓ · 복잡도 4.5 (high)"
         },
         {
-          "id": "P011_glm|C1|Q3.8-08",
+          "id": "P011_glm|C1|Q3.1-03",
           "cell": "met-ok",
           "tier": "high",
-          "complexity": 4.0,
-          "why": "met-ok · Rater Met · 감사 ✓ · 복잡도 4.0 (high)"
+          "complexity": 5.0,
+          "why": "met-ok · Rater Met · 감사 ✓ · 복잡도 5.0 (high)"
+        },
+        {
+          "id": "P011_glm|C1|Q4.2-11",
+          "cell": "met-major",
+          "tier": "mid",
+          "complexity": 3.0,
+          "why": "met-major · Rater Met · 감사 ✗ · 복잡도 3.0 (mid)"
         },
         {
           "id": "P011_glm|C1|Q5.3-04",
@@ -1816,11 +1789,32 @@
           "why": "notmet-minor · Rater Not met · 감사 △ · 복잡도 4.5 (high)"
         },
         {
+          "id": "P011_glm|C2|Q4.2-11",
+          "cell": "met-major",
+          "tier": "mid",
+          "complexity": 3.0,
+          "why": "met-major · Rater Met · 감사 ✗ · 복잡도 3.0 (mid)"
+        },
+        {
           "id": "P011_glm|C2|Q5.4-16",
           "cell": "met-minor",
           "tier": "low",
           "complexity": 2.0,
-          "why": "met-minor · Rater Met · 감사 △ · 복잡도 2.0 (low)"
+          "why": "met-minor · Rater Met · 감사 △ · 복잡도 2.0 (low) · 우선 cell"
+        },
+        {
+          "id": "P011_glm|C3|Q3.1-03",
+          "cell": "notmet-ok",
+          "tier": "high",
+          "complexity": 5.0,
+          "why": "notmet-ok · Rater Not met · 감사 ✓ · 복잡도 5.0 (high)"
+        },
+        {
+          "id": "P011_glm|C3|Q3.7-03",
+          "cell": "met-ok",
+          "tier": "high",
+          "complexity": 4.5,
+          "why": "met-ok · Rater Met · 감사 ✓ · 복잡도 4.5 (high)"
         },
         {
           "id": "P011_glm|C3|Q4.2-11",
@@ -1830,11 +1824,18 @@
           "why": "met-major · Rater Met · 감사 ✗ · 복잡도 3.0 (mid)"
         },
         {
-          "id": "P011_deepseek|C1|Q3.8-08",
+          "id": "P011_deepseek|C1|Q3.1-03",
           "cell": "notmet-ok",
           "tier": "high",
-          "complexity": 4.0,
-          "why": "notmet-ok · Rater Not met · 감사 ✓ · 복잡도 4.0 (high)"
+          "complexity": 5.0,
+          "why": "notmet-ok · Rater Not met · 감사 ✓ · 복잡도 5.0 (high)"
+        },
+        {
+          "id": "P011_deepseek|C1|Q3.8-15",
+          "cell": "met-ok",
+          "tier": "high",
+          "complexity": 4.5,
+          "why": "met-ok · Rater Met · 감사 ✓ · 복잡도 4.5 (high)"
         },
         {
           "id": "P011_deepseek|C1|Q5.3-04",
@@ -1842,6 +1843,27 @@
           "tier": "high",
           "complexity": 4.0,
           "why": "met-ok · Rater Met · 감사 ✓ · 복잡도 4.0 (high)"
+        },
+        {
+          "id": "P011_deepseek|C3|Q3.8-08",
+          "cell": "notmet-ok",
+          "tier": "high",
+          "complexity": 4.0,
+          "why": "notmet-ok · Rater Not met · 감사 ✓ · 복잡도 4.0 (high)"
+        },
+        {
+          "id": "P011_deepseek|C3|Q3.8-15",
+          "cell": "met-ok",
+          "tier": "high",
+          "complexity": 4.5,
+          "why": "met-ok · Rater Met · 감사 ✓ · 복잡도 4.5 (high)"
+        },
+        {
+          "id": "P011_deepseek|C3|Q4.2-11",
+          "cell": "met-major",
+          "tier": "mid",
+          "complexity": 3.0,
+          "why": "met-major · Rater Met · 감사 ✗ · 복잡도 3.0 (mid)"
         },
         {
           "id": "P011_deepseek|C2|Q3.7-03",
@@ -1858,12 +1880,54 @@
           "why": "met-major · Rater Met · 감사 ✗ · 복잡도 1.5 (low)"
         },
         {
-          "id": "P011_deepseek|C2|Q4.2-11",
-          "cell": "met-major",
-          "tier": "mid",
-          "complexity": 3.0,
-          "why": "met-major · Rater Met · 감사 ✗ · 복잡도 3.0 (mid)"
+          "id": "P011_deepseek|C2|Q3.8-08",
+          "cell": "notmet-ok",
+          "tier": "high",
+          "complexity": 4.0,
+          "why": "notmet-ok · Rater Not met · 감사 ✓ · 복잡도 4.0 (high)"
         }
+      ]
+    },
+    "combo_groups": {
+      "P011_claude": [
+        1,
+        2,
+        3
+      ],
+      "P011_deepseek": [
+        1,
+        3,
+        2
+      ],
+      "P011_glm": [
+        1,
+        2,
+        3
+      ],
+      "P011_gpt": [
+        1,
+        2,
+        3
+      ],
+      "P051_claude": [
+        1,
+        2,
+        3
+      ],
+      "P051_deepseek": [
+        1,
+        2,
+        3
+      ],
+      "P051_glm": [
+        1,
+        2,
+        3
+      ],
+      "P051_gpt": [
+        1,
+        2,
+        3
       ]
     }
   }

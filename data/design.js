@@ -2,7 +2,7 @@
 window.T2D_DESIGN = {
  "set_id": "v4",
  "data_version": "v4.ca-56e63193",
- "gc_data_version": "v3.gc-2b610215",
+ "gc_data_version": "v6.gc-855afa93",
  "status": "frozen",
  "title": {
   "ko": "가상 환자 P011·P051 × CDSS 4종, 7문장 답안 (2026년 12월 본평가)",
@@ -128,36 +128,175 @@ window.T2D_DESIGN = {
   ]
  },
  "gc": {
-  "per_session": 2,
-  "minutes_per_item": 1.6,
+  "per_session": 4,
+  "minutes_per_item": 1.8,
+  "tracks": true,
   "minutes": [
-   30,
-   35
+   60,
+   65
   ],
   "parts": [
    {
-    "id": "A",
+    "id": "RC",
+    "kind": "rater_compare",
+    "pilot": true,
     "label": {
-     "ko": "Part A",
-     "en": "Part A"
+     "ko": "AI Rater 비교 검증",
+     "en": "AI Rater comparison"
+    },
+    "sequences": [
+     [
+      "RC/P051_claude",
+      "RC/P051_gpt",
+      "RC/P051_glm",
+      "RC/P051_deepseek"
+     ],
+     [
+      "RC/P051_gpt",
+      "RC/P051_deepseek",
+      "RC/P051_claude",
+      "RC/P051_glm"
+     ],
+     [
+      "RC/P051_deepseek",
+      "RC/P051_glm",
+      "RC/P051_gpt",
+      "RC/P051_claude"
+     ],
+     [
+      "RC/P051_glm",
+      "RC/P051_claude",
+      "RC/P051_deepseek",
+      "RC/P051_gpt"
+     ]
+    ],
+    "items": 36,
+    "minutes": [
+     55,
+     60
+    ]
+   },
+   {
+    "id": "AC",
+    "kind": "audit_compare",
+    "pilot": true,
+    "label": {
+     "ko": "AI Audit 비교 검증",
+     "en": "AI audit comparison"
+    },
+    "sequences": [
+     [
+      "AC/P051_claude",
+      "AC/P051_gpt",
+      "AC/P051_glm",
+      "AC/P051_deepseek"
+     ],
+     [
+      "AC/P051_gpt",
+      "AC/P051_deepseek",
+      "AC/P051_claude",
+      "AC/P051_glm"
+     ],
+     [
+      "AC/P051_deepseek",
+      "AC/P051_glm",
+      "AC/P051_gpt",
+      "AC/P051_claude"
+     ],
+     [
+      "AC/P051_glm",
+      "AC/P051_claude",
+      "AC/P051_deepseek",
+      "AC/P051_gpt"
+     ]
+    ],
+    "items": 36,
+    "minutes": [
+     75,
+     80
+    ]
+   },
+   {
+    "id": "A",
+    "kind": "main",
+    "pilot": false,
+    "label": {
+     "ko": "본평가 Part A",
+     "en": "Main evaluation Part A"
     },
     "sequences": [
      [
       "P051_claude",
-      "P051_gpt"
+      "P051_gpt",
+      "P051_glm",
+      "P051_deepseek"
      ],
      [
       "P051_gpt",
+      "P051_deepseek",
+      "P051_claude",
+      "P051_glm"
+     ],
+     [
+      "P051_deepseek",
+      "P051_glm",
+      "P051_gpt",
       "P051_claude"
+     ],
+     [
+      "P051_glm",
+      "P051_claude",
+      "P051_deepseek",
+      "P051_gpt"
      ]
     ],
-    "items": 20,
+    "items": 36,
     "minutes": [
-     30,
-     35
+     60,
+     65
+    ]
+   },
+   {
+    "id": "B",
+    "kind": "main",
+    "pilot": false,
+    "label": {
+     "ko": "본평가 Part B",
+     "en": "Main evaluation Part B"
+    },
+    "sequences": [
+     [
+      "P011_claude",
+      "P011_gpt",
+      "P011_glm",
+      "P011_deepseek"
+     ],
+     [
+      "P011_gpt",
+      "P011_deepseek",
+      "P011_claude",
+      "P011_glm"
+     ],
+     [
+      "P011_deepseek",
+      "P011_glm",
+      "P011_gpt",
+      "P011_claude"
+     ],
+     [
+      "P011_glm",
+      "P011_claude",
+      "P011_deepseek",
+      "P011_gpt"
+     ]
+    ],
+    "items": 36,
+    "minutes": [
+     60,
+     65
     ]
    }
   ]
  },
- "gc_set_id": "v3"
+ "gc_set_id": "v6"
 };

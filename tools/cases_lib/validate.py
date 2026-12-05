@@ -144,6 +144,7 @@ def manifest(m, path, models, problems):
             g['judges'] = _judges(gc.get('judges'), models, where, problems)
             g['parts'] = _track_parts(gc.get('parts'), g, out['units'], models, where, problems)
             g['expert'] = _expert(gc.get('expert'), where, problems)
+            g['combo_groups'] = _combo_groups(gc.get('combo_groups'), out['units'], where, problems)
             pids = [p['id'] for p in g['parts']]
             extra = sorted(set(g['items_by_part']) - set(pids))
             if extra:
@@ -244,6 +245,29 @@ def _track_items(items, where, problems):
         if dup:
             problems.error(where, '"gc.items.%s" 에 같은 판정이 두 번 있습니다: %s [dup-gc-item]' % (pid, ', '.join(dup)))
         out[pid] = lst
+    return out
+
+
+def _combo_groups(cg, unit_keys, where, problems):
+    """gc.combo_groups (written by tools/select_gc_items.py, cases_lib/select_tracks.combo_groups): {answer: [screen group of
+    combination 1, 2, …]} — a permutation of 1…n with combination 1 in group 1. Absent → {} (every combination in its own
+    group: group = combination number)."""
+    if cg is None:
+        return {}
+    if not isinstance(cg, dict):
+        problems.error(where, '"gc.combo_groups" 는 {답변: [조합 1의 그룹, 조합 2의 그룹, …]} 이어야 합니다 [bad-combo-groups]')
+        return {}
+    out = {}
+    for a, v in cg.items():
+        if a not in unit_keys:
+            problems.error(where, '"gc.combo_groups" 의 %s 이 세트의 답변(환자 × 모델)이 아닙니다 [bad-combo-groups]' % a)
+            continue
+        if not (isinstance(v, list) and v and all(isinstance(x, int) and not isinstance(x, bool) for x in v)
+                and sorted(v) == list(range(1, len(v) + 1)) and v[0] == 1):
+            problems.error(where, '"gc.combo_groups.%s" 는 1…n 의 순열이고 조합 1 이 그룹 1 이어야 합니다 — 받은 값 %r [bad-combo-groups]' % (a, v),
+                           'python3 tools/select_gc_items.py --set <세트> --write 로 다시 만드세요')
+            continue
+        out[a] = list(v)
     return out
 
 

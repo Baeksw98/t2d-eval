@@ -9,12 +9,13 @@
  *   · en: { label, options, … } = 영어 화면에서만 보이는 번역 (같은 순서). 응답에는 항상 한국어 값 + code 가 저장됩니다.
  */
 window.GC_CONFIG = {
-  // GC 웹 앱 URL (…/exec, gas/GcCode.gs 를 배포한 별도 Apps Script 프로젝트). 2026-12-02: 백엔드 v5 배포(버전 2)로 바꿈
-  // (이전 주소 …AKfycbwTGhPC3…/exec 는 v4 로 남아 있으며 더 이상 쓰지 않음). 비우면 테스트 모드(응답은 이 기기에만 저장).
-  ENDPOINT: 'https://script.google.com/macros/s/AKfycbxOt_v1HSggbixpV5jTVluytf_NfOWZWLVYNX0jQfCLjWhAKPdczQLePmEd7Rn8dfJ0hQ/exec',
+  // GC 웹 앱 URL (…/exec, gas/GcCode.gs 를 배포한 별도 Apps Script 프로젝트). 2026-12-05: 백엔드 v8 을 같은 프로젝트·같은
+  // 시트의 새 배포로 올리고 그 주소로 바꿈 (이전 주소 …AKfycbxOt_v1…/exec 는 v5 로, …AKfycbwTGhPC3…/exec 는 v4 로 남아 있으며
+  // 더 이상 쓰지 않음). 비우면 테스트 모드(응답은 이 기기에만 저장).
+  ENDPOINT: 'https://script.google.com/macros/s/AKfycbwP_zsz4_MkJzbQxjFzRgGrmaHXVL_uaRLJ659Fx13Q21Kqrs5IqMKfBou6lfvXJMK5RQ/exec',
 
   STUDY_ID: 'T2D-GC-2026',
-  APP_VERSION: '2026-12-04.gc-v6.0',
+  APP_VERSION: '2026-12-05.gc-v6.1',
   // 응답의 instrument_version: 세트의 AI 감사 수로 고릅니다 (감사 1개 = v3 문항, 감사 2개 = v4 문항, 감사 2개 + 판정의 audit_first
   // (세트 v5~) = '2o' v4.1 문항: 두 감사의 제시 순서를 판정마다 균형 있게 바꿈). 없으면 INSTRUMENT_VERSION. 백엔드는 120자까지 저장.
   INSTRUMENT_VERSION: 'GC physician validation v3 (Q1 AI rater, Q2 AI audit; structured reasons)',

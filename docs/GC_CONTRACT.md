@@ -16,15 +16,39 @@ display order counterbalanced per judgment** (instrument v4.1, below); backend v
 Set v6 (draft 2026-12-04, **replaces v5 as the set to go live**): four evaluations ("tracks") on the same CDSS answers — a senior
 pilot that compares two AI Raters and two AI audits, then the main evaluation with the AI Rater and one AI audit (next section).
 
-## Tracks — set v6 (site `gc-v6.0`, backend `2026-12-04.gc-backend-v8`)
+## Tracks — set v6 (site `gc-v6.0`–`gc-v6.1`, backend `2026-12-04.gc-backend-v8`)
+**Live since 2026-12-05** (`cases/active.json` `gc_set` = `v6`, set frozen). Backend v8 runs as a new Apps Script deployment of the
+same project (same spreadsheet); `gc/gc-config.js` ENDPOINT points at it. Site `gc-v6.0.1` adds the hand-off below and fixes three
+screen defects found by `tools/e2e_gc_tracks.js` (answer pop-up of a quote in the judged answer itself, a preference '기타' text that
+survived a change of the preferred side, focus scrolling on phones; keyboard focus inside the source pop-up). Site `gc-v6.1`
+(PI 2026-12-05, before go-live) = **3 judgments per CDSS answer × combination (36 per Part)**, the screen **by combination group**
+and **evidence markers inside the reasoning text** (below); no backend change.
+
+**Sessions of an archived set and a link to another Part (site `gc-v6.0.1`).** `gc.js` `parkForLink()` runs before the set is chosen:
+
+| stored `gc:state:v2` | link | result |
+|---|---|---|
+| session of the active set | any | resumes (the link's `?part=` is ignored) |
+| session of an archived set (e.g. v3) | `/gc/` (no part) or `?part=` = its own Part | resumes on its own set (unchanged) |
+| unfinished session of an archived set, or finished with unsent answers | `?part=` = another visible Part of the active set | moved byte-for-byte to `gc:parked:v2:<session_id>`; the link's Part starts; the start screen shows 「이전 검증 이어서 하기」 |
+| finished session of an archived set, nothing unsent | `?part=` = another visible Part of the active set | dropped (all answers are on the server); the link's Part starts |
+| no session, only an archived set's continuation draft (`gc:draft:v2`, `linked`) for another Part | `?part=` = another visible Part of the active set | draft removed (no answers in it) |
+
+「이전 검증 이어서 하기」 (start screen only, no session in progress; the evaluator's name is not shown) writes the parked state back to
+`gc:state:v2` and reopens `/gc/` without `part`, so the archived session resumes on its own set and sends anything still unsent.
+The session started from the link carries `entry.parked_of` = the parked session id (GC_Raw payload only; no sheet column).
+`?preview=` links never park. Checked end to end with states written by the 12-02 site (`gc-v3.0.1`) and by origin/main.
+
 `/gc/` offers four evaluations (Parts); the evaluator picks one on the start screen (cards grouped 사전 검증 / 본평가):
 
 | Part | kind | label | who | content | judgments |
 |---|---|---|---|---|---|
-| RC | `rater_compare` | AI Rater 비교 검증 | senior pilot | P051 × 4 CDSS: two AI Raters' judgments of the same element, side by side | 46 |
-| AC | `audit_compare` | AI Audit 비교 검증 | senior pilot | P051 × 4 CDSS: the AI Rater's judgment and two AI audits of it, side by side | 41 |
-| A | `main` | 본평가 Part A | endocrinologists | P051 × 4 CDSS: AI Rater + one AI audit (instrument v3 flow with references) | 20 |
-| B | `main` | 본평가 Part B | endocrinologists | P011 × 4 CDSS, same | 20 |
+| RC | `rater_compare` | AI Rater 비교 검증 | senior pilot | P051 × 4 CDSS: two AI Raters' judgments of the same element, side by side | 36 (about 55–60 min) |
+| AC | `audit_compare` | AI Audit 비교 검증 | senior pilot | P051 × 4 CDSS: the AI Rater's judgment and two AI audits of it, side by side | 36 (about 75–80 min) |
+| A | `main` | 본평가 Part A | endocrinologists | P051 × 4 CDSS: AI Rater + one AI audit (instrument v3 flow with references) | 36 (about 60–65 min) |
+| B | `main` | 본평가 Part B | endocrinologists | P011 × 4 CDSS, same | 36 (about 60–65 min) |
+
+Every Part = 4 CDSS answers × 3 drug combinations × **3 judgments** (PI 2026-12-05: the same number for every combination).
 
 - **Pilot gate**: parts with `pilot: true` (design.js `gc.parts[]`, every non-main kind) are offered only while
   `window.T2D_FEATURES.gc_pilot !== false` (`assets/features.js`). With the flag off they disappear from the start screen, from the
@@ -50,6 +74,24 @@ pilot that compares two AI Raters and two AI audits, then the main evaluation wi
   `' … '`) its quote is taken from (`[]` = not found verbatim). `GC_DATA.sources[element]` = `{items: [{s, doc, year, kind, sec, num, grade,
   sub}], segs: [{i, c, how}]}` (`tools/cases_lib/guideline.py`): the element's source items and, per passage, its item `i` (or candidate
   items `c` when uncertain), `how` = single | rec | consensus | agreed | adjudicated | uncertain | none.
+- **Screen order by combination group (site `gc-v6.1`, PI 2026-12-05: '조합 1 기준부터 순차적으로', so the regimen does not change
+  from one judgment to the next):** group 1 → 2 → 3, 12 judgments each (the 4 answers × 3); inside a group the answers in the
+  session's presentation order (Latin square, unchanged), 3 judgments each in reading order. `gc.combo_groups` (manifest, written by
+  `tools/select_gc_items.py`; `{answer: [group of combination 1, 2, 3]}`, carried as `group` on every item of the screen data and the
+  backend copy) puts combination 1 of every answer in group 1 and permutes the others so that a group holds the same drug classes in
+  as many answers as possible (v6: only P011 DeepSeek's combinations 2 and 3 swap → every P011 group has one regimen class set; P051's
+  answers differ in their regimens, combination 1 = each CDSS's first choice). Each group starts with an intro screen (pill "조합
+  그룹 g / 3", the regimen of each answer in this group: "CDSS 답변 n · 조합 k" + its drug chips; the how-to and the patient card only
+  before group 1; no counts of judgments). Every item head shows "CDSS 답변 n · 조합 k" and ① shows the regimen's drug chips. The
+  progress counter, recap and dock name the group. `item_order` in the payload = the screen ordinal (1–36), `unit_order` = the
+  answer's position in the session order (1–4), so the analysis keys are unchanged. Sets that are not tracks sets (v1–v5) keep their
+  answer-by-answer order.
+- **Evidence markers (site `gc-v6.1`, tracks sets):** the references of a Rater judgment or an audit are no longer listed below it;
+  each becomes a small marker inside the reasoning text (판정 사유 / 감사 의견), at the end of the sentence it supports — the sentence
+  that shares the most words (numbers, English words, Korean syllable pairs) with the reference's quote and label, when one sentence
+  clearly does; otherwise the last sentence. Marker text = the kind of source (가이드라인 / CDSS 답변 / 채점 기준 / 환자 기록, numbered
+  when one kind repeats); it opens the same reference pop-up as before. An empty reasoning text with references shows the markers
+  after "근거:". Display only: the payload's `opened.refs` counts these pop-ups as before.
 - **Flows** (reading order top → bottom; questions are in the page under what they ask about):
   - `main`: 채점 항목 → ① CDSS 답변 → ② AI 채점 → 질문 1 (AI 채점에 동의?) → ③ AI 감사 (locked until 질문 1 is complete) →
     질문 2 (AI 감사에 동의?). Questions, reasons and payload = instrument v3 (one audit) plus references and pop-ups.
@@ -97,12 +139,17 @@ pilot that compares two AI Raters and two AI audits, then the main evaluation wi
 `tools/test_cases.py` re-derives every property below independently):
 - **Frame**: Phases 3–5 (`"phases": [3, 4, 5]`), every judgment of those Phases (`"eligible": "all"`; a quote the report marks as not
   found stays in and is flagged on screen). RC: the judgments of the rater-comparison document (one pair per element × combination).
-- **Cells** (the coverage the PI asked for: Met / Not met × ✓ / △ / ✗ for every Rater and audit). RC: `disc-r1x` · `disc-r2x` ·
-  `disc-bothx` · `disc-nox` (the two Raters' verdicts differ; which judgment the hidden audit marked ✗) — **all 31 in full** — and
-  `conc-ok` 3 + 3 · `conc-r1f` 1 + 2 · `conc-r2f` 1 + 2 · `conc-bothf` in full (same verdict; which judgment the audit flagged △/✗;
-  "a + b" = Met + Not met) = 46. AC: `a1x` (audit 1 ✗ only) and `a2x` (audit 2 ✗ only) in full, `a12x` 3 + 3, `a2minor` (✓ / △) 4 + 4,
-  `a1minor` (△ / ✓) in full, `a12minor` 2 + 2, `a12ok` 3 + 3 = 41. Main A and B: Rater verdict × the shown audit's mark — Met ✓ 4 ·
-  Met △ 3 · Met ✗ 4 · Not met ✓ 4 · Not met △ 3 · Not met ✗ 2 = 20, **exactly 5 per CDSS answer**.
+- **Blocks**: one CDSS answer × one of its drug combinations (`P051_claude|C2`); every block gets exactly `per_block` = 3 judgments
+  (12 blocks → 36 per Part).
+- **Cells** (the coverage the PI asked for: Met / Not met × ✓ / △ / ✗ for every Rater and audit; census = as many as the blocks allow,
+  n = exactly, rest = the remaining places; "a + b" = Met + Not met). RC: `disc-r1x` · `disc-r2x` · `disc-bothx` · `disc-nox` (the two
+  Raters' verdicts differ; which judgment the hidden audit marked ✗) and `conc-bothf` census, `conc-r1f` 2, `conc-r2f` 2, `conc-ok` rest
+  split by verdict → selected: disc-r1x 12 of 17, disc-r2x 3 of 3, disc-nox 9 of 11, conc-bothf 3 of 3, conc-r1f 2, conc-r2f 2,
+  conc-ok 2 + 3 = 36 (24 disagreements, 12 agreements). AC: `a1x`, `a2x`, `a1minor` census, `a12x` 4, `a12minor` 4, `a2minor` 6,
+  `a12ok` rest split → a1x 4 of 4, a2x 9 of 11, a1minor 2 of 2, a12x 4, a12minor 4, a2minor 6, a12ok 3 + 4 = 36. Main A and B: Rater
+  verdict × the shown audit's mark — Met ✓ 7, Met △ census, Met ✗ 7, Not met △ 7, Not met ✗ census, Not met ✓ rest → A: Met ✓ 7 ·
+  Met △ 4 of 8 · Met ✗ 7 · Not met ✓ 8 · Not met △ 7 · Not met ✗ 3 of 3; B: 7 · 4 of 4 · 7 · 9 · 7 · 2 of 2. A census cell stops short
+  only where its blocks are full (the tool reports it).
 - **Complexity first** (`cases/expert/gc_complexity.json`): every patient × rubric element of Phases 3–5 (144) is rated 1–5 for how
   demanding it is for a diabetes specialist to judge for this patient (sub-scores reasoning, nuance, stakes, patient fit). Two
   independent passes, each **blind to every CDSS answer, AI Rater verdict and AI audit** (only the element's title, criterion, Phase and
@@ -110,17 +157,20 @@ pilot that compares two AI Raters and two AI audits, then the main evaluation wi
   a third pass adjudicates |Δ| ≥ 2 or patient fit 1 vs 3 (none needed); otherwise `overall_final` = mean of the two. Agreement:
   108 / 144 exact, 36 differ by 1, 0 by ≥ 2, quadratic weighted κ 0.907. **These are AI-proxy expert ratings** (`method.status`): the PI
   spot-checks them; they only rank judgments inside a cell. Tiers: high ≥ 3.5, mid ≥ 2.5, low below.
-- **The exact rule**: priority = 10 × tier (high 2 · mid 1 · low 0) + `overall_final` + a seeded tie-break below 0.001; per Part the
-  selection maximises Σ priority − 0.4 × Σ m(m − 1)/2 (m = judgments from the same CDSS answer in the same cell: comparison Parts spread
-  each cell over the answers) subject to the cell quotas (census cells in full), exactly 5 per answer (main Parts) and **at most 2
-  judgments of one rubric element per Part** (`element_cap`, for diversity; soft: exceeded only where the quotas cannot be met otherwise
-  — in v6 only by census cells: RC Q3.8-11, Q3.8-15, Q5.3-04, Q5.4-10, AC Q3.2-05 — and reported by the tool). Solved exactly: the
-  comparison Parts by one min-cost flow (S → rubric element [cap] → cell × answer → cell [quota] → T), the main Parts by
-  branch-and-bound over that flow with a Lagrangian bound for the per-answer counts. The result equals an independent MILP solution
-  (HiGHS) on all four Parts. Consequence (tested): no left-out judgment outranks a selected one of the same cell and answer — or, in a
-  comparison Part, is of a higher tier in the same cell — unless its rubric element is already at the cap. (A first greedy cap rule
-  excluded some top-rated judgments; it was replaced before anything went live.)
-- **Weights**: `gc.sampling.strata[Part][cell][tier]` = {N eligible, n selected} (census: n = N) — the selection is a disproportionate
+- **The exact rule** (`select_tracks.py` docstring): priority = 10 × tier (high 2 · mid 1 · low 0) + `overall_final` + a seeded
+  tie-break below 0.001 (the same rubric element wins in every answer of a combination group when tier and complexity tie); per Part
+  the selection maximises Σ priority + 100 per census judgment − 2 × m(m − 1)/2 per census cell (where blocks cannot hold every census
+  judgment, the rarer cell keeps its judgment) − 0.4 × m(m − 1)/2 per cell × block and per verdict half of a split rest cell (spread)
+  − 50 per judgment over the **element cap of 4 judgments of one rubric element per Part** (soft; in v6 exceeded once: RC Q3.8-15,
+  5 judgments, all disagreements) subject to exactly 3 per block and every n cell at its count. Solved exactly by branch-and-bound
+  (Lagrangian bound over the min-cost flow without the block counts; feasible choices from a min-cost flow with the block counts and
+  the cap priced by multipliers); the result equals an independent MILP solution (HiGHS, outside the repository) on all four Parts.
+  Tested (`tools/test_cases.py`, objective recomputed there): no exchange inside a block and no move of an n-cell place to another block
+  improves it; inside a cell × block no left-out judgment outranks a selected one unless its rubric element is already at the cap.
+  Phases chosen: RC 3: 22 · 4: 3 · 5: 11; AC 25 · 0 · 11; A 30 · 0 · 6; B 22 · 6 · 8 (P051 has few Phase-4 elements of high tier; a
+  Phase floor is an open PI option). The tie-break rarely decides, so the 4 answers of a group are mostly judged on different rubric
+  elements (they fall in different cells); a stronger element overlap would trade off complexity or cell coverage (PI option).
+- **Weights**: `gc.sampling.strata[Part][cell][tier]` = {N eligible, n selected} — the selection is a disproportionate
   stratified sample, so Part-level rates are reported per cell × tier or re-weighted by N/n (backend: `stratum`, `stratum_N`,
   `stratum_n` on every judgment). The complexity-first choice inside a cell means the sample represents the **clinically demanding**
   judgments of each cell, not a random sample of the cell: say so when generalising.

@@ -1,1 +1,5291 @@
-{"_comment": "placeholder (dry run)", "elements": {}}
+{
+ "_about": "Guideline source of every passage of a rubric element's guideline text (the passages of \"— 출처: <label> “…”\" split on \" … \"), for the reference pop-ups of set v6 (tools/cases_lib/guideline.py source_map). Only passages the deterministic rules (one item; a passage that starts with its Rec number; the consensus) cannot place are listed. Keys: element → passage index (0-based) → {item | candidates, basis, confidence, hash = sha1 of the normalised passage (a changed source text is never matched to a stale entry), p1 / p2 = the two independent passes, note}.",
+ "method": {
+  "raters": "Two independent passes by AI raters instructed as experts on the ADA Standards of Care in Diabetes 2026 (sections, numbered recommendations, tables, figures), the ADA/EASD 2026 consensus and HIRA 2026-117; each pass assigned every passage to exactly one of the element's source items (or none) with a confidence; the second pass worked in reverse order.",
+  "adjudication": "Same item in both passes and neither confidence low → agreed. Any disagreement, a null or a low confidence → a third pass decides an item (adjudicated) or keeps the plausible items as candidates (uncertain: shown as candidates on screen, never guessed).",
+  "status": "AI-proxy expert mapping; to be spot-checked by the PI (clinical lead). The pop-up labels these sources as AI-estimated."
+ },
+ "agreement": {
+  "passages": 509,
+  "agreed": 492,
+  "adjudicated": 15,
+  "uncertain": 2,
+  "passes_same_item": 505,
+  "passes_both_assigned": 508
+ },
+ "elements": {
+  "Q1.1-04": {
+   "0": {
+    "item": "ADA 2026 Sec 10 text (Treatment of Symptomatic Heart Failure)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "1671dd2810bd",
+    "p1": "ADA 2026 Sec 10 text (Treatment of Symptomatic Heart Failure)",
+    "p2": "ADA 2026 Sec 10 text (Treatment of Symptomatic Heart Failure)",
+    "note": "Sec 10 narrative on GDMT for stage C/D HF and cardiology collaboration (also Q3.8-14)"
+   },
+   "1": {
+    "item": "ADA 2026 Fig. 10.5",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "2c12c9c91ec9",
+    "p1": "ADA 2026 Fig. 10.5",
+    "p2": "ADA 2026 Fig. 10.5",
+    "note": "Figure box text: HFrEF -> GDMT, refer to cardiology"
+   },
+   "2": {
+    "item": "ADA 2026 Fig. 10.5",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "9226fd11a6ca",
+    "p1": "ADA 2026 Fig. 10.5",
+    "p2": "ADA 2026 Fig. 10.5",
+    "note": "Figure box text: HFmrEF/HFpEF -> GDMT, refer to cardiology"
+   }
+  },
+  "Q1.2-03": {
+   "0": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "b169e0a6c14c",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Metformin kidney dosing/use cell of Table 9.2"
+   },
+   "1": {
+    "item": "ADA 2026 Sec 9 text (CKD)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "d078815198f2",
+    "p1": "ADA 2026 Sec 9 text (CKD)",
+    "p2": "ADA 2026 Sec 9 text (CKD)",
+    "note": "Narrative on metformin start/reduce/stop by eGFR; the CKD text item"
+   },
+   "2": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "eef544148fda",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Pioglitazone HF cell; same wording is Table 9.2 in Q2.2-04, whose only table is 9.2"
+   },
+   "3": {
+    "item": "ADA 2026 Sec 10 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "a035e331b277",
+    "p1": "ADA 2026 Sec 10 text",
+    "p2": "ADA 2026 Sec 10 text",
+    "note": "Sec 10 HF narrative on TZDs (refs 308, 309); same pairing in Q3.5-09"
+   },
+   "5": {
+    "item": "ADA 2026 Table 4.4",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "f5e9419dc490",
+    "p1": "ADA 2026 Table 4.4",
+    "p2": "ADA 2026 Table 4.4",
+    "note": "Fracture risk-factor table row (glucocorticoid dose); Table 9.2 cannot hold it"
+   },
+   "6": {
+    "item": "ADA 2026 Sec 4 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "0d60ef4bef39",
+    "p1": "ADA 2026 Sec 4 text",
+    "p2": "ADA 2026 Sec 4 text",
+    "note": "Bone-health narrative on TZD fracture risk; only Section 4 text fits"
+   }
+  },
+  "Q1.2-07": {
+   "1": {
+    "item": "ADA 2026 Rec 4.3 (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "cf03d831b71f",
+    "p1": "ADA 2026 Rec 4.3 (A)",
+    "p2": "ADA 2026 Rec 4.3 (A)",
+    "note": "Bullet of Rec 4.3's list ('...as appropriate, to:'), graded A"
+   }
+  },
+  "Q2.1-01": {
+   "0": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "c1cf05068c78",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Table 9.2 row: class (route) + efficacy"
+   },
+   "1": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "cb81699fa9c3",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Table 9.2 row; ADA rates SGLT2i 'intermediate to high' (consensus Fig. 4: high)"
+   },
+   "2": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "c0784d4c64ea",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Table 9.2 row: class (route) + efficacy"
+   },
+   "3": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "0b92b15f2496",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Table 9.2 row: class (route) + efficacy"
+   },
+   "4": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "e78a071b350b",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Table 9.2 row: class (route) + efficacy"
+   },
+   "5": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "f3df8551448c",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Table 9.2 row: class (route) + efficacy"
+   },
+   "6": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "3c2ae1bddf33",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Table 9.2 row: class (route) + efficacy"
+   },
+   "7": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "7005caf96a2c",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Table 9.2 row: class (route) + efficacy"
+   },
+   "8": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "f649481a3959",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "SGLT2i kidney dosing/use cell; same text cited with Table 9.2 in Q3.4-05"
+   },
+   "10": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "fb34b726d922",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "Sec 9 comparative-efficacy narrative (A1C, ADA wording)"
+   },
+   "11": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "8d5ff0e4532f",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "Sec 9 narrative ranking tirzepatide/GLP-1 RA efficacy"
+   },
+   "12": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "7ef79f5d4292",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "ADA Sec 9 text comparing GLP-1-based therapy with basal insulin"
+   },
+   "13": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "13678c10bc04",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "End of the same Sec 9 sentence"
+   },
+   "14": {
+    "item": "ADA 2026 Sec 13 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "8b309f1abbbd",
+    "p1": "ADA 2026 Sec 13 text",
+    "p2": "ADA 2026 Sec 13 text",
+    "note": "ADA prose (unprefixed in Q3.1-05); Sec 13 is the only ADA text item in both"
+   },
+   "15": {
+    "item": "ADA/EASD 2026 Consensus (Table 1; text)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "c0dbbd49bebc",
+    "p1": "ADA/EASD 2026 Consensus (Table 1; text)",
+    "p2": "ADA/EASD 2026 Consensus (Table 1; text)",
+    "note": "Consensus class-paragraph style for DPP-4i ('They have moderate ... efficacy')"
+   },
+   "16": {
+    "item": "ADA/EASD 2026 Consensus (Table 1; text)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "5cb760988649",
+    "p1": "ADA/EASD 2026 Consensus (Table 1; text)",
+    "p2": "ADA/EASD 2026 Consensus (Table 1; text)",
+    "note": "Consensus rates SGLT2i 'high' with lower efficacy at low eGFR; ADA table differs"
+   },
+   "17": {
+    "item": "ADA/EASD 2026 Consensus (Table 1; text)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "22fa9a1420af",
+    "p1": "ADA/EASD 2026 Consensus (Table 1; text)",
+    "p2": "ADA/EASD 2026 Consensus (Table 1; text)",
+    "note": "Consensus insulin paragraph ('primary advantage of insulin therapy')"
+   }
+  },
+  "Q2.1-02": {
+   "0": {
+    "item": "ADA 2026 Rec 9.5 (E)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "8742e69e7723",
+    "p1": "ADA 2026 Rec 9.5 (E)",
+    "p2": "ADA 2026 Rec 9.5 (E)",
+    "note": "Imperative rec wording; same passage follows Rec 9.15 where Rec 9.5 is cited"
+   },
+   "1": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "91afbce2d50f",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "Narrative restatement of the efficacy principle"
+   },
+   "2": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "d85b376ac64d",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "Narrative on higher-efficacy approaches incl. combination therapy"
+   },
+   "3": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "9eaa93068105",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "Long-standing ADA Sec 9 text (A1C >=1.5% above goal)"
+   },
+   "4": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "f8775494df21",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "Continuation of the same Sec 9 sentence"
+   },
+   "5": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "06cc7aae25df",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "ADA Sec 9 text on comparative-effectiveness meta-analyses"
+   }
+  },
+  "Q2.2-01": {
+   "0": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "27faa8329795",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Table 9.2 row: SU efficacy + hypoglycemia 'Yes'"
+   },
+   "1": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "a95a86a7e051",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Table 9.2 row: human insulin efficacy + hypoglycemia 'Yes'"
+   },
+   "2": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "6d266ab6ade2",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "SU clinical-consideration cell; Table 9.2 slot in Q4.3-11 too"
+   },
+   "3": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "95d9c3129722",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Insulin clinical-consideration cell of Table 9.2 | adj: same cell text in consensus Table 1"
+   },
+   "4": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "7507f5740554",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Terse kidney-use cell (SU/insulin); Table 9.2 slot in Q4.3-11 too | adj: same cell text in consensus Table 1"
+   },
+   "7": {
+    "item": "ADA 2026 Sec 6 text (Table 6.5)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "ab46cfdd336e",
+    "p1": "ADA 2026 Sec 6 text (Table 6.5)",
+    "p2": "ADA 2026 Sec 6 text (Table 6.5)",
+    "note": "Same sentence in Q5.1-05, whose only text source is Sec 6"
+   },
+   "8": {
+    "item": "ADA 2026 Sec 6 text (Table 6.5)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "430827c5c10c",
+    "p1": "ADA 2026 Sec 6 text (Table 6.5)",
+    "p2": "ADA 2026 Sec 6 text (Table 6.5)",
+    "note": "Continues the Sec 6 hypoglycemia-risk paragraph; Sec 9 text possible"
+   },
+   "9": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "adjudicated",
+    "confidence": "high",
+    "hash": "65ef06b2522d",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "Verbatim in Sec 9 narrative (Combination Injectable Therapy and Prandial Insulin); absent from consensus; label order agrees"
+   },
+   "10": {
+    "item": "ADA/EASD 2026 Consensus (Table 1; text)",
+    "candidates": [],
+    "basis": "adjudicated",
+    "confidence": "high",
+    "hash": "b76d11d58b5f",
+    "p1": "ADA/EASD 2026 Consensus (Table 1; text)",
+    "p2": "ADA/EASD 2026 Consensus (Table 1; text)",
+    "note": "Verbatim in consensus text, Sulfonylureas paragraph (broadly accessible, lack a durable effect); absent from Sec 9"
+   }
+  },
+  "Q2.2-02": {
+   "0": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "06cef945d220",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Metformin kidney dosing/use cell of Table 9.2"
+   },
+   "1": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "3d2ed29bf1e3",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Metformin clinical-consideration cell ('X: Y' style of Table 9.2)"
+   },
+   "2": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "bf6bb8983547",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Metformin clinical-consideration cell of Table 9.2"
+   },
+   "3": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "49fa7b85339c",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "SGLT2i kidney dosing/use cell of Table 9.2"
+   },
+   "4": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "8f8251e89500",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "SGLT2i clinical-consideration cell; Table 9.2 slot in Q4.3-04 too"
+   },
+   "5": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "e4a63e1b3308",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Table 9.2 in single-source elements Q4.3-05 and Q5.3-05 | adj: same cell text in consensus Table 1"
+   },
+   "6": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "d7f428e49b7c",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Table 9.2 in single-source elements Q4.3-05 and Q5.3-05"
+   },
+   "7": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "c4a893b4be56",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "SGLT2i cell; longer form cited with Table 9.2 in Q4.3-06"
+   },
+   "8": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "deced0f286da",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "GLP-1 RA kidney dosing/use cell of Table 9.2"
+   },
+   "9": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "4f689ac4fe3c",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Table 9.2 in single-source elements Q4.3-08 and Q5.3-06"
+   },
+   "10": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "fd9d83a1dacf",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Table 9.2 in single-source elements Q4.3-08 and Q5.3-06"
+   },
+   "11": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "de0149bacf6c",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "GLP-1 RA clinical-consideration cell ('X: Y' style of Table 9.2)"
+   },
+   "12": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "f3c39f5282d8",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "GLP-1 RA cell; longer form cited with Table 9.2 in Q4.3-03"
+   },
+   "13": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "a22485d3ae7c",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "DPP-4i kidney dosing/use cell of Table 9.2 | adj: same cell text in consensus Table 1"
+   },
+   "14": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "eaa420a6cb73",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Table 9.2 in single-source elements Q4.3-08 and Q5.3-06"
+   },
+   "15": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "d20f5b09bbc2",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Table 9.2 in single-source element Q4.3-09"
+   },
+   "16": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "eef544148fda",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Pioglitazone HF cell; Table 9.2 in Q2.2-04, whose only table is 9.2"
+   },
+   "17": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "47fc0552a079",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Pioglitazone cell grouped with Table 9.2 passages; consensus Table 1 possible | adj: same cell text in consensus Table 1"
+   },
+   "18": {
+    "item": "ADA 2026 Sec 6 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "421007ded23d",
+    "p1": "ADA 2026 Sec 6 text",
+    "p2": "ADA 2026 Sec 6 text",
+    "note": "Same sentence in Q5.1-05, whose only text source is Sec 6"
+   },
+   "19": {
+    "item": "ADA 2026 Sec 13 text",
+    "candidates": [],
+    "basis": "adjudicated",
+    "confidence": "high",
+    "hash": "52dcd0142572",
+    "p1": "ADA 2026 Sec 13 text",
+    "p2": "ADA 2026 Sec 13 text",
+    "note": "Verbatim in Sec 13 narrative, GLP-1-Based Therapies; absent from Sec 9 and consensus (= Q3.1-03 seg 12)"
+   },
+   "20": {
+    "item": "ADA/EASD 2026 Consensus (Table 1; text)",
+    "candidates": [],
+    "basis": "adjudicated",
+    "confidence": "high",
+    "hash": "2e591c564462",
+    "p1": "ADA/EASD 2026 Consensus (Table 1; text)",
+    "p2": "ADA/EASD 2026 Consensus (Table 1; text)",
+    "note": "Verbatim cell of consensus Table 1 (TZD row); ADA Table 9.2 TZD row words it differently (seg 16); absent from Sec 13"
+   },
+   "21": {
+    "item": "ADA/EASD 2026 Consensus (Table 1; text)",
+    "candidates": [],
+    "basis": "adjudicated",
+    "confidence": "high",
+    "hash": "1e9cf0e5238e",
+    "p1": "ADA/EASD 2026 Consensus (Table 1; text)",
+    "p2": "ADA/EASD 2026 Consensus (Table 1; text)",
+    "note": "Verbatim in consensus text, DPP-4 inhibitors paragraph; absent from Sec 9 and Sec 13"
+   },
+   "22": {
+    "item": "ADA/EASD 2026 Consensus (Table 1; text)",
+    "candidates": [],
+    "basis": "adjudicated",
+    "confidence": "high",
+    "hash": "58fd972439ec",
+    "p1": "ADA/EASD 2026 Consensus (Table 1; text)",
+    "p2": "ADA/EASD 2026 Consensus (Table 1; text)",
+    "note": "Verbatim in consensus text, GLP-1-based therapies safety paragraph; absent from Sec 9 and Sec 13"
+   },
+   "23": {
+    "item": "ADA/EASD 2026 Consensus (Table 1; text)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "1c7eba7898f4",
+    "p1": "ADA/EASD 2026 Consensus (Table 1; text)",
+    "p2": "ADA/EASD 2026 Consensus (Table 1; text)",
+    "note": "Consensus SGLT2i safety sentence (AKI, amputation, fractures)"
+   }
+  },
+  "Q2.2-03": {
+   "0": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "3d2ed29bf1e3",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Metformin clinical-consideration cell ('X: Y' style of Table 9.2)"
+   },
+   "1": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "17b5ce4e14bb",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "ADA Sec 9 metformin paragraph wording"
+   },
+   "2": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "8f8251e89500",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "SGLT2i clinical-consideration cell of Table 9.2"
+   },
+   "3": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "e4a63e1b3308",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Table 9.2 in single-source elements Q4.3-05 and Q5.3-05 | adj: same cell text in consensus Table 1"
+   },
+   "4": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "d7f428e49b7c",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Table 9.2 in single-source elements Q4.3-05 and Q5.3-05"
+   },
+   "5": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "c4a893b4be56",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "SGLT2i cell; longer form cited with Table 9.2 in Q4.3-06"
+   },
+   "6": {
+    "item": "ADA/EASD 2026 Consensus (Table 1; text)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "bb7f72b2dab7",
+    "p1": "ADA/EASD 2026 Consensus (Table 1; text)",
+    "p2": "ADA/EASD 2026 Consensus (Table 1; text)",
+    "note": "Consensus SGLT2i class-paragraph style; Sec 9 text possible"
+   },
+   "7": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "f3c39f5282d8",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "GLP-1 RA cell; longer form cited with Table 9.2 in Q4.3-03"
+   },
+   "8": {
+    "item": "ADA/EASD 2026 Consensus (Table 1; text)",
+    "candidates": [],
+    "basis": "adjudicated",
+    "confidence": "high",
+    "hash": "c86c0c99bb44",
+    "p1": "ADA/EASD 2026 Consensus (Table 1; text)",
+    "p2": "ADA/EASD 2026 Consensus (Table 1; text)",
+    "note": "Verbatim in consensus text, GLP-1-based therapies: safety and tolerability; absent from Sec 9"
+   },
+   "9": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "eef544148fda",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Pioglitazone HF cell; Table 9.2 in Q2.2-04, whose only table is 9.2"
+   },
+   "10": {
+    "item": "ADA/EASD 2026 Consensus (Table 1; text)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "b1862d3205e5",
+    "p1": "ADA/EASD 2026 Consensus (Table 1; text)",
+    "p2": "ADA/EASD 2026 Consensus (Table 1; text)",
+    "note": "Consensus TZD paragraph wording ('congestive heart failure')"
+   }
+  },
+  "Q2.2-04": {
+   "0": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "561286da4249",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "ADA Sec 9 'person-specific factors' sentence"
+   },
+   "1": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "c3fa76f96b52",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "Continuation of the same Sec 9 sentence"
+   },
+   "2": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "81bb92166d93",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "Next Sec 9 sentence; longer form in Q2.3-02"
+   },
+   "3": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "0f20c66ec596",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Kidney dosing cell ('See labels of individual agents')"
+   },
+   "4": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "eef544148fda",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Pioglitazone HF cell of Table 9.2"
+   }
+  },
+  "Q2.3-01": {
+   "0": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "fbf26dd57b81",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Table 9.2 row header with route"
+   },
+   "1": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "bad297b8340f",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Table 9.2 row header with route"
+   },
+   "2": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "29258e4ce48a",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Table 9.2 row header with route"
+   },
+   "3": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "3897eee25ded",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Table 9.2 row header with route"
+   },
+   "4": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "1f3303f436cf",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Table 9.2 row header with route"
+   },
+   "5": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "9a50b2471dad",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Table 9.2 row header with route"
+   },
+   "6": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "ca67dafb0c7d",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Table 9.2 row header with route (insulin is not in the noninsulin cost table)"
+   },
+   "7": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "9f752f72b28c",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "ADA Sec 9 metformin paragraph sentence (IR twice daily / ER once daily)"
+   },
+   "8": {
+    "item": "ADA 2026 Table 9.3",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "5bd8a767de36",
+    "p1": "ADA 2026 Table 9.3",
+    "p2": "ADA 2026 Table 9.3",
+    "note": "Cost-table row: compound, product, maximum daily dose"
+   },
+   "9": {
+    "item": "ADA 2026 Table 9.3",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "31e2e3eedc3c",
+    "p1": "ADA 2026 Table 9.3",
+    "p2": "ADA 2026 Table 9.3",
+    "note": "Cost-table row: compound, product, maximum daily dose"
+   },
+   "10": {
+    "item": "ADA 2026 Table 9.3",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "6820e7188c46",
+    "p1": "ADA 2026 Table 9.3",
+    "p2": "ADA 2026 Table 9.3",
+    "note": "Cost-table row: compound, product, maximum daily dose"
+   },
+   "11": {
+    "item": "ADA 2026 Table 9.3",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "ceaad059aad5",
+    "p1": "ADA 2026 Table 9.3",
+    "p2": "ADA 2026 Table 9.3",
+    "note": "Cost-table row: compound, product, maximum daily dose"
+   },
+   "12": {
+    "item": "ADA 2026 Table 9.3",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "299810e301f3",
+    "p1": "ADA 2026 Table 9.3",
+    "p2": "ADA 2026 Table 9.3",
+    "note": "Footnote of the cost table marking once-weekly agents"
+   },
+   "13": {
+    "item": "ADA/EASD 2026 Consensus (Table 1; text)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "6df42235bd24",
+    "p1": "ADA/EASD 2026 Consensus (Table 1; text)",
+    "p2": "ADA/EASD 2026 Consensus (Table 1; text)",
+    "note": "'s.c.' is consensus style (ADA writes SQ/subcutaneous)"
+   },
+   "14": {
+    "item": "ADA 2026 Sec 13 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "e3ce2c7b9b42",
+    "p1": "ADA 2026 Sec 13 text",
+    "p2": "ADA 2026 Sec 13 text",
+    "note": "ADA Sec 13 older-adults text on GLP-1 RA injectables"
+   },
+   "15": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "adjudicated",
+    "confidence": "high",
+    "hash": "97c80d9f7e04",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "Verbatim in Sec 9 narrative, Alternative Insulin Routes; absent from Sec 13 and consensus"
+   },
+   "16": {
+    "item": "ADA 2026 Fig. 9.5",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "4b20abef679f",
+    "p1": "ADA 2026 Fig. 9.5",
+    "p2": "ADA 2026 Fig. 9.5",
+    "note": "Fig. 9.5 titration box (quoted with 'Fig. 9.5:' prefix in Q3.4-08)"
+   },
+   "17": {
+    "item": "ADA 2026 Fig. 9.5",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "0d3d4ff45c1e",
+    "p1": "ADA 2026 Fig. 9.5",
+    "p2": "ADA 2026 Fig. 9.5",
+    "note": "Fig. 9.5 titration box (quoted with 'Fig. 9.5:' prefix in Q4.1-03)"
+   },
+   "18": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "adjudicated",
+    "confidence": "high",
+    "hash": "24f7d7c5019a",
+    "p1": "ADA 2026 Fig. 9.5",
+    "p2": "ADA 2026 Fig. 9.5",
+    "note": "Re-opened (passes agreed Fig. 9.5 by position only): verbatim Sec 9 narrative, Combination Injectable Therapy and Prandial Insulin; = Q5.1-01 seg 7"
+   }
+  },
+  "Q2.3-02": {
+   "0": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "072903fb2054",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "Verbatim in Sec 9 Pharmacologic Therapy for Adults With T2D; absent from Sec 13"
+   },
+   "1": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "3db64989e090",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "Verbatim in Sec 9 Combination Therapy (Table 9.2 ref); absent from Sec 13"
+   },
+   "2": {
+    "item": "ADA 2026 Sec 13 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "e3ce2c7b9b42",
+    "p1": "ADA 2026 Sec 13 text",
+    "p2": "ADA 2026 Sec 13 text",
+    "note": "Verbatim in Sec 13 GLP-1-Based Therapies"
+   },
+   "3": {
+    "item": "ADA 2026 Sec 13 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "294cb6350d69",
+    "p1": "ADA 2026 Sec 13 text",
+    "p2": "ADA 2026 Sec 13 text",
+    "note": "Verbatim in Sec 13 Insulin Therapy"
+   },
+   "4": {
+    "item": "ADA 2026 Sec 13 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "6db9f99e4f42",
+    "p1": "ADA 2026 Sec 13 text",
+    "p2": "ADA 2026 Sec 13 text",
+    "note": "Only in the Table 13.3 footnote of Sec 13, not its narrative; label has no Table 13.3"
+   },
+   "5": {
+    "item": "ADA/EASD 2026 Consensus (text)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "2434e1fe16e0",
+    "p1": "ADA/EASD 2026 Consensus (text)",
+    "p2": "ADA/EASD 2026 Consensus (text)",
+    "note": "Insulin paragraph of the ADA/EASD consensus (verbatim in 2022 report); absent from Sec 9/13"
+   }
+  },
+  "Q3.1-01": {
+   "0": {
+    "item": "ADA 2026 Rec 10.44g (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "cc370eafad41",
+    "p1": "ADA 2026 Rec 10.44g (A)",
+    "p2": "ADA 2026 Rec 10.44g (A)",
+    "note": "Rec 10.44g wording with grade A (numbered in Q1.1-04 seg 3)"
+   },
+   "4": {
+    "item": "ADA 2026 Rec 10.44g (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "24c2511027e0",
+    "p1": "ADA 2026 Rec 10.44g (A)",
+    "p2": "ADA 2026 Rec 10.44g (A)",
+    "note": "Fragment of Rec 10.44g; the Sec 10 narrative words it differently"
+   },
+   "5": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "bb9c1926dde2",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Table 9.2 SGLT2 inhibitor heart failure cell (verified)"
+   },
+   "6": {
+    "item": "ADA 2026 Sec 11 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "ec4ad227a22b",
+    "p1": "ADA 2026 Sec 11 text",
+    "p2": "ADA 2026 Sec 11 text",
+    "note": "Verbatim in Sec 11 Selection of Glucose-Lowering Medications for People With CKD"
+   }
+  },
+  "Q3.1-03": {
+   "0": {
+    "item": "ADA 2026 Rec 10.40a–c (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "e41235c60a71",
+    "p1": "ADA 2026 Rec 10.40a–c (A)",
+    "p2": "ADA 2026 Rec 10.40a–c (A)",
+    "note": "Rec 10.40c (GLP-1 RA) wording with grade A (verified)"
+   },
+   "1": {
+    "item": "ADA 2026 Rec 10.40a–c (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "2bda4c90be9c",
+    "p1": "ADA 2026 Rec 10.40a–c (A)",
+    "p2": "ADA 2026 Rec 10.40a–c (A)",
+    "note": "Rec 10.40b (SGLT2 inhibitor) wording with grade A (verified)"
+   },
+   "2": {
+    "item": "ADA 2026 Rec 10.40a–c (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "c94384e76f6b",
+    "p1": "ADA 2026 Rec 10.40a–c (A)",
+    "p2": "ADA 2026 Rec 10.40a–c (A)",
+    "note": "Rec 10.40a wording with grade A (verified)"
+   },
+   "5": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "f3259a28c167",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "Verbatim in Sec 9 Glucose-Lowering Therapy for People With CVD or CV Risk Factors"
+   },
+   "6": {
+    "item": "ADA 2026 Sec 10 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "86c190f0be28",
+    "p1": "ADA 2026 Sec 10 text",
+    "p2": "ADA 2026 Sec 10 text",
+    "note": "Verbatim in Sec 10 Glucose-Lowering Therapies and Cardiovascular Outcomes summary"
+   },
+   "7": {
+    "item": "ADA 2026 Fig. 9.4",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "ddd27a18eaff",
+    "p1": "ADA 2026 Fig. 9.4",
+    "p2": "ADA 2026 Fig. 9.4",
+    "note": "Box text of the Fig. 9.4 algorithm, not in Sec 9 text; consensus passages are prefixed here"
+   },
+   "8": {
+    "item": "ADA 2026 Sec 10 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "eef41572255a",
+    "p1": "ADA 2026 Sec 10 text",
+    "p2": "ADA 2026 Sec 10 text",
+    "note": "Verbatim (\"CKD\") in Sec 10 aspirin (<50 y) text; Fig. 10.3 footnote spells it out"
+   },
+   "9": {
+    "item": "ADA 2026 Rec 11.7a (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "1c33d70e75ee",
+    "p1": "ADA 2026 Rec 11.7a (A)",
+    "p2": "ADA 2026 Rec 11.7a (A)",
+    "note": "Second sentence of Rec 11.7a (full rec numbered in Q1.2-03 seg 8)"
+   },
+   "11": {
+    "item": "ADA 2026 Sec 11 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "97c133015243",
+    "p1": "ADA 2026 Sec 11 text",
+    "p2": "ADA 2026 Sec 11 text",
+    "note": "Sec 11 narrative on SGLT2 inhibitors right after Recs 11.11a-b (verified)"
+   },
+   "12": {
+    "item": "ADA 2026 Sec 13 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "ead9f5f45abe",
+    "p1": "ADA 2026 Sec 13 text",
+    "p2": "ADA 2026 Sec 13 text",
+    "note": "Verbatim in Sec 13 GLP-1-Based Therapies; absent from Sec 9 and Sec 11"
+   },
+   "14": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "6d5e1b349d44",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Table 9.2 SGLT2 inhibitor CKD progression cell (verified)"
+   },
+   "15": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "7b7c819e78f1",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Table 9.2 GLP-1 RA progression-of-CKD cell (verified)"
+   },
+   "16": {
+    "item": "ADA 2026 Sec 10 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "fb20c21ad015",
+    "p1": "ADA 2026 Sec 10 text",
+    "p2": "ADA 2026 Sec 10 text",
+    "note": "Verbatim in Sec 10 narrative, SGLT2 inhibitors under CV outcomes"
+   },
+   "17": {
+    "item": "ADA 2026 Rec 10.44c (A/B)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "851556b58397",
+    "p1": "ADA 2026 Rec 10.44c (A/B)",
+    "p2": "ADA 2026 Rec 10.44c (A/B)",
+    "note": "Rec 10.44c wording with inline grades A and B (verified)"
+   },
+   "18": {
+    "item": "ADA 2026 Rec 11.11b (C)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "3d60edbb454b",
+    "p1": "ADA 2026 Rec 11.11b (C)",
+    "p2": "ADA 2026 Rec 11.11b (C)",
+    "note": "Rec 11.11b wording with grade C (verified)"
+   },
+   "19": {
+    "item": "ADA 2026 Fig. 9.4",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "65856f31256d",
+    "p1": "ADA 2026 Fig. 9.4",
+    "p2": "ADA 2026 Fig. 9.4",
+    "note": "Footnote of the Fig. 9.4 algorithm; not in Sec 9 text"
+   },
+   "20": {
+    "item": "ADA 2026 Sec 11 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "65c532a05598",
+    "p1": "ADA 2026 Sec 11 text",
+    "p2": "ADA 2026 Sec 11 text",
+    "note": "Verbatim in Sec 11 Selection of Glucose-Lowering Medications, after FLOW"
+   },
+   "21": {
+    "item": "ADA 2026 Sec 13 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "1f36363bfe71",
+    "p1": "ADA 2026 Sec 13 text",
+    "p2": "ADA 2026 Sec 13 text",
+    "note": "Verbatim in Sec 13 GLP-1-Based Therapies"
+   },
+   "26": {
+    "item": "ADA 2026 Sec 11 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "8ec390a557e1",
+    "p1": "ADA 2026 Sec 11 text",
+    "p2": "ADA 2026 Sec 11 text",
+    "note": "Opening sentence of Sec 11 Diagnosis of CKD in People With Diabetes"
+   },
+   "27": {
+    "item": "ADA 2026 Sec 11 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "27295ec410dc",
+    "p1": "ADA 2026 Sec 11 text",
+    "p2": "ADA 2026 Sec 11 text",
+    "note": "Verbatim in Sec 11 Assessment of Albuminuria and eGFR"
+   },
+   "28": {
+    "item": "ADA 2026 Sec 11 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "18af5380c43e",
+    "p1": "ADA 2026 Sec 11 text",
+    "p2": "ADA 2026 Sec 11 text",
+    "note": "Verbatim in Sec 11 Staging of CKD"
+   },
+   "29": {
+    "item": "ADA 2026 Fig. 11.1",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "a6fb771eed2a",
+    "p1": "ADA 2026 Fig. 11.1",
+    "p2": "ADA 2026 Fig. 11.1",
+    "note": "KDIGO heat-map cell of Fig. 11.1 (risk of CKD progression); not in Sec 11 text"
+   }
+  },
+  "Q3.1-05": {
+   "0": {
+    "item": "ADA 2026 Rec 4.26 (A/B)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "c0f0e0583a4e",
+    "p1": "ADA 2026 Rec 4.26 (A/B)",
+    "p2": "ADA 2026 Rec 4.26 (A/B)",
+    "note": "Rec 4.26 wording with inline grades A and B (verified)"
+   },
+   "1": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "089e4f4c6932",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Table 9.2 SGLT2 inhibitor MACE cell (verified); consensus passages are prefixed here | adj: same cell text in consensus Table 1"
+   },
+   "2": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "bb9c1926dde2",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Table 9.2 SGLT2 inhibitor heart failure cell (verified) | adj: same cell text in consensus Table 1"
+   },
+   "3": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "f03487ddb82f",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Table 9.2 GLP-1 RA MACE cell (verified)"
+   },
+   "4": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "4f569af11f18",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Table 9.2 GLP-1 RA kidney end point cell (verified)"
+   },
+   "5": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "7b7c819e78f1",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Table 9.2 GLP-1 RA progression-of-CKD cell (verified)"
+   },
+   "6": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "d3810e14c76a",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Table 9.2 dual GIP/GLP-1 RA MACE cell (verified); unprefixed, so not consensus Table 1"
+   },
+   "7": {
+    "item": "ADA 2026 Sec 13 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "268ce6fcb707",
+    "p1": "ADA 2026 Sec 13 text",
+    "p2": "ADA 2026 Sec 13 text",
+    "note": "Verbatim in Sec 13 DPP-4 Inhibitors"
+   },
+   "9": {
+    "item": "ADA 2026 Sec 4 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "99dfeccc4bf5",
+    "p1": "ADA 2026 Sec 4 text",
+    "p2": "ADA 2026 Sec 4 text",
+    "note": "Verbatim in Sec 4 MASLD management narrative"
+   },
+   "10": {
+    "item": "ADA 2026 Sec 4 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "2962bbaa94ab",
+    "p1": "ADA 2026 Sec 4 text",
+    "p2": "ADA 2026 Sec 4 text",
+    "note": "Verbatim in Sec 4 MASLD management narrative (same paragraph)"
+   }
+  },
+  "Q3.2-01": {
+   "2": {
+    "item": "ADA 2026 Table 2.5",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "0cba0ba90ff8",
+    "p1": "ADA 2026 Table 2.5",
+    "p2": "ADA 2026 Table 2.5",
+    "note": "Item 1 of Table 2.5 screening criteria (verified); absent from Sec 4 and Sec 13"
+   },
+   "3": {
+    "item": "ADA 2026 Sec 4 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "cd4225026050",
+    "p1": "ADA 2026 Sec 4 text",
+    "p2": "ADA 2026 Sec 4 text",
+    "note": "Verbatim in Sec 4 MASLD management narrative"
+   },
+   "5": {
+    "item": "ADA 2026 Sec 13 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "f26b63cad082",
+    "p1": "ADA 2026 Sec 13 text",
+    "p2": "ADA 2026 Sec 13 text",
+    "note": "Verbatim in Sec 13 GLP-1-Based Therapies"
+   }
+  },
+  "Q3.2-02": {
+   "1": {
+    "item": "ADA 2026 Sec 13 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "fb4ac57cbfc6",
+    "p1": "ADA 2026 Sec 13 text",
+    "p2": "ADA 2026 Sec 13 text",
+    "note": "Both sentences verbatim in Sec 13 Lifestyle Management"
+   },
+   "2": {
+    "item": "ADA 2026 Sec 13 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "f26b63cad082",
+    "p1": "ADA 2026 Sec 13 text",
+    "p2": "ADA 2026 Sec 13 text",
+    "note": "Verbatim in Sec 13 GLP-1-Based Therapies"
+   }
+  },
+  "Q3.2-03": {
+   "0": {
+    "item": "ADA 2026 Rec 9.19 (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "f2ca97bad833",
+    "p1": "ADA 2026 Rec 9.19 (A)",
+    "p2": "ADA 2026 Rec 9.19 (A)",
+    "note": "Rec 9.19 wording with grade A (verified)"
+   },
+   "1": {
+    "item": "ADA 2026 Rec 8.21 (A/B)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "7eae673ccf4b",
+    "p1": "ADA 2026 Rec 8.21 (A/B)",
+    "p2": "ADA 2026 Rec 8.21 (A/B)",
+    "note": "Rec 8.21 wording with inline grades A and B (verified)"
+   },
+   "2": {
+    "item": "ADA 2026 Rec 8.17 (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "2b8379f09e87",
+    "p1": "ADA 2026 Rec 8.17 (A)",
+    "p2": "ADA 2026 Rec 8.17 (A)",
+    "note": "Rec 8.17 wording with grade A (verified)"
+   },
+   "5": {
+    "item": "ADA 2026 Sec 8 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "c5802798bc14",
+    "p1": "ADA 2026 Sec 8 text",
+    "p2": "ADA 2026 Sec 8 text",
+    "note": "Verbatim in Sec 8 Approved Obesity Pharmacotherapy; absent from Sec 9"
+   },
+   "6": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "730fb61a78d9",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "Verbatim in Sec 9 Glucose-Lowering Therapy for People With Metabolic Comorbidities"
+   },
+   "7": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "98a25dc1b97c",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "Verbatim in Sec 9 metabolic comorbidities text; Sec 8 words it differently"
+   },
+   "8": {
+    "item": "ADA 2026 Sec 13 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "e2a219b8bc64",
+    "p1": "ADA 2026 Sec 13 text",
+    "p2": "ADA 2026 Sec 13 text",
+    "note": "Verbatim in Sec 13 DPP-4 Inhibitors"
+   },
+   "9": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "9eaa93068105",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "Verbatim in Sec 9 Choice of Glucose-Lowering Therapy"
+   }
+  },
+  "Q3.2-05": {
+   "0": {
+    "item": "ADA 2026 Sec 8 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "03644259b2b8",
+    "p1": "ADA 2026 Sec 8 text",
+    "p2": "ADA 2026 Sec 8 text",
+    "note": "Verbatim in Sec 8 Glucose-Lowering Therapy subsection; absent from Sec 9"
+   },
+   "1": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "8d5ff0e4532f",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "Verbatim in Sec 9 metabolic comorbidities text; absent from Sec 8"
+   },
+   "2": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "c5df1682a4f6",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Table 9.2 metformin weight cell (verified)"
+   },
+   "3": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "efd1f6ecff58",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Table 9.2 SGLT2 inhibitor weight cell (verified)"
+   }
+  },
+  "Q3.3-01": {
+   "0": {
+    "item": "ADA 2026 Rec 6.13 (B)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "3bb359f6566b",
+    "p1": "ADA 2026 Rec 6.13 (B)",
+    "p2": "ADA 2026 Rec 6.13 (B)",
+    "note": "Rec 6.13 wording with grade B (verified)"
+   },
+   "5": {
+    "item": "ADA 2026 Fig. 6.1 legend",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "50d91aceae33",
+    "p1": "ADA 2026 Fig. 6.1 legend",
+    "p2": "ADA 2026 Fig. 6.1 legend",
+    "note": "Only in the Fig. 6.1 legend; Sec 6 narrative words it differently"
+   },
+   "6": {
+    "item": "ADA 2026 Sec 6 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "3fe9cfd5a4f6",
+    "p1": "ADA 2026 Sec 6 text",
+    "p2": "ADA 2026 Sec 6 text",
+    "note": "Verbatim in Sec 6 Setting and Modifying Glycemic Goals; not in Fig. 6.1 legend"
+   },
+   "7": {
+    "item": "ADA 2026 Table 13.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "2395d91b085a",
+    "p1": "ADA 2026 Table 13.2",
+    "p2": "ADA 2026 Table 13.2",
+    "note": "Table 13.2 footnote (asterisk), verified"
+   },
+   "8": {
+    "item": "ADA 2026 Table 13.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "aaa6150f9774",
+    "p1": "ADA 2026 Table 13.2",
+    "p2": "ADA 2026 Table 13.2",
+    "note": "Table 13.2 footnote (dagger), verified"
+   },
+   "9": {
+    "item": "ADA 2026 Table 13.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "5fef04001f35",
+    "p1": "ADA 2026 Table 13.2",
+    "p2": "ADA 2026 Table 13.2",
+    "note": "Table 13.2 footnote (double dagger), verified"
+   },
+   "10": {
+    "item": "ADA 2026 Sec 6 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "4b54da06e827",
+    "p1": "ADA 2026 Sec 6 text",
+    "p2": "ADA 2026 Sec 6 text",
+    "note": "Verbatim in Sec 6 Setting and Modifying Glycemic Goals"
+   },
+   "12": {
+    "item": "ADA 2026 Sec 11 text (staging)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "fd4eca1f66b2",
+    "p1": "ADA 2026 Sec 11 text (staging)",
+    "p2": "ADA 2026 Sec 11 text (staging)",
+    "note": "Verbatim in Sec 11 Staging of CKD"
+   }
+  },
+  "Q3.3-02": {
+   "2": {
+    "item": "ADA 2026 Sec 13 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "4d5079d15394",
+    "p1": "ADA 2026 Sec 13 text",
+    "p2": "ADA 2026 Sec 13 text",
+    "note": "Verbatim in Sec 13 Older Adults With Complications and Reduced Functionality"
+   },
+   "3": {
+    "item": "ADA 2026 Sec 11 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "823e499e1bf0",
+    "p1": "ADA 2026 Sec 11 text",
+    "p2": "ADA 2026 Sec 11 text",
+    "note": "Verbatim in Sec 11 Glycemic Goals (text under Rec 11.4)"
+   },
+   "5": {
+    "item": "ADA 2026 Table 6.3",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "e1101b9e8162",
+    "p1": "ADA 2026 Table 6.3",
+    "p2": "ADA 2026 Table 6.3",
+    "note": "In footnote (dagger) of Table 6.3, verified"
+   },
+   "6": {
+    "item": "ADA 2026 Fig. 6.1",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "c616b46760e9",
+    "p1": "ADA 2026 Fig. 6.1",
+    "p2": "ADA 2026 Fig. 6.1",
+    "note": "Factor table inside Fig. 6.1; absent from Sec 6 text, tables and legend"
+   },
+   "7": {
+    "item": "ADA 2026 Fig. 6.1",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "a493f06778a4",
+    "p1": "ADA 2026 Fig. 6.1",
+    "p2": "ADA 2026 Fig. 6.1",
+    "note": "Factor table inside Fig. 6.1; absent from Sec 6 text, tables and legend"
+   },
+   "8": {
+    "item": "ADA 2026 Fig. 6.1",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "3828796534a9",
+    "p1": "ADA 2026 Fig. 6.1",
+    "p2": "ADA 2026 Fig. 6.1",
+    "note": "Factor table inside Fig. 6.1; absent from Sec 6 text, tables and legend"
+   },
+   "9": {
+    "item": "ADA 2026 Fig. 6.1",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "1d3c5dda6ee9",
+    "p1": "ADA 2026 Fig. 6.1",
+    "p2": "ADA 2026 Fig. 6.1",
+    "note": "Factor table inside Fig. 6.1; absent from Sec 6 text, tables and legend"
+   },
+   "10": {
+    "item": "ADA 2026 Fig. 6.1",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "27fbbe1d62c3",
+    "p1": "ADA 2026 Fig. 6.1",
+    "p2": "ADA 2026 Fig. 6.1",
+    "note": "Factor table inside Fig. 6.1; absent from Sec 6 text, tables and legend"
+   },
+   "11": {
+    "item": "ADA 2026 Fig. 6.1",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "e8bc400b172a",
+    "p1": "ADA 2026 Fig. 6.1",
+    "p2": "ADA 2026 Fig. 6.1",
+    "note": "Factor table inside Fig. 6.1; absent from Sec 6 text, tables and legend"
+   }
+  },
+  "Q3.3-04": {
+   "0": {
+    "item": "ADA 2026 Rec 13.7b (C)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "153d3a4a8b90",
+    "p1": "ADA 2026 Rec 13.7b (C)",
+    "p2": "ADA 2026 Rec 13.7b (C)",
+    "note": "Full Rec 13.7b wording with grade C"
+   },
+   "1": {
+    "item": "ADA 2026 Rec 13.7a (C)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "977093802606",
+    "p1": "ADA 2026 Rec 13.7a (C)",
+    "p2": "ADA 2026 Rec 13.7a (C)",
+    "note": "Full Rec 13.7a wording with grade C"
+   },
+   "4": {
+    "item": "ADA 2026 Table 6.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "1569937673d1",
+    "p1": "ADA 2026 Table 6.2",
+    "p2": "ADA 2026 Table 6.2",
+    "note": "Table 6.2 goals column, TIR row (verified)"
+   },
+   "5": {
+    "item": "ADA 2026 Table 6.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "c597df771900",
+    "p1": "ADA 2026 Table 6.2",
+    "p2": "ADA 2026 Table 6.2",
+    "note": "Table 6.2 goals column, TBR <70 mg/dL row (verified)"
+   },
+   "7": {
+    "item": "ADA 2026 Table 13.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "e2de11b9b98f",
+    "p1": "ADA 2026 Table 13.2",
+    "p2": "ADA 2026 Table 13.2",
+    "note": "Table 13.2 complex/intermediate glycemic goal cell (verified)"
+   },
+   "8": {
+    "item": "ADA 2026 Table 13.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "0e9f9e03cdc7",
+    "p1": "ADA 2026 Table 13.2",
+    "p2": "ADA 2026 Table 13.2",
+    "note": "Table 13.2 very complex/poor health glycemic goal cell (verified)"
+   }
+  },
+  "Q3.3-05": {
+   "2": {
+    "item": "ADA 2026 Table 13.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "0e9f9e03cdc7",
+    "p1": "ADA 2026 Table 13.2",
+    "p2": "ADA 2026 Table 13.2",
+    "note": "Table 13.2 very complex/poor health glycemic goal cell (verified)"
+   },
+   "3": {
+    "item": "ADA 2026 Sec 13 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "43fc3182d4ad",
+    "p1": "ADA 2026 Sec 13 text",
+    "p2": "ADA 2026 Sec 13 text",
+    "note": "Verbatim in Sec 13 Treatment Goals text right after Table 13.2"
+   }
+  },
+  "Q3.4-04": {
+   "0": {
+    "item": "ADA 2026 Fig. 9.5",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "6bb84ae459e7",
+    "p1": "ADA 2026 Fig. 9.5",
+    "p2": "ADA 2026 Fig. 9.5",
+    "note": "Prefixed \"Fig. 9.5:\"; box text of the injectable intensification figure"
+   },
+   "1": {
+    "item": "ADA 2026 Fig. 9.5",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "097705dc27bd",
+    "p1": "ADA 2026 Fig. 9.5",
+    "p2": "ADA 2026 Fig. 9.5",
+    "note": "Prefixed \"Fig. 9.5:\"; box text of the injectable intensification figure"
+   },
+   "2": {
+    "item": "ADA 2026 Table 9.2 (GLP-1 RAs; sulfonylureas; metformin)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "be1788cff334",
+    "p1": "ADA 2026 Table 9.2 (GLP-1 RAs; sulfonylureas; metformin)",
+    "p2": "ADA 2026 Table 9.2 (GLP-1 RAs; sulfonylureas; metformin)",
+    "note": "Table 9.2 GLP-1 RA clinical-considerations cell (verified)"
+   },
+   "4": {
+    "item": "ADA 2026 Sec 8 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "55c57bdfd7f1",
+    "p1": "ADA 2026 Sec 8 text",
+    "p2": "ADA 2026 Sec 8 text",
+    "note": "Verbatim in Sec 8 Assessing and Optimizing Efficacy and Safety of Obesity Pharmacotherapy"
+   },
+   "5": {
+    "item": "ADA 2026 Sec 13 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "bf7c55f8cabe",
+    "p1": "ADA 2026 Sec 13 text",
+    "p2": "ADA 2026 Sec 13 text",
+    "note": "Verbatim in Sec 13 GLP-1-Based Therapies; not verbatim in Sec 8"
+   },
+   "6": {
+    "item": "ADA 2026 Table 9.2 (GLP-1 RAs; sulfonylureas; metformin)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "6f6c6610c27d",
+    "p1": "ADA 2026 Table 9.2 (GLP-1 RAs; sulfonylureas; metformin)",
+    "p2": "ADA 2026 Table 9.2 (GLP-1 RAs; sulfonylureas; metformin)",
+    "note": "Table 9.2 sulfonylurea cell (verified)"
+   },
+   "7": {
+    "item": "ADA 2026 Table 9.2 (GLP-1 RAs; sulfonylureas; metformin)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "3d2ed29bf1e3",
+    "p1": "ADA 2026 Table 9.2 (GLP-1 RAs; sulfonylureas; metformin)",
+    "p2": "ADA 2026 Table 9.2 (GLP-1 RAs; sulfonylureas; metformin)",
+    "note": "Table 9.2 metformin clinical-considerations cell (verified)"
+   }
+  },
+  "Q3.4-05": {
+   "1": {
+    "item": "ADA 2026 Rec 9.5 (E)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "8742e69e7723",
+    "p1": "ADA 2026 Rec 9.5 (E)",
+    "p2": "ADA 2026 Rec 9.5 (E)",
+    "note": "Second sentence of Rec 9.5 (seen inside the Rec 9.5 list item on PMC)"
+   },
+   "2": {
+    "item": "ADA 2026 Rec 9.10 (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "f23d4ce4e7dc",
+    "p1": "ADA 2026 Rec 9.10 (A)",
+    "p2": "ADA 2026 Rec 9.10 (A)",
+    "note": "Closing sentence of Rec 9.10 with grade A; same text known as Rec 9.10 in Q2.1-01"
+   },
+   "3": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "d7ad699af91f",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "SGLT2i kidney dosing/use cell of Table 9.2 (terse cell wording)"
+   },
+   "4": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "9eaa93068105",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "Sec 9 combination-therapy narrative (A1C >=1.5% above goal)"
+   },
+   "5": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "f8775494df21",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "Continuation of the same Sec 9 sentence"
+   },
+   "6": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "f76041a00a11",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "Sec 9 comparative-efficacy narrative ('A1C' wording); consensus is cited only as Fig. 4"
+   },
+   "8": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "3ab921af0e83",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "Sec 9 narrative on non-insulin options in severe hyperglycemia (near Rec 9.20)"
+   },
+   "10": {
+    "item": "ADA 2026 Table 13.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "19bf4f8747ac",
+    "p1": "ADA 2026 Table 13.2",
+    "p2": "ADA 2026 Table 13.2",
+    "note": "Table 13.2 footnote on coexisting chronic illnesses (found in Table 13.2 on PMC)"
+   },
+   "11": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "40a6c08a8377",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "Sec 9 insulin-education narrative (also Sec 9 in Q4.1-03); not in Sec 5 or 13"
+   }
+  },
+  "Q3.4-06": {
+   "2": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "5978747d727e",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "Sec 9 insulin narrative (GLP-1-based therapy first); not found in Sec 2 or Sec 13"
+   },
+   "3": {
+    "item": "ADA 2026 Fig. 9.5",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "7a2a5df9b5f1",
+    "p1": "ADA 2026 Fig. 9.5",
+    "p2": "ADA 2026 Fig. 9.5",
+    "note": "Fig. 9.5 box text ('Fig. 9.5:' prefix)"
+   },
+   "4": {
+    "item": "ADA 2026 Fig. 9.5",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "77555211433a",
+    "p1": "ADA 2026 Fig. 9.5",
+    "p2": "ADA 2026 Fig. 9.5",
+    "note": "Second line of the same Fig. 9.5 box"
+   },
+   "5": {
+    "item": "ADA 2026 Fig. 9.5",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "12d317b90ae1",
+    "p1": "ADA 2026 Fig. 9.5",
+    "p2": "ADA 2026 Fig. 9.5",
+    "note": "Fig. 9.5 box text ('Fig. 9.5:' prefix)"
+   },
+   "6": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "f5797b8ca737",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "Sec 9 insulin-therapy narrative; not found in Sec 2 or Sec 13"
+   },
+   "7": {
+    "item": "ADA 2026 Fig. 2.1",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "c794ca7cc014",
+    "p1": "ADA 2026 Fig. 2.1",
+    "p2": "ADA 2026 Fig. 2.1",
+    "note": "Fig. 2.1 C-peptide box ('Fig. 2.1:' prefix)"
+   },
+   "8": {
+    "item": "ADA 2026 Fig. 2.1",
+    "candidates": [],
+    "basis": "adjudicated",
+    "confidence": "high",
+    "hash": "8e2474435a4a",
+    "p1": "ADA 2026 Fig. 2.1",
+    "p2": "ADA 2026 Sec 2 text",
+    "note": "Footnote 9 of the Fig. 2.1 legend; these C-peptide values are absent from the Sec 2 body text"
+   },
+   "9": {
+    "item": "ADA 2026 Sec 13 text (GLP-1–Based Therapies)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "b7e9214e0d63",
+    "p1": "ADA 2026 Sec 13 text (GLP-1–Based Therapies)",
+    "p2": "ADA 2026 Sec 13 text (GLP-1–Based Therapies)",
+    "note": "Found in Sec 13 GLP-1-Based Therapies on PMC"
+   }
+  },
+  "Q3.4-07": {
+   "0": {
+    "item": "ADA 2026 Fig. 9.5",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "caae9f649657",
+    "p1": "ADA 2026 Fig. 9.5",
+    "p2": "ADA 2026 Fig. 9.5",
+    "note": "Fig. 9.5 basal insulin initiation box"
+   },
+   "1": {
+    "item": "ADA 2026 Fig. 9.5",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "625bc2ea3837",
+    "p1": "ADA 2026 Fig. 9.5",
+    "p2": "ADA 2026 Fig. 9.5",
+    "note": "Fig. 9.5 prandial insulin box"
+   },
+   "2": {
+    "item": "ADA 2026 Fig. 9.5",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "02730806ae8c",
+    "p1": "ADA 2026 Fig. 9.5",
+    "p2": "ADA 2026 Fig. 9.5",
+    "note": "Fig. 9.5 prandial insulin initiation box"
+   },
+   "3": {
+    "item": "ADA 2026 Sec 9 text (Basal Insulin; Combination Injectable Therapy and Prandial Insulin)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "2def0b426833",
+    "p1": "ADA 2026 Sec 9 text (Basal Insulin; Combination Injectable Therapy and Prandial Insulin)",
+    "p2": "ADA 2026 Sec 9 text (Basal Insulin; Combination Injectable Therapy and Prandial Insulin)",
+    "note": "Sec 9 Basal Insulin narrative on weight-based starting dose"
+   },
+   "4": {
+    "item": "ADA 2026 Sec 9 text (Basal Insulin; Combination Injectable Therapy and Prandial Insulin)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "96dea8430574",
+    "p1": "ADA 2026 Sec 9 text (Basal Insulin; Combination Injectable Therapy and Prandial Insulin)",
+    "p2": "ADA 2026 Sec 9 text (Basal Insulin; Combination Injectable Therapy and Prandial Insulin)",
+    "note": "Narrative on starting prandial insulin = the Prandial Insulin subsection of Sec 9"
+   },
+   "5": {
+    "item": "ADA 2026 Table 9.2 (insulin)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "86051a5e0091",
+    "p1": "ADA 2026 Table 9.2 (insulin)",
+    "p2": "ADA 2026 Table 9.2 (insulin)",
+    "note": "Insulin kidney dosing/use cell of Table 9.2"
+   },
+   "6": {
+    "item": "ADA 2026 Sec 9 text (Basal Insulin; Combination Injectable Therapy and Prandial Insulin)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "5b6187af3cc5",
+    "p1": "ADA 2026 Sec 9 text (Basal Insulin; Combination Injectable Therapy and Prandial Insulin)",
+    "p2": "ADA 2026 Sec 9 text (Basal Insulin; Combination Injectable Therapy and Prandial Insulin)",
+    "note": "Sec 9 Basal Insulin narrative on switching basal insulin (detemir withdrawal)"
+   },
+   "7": {
+    "item": "ADA 2026 Sec 9 text (Basal Insulin; Combination Injectable Therapy and Prandial Insulin)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "ae74cf8dac3c",
+    "p1": "ADA 2026 Sec 9 text (Basal Insulin; Combination Injectable Therapy and Prandial Insulin)",
+    "p2": "ADA 2026 Sec 9 text (Basal Insulin; Combination Injectable Therapy and Prandial Insulin)",
+    "note": "Sec 9 Basal Insulin narrative on unit-for-unit conversion"
+   }
+  },
+  "Q3.4-08": {
+   "0": {
+    "item": "ADA 2026 Fig. 9.5",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "ad436d5bc334",
+    "p1": "ADA 2026 Fig. 9.5",
+    "p2": "ADA 2026 Fig. 9.5",
+    "note": "Fig. 9.5 basal insulin titration box"
+   },
+   "1": {
+    "item": "ADA 2026 Fig. 9.5",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "293ed2e8bbee",
+    "p1": "ADA 2026 Fig. 9.5",
+    "p2": "ADA 2026 Fig. 9.5",
+    "note": "Fig. 9.5 prandial insulin titration box"
+   },
+   "2": {
+    "item": "ADA 2026 Sec 9 text (Basal Insulin)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "d44c8a216b7c",
+    "p1": "ADA 2026 Sec 9 text (Basal Insulin)",
+    "p2": "ADA 2026 Sec 9 text (Basal Insulin)",
+    "note": "Narrative fragment ending the Sec 9 basal starting-dose sentence"
+   }
+  },
+  "Q3.4-09": {
+   "1": {
+    "item": "ADA 2026 Sec 9 text (Combination Injectable Therapy and Prandial Insulin)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "ff4abd6fe16b",
+    "p1": "ADA 2026 Sec 9 text (Combination Injectable Therapy and Prandial Insulin)",
+    "p2": "ADA 2026 Sec 9 text (Combination Injectable Therapy and Prandial Insulin)",
+    "note": "Sec 9 narrative on keeping agents when intensifying insulin; not Rec 9.23 wording"
+   },
+   "2": {
+    "item": "ADA 2026 Sec 11 text (FDA guidance)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "984050433b58",
+    "p1": "ADA 2026 Sec 11 text (FDA guidance)",
+    "p2": "ADA 2026 Sec 11 text (FDA guidance)",
+    "note": "FDA metformin guidance (reassess at eGFR <45) as given in Sec 11"
+   }
+  },
+  "Q3.4-14": {
+   "0": {
+    "item": "ADA 2026 Rec 8.16 (B)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "d7a263cae5df",
+    "p1": "ADA 2026 Rec 8.16 (B)",
+    "p2": "ADA 2026 Rec 8.16 (B)",
+    "note": "Recommendation wording with grade B on weight-favourable drugs; 9.13b is seg 5"
+   },
+   "1": {
+    "item": "ADA 2026 Table 2.5",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "0cba0ba90ff8",
+    "p1": "ADA 2026 Table 2.5",
+    "p2": "ADA 2026 Table 2.5",
+    "note": "Item 1 of the Table 2.5 screening criteria (found in Table 2.5 on PMC)"
+   },
+   "2": {
+    "item": "ADA 2026 Sec 9 text (Glucose-Lowering Therapy for People With Metabolic Comorbidities)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "ebdbdca01ea7",
+    "p1": "ADA 2026 Sec 9 text (Glucose-Lowering Therapy for People With Metabolic Comorbidities)",
+    "p2": "ADA 2026 Sec 9 text (Glucose-Lowering Therapy for People With Metabolic Comorbidities)",
+    "note": "Obesity paragraph of Sec 9 metabolic comorbidities; not found in Sec 13"
+   },
+   "3": {
+    "item": "ADA 2026 Sec 9 text (Glucose-Lowering Therapy for People With Metabolic Comorbidities)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "730fb61a78d9",
+    "p1": "ADA 2026 Sec 9 text (Glucose-Lowering Therapy for People With Metabolic Comorbidities)",
+    "p2": "ADA 2026 Sec 9 text (Glucose-Lowering Therapy for People With Metabolic Comorbidities)",
+    "note": "Same Sec 9 obesity paragraph (verbatim match in an earlier batch)"
+   },
+   "4": {
+    "item": "ADA 2026 Sec 13 text (Pioglitazone)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "2145434ea3ed",
+    "p1": "ADA 2026 Sec 13 text (Pioglitazone)",
+    "p2": "ADA 2026 Sec 13 text (Pioglitazone)",
+    "note": "Found in the Sec 13 Pioglitazone subsection on PMC"
+   }
+  },
+  "Q3.4-15": {
+   "1": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "58b099789046",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "Sec 9 narrative restating Rec 9.18"
+   }
+  },
+  "Q3.5-02": {
+   "1": {
+    "item": "ADA 2026 Sec 10 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "886da040db1f",
+    "p1": "ADA 2026 Sec 10 text",
+    "p2": "ADA 2026 Sec 10 text",
+    "note": "Sec 10 heart failure narrative on metformin"
+   }
+  },
+  "Q3.5-08": {
+   "0": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "09a07417de91",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "DPP-4i heart failure cell of Table 9.2"
+   },
+   "1": {
+    "item": "ADA 2026 Sec 10 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "05bc48ae2d5b",
+    "p1": "ADA 2026 Sec 10 text",
+    "p2": "ADA 2026 Sec 10 text",
+    "note": "Sec 10 heart failure narrative on DPP-4i and SAVOR-TIMI 53"
+   }
+  },
+  "Q3.5-09": {
+   "0": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "eef544148fda",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "TZD heart failure cell of Table 9.2 (same wording as Table 9.2 in Q2.2-04)"
+   },
+   "1": {
+    "item": "ADA 2026 Sec 10 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "a035e331b277",
+    "p1": "ADA 2026 Sec 10 text",
+    "p2": "ADA 2026 Sec 10 text",
+    "note": "Sec 10 heart failure narrative on TZDs (refs 308, 309)"
+   }
+  },
+  "Q3.6-01": {
+   "0": {
+    "item": "ADA 2026 Rec 9.14 (E)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "90ebb30086f4",
+    "p1": "ADA 2026 Rec 9.14 (E)",
+    "p2": "ADA 2026 Rec 9.14 (E)",
+    "note": "Rec 9.14 wording with grade E (numbered Rec 9.14 in Q3.4-05)"
+   },
+   "1": {
+    "item": "ADA 2026 Rec 5.4 (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "3aa847a5f128",
+    "p1": "ADA 2026 Rec 5.4 (A)",
+    "p2": "ADA 2026 Rec 5.4 (A)",
+    "note": "Found as Rec 5.4 on PMC"
+   },
+   "2": {
+    "item": "ADA 2026 Sec 5 text (Diabetes Distress)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "37bb07272940",
+    "p1": "ADA 2026 Sec 5 text (Diabetes Distress)",
+    "p2": "ADA 2026 Sec 5 text (Diabetes Distress)",
+    "note": "Found in the Sec 5 Diabetes Distress narrative on PMC"
+   },
+   "3": {
+    "item": "ADA 2026 Sec 5 text (Diabetes Distress)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "c820c9753a81",
+    "p1": "ADA 2026 Sec 5 text (Diabetes Distress)",
+    "p2": "ADA 2026 Sec 5 text (Diabetes Distress)",
+    "note": "Found in the Sec 5 Diabetes Distress narrative on PMC"
+   }
+  },
+  "Q3.6-03": {
+   "0": {
+    "item": "ADA 2026 Rec 9.14 (E)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "90ebb30086f4",
+    "p1": "ADA 2026 Rec 9.14 (E)",
+    "p2": "ADA 2026 Rec 9.14 (E)",
+    "note": "Rec 9.14 wording with grade E (numbered Rec 9.14 in Q3.4-05)"
+   },
+   "1": {
+    "item": "ADA 2026 Rec 4.14 (B)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "cb60ec4d4f04",
+    "p1": "ADA 2026 Rec 4.14 (B)",
+    "p2": "ADA 2026 Rec 4.14 (B)",
+    "note": "Found as Rec 4.14 on PMC (cognitive impairment)"
+   },
+   "2": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "1213f63964a5",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "Sec 9 narrative (verbatim match in an earlier batch); not found in Sec 13"
+   },
+   "3": {
+    "item": "ADA 2026 Rec 13.1 (B)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "f1ca9964f6ec",
+    "p1": "ADA 2026 Rec 13.1 (B)",
+    "p2": "ADA 2026 Rec 13.1 (B)",
+    "note": "Found as Rec 13.1 on PMC"
+   },
+   "4": {
+    "item": "ADA 2026 Sec 13 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "487308315d42",
+    "p1": "ADA 2026 Sec 13 text",
+    "p2": "ADA 2026 Sec 13 text",
+    "note": "Found in the Sec 13 Pharmacologic Therapy narrative on PMC"
+   },
+   "5": {
+    "item": "ADA 2026 Table 13.3",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "6db9f99e4f42",
+    "p1": "ADA 2026 Table 13.3",
+    "p2": "ADA 2026 Table 13.3",
+    "note": "Found in Table 13.3 (note) on PMC; not in the Sec 13 narrative"
+   }
+  },
+  "Q3.6-06": {
+   "0": {
+    "item": "ADA 2026 Rec 4.3 (E)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "0796905515c5",
+    "p1": "ADA 2026 Rec 4.3 (E)",
+    "p2": "ADA 2026 Rec 4.3 (E)",
+    "note": "Stem of Rec 4.3 (found on PMC)"
+   },
+   "1": {
+    "item": "ADA 2026 Rec 4.3 (E)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "8006cf266155",
+    "p1": "ADA 2026 Rec 4.3 (E)",
+    "p2": "ADA 2026 Rec 4.3 (E)",
+    "note": "A bullet of Rec 4.3 in the Sec 4 recommendation list on PMC"
+   },
+   "2": {
+    "item": "ADA 2026 Sec 13 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "487308315d42",
+    "p1": "ADA 2026 Sec 13 text",
+    "p2": "ADA 2026 Sec 13 text",
+    "note": "Found in the Sec 13 Pharmacologic Therapy narrative on PMC"
+   }
+  },
+  "Q3.7-03": {
+   "0": {
+    "item": "HIRA 2026-117 [일반원칙] 본문",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "f567548a5622",
+    "p1": "HIRA 2026-117 [일반원칙] 본문",
+    "p2": "HIRA 2026-117 [일반원칙] 본문",
+    "note": "Preamble of the general principle"
+   },
+   "1": {
+    "item": "HIRA 2026-117 [일반원칙] 본문",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "e56e67490474",
+    "p1": "HIRA 2026-117 [일반원칙] 본문",
+    "p2": "HIRA 2026-117 [일반원칙] 본문",
+    "note": "Note on individual notices, part of the general principle preamble"
+   },
+   "2": {
+    "item": "HIRA 2026-117 다.1)·2)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "1f9cf93439ec",
+    "p1": "HIRA 2026-117 다.1)·2)",
+    "p2": "HIRA 2026-117 다.1)·2)",
+    "note": "Condition of GLP-1 RA clause 1) (metformin + SU not enough)"
+   },
+   "3": {
+    "item": "HIRA 2026-117 다.1)·2)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "885ef035dfe7",
+    "p1": "HIRA 2026-117 다.1)·2)",
+    "p2": "HIRA 2026-117 다.1)·2)",
+    "note": "Sub-item (1) BMI >=25 of GLP-1 RA clause 1)"
+   },
+   "4": {
+    "item": "HIRA 2026-117 다.1)·2)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "f3daaa7b53c8",
+    "p1": "HIRA 2026-117 다.1)·2)",
+    "p2": "HIRA 2026-117 다.1)·2)",
+    "note": "Sub-item (2) insulin not possible, GLP-1 RA clause 1)"
+   },
+   "5": {
+    "item": "HIRA 2026-117 다.1)·2)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "8d01a3095944",
+    "p1": "HIRA 2026-117 다.1)·2)",
+    "p2": "HIRA 2026-117 다.1)·2)",
+    "note": "Approved triple therapy under GLP-1 RA clause 1)"
+   },
+   "6": {
+    "item": "HIRA 2026-117 다.1)·2)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "48693ed81671",
+    "p1": "HIRA 2026-117 다.1)·2)",
+    "p2": "HIRA 2026-117 다.1)·2)",
+    "note": "Step-down dual therapy under GLP-1 RA clause 1)"
+   },
+   "7": {
+    "item": "HIRA 2026-117 다.1)·2)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "713523857a1e",
+    "p1": "HIRA 2026-117 다.1)·2)",
+    "p2": "HIRA 2026-117 다.1)·2)",
+    "note": "Condition (1) of GLP-1 RA clause 2) (basal insulin + GLP-1 RA)"
+   },
+   "8": {
+    "item": "HIRA 2026-117 다.1)·2)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "f7924d123e59",
+    "p1": "HIRA 2026-117 다.1)·2)",
+    "p2": "HIRA 2026-117 다.1)·2)",
+    "note": "Condition (2) of GLP-1 RA clause 2)"
+   },
+   "9": {
+    "item": "HIRA 2026-117 다.1)·2)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "4aebd54b1a25",
+    "p1": "HIRA 2026-117 다.1)·2)",
+    "p2": "HIRA 2026-117 다.1)·2)",
+    "note": "Approved combination of GLP-1 RA clause 2)"
+   },
+   "10": {
+    "item": "HIRA 2026-117 ※ 대상약제 [주사제]",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "481f36e9efa5",
+    "p1": "HIRA 2026-117 ※ 대상약제 [주사제]",
+    "p2": "HIRA 2026-117 ※ 대상약제 [주사제]",
+    "note": "Injectable target-drug list: GLP-1 RA single agents"
+   },
+   "11": {
+    "item": "HIRA 2026-117 ※ 대상약제 [주사제]",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "6d643e31b8f8",
+    "p1": "HIRA 2026-117 ※ 대상약제 [주사제]",
+    "p2": "HIRA 2026-117 ※ 대상약제 [주사제]",
+    "note": "Injectable target-drug list: insulin + GLP-1 RA fixed combinations"
+   }
+  },
+  "Q3.7-04": {
+   "0": {
+    "item": "HIRA 2026-117 [일반원칙] 본문",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "f567548a5622",
+    "p1": "HIRA 2026-117 [일반원칙] 본문",
+    "p2": "HIRA 2026-117 [일반원칙] 본문",
+    "note": "Preamble of the general principle"
+   },
+   "1": {
+    "item": "HIRA 2026-117 [일반원칙] 본문",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "e56e67490474",
+    "p1": "HIRA 2026-117 [일반원칙] 본문",
+    "p2": "HIRA 2026-117 [일반원칙] 본문",
+    "note": "General note after the preamble; no clause item fits"
+   },
+   "2": {
+    "item": "HIRA 2026-117 가.2)가)(3)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "af9376ad7506",
+    "p1": "HIRA 2026-117 가.2)가)(3)",
+    "p2": "HIRA 2026-117 가.2)가)(3)",
+    "note": "Heading of item (3), approved oral dual therapies"
+   },
+   "3": {
+    "item": "HIRA 2026-117 가.2)나)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "9569cacc3fc1",
+    "p1": "HIRA 2026-117 가.2)나)",
+    "p2": "HIRA 2026-117 가.2)나)",
+    "note": "Lead sentence of the oral triple-therapy clause"
+   },
+   "4": {
+    "item": "HIRA 2026-117 가.2)나)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "9703a14222ce",
+    "p1": "HIRA 2026-117 가.2)나)",
+    "p2": "HIRA 2026-117 가.2)나)",
+    "note": "Approved triple combination (2) listed under the oral triple-therapy clause"
+   },
+   "5": {
+    "item": "HIRA 2026-117 나.2)가)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "e3fda7460010",
+    "p1": "HIRA 2026-117 나.2)가)",
+    "p2": "HIRA 2026-117 나.2)가)",
+    "note": "Item ga) of the insulin combination clause (insulin + up to 2 oral agents)"
+   },
+   "6": {
+    "item": "HIRA 2026-117 다.2)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "713523857a1e",
+    "p1": "HIRA 2026-117 다.2)",
+    "p2": "HIRA 2026-117 다.2)",
+    "note": "Condition (1) of the basal insulin + GLP-1 RA clause"
+   },
+   "7": {
+    "item": "HIRA 2026-117 다.2)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "f7924d123e59",
+    "p1": "HIRA 2026-117 다.2)",
+    "p2": "HIRA 2026-117 다.2)",
+    "note": "Condition (2) of the basal insulin + GLP-1 RA clause"
+   },
+   "8": {
+    "item": "HIRA 2026-117 다.2)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "4aebd54b1a25",
+    "p1": "HIRA 2026-117 다.2)",
+    "p2": "HIRA 2026-117 다.2)",
+    "note": "Approved combination of the basal insulin + GLP-1 RA clause"
+   }
+  },
+  "Q3.7-06": {
+   "0": {
+    "item": "HIRA 2026-117 [일반원칙] 본문",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "f567548a5622",
+    "p1": "HIRA 2026-117 [일반원칙] 본문",
+    "p2": "HIRA 2026-117 [일반원칙] 본문",
+    "note": "Preamble of the general principle"
+   },
+   "1": {
+    "item": "HIRA 2026-117 가.1)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "a66096a5c772",
+    "p1": "HIRA 2026-117 가.1)",
+    "p2": "HIRA 2026-117 가.1)",
+    "note": "Oral monotherapy clause (metformin; SU if metformin cannot be used)"
+   },
+   "2": {
+    "item": "HIRA 2026-117 가.2)가)(1)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "fe8816ae2ee5",
+    "p1": "HIRA 2026-117 가.2)가)(1)",
+    "p2": "HIRA 2026-117 가.2)가)(1)",
+    "note": "Dual-therapy criterion (1) of the oral combination clause"
+   },
+   "3": {
+    "item": "HIRA 2026-117 가.2)가)(1)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "eb8c36bd08ab",
+    "p1": "HIRA 2026-117 가.2)가)(1)",
+    "p2": "HIRA 2026-117 가.2)가)(1)",
+    "note": "Sub-item (ga) HbA1c >=7.0% of dual-therapy criterion (1)"
+   },
+   "4": {
+    "item": "HIRA 2026-117 가.2)가)(1)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "d4f9540b8149",
+    "p1": "HIRA 2026-117 가.2)가)(1)",
+    "p2": "HIRA 2026-117 가.2)가)(1)",
+    "note": "Sub-item (na) FPG >=130 mg/dL of dual-therapy criterion (1)"
+   },
+   "5": {
+    "item": "HIRA 2026-117 가.2)나)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "9569cacc3fc1",
+    "p1": "HIRA 2026-117 가.2)나)",
+    "p2": "HIRA 2026-117 가.2)나)",
+    "note": "Lead sentence of the oral triple-therapy clause"
+   },
+   "6": {
+    "item": "HIRA 2026-117 나.2)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "7270f98fac0c",
+    "p1": "HIRA 2026-117 나.2)",
+    "p2": "HIRA 2026-117 나.2)",
+    "note": "Lead sentence of the insulin combination clause"
+   },
+   "7": {
+    "item": "HIRA 2026-117 나.2)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "e3fda7460010",
+    "p1": "HIRA 2026-117 나.2)",
+    "p2": "HIRA 2026-117 나.2)",
+    "note": "Item ga) of the insulin combination clause"
+   },
+   "8": {
+    "item": "HIRA 2026-117 다.1)·2)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "1f9cf93439ec",
+    "p1": "HIRA 2026-117 다.1)·2)",
+    "p2": "HIRA 2026-117 다.1)·2)",
+    "note": "Condition of GLP-1 RA clause 1) (metformin + SU not enough)"
+   },
+   "9": {
+    "item": "HIRA 2026-117 다.1)·2)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "885ef035dfe7",
+    "p1": "HIRA 2026-117 다.1)·2)",
+    "p2": "HIRA 2026-117 다.1)·2)",
+    "note": "Sub-item (1) BMI >=25 of GLP-1 RA clause 1)"
+   },
+   "10": {
+    "item": "HIRA 2026-117 다.1)·2)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "8d01a3095944",
+    "p1": "HIRA 2026-117 다.1)·2)",
+    "p2": "HIRA 2026-117 다.1)·2)",
+    "note": "Approved triple therapy under GLP-1 RA clause 1)"
+   },
+   "11": {
+    "item": "HIRA 2026-117 다.1)·2)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "713523857a1e",
+    "p1": "HIRA 2026-117 다.1)·2)",
+    "p2": "HIRA 2026-117 다.1)·2)",
+    "note": "Condition (1) of GLP-1 RA clause 2) (basal insulin + GLP-1 RA)"
+   },
+   "12": {
+    "item": "HIRA 2026-117 다.1)·2)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "f7924d123e59",
+    "p1": "HIRA 2026-117 다.1)·2)",
+    "p2": "HIRA 2026-117 다.1)·2)",
+    "note": "Condition (2) of GLP-1 RA clause 2)"
+   },
+   "13": {
+    "item": "HIRA 2026-117 다.1)·2)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "4aebd54b1a25",
+    "p1": "HIRA 2026-117 다.1)·2)",
+    "p2": "HIRA 2026-117 다.1)·2)",
+    "note": "Approved combination of GLP-1 RA clause 2)"
+   }
+  },
+  "Q3.8-01": {
+   "0": {
+    "item": "ADA 2026 Table 4.1",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "fc022b1480f2",
+    "p1": "ADA 2026 Table 4.1",
+    "p2": "ADA 2026 Table 4.1",
+    "note": "Verified: 'Medications and vaccinations' heading of Table 4.1"
+   },
+   "1": {
+    "item": "ADA 2026 Table 4.1",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "452fd9ca0b86",
+    "p1": "ADA 2026 Table 4.1",
+    "p2": "ADA 2026 Table 4.1",
+    "note": "Verified: Table 4.1 row under Medications and vaccinations"
+   },
+   "2": {
+    "item": "ADA 2026 Table 4.1",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "a72ee4436f89",
+    "p1": "ADA 2026 Table 4.1",
+    "p2": "ADA 2026 Table 4.1",
+    "note": "Verified: Table 4.1 row (medication-taking behavior incl. rationing)"
+   },
+   "3": {
+    "item": "ADA 2026 Table 4.1",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "7c9fcb73d111",
+    "p1": "ADA 2026 Table 4.1",
+    "p2": "ADA 2026 Table 4.1",
+    "note": "Verified: Table 4.1 row under Medications and vaccinations"
+   },
+   "5": {
+    "item": "ADA 2026 Table 13.1",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "4df7e3fe863f",
+    "p1": "ADA 2026 Table 13.1",
+    "p2": "ADA 2026 Table 13.1",
+    "note": "Verified: Table 13.1 Polypharmacy row, suggested screening measure"
+   },
+   "6": {
+    "item": "ADA 2026 Table 13.1",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "8d7951766125",
+    "p1": "ADA 2026 Table 13.1",
+    "p2": "ADA 2026 Table 13.1",
+    "note": "Verified: Table 13.1 Polypharmacy row, cut points column"
+   }
+  },
+  "Q3.8-05": {
+   "0": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "03fa18ab4ab3",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Verified: Table 9.2 GLP-1 RA row, clinical considerations (oral contraceptives)"
+   },
+   "1": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "723c8d52b671",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "Verified: Sec 9 narrative, care considerations for individuals of childbearing potential"
+   }
+  },
+  "Q3.8-08": {
+   "0": {
+    "item": "ADA 2026 Rec 10.18 (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "5f59f11a69ab",
+    "p1": "ADA 2026 Rec 10.18 (A)",
+    "p2": "ADA 2026 Rec 10.18 (A)",
+    "note": "Verified wording of Rec 10.18 (grade A)"
+   },
+   "1": {
+    "item": "ADA 2026 Rec 10.19 (C)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "ddcc3887b090",
+    "p1": "ADA 2026 Rec 10.19 (C)",
+    "p2": "ADA 2026 Rec 10.19 (C)",
+    "note": "Verified wording of Rec 10.19 (grade C)"
+   },
+   "2": {
+    "item": "ADA 2026 Rec 10.20 (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "9cdc43a49123",
+    "p1": "ADA 2026 Rec 10.20 (A)",
+    "p2": "ADA 2026 Rec 10.20 (A)",
+    "note": "Verified wording of Rec 10.20 (grade A)"
+   },
+   "3": {
+    "item": "ADA 2026 Rec 10.26 (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "ad42175b9c12",
+    "p1": "ADA 2026 Rec 10.26 (A)",
+    "p2": "ADA 2026 Rec 10.26 (A)",
+    "note": "Verified wording of Rec 10.26 (secondary prevention, grade A)"
+   },
+   "4": {
+    "item": "ADA 2026 Rec 10.27 (B)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "28b754d39cb2",
+    "p1": "ADA 2026 Rec 10.27 (B)",
+    "p2": "ADA 2026 Rec 10.27 (B)",
+    "note": "Verified wording of Rec 10.27 (LDL <55 mg/dL, grade B)"
+   },
+   "5": {
+    "item": "ADA 2026 Rec 10.22 (B)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "1f37c31a412a",
+    "p1": "ADA 2026 Rec 10.22 (B)",
+    "p2": "ADA 2026 Rec 10.22 (B)",
+    "note": "Verified wording of Rec 10.22 (grade B)"
+   },
+   "6": {
+    "item": "ADA 2026 Rec 4.31b (B)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "a6cb0ac59751",
+    "p1": "ADA 2026 Rec 4.31b (B)",
+    "p2": "ADA 2026 Rec 4.31b (B)",
+    "note": "Verified wording of Rec 4.31b (MASLD cirrhosis, two B statements)"
+   },
+   "7": {
+    "item": "ADA 2026 Rec 13.10 (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "5602cb05bad2",
+    "p1": "ADA 2026 Rec 13.10 (A)",
+    "p2": "ADA 2026 Rec 13.10 (A)",
+    "note": "Verified wording of Rec 13.10 (grade A)"
+   },
+   "8": {
+    "item": "ADA 2026 Table 10.1",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "ebe9745815f2",
+    "p1": "ADA 2026 Table 10.1",
+    "p2": "ADA 2026 Table 10.1",
+    "note": "Table 10.1 (high-/moderate-intensity statin therapy) column heading"
+   },
+   "9": {
+    "item": "ADA 2026 Table 10.1",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "08a9b78b0439",
+    "p1": "ADA 2026 Table 10.1",
+    "p2": "ADA 2026 Table 10.1",
+    "note": "Table 10.1 high-intensity statin dose cell"
+   },
+   "10": {
+    "item": "ADA 2026 Table 10.1",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "664fe5c5209e",
+    "p1": "ADA 2026 Table 10.1",
+    "p2": "ADA 2026 Table 10.1",
+    "note": "Table 10.1 high-intensity statin dose cell"
+   },
+   "11": {
+    "item": "ADA 2026 Table 10.1",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "a1193b472042",
+    "p1": "ADA 2026 Table 10.1",
+    "p2": "ADA 2026 Table 10.1",
+    "note": "Table 10.1 column heading (moderate intensity)"
+   },
+   "12": {
+    "item": "ADA 2026 Table 10.1",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "589169de6597",
+    "p1": "ADA 2026 Table 10.1",
+    "p2": "ADA 2026 Table 10.1",
+    "note": "Table 10.1 moderate-intensity statin dose cell"
+   },
+   "13": {
+    "item": "ADA 2026 Table 10.1",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "08034935b3f8",
+    "p1": "ADA 2026 Table 10.1",
+    "p2": "ADA 2026 Table 10.1",
+    "note": "Table 10.1 moderate-intensity statin dose cell"
+   },
+   "14": {
+    "item": "ADA 2026 Fig. 10.3",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "33a59c1d450a",
+    "p1": "ADA 2026 Fig. 10.3",
+    "p2": "ADA 2026 Fig. 10.3",
+    "note": "Verified: Fig. 10.3 legend footnote ('chronic kidney disease' spelled out)"
+   },
+   "15": {
+    "item": "ADA 2026 Sec 10 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "42e51115dd42",
+    "p1": "ADA 2026 Sec 10 text",
+    "p2": "ADA 2026 Sec 10 text",
+    "note": "Verified: Sec 10 narrative, Primary Prevention (not a figure/table note)"
+   },
+   "16": {
+    "item": "ADA 2026 Sec 10 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "bbaacc5f83ba",
+    "p1": "ADA 2026 Sec 10 text",
+    "p2": "ADA 2026 Sec 10 text",
+    "note": "Verified: Sec 10 narrative, 'Age <40 Years and/or Type 1 Diabetes'"
+   },
+   "17": {
+    "item": "ADA 2026 Sec 10 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "641d111a0d05",
+    "p1": "ADA 2026 Sec 10 text",
+    "p2": "ADA 2026 Sec 10 text",
+    "note": "Continuation of the same Sec 10 sentence (seg 16)"
+   },
+   "18": {
+    "item": "ADA 2026 Sec 10 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "9ba77382dcb2",
+    "p1": "ADA 2026 Sec 10 text",
+    "p2": "ADA 2026 Sec 10 text",
+    "note": "Verified: Sec 10 narrative, Diabetes Risk With Statin Use"
+   },
+   "19": {
+    "item": "ADA 2026 Sec 10 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "2d7dfd883609",
+    "p1": "ADA 2026 Sec 10 text",
+    "p2": "ADA 2026 Sec 10 text",
+    "note": "Verified: Sec 10 narrative, Lipid-Lowering Agents and Cognitive Function"
+   },
+   "20": {
+    "item": null,
+    "candidates": [
+     "ADA 2026 Rec 4.31b (B)"
+    ],
+    "basis": "uncertain",
+    "confidence": "low",
+    "hash": "9ce05365f183",
+    "p1": null,
+    "p2": null,
+    "note": "Verbatim Sec 4 narrative (statins in MASH), not a listed item; not Rec 4.31b wording; absent from Sec 10. Rec 4.31b = closest listed item"
+   },
+   "21": {
+    "item": "ADA 2026 Table 13.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "0b532ab495f8",
+    "p1": "ADA 2026 Table 13.2",
+    "p2": "ADA 2026 Table 13.2",
+    "note": "Verified: Table 13.2 Very complex/poor health row, Lipids column"
+   }
+  },
+  "Q3.8-10": {
+   "0": {
+    "item": "ADA 2026 Rec 10.34a (B)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "98b7153b9551",
+    "p1": "ADA 2026 Rec 10.34a (B)",
+    "p2": "ADA 2026 Rec 10.34a (B)",
+    "note": "Verified wording of Rec 10.34a (grade B)"
+   },
+   "1": {
+    "item": "ADA 2026 Rec 10.33 (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "6934ad0cd64e",
+    "p1": "ADA 2026 Rec 10.33 (A)",
+    "p2": "ADA 2026 Rec 10.33 (A)",
+    "note": "Verified wording of Rec 10.33 (grade A)"
+   },
+   "2": {
+    "item": "ADA 2026 Rec 10.35 (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "65781830ccd4",
+    "p1": "ADA 2026 Rec 10.35 (A)",
+    "p2": "ADA 2026 Rec 10.35 (A)",
+    "note": "Verified wording of Rec 10.35 (grade A)"
+   },
+   "3": {
+    "item": "ADA 2026 Rec 10.36 (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "e58f3a67ff14",
+    "p1": "ADA 2026 Rec 10.36 (A)",
+    "p2": "ADA 2026 Rec 10.36 (A)",
+    "note": "Verified wording of Rec 10.36 (grade A)"
+   },
+   "4": {
+    "item": "ADA 2026 Sec 10 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "d92709ce6808",
+    "p1": "ADA 2026 Sec 10 text",
+    "p2": "ADA 2026 Sec 10 text",
+    "note": "Verified: Sec 10 antiplatelet narrative (Risk Reduction), aspirin primary prevention"
+   },
+   "5": {
+    "item": "ADA 2026 Sec 10 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "0f8b39a2b3d7",
+    "p1": "ADA 2026 Sec 10 text",
+    "p2": "ADA 2026 Sec 10 text",
+    "note": "Verified: Sec 10 antiplatelet narrative (Risk Reduction)"
+   },
+   "6": {
+    "item": "ADA 2026 Rec 12.14 (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "64430edf4110",
+    "p1": "ADA 2026 Rec 12.14 (A)",
+    "p2": "ADA 2026 Rec 12.14 (A)",
+    "note": "Verified wording of Rec 12.14 (retinopathy no contraindication to aspirin), grade A"
+   },
+   "7": {
+    "item": "ADA 2026 Rec 13.10 (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "5602cb05bad2",
+    "p1": "ADA 2026 Rec 13.10 (A)",
+    "p2": "ADA 2026 Rec 13.10 (A)",
+    "note": "Verified wording of Rec 13.10 (grade A)"
+   }
+  },
+  "Q3.8-11": {
+   "0": {
+    "item": "ADA 2026 Rec 10.1 (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "eeba617d9b45",
+    "p1": "ADA 2026 Rec 10.1 (A)",
+    "p2": "ADA 2026 Rec 10.1 (A)",
+    "note": "Verified: Rec 10.1 diagnosis statements (two A grades)"
+   },
+   "1": {
+    "item": "ADA 2026 Rec 10.6 (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "244972c7ec65",
+    "p1": "ADA 2026 Rec 10.6 (A)",
+    "p2": "ADA 2026 Rec 10.6 (A)",
+    "note": "Verified wording of Rec 10.6 (confirmed BP >=130/80, grade A)"
+   },
+   "2": {
+    "item": "ADA 2026 Rec 10.4 (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "5b522ed346f6",
+    "p1": "ADA 2026 Rec 10.4 (A)",
+    "p2": "ADA 2026 Rec 10.4 (A)",
+    "note": "Verified wording of Rec 10.4 (goal <130/80, SBP <120)"
+   },
+   "3": {
+    "item": "ADA 2026 Rec 11.5 (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "a26f384f2172",
+    "p1": "ADA 2026 Rec 11.5 (A)",
+    "p2": "ADA 2026 Rec 11.5 (A)",
+    "note": "Verified wording of Rec 11.5 (CKD blood pressure goal)"
+   },
+   "4": {
+    "item": "ADA 2026 Rec 10.7 (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "4709efe33a97",
+    "p1": "ADA 2026 Rec 10.7 (A)",
+    "p2": "ADA 2026 Rec 10.7 (A)",
+    "note": "Verified wording of Rec 10.7 (BP >=150/90, two drugs)"
+   },
+   "5": {
+    "item": "ADA 2026 Rec 10.8 (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "1557f259ac4f",
+    "p1": "ADA 2026 Rec 10.8 (A)",
+    "p2": "ADA 2026 Rec 10.8 (A)",
+    "note": "Verified wording of Rec 10.8 (drug classes; ACEi/ARB first line)"
+   },
+   "6": {
+    "item": "ADA 2026 Rec 13.9 (A/E)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "00affb32317d",
+    "p1": "ADA 2026 Rec 13.9 (A/E)",
+    "p2": "ADA 2026 Rec 13.9 (A/E)",
+    "note": "Verified wording of Rec 13.9 (grades A and E)"
+   },
+   "7": {
+    "item": "ADA 2026 Sec 10 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "5d568e78bea1",
+    "p1": "ADA 2026 Sec 10 text",
+    "p2": "ADA 2026 Sec 10 text",
+    "note": "Verified: Sec 10 narrative, Multiple-Drug Therapy"
+   },
+   "8": {
+    "item": "ADA 2026 Table 13.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "6206ca6db23d",
+    "p1": "ADA 2026 Table 13.2",
+    "p2": "ADA 2026 Table 13.2",
+    "note": "Verified: Table 13.2 row label ('Table 13.2:' prefix)"
+   },
+   "9": {
+    "item": "ADA 2026 Table 13.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "d10b96d0f219",
+    "p1": "ADA 2026 Table 13.2",
+    "p2": "ADA 2026 Table 13.2",
+    "note": "Verified: Table 13.2 BP cell of the Very complex/poor health row"
+   }
+  },
+  "Q3.8-13": {
+   "0": {
+    "item": "ADA 2026 Rec 11.8 (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "b436fa04e020",
+    "p1": "ADA 2026 Rec 11.8 (A)",
+    "p2": "ADA 2026 Rec 11.8 (A)",
+    "note": "Verified wording of Rec 11.8 (nsMRA if eGFR >=25, K+ at 1 month)"
+   },
+   "1": {
+    "item": "ADA 2026 Rec 10.42 (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "e85712358236",
+    "p1": "ADA 2026 Rec 10.42 (A)",
+    "p2": "ADA 2026 Rec 10.42 (A)",
+    "note": "Verified wording of Rec 10.42 (nsMRA, albuminuric CKD on max ACEi/ARB)"
+   },
+   "2": {
+    "item": "ADA 2026 Rec 10.44f (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "84422c60fbcc",
+    "p1": "ADA 2026 Rec 10.44f (A)",
+    "p2": "ADA 2026 Rec 10.44f (A)",
+    "note": "Verified wording of Rec 10.44f (nsMRA to reduce HF hospitalization)"
+   },
+   "3": {
+    "item": "ADA 2026 Rec 10.44g (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "cc370eafad41",
+    "p1": "ADA 2026 Rec 10.44g (A)",
+    "p2": "ADA 2026 Rec 10.44g (A)",
+    "note": "Verified wording of Rec 10.44g (GDMT for MI and stage C HF)"
+   },
+   "4": {
+    "item": "ADA 2026 Rec 10.44h (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "912757642fd6",
+    "p1": "ADA 2026 Rec 10.44h (A)",
+    "p2": "ADA 2026 Rec 10.44h (A)",
+    "note": "Verified wording of Rec 10.44h (nsMRA, EF >40%)"
+   },
+   "5": {
+    "item": "ADA 2026 Fig. 10.5",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "45c8af231e9b",
+    "p1": "ADA 2026 Fig. 10.5",
+    "p2": "ADA 2026 Fig. 10.5",
+    "note": "Verified in figure image: Fig. 10.5 box heading (EF >40% branch)"
+   },
+   "6": {
+    "item": "ADA 2026 Fig. 10.5",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "d5c600cdd5cf",
+    "p1": "ADA 2026 Fig. 10.5",
+    "p2": "ADA 2026 Fig. 10.5",
+    "note": "Verified in figure image: item of the Fig. 10.5 HFmrEF/HFpEF GDMT box"
+   },
+   "7": {
+    "item": "ADA 2026 Rec 11.9 (B)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "449e7f490797",
+    "p1": "ADA 2026 Rec 11.9 (B)",
+    "p2": "ADA 2026 Rec 11.9 (B)",
+    "note": "Verified wording of Rec 11.9 (simultaneous SGLT2i + finerenone)"
+   },
+   "8": {
+    "item": "ADA 2026 Rec 11.6b (B)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "d07531d783d5",
+    "p1": "ADA 2026 Rec 11.6b (B)",
+    "p2": "ADA 2026 Rec 11.6b (B)",
+    "note": "Rec 11.6b wording (monitor eGFR/potassium with ACEi, ARB, MRA), grade B"
+   },
+   "9": {
+    "item": "ADA 2026 Sec 11 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "79284fe5f8c6",
+    "p1": "ADA 2026 Sec 11 text",
+    "p2": "ADA 2026 Sec 11 text",
+    "note": "Verified: Sec 11 narrative, combination therapy considerations"
+   },
+   "10": {
+    "item": "ADA/EASD 2026 Consensus Recommendations",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "a1c1e4953a0a",
+    "p1": "ADA/EASD 2026 Consensus Recommendations",
+    "p2": "ADA/EASD 2026 Consensus Recommendations",
+    "note": "Verified: consensus report, 'Consensus recommendations' list under Heart failure"
+   },
+   "11": {
+    "item": "ADA/EASD 2026 Consensus Recommendations",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "767f40e69798",
+    "p1": "ADA/EASD 2026 Consensus Recommendations",
+    "p2": "ADA/EASD 2026 Consensus Recommendations",
+    "note": "Verified: consensus report, 'Consensus recommendations' list under CKD"
+   }
+  },
+  "Q3.8-14": {
+   "0": {
+    "item": "ADA 2026 Rec 10.44g (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "ba2f1fcaf663",
+    "p1": "ADA 2026 Rec 10.44g (A)",
+    "p2": "ADA 2026 Rec 10.44g (A)",
+    "note": "Rec 10.44g wording without its grade letter"
+   },
+   "1": {
+    "item": "ADA 2026 Sec 10 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "832100a00e08",
+    "p1": "ADA 2026 Sec 10 text",
+    "p2": "ADA 2026 Sec 10 text",
+    "note": "Verified: Sec 10 narrative (coronary heart disease treatment); not a rec"
+   },
+   "2": {
+    "item": "ADA 2026 Sec 10 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "1671dd2810bd",
+    "p1": "ADA 2026 Sec 10 text",
+    "p2": "ADA 2026 Sec 10 text",
+    "note": "Verified: Sec 10 narrative, Treatment of Symptomatic Heart Failure"
+   },
+   "3": {
+    "item": "ADA 2026 Sec 10 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "4bef0181ca0d",
+    "p1": "ADA 2026 Sec 10 text",
+    "p2": "ADA 2026 Sec 10 text",
+    "note": "Verified: Sec 10 narrative, MRAs in symptomatic heart failure"
+   }
+  },
+  "Q3.8-15": {
+   "0": {
+    "item": "ADA 2026 Rec 10.8 (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "1557f259ac4f",
+    "p1": "ADA 2026 Rec 10.8 (A)",
+    "p2": "ADA 2026 Rec 10.8 (A)",
+    "note": "Verified wording of Rec 10.8 (grade A)"
+   },
+   "1": {
+    "item": "ADA 2026 Rec 10.10 (A/B)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "8c1569a0b6c5",
+    "p1": "ADA 2026 Rec 10.10 (A/B)",
+    "p2": "ADA 2026 Rec 10.10 (A/B)",
+    "note": "Verified Rec 10.10 form ('ACE inhibitor or ARB'; eGFR spelled out)"
+   },
+   "2": {
+    "item": "ADA 2026 Rec 11.6a (A/B)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "3a2a40b717bb",
+    "p1": "ADA 2026 Rec 11.6a (A/B)",
+    "p2": "ADA 2026 Rec 11.6a (A/B)",
+    "note": "Verified Rec 11.6a form (ARB spelled out; 'eGFR <60')"
+   },
+   "3": {
+    "item": "ADA 2026 Rec 10.43 (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "f7ffb242d8b7",
+    "p1": "ADA 2026 Rec 10.43 (A)",
+    "p2": "ADA 2026 Rec 10.43 (A)",
+    "note": "Verified wording of Rec 10.43 (ACEi/ARB, age >=55 with ASCVD or risk factors)"
+   },
+   "4": {
+    "item": "ADA 2026 Rec 10.44g (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "cc370eafad41",
+    "p1": "ADA 2026 Rec 10.44g (A)",
+    "p2": "ADA 2026 Rec 10.44g (A)",
+    "note": "Verified wording of Rec 10.44g (grade A)"
+   },
+   "5": {
+    "item": "ADA 2026 Fig. 10.5",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "189417c027df",
+    "p1": "ADA 2026 Fig. 10.5",
+    "p2": "ADA 2026 Fig. 10.5",
+    "note": "Verified in figure image: Fig. 10.5 box heading (EF <=40% branch)"
+   },
+   "6": {
+    "item": "ADA 2026 Fig. 10.5",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "8276f3c72222",
+    "p1": "ADA 2026 Fig. 10.5",
+    "p2": "ADA 2026 Fig. 10.5",
+    "note": "Verified in figure image: item of the Fig. 10.5 HFrEF GDMT box"
+   },
+   "7": {
+    "item": "ADA 2026 Fig. 10.5",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "45c8af231e9b",
+    "p1": "ADA 2026 Fig. 10.5",
+    "p2": "ADA 2026 Fig. 10.5",
+    "note": "Verified in figure image: Fig. 10.5 box heading (EF >40% branch)"
+   },
+   "8": {
+    "item": "ADA 2026 Fig. 10.5",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "61672c121d51",
+    "p1": "ADA 2026 Fig. 10.5",
+    "p2": "ADA 2026 Fig. 10.5",
+    "note": "Verified in figure image: item of the Fig. 10.5 HFmrEF/HFpEF GDMT box"
+   },
+   "9": {
+    "item": "ADA 2026 Rec 10.4 (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "e9f3eb85ebe2",
+    "p1": "ADA 2026 Rec 10.4 (A)",
+    "p2": "ADA 2026 Rec 10.4 (A)",
+    "note": "Second clause of Rec 10.4 with its grade A"
+   },
+   "10": {
+    "item": "ADA 2026 Sec 11 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "b9f6ce08c0f3",
+    "p1": "ADA 2026 Sec 11 text",
+    "p2": "ADA 2026 Sec 11 text",
+    "note": "Verified: Sec 11 narrative on ACE inhibitors/ARBs (maximum tolerated doses)"
+   }
+  },
+  "Q4.1-01": {
+   "1": {
+    "item": "ADA 2026 Sec 6 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "62a726e99335",
+    "p1": "ADA 2026 Sec 6 text",
+    "p2": "ADA 2026 Sec 6 text",
+    "note": "Verified: Sec 6 narrative, Glycemic Assessment by A1C"
+   }
+  },
+  "Q4.1-02": {
+   "2": {
+    "item": "ADA 2026 Fig. 9.5",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "42954f67a06b",
+    "p1": "ADA 2026 Fig. 9.5",
+    "p2": "ADA 2026 Fig. 9.5",
+    "note": "Fig. 9.5 box text ('Fig. 9.5:' prefix)"
+   }
+  },
+  "Q4.1-03": {
+   "0": {
+    "item": "ADA 2026 Fig. 9.5",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "db0dc83b6971",
+    "p1": "ADA 2026 Fig. 9.5",
+    "p2": "ADA 2026 Fig. 9.5",
+    "note": "Fig. 9.5 box text ('Fig. 9.5:' prefix)"
+   },
+   "1": {
+    "item": "ADA 2026 Fig. 9.5",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "d953cfcce635",
+    "p1": "ADA 2026 Fig. 9.5",
+    "p2": "ADA 2026 Fig. 9.5",
+    "note": "Fig. 9.5 box text ('Fig. 9.5:' prefix)"
+   },
+   "2": {
+    "item": "ADA 2026 Fig. 9.5",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "0fe08365983e",
+    "p1": "ADA 2026 Fig. 9.5",
+    "p2": "ADA 2026 Fig. 9.5",
+    "note": "Fig. 9.5 box text ('Fig. 9.5:' prefix)"
+   },
+   "3": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "6d0a60f90ae5",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "Verified: Sec 9 narrative, Insulin Therapy"
+   }
+  },
+  "Q4.2-01": {
+   "2": {
+    "item": "ADA 2026 Sec 6 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "1ecb3e72cc5c",
+    "p1": "ADA 2026 Sec 6 text",
+    "p2": "ADA 2026 Sec 6 text",
+    "note": "Verified: Sec 6 narrative, Glycemic Assessment by A1C"
+   }
+  },
+  "Q4.2-03": {
+   "2": {
+    "item": "ADA 2026 Table 4.1",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "922e024c45c4",
+    "p1": "ADA 2026 Table 4.1",
+    "p2": "ADA 2026 Table 4.1",
+    "note": "Verified: Table 4.1 physical examination row"
+   }
+  },
+  "Q4.2-06": {
+   "2": {
+    "item": "ADA 2026 Fig. 11.1",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "4b1aee5ae6e5",
+    "p1": "ADA 2026 Fig. 11.1",
+    "p2": "ADA 2026 Fig. 11.1",
+    "note": "Verified: Fig. 11.1 legend"
+   },
+   "3": {
+    "item": "ADA 2026 Fig. 11.1",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "0e7dd96d9479",
+    "p1": "ADA 2026 Fig. 11.1",
+    "p2": "ADA 2026 Fig. 11.1",
+    "note": "Verified: Fig. 11.1 legend"
+   }
+  },
+  "Q4.2-10": {
+   "0": {
+    "item": "ADA 2026 Rec 10.1 (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "51611c256e91",
+    "p1": "ADA 2026 Rec 10.1 (A)",
+    "p2": "ADA 2026 Rec 10.1 (A)",
+    "note": "Verified: first sentence of Rec 10.1; Table 4.1 row is only 'Blood pressure determination'"
+   }
+  },
+  "Q4.2-11": {
+   "1": {
+    "item": "ADA 2026 Sec 10 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "b9470dba5192",
+    "p1": "ADA 2026 Sec 10 text",
+    "p2": "ADA 2026 Sec 10 text",
+    "note": "Verified: Sec 10 narrative, Screening for Asymptomatic PAD in People With Diabetes"
+   },
+   "4": {
+    "item": "ADA 2026 Table 4.1",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "183292f94c88",
+    "p1": "ADA 2026 Table 4.1",
+    "p2": "ADA 2026 Table 4.1",
+    "note": "Verified: Table 4.1 physical examination row; not in Sec 10 text"
+   },
+   "5": {
+    "item": "ADA 2026 Rec 13.8 (C)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "4600d32d323b",
+    "p1": "ADA 2026 Rec 13.8 (C)",
+    "p2": "ADA 2026 Rec 13.8 (C)",
+    "note": "Verified: Rec 13.8 (grade C) under Treatment Goals, Section 13"
+   }
+  },
+  "Q4.2-12": {
+   "2": {
+    "item": "ADA 2026 Sec 10 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "0f850b31d196",
+    "p1": "ADA 2026 Sec 10 text",
+    "p2": "ADA 2026 Sec 10 text",
+    "note": "Verified: Sec 10 narrative under Cardiac Testing (not a recommendation)"
+   }
+  },
+  "Q4.2-14": {
+   "0": {
+    "item": "ADA 2026 Rec 12.26 (B)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "b480fac2962b",
+    "p1": "ADA 2026 Rec 12.26 (B)",
+    "p2": "ADA 2026 Rec 12.26 (B)",
+    "note": "Verified: Rec 12.26 (grade B), foot care recommendations"
+   },
+   "2": {
+    "item": "ADA 2026 Rec 12.18 (B)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "c407628b881d",
+    "p1": "ADA 2026 Rec 12.18 (B)",
+    "p2": "ADA 2026 Rec 12.18 (B)",
+    "note": "Verified: second sentence of Rec 12.18 (grade B), neuropathy screening"
+   }
+  },
+  "Q4.2-17": {
+   "0": {
+    "item": "ADA 2026 Rec 5.49 (B)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "f704c2ead8ba",
+    "p1": "ADA 2026 Rec 5.49 (B)",
+    "p2": "ADA 2026 Rec 5.49 (B)",
+    "note": "Verified: Rec 5.49 (grade B), right after Rec 5.48 on depressive symptoms"
+   },
+   "5": {
+    "item": "ADA 2026 Table 4.1",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "a0647b3d3fc8",
+    "p1": "ADA 2026 Table 4.1",
+    "p2": "ADA 2026 Table 4.1",
+    "note": "Verified: Table 4.1 row (initial and annual visits)"
+   }
+  },
+  "Q4.2-19": {
+   "1": {
+    "item": "ADA 2026 Table 4.1",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "0ed6f2826f5a",
+    "p1": "ADA 2026 Table 4.1",
+    "p2": "ADA 2026 Table 4.1",
+    "note": "Verified: Table 4.1 Behavioral factors row"
+   },
+   "2": {
+    "item": "ADA 2026 Table 4.1",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "83362e5c7926",
+    "p1": "ADA 2026 Table 4.1",
+    "p2": "ADA 2026 Table 4.1",
+    "note": "Verified: Table 4.1 Behavioral factors row"
+   }
+  },
+  "Q4.3-01": {
+   "1": {
+    "item": "ADA 2026 Sec 3 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "24fee0a79705",
+    "p1": "ADA 2026 Sec 3 text",
+    "p2": "ADA 2026 Sec 3 text",
+    "note": "Verified: Sec 3 narrative, Metformin (pharmacologic interventions to delay T2D)"
+   },
+   "2": {
+    "item": "ADA 2026 Sec 13 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "7f707d5817d7",
+    "p1": "ADA 2026 Sec 13 text",
+    "p2": "ADA 2026 Sec 13 text",
+    "note": "Verified: Sec 13 narrative, Metformin under Pharmacologic Therapy"
+   },
+   "3": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "bf6bb8983547",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Verified: Table 9.2 metformin row, clinical considerations"
+   },
+   "4": {
+    "item": "ADA 2026 Table 4.1",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "2d8be21316f2",
+    "p1": "ADA 2026 Table 4.1",
+    "p2": "ADA 2026 Table 4.1",
+    "note": "Verified: Table 4.1 laboratory row (>5 years); the 'Table 4.1:' prefix is not source text"
+   }
+  },
+  "Q4.3-03": {
+   "0": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "3d2ed29bf1e3",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Verified: Table 9.2 metformin row (GI side effects)"
+   },
+   "1": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "628c3067acd0",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Verified: Table 9.2 GLP-1 RA row (GI side effects)"
+   },
+   "2": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "23c5d30b58b9",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Verified: Table 9.2 GLP-1 RA and GIP/GLP-1 RA rows, kidney dosing considerations"
+   }
+  },
+  "Q4.3-04": {
+   "0": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "8f8251e89500",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Verified: Table 9.2 SGLT2 inhibitor row, clinical considerations"
+   },
+   "1": {
+    "item": "ADA 2026 Sec 9 text (SGLT Inhibition and Risk of Ketosis)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "9a97235dd75d",
+    "p1": "ADA 2026 Sec 9 text (SGLT Inhibition and Risk of Ketosis)",
+    "p2": "ADA 2026 Sec 9 text (SGLT Inhibition and Risk of Ketosis)",
+    "note": "Verified: Sec 9 narrative under 'SGLT Inhibition and Risk of Ketosis'"
+   }
+  },
+  "Q4.3-06": {
+   "0": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "494c3906afd7",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Verified: Table 9.2 SGLT2 inhibitor row"
+   },
+   "1": {
+    "item": "ADA 2026 Sec 11 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "1c96daf91222",
+    "p1": "ADA 2026 Sec 11 text",
+    "p2": "ADA 2026 Sec 11 text",
+    "note": "Verified: Sec 11 narrative under Acute Kidney Injury"
+   }
+  },
+  "Q4.3-07": {
+   "0": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "de0149bacf6c",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Verified: Table 9.2 GLP-1 RA row; not in Sec 12 text"
+   },
+   "1": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "e58f288986ec",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Verified: Table 9.2 GLP-1 RA row; Sec 12 text mentions NAION in other words"
+   },
+   "2": {
+    "item": "ADA 2026 Sec 12 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "bc22a9b8e0e2",
+    "p1": "ADA 2026 Sec 12 text",
+    "p2": "ADA 2026 Sec 12 text",
+    "note": "Verified: Sec 12 narrative, Diabetic Retinopathy overview"
+   }
+  },
+  "Q4.3-11": {
+   "2": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "6d266ab6ade2",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Verified: Table 9.2 sulfonylurea row, clinical considerations"
+   },
+   "3": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "7507f5740554",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Verified: Table 9.2 clinical considerations cell; not in Sec 9 narrative"
+   },
+   "4": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "3f07c159fe3b",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "Verified: Sec 9 narrative, Glucose-Lowering Therapy for People With CKD"
+   },
+   "5": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "9b348e59da61",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "Verified: Sec 9 narrative, Combination Therapy"
+   }
+  },
+  "Q4.3-12": {
+   "1": {
+    "item": "ADA 2026 Sec 9 text (Basal Insulin)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "af391306ed77",
+    "p1": "ADA 2026 Sec 9 text (Basal Insulin)",
+    "p2": "ADA 2026 Sec 9 text (Basal Insulin)",
+    "note": "Verified: Sec 9 narrative under Basal Insulin"
+   }
+  },
+  "Q4.3-13": {
+   "0": {
+    "item": "ADA 2026 Table 4.1",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "e5e7e1551ce9",
+    "p1": "ADA 2026 Table 4.1",
+    "p2": "ADA 2026 Table 4.1",
+    "note": "Verified: Table 4.1 physical examination row"
+   },
+   "1": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "8f61a441246c",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Verified: Table 9.2 insulin row, clinical considerations"
+   },
+   "2": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "a6ed5c2c264e",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "Verified: Sec 9 narrative, Insulin Administration Technique"
+   }
+  },
+  "Q5.1-01": {
+   "0": {
+    "item": "ADA 2026 Sec 6 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "804142b45f7e",
+    "p1": "ADA 2026 Sec 6 text",
+    "p2": "ADA 2026 Sec 6 text",
+    "note": "Verified: Sec 6 narrative, Glycemic Assessment by Blood Glucose Monitoring"
+   },
+   "1": {
+    "item": "ADA 2026 Sec 6 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "b21c4c4fabe6",
+    "p1": "ADA 2026 Sec 6 text",
+    "p2": "ADA 2026 Sec 6 text",
+    "note": "Verified: Sec 6 narrative, Glycemic Assessment by Blood Glucose Monitoring"
+   },
+   "2": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "6d0a60f90ae5",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "Verified: Sec 9 narrative, Insulin Therapy (T2D); not in Sec 6"
+   },
+   "3": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "8bde00cf1a4e",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "Verified: Sec 9 narrative, Insulin Therapy (T2D); not in Sec 6"
+   },
+   "4": {
+    "item": "ADA 2026 Fig. 9.5",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "4b20abef679f",
+    "p1": "ADA 2026 Fig. 9.5",
+    "p2": "ADA 2026 Fig. 9.5",
+    "note": "Fig. 9.5 (Intensifying to injectable therapies) basal box; not in Sec 6/9 text"
+   },
+   "5": {
+    "item": "ADA 2026 Fig. 9.5",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "d4cc4927260e",
+    "p1": "ADA 2026 Fig. 9.5",
+    "p2": "ADA 2026 Fig. 9.5",
+    "note": "Fig. 9.5 basal titration box (FPG spelled out); not in Sec 6/9 text"
+   },
+   "6": {
+    "item": "ADA 2026 Fig. 9.5",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "81861ec4a7db",
+    "p1": "ADA 2026 Fig. 9.5",
+    "p2": "ADA 2026 Fig. 9.5",
+    "note": "Fig. 9.5 prandial insulin box; Sec 9 text words it differently"
+   },
+   "7": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "adjudicated",
+    "confidence": "high",
+    "hash": "80c8dd9138fe",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Fig. 9.5",
+    "note": "Verbatim in Sec 9 narrative, Combination Injectable Therapy and Prandial Insulin; Fig. 9.5 guess rested on passage order"
+   }
+  },
+  "Q5.1-02": {
+   "3": {
+    "item": "ADA 2026 Sec 6 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "d175207c4b9c",
+    "p1": "ADA 2026 Sec 6 text",
+    "p2": "ADA 2026 Sec 6 text",
+    "note": "Verified: Sec 6 narrative, Hypoglycemia Prevention"
+   },
+   "4": {
+    "item": "ADA 2026 Sec 6 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "adba78d77786",
+    "p1": "ADA 2026 Sec 6 text",
+    "p2": "ADA 2026 Sec 6 text",
+    "note": "Verified: Sec 6 narrative, Glycemic Assessment by Blood Glucose Monitoring"
+   },
+   "5": {
+    "item": "ADA 2026 Sec 6 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "804142b45f7e",
+    "p1": "ADA 2026 Sec 6 text",
+    "p2": "ADA 2026 Sec 6 text",
+    "note": "Verified: Sec 6 narrative, Glycemic Assessment by Blood Glucose Monitoring"
+   },
+   "6": {
+    "item": "ADA 2026 Sec 6 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "f0148db9d54e",
+    "p1": "ADA 2026 Sec 6 text",
+    "p2": "ADA 2026 Sec 6 text",
+    "note": "Verified: Sec 6 narrative, Hypoglycemia Risk Assessment"
+   },
+   "7": {
+    "item": "ADA 2026 Table 6.5",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "806d709abfba",
+    "p1": "ADA 2026 Table 6.5",
+    "p2": "ADA 2026 Table 6.5",
+    "note": "Verified: Table 6.5 row heading"
+   },
+   "8": {
+    "item": "ADA 2026 Table 6.5",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "eefdcbc9016c",
+    "p1": "ADA 2026 Table 6.5",
+    "p2": "ADA 2026 Table 6.5",
+    "note": "Verified: Table 6.5 major risk factor (clinical column)"
+   },
+   "9": {
+    "item": "ADA 2026 Table 6.5",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "daee7e4f21de",
+    "p1": "ADA 2026 Table 6.5",
+    "p2": "ADA 2026 Table 6.5",
+    "note": "Verified: Table 6.5 major risk factor (clinical column)"
+   },
+   "10": {
+    "item": "ADA 2026 Table 6.5",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "790d151a6a19",
+    "p1": "ADA 2026 Table 6.5",
+    "p2": "ADA 2026 Table 6.5",
+    "note": "Verified: Table 6.5 table note; Sec 6 narrative words it differently"
+   }
+  },
+  "Q5.1-05": {
+   "2": {
+    "item": "ADA 2026 Sec 6 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "ab46cfdd336e",
+    "p1": "ADA 2026 Sec 6 text",
+    "p2": "ADA 2026 Sec 6 text",
+    "note": "Verified: Sec 6 narrative, Hypoglycemia Risk Assessment"
+   },
+   "3": {
+    "item": "ADA 2026 Sec 6 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "d57ed60e3db2",
+    "p1": "ADA 2026 Sec 6 text",
+    "p2": "ADA 2026 Sec 6 text",
+    "note": "Verified: Sec 6 narrative, Hypoglycemia Treatment"
+   },
+   "4": {
+    "item": "ADA 2026 Sec 6 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "6e6029e371da",
+    "p1": "ADA 2026 Sec 6 text",
+    "p2": "ADA 2026 Sec 6 text",
+    "note": "Verified: Sec 6 narrative, Hypoglycemia Treatment"
+   },
+   "5": {
+    "item": "ADA 2026 Sec 6 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "ba53da716c71",
+    "p1": "ADA 2026 Sec 6 text",
+    "p2": "ADA 2026 Sec 6 text",
+    "note": "Verified: Sec 6 narrative, Hypoglycemia Treatment"
+   },
+   "6": {
+    "item": "ADA 2026 Sec 6 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "2d490c354849",
+    "p1": "ADA 2026 Sec 6 text",
+    "p2": "ADA 2026 Sec 6 text",
+    "note": "Verified: Sec 6 narrative, Hypoglycemia Treatment"
+   },
+   "7": {
+    "item": "ADA 2026 Sec 6 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "ab91577ee8e0",
+    "p1": "ADA 2026 Sec 6 text",
+    "p2": "ADA 2026 Sec 6 text",
+    "note": "Verified: Sec 6 narrative, Hypoglycemia Treatment"
+   },
+   "8": {
+    "item": "ADA 2026 Sec 6 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "94339c57bf1b",
+    "p1": "ADA 2026 Sec 6 text",
+    "p2": "ADA 2026 Sec 6 text",
+    "note": "Verified: Sec 6 narrative, Hypoglycemia Treatment"
+   },
+   "9": {
+    "item": "ADA 2026 Sec 6 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "b6b43494724a",
+    "p1": "ADA 2026 Sec 6 text",
+    "p2": "ADA 2026 Sec 6 text",
+    "note": "Verified: Sec 6 narrative, Hypoglycemia Treatment"
+   },
+   "10": {
+    "item": "ADA 2026 Sec 6 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "37f5a4964475",
+    "p1": "ADA 2026 Sec 6 text",
+    "p2": "ADA 2026 Sec 6 text",
+    "note": "Verified: Sec 6 narrative, Glucagon (Hypoglycemia Treatment)"
+   },
+   "11": {
+    "item": "ADA 2026 Rec 6.16 (A/B)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "23ea0958478d",
+    "p1": "ADA 2026 Rec 6.16 (A/B)",
+    "p2": "ADA 2026 Rec 6.16 (A/B)",
+    "note": "Verified: Rec 6.16 wording ('do not have to be reconstituted'), grades A/B"
+   }
+  },
+  "Q5.1-06": {
+   "0": {
+    "item": "ADA 2026 Rec 6.16 (A/B)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "23ea0958478d",
+    "p1": "ADA 2026 Rec 6.16 (A/B)",
+    "p2": "ADA 2026 Rec 6.16 (A/B)",
+    "note": "Verified: Rec 6.16 wording ('do not have to be reconstituted')"
+   },
+   "1": {
+    "item": "ADA 2026 Rec 9.28 (A/B)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "14f69021377e",
+    "p1": "ADA 2026 Rec 9.28 (A/B)",
+    "p2": "ADA 2026 Rec 9.28 (A/B)",
+    "note": "Verified: Rec 9.28 wording ('do not require reconstitution')"
+   },
+   "2": {
+    "item": "ADA 2026 Sec 6 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "0beb28b00aec",
+    "p1": "ADA 2026 Sec 6 text",
+    "p2": "ADA 2026 Sec 6 text",
+    "note": "Verified: Sec 6 narrative, Glucagon (Hypoglycemia Treatment)"
+   },
+   "3": {
+    "item": "ADA 2026 Table 6.5",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "99dc573d84cd",
+    "p1": "ADA 2026 Table 6.5",
+    "p2": "ADA 2026 Table 6.5",
+    "note": "Verified: Table 6.5 other risk factor (clinical column)"
+   },
+   "4": {
+    "item": "ADA 2026 Table 6.5",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "b5acbc45698e",
+    "p1": "ADA 2026 Table 6.5",
+    "p2": "ADA 2026 Table 6.5",
+    "note": "Verified: Table 6.5 major risk factors (clinical column)"
+   },
+   "5": {
+    "item": "ADA 2026 Table 6.5",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "9e29292c801b",
+    "p1": "ADA 2026 Table 6.5",
+    "p2": "ADA 2026 Table 6.5",
+    "note": "Verified: Table 6.5 other risk factors (clinical column)"
+   },
+   "6": {
+    "item": "ADA 2026 Table 6.5",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "790d151a6a19",
+    "p1": "ADA 2026 Table 6.5",
+    "p2": "ADA 2026 Table 6.5",
+    "note": "Verified: Table 6.5 table note"
+   }
+  },
+  "Q5.1-07": {
+   "1": {
+    "item": "ADA 2026 Sec 5 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "8da918a1c5a7",
+    "p1": "ADA 2026 Sec 5 text",
+    "p2": "ADA 2026 Sec 5 text",
+    "note": "Verified: Sec 5 narrative under Alcohol (medical nutrition therapy)"
+   },
+   "2": {
+    "item": "ADA 2026 Sec 5 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "fb1d94759fc9",
+    "p1": "ADA 2026 Sec 5 text",
+    "p2": "ADA 2026 Sec 5 text",
+    "note": "Verified: Sec 5 narrative under Alcohol (medical nutrition therapy)"
+   }
+  },
+  "Q5.2-02": {
+   "1": {
+    "item": "ADA 2026 Sec 10 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "cc2f79cc1100",
+    "p1": "ADA 2026 Sec 10 text",
+    "p2": "ADA 2026 Sec 10 text",
+    "note": "Verified: Sec 10 narrative, hypertension intro (also in Rec 10.1, not an item)"
+   },
+   "2": {
+    "item": "ADA 2026 Sec 10 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "3c0a4c985653",
+    "p1": "ADA 2026 Sec 10 text",
+    "p2": "ADA 2026 Sec 10 text",
+    "note": "Verified: Sec 10 narrative, Screening and Diagnosis; Rec 10.1 words it differently"
+   },
+   "3": {
+    "item": "ADA 2026 Sec 10 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "8c93e81ed6d6",
+    "p1": "ADA 2026 Sec 10 text",
+    "p2": "ADA 2026 Sec 10 text",
+    "note": "Verified: Sec 10 narrative after Recs 10.1-10.2 (home BP monitoring)"
+   }
+  },
+  "Q5.2-03": {
+   "1": {
+    "item": "ADA 2026 Sec 12 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "08b6f19e32ab",
+    "p1": "ADA 2026 Sec 12 text",
+    "p2": "ADA 2026 Sec 12 text",
+    "note": "Verified: Sec 12 narrative, Foot Care Education for People With Diabetes"
+   },
+   "2": {
+    "item": "ADA 2026 Sec 12 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "225d77e48d7a",
+    "p1": "ADA 2026 Sec 12 text",
+    "p2": "ADA 2026 Sec 12 text",
+    "note": "Verified: Sec 12 narrative, Foot Care Education for People With Diabetes"
+   },
+   "3": {
+    "item": "ADA 2026 Sec 12 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "e392997b4beb",
+    "p1": "ADA 2026 Sec 12 text",
+    "p2": "ADA 2026 Sec 12 text",
+    "note": "Verified: Sec 12 narrative, Foot Care Education for People With Diabetes"
+   },
+   "4": {
+    "item": "ADA 2026 Sec 12 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "16ff28bf0690",
+    "p1": "ADA 2026 Sec 12 text",
+    "p2": "ADA 2026 Sec 12 text",
+    "note": "Verified: Sec 12 narrative, foot care Treatment (not a recommendation)"
+   },
+   "5": {
+    "item": "ADA 2026 Sec 12 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "c20305dd51a5",
+    "p1": "ADA 2026 Sec 12 text",
+    "p2": "ADA 2026 Sec 12 text",
+    "note": "Verified: Sec 12 narrative, foot care Treatment"
+   },
+   "6": {
+    "item": "ADA 2026 Sec 12 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "381381dc2c8a",
+    "p1": "ADA 2026 Sec 12 text",
+    "p2": "ADA 2026 Sec 12 text",
+    "note": "Verified: Sec 12 narrative, Foot Care Education; Rec 12.30 words it differently"
+   }
+  },
+  "Q5.3-01": {
+   "0": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "6040cc12f796",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Verified: Table 9.2 footnote"
+   },
+   "1": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "3d2ed29bf1e3",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Verified: Table 9.2 metformin row"
+   },
+   "2": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "caf54b8c3142",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Verified: Table 9.2 SGLT2 inhibitor row; not in Sec 6 text"
+   },
+   "3": {
+    "item": "ADA 2026 Sec 6 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "b69b58543450",
+    "p1": "ADA 2026 Sec 6 text",
+    "p2": "ADA 2026 Sec 6 text",
+    "note": "Verified: Sec 6 narrative, Hypoglycemia Prevention"
+   }
+  },
+  "Q5.3-02": {
+   "0": {
+    "item": "ADA 2026 Sec 6 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "4c3478222838",
+    "p1": "ADA 2026 Sec 6 text",
+    "p2": "ADA 2026 Sec 6 text",
+    "note": "Verified: Sec 6 narrative, Intercurrent Illness"
+   },
+   "1": {
+    "item": "ADA 2026 Sec 6 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "46d95f97dcb3",
+    "p1": "ADA 2026 Sec 6 text",
+    "p2": "ADA 2026 Sec 6 text",
+    "note": "Verified: Sec 6 narrative, Intercurrent Illness (sentence ends in seg 2)"
+   },
+   "2": {
+    "item": "ADA 2026 Sec 6 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "23b1c13ae1ee",
+    "p1": "ADA 2026 Sec 6 text",
+    "p2": "ADA 2026 Sec 6 text",
+    "note": "Last word of the seg 1 sentence (Sec 6, Intercurrent Illness); split fragment"
+   },
+   "3": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "a826b4a56e66",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Verified: Table 9.2 SGLT2 inhibitor row"
+   }
+  },
+  "Q5.3-03": {
+   "0": {
+    "item": "ADA 2026 Sec 6 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "a2db979fdf78",
+    "p1": "ADA 2026 Sec 6 text",
+    "p2": "ADA 2026 Sec 6 text",
+    "note": "Not in Sec 9 text (checked); Sec 6 sick-day/DKA prevention guidance on basal insulin"
+   },
+   "1": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "8bde00cf1a4e",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "Verified: Sec 9 narrative, Insulin Therapy (education for all using insulin)"
+   }
+  },
+  "Q5.3-04": {
+   "1": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "9a97235dd75d",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "Verified: Sec 9 narrative on SGLT inhibition and DKA (glucose <200 mg/dL)"
+   },
+   "2": {
+    "item": "ADA 2026 Table 9.2",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "8f8251e89500",
+    "p1": "ADA 2026 Table 9.2",
+    "p2": "ADA 2026 Table 9.2",
+    "note": "Verified: Table 9.2 SGLT2 inhibitor row, clinical considerations (DKA)"
+   },
+   "3": {
+    "item": "ADA 2026 Sec 10 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "b3c312c59ed2",
+    "p1": "ADA 2026 Sec 10 text",
+    "p2": "ADA 2026 Sec 10 text",
+    "note": "Verified: Sec 10 heart failure narrative on SGLT inhibition and ketoacidosis"
+   },
+   "4": {
+    "item": "ADA 2026 Sec 10 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "72bbb58d5d15",
+    "p1": "ADA 2026 Sec 10 text",
+    "p2": "ADA 2026 Sec 10 text",
+    "note": "Verified: Sec 10 narrative, sentence right after seg 3"
+   },
+   "5": {
+    "item": "ADA 2026 Sec 6 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "ab55ee043816",
+    "p1": "ADA 2026 Sec 6 text",
+    "p2": "ADA 2026 Sec 6 text",
+    "note": "Not in Sec 9/10 text, Table 9.2 or consensus text; Sec 6 DKA prevention narrative"
+   },
+   "6": {
+    "item": "ADA 2026 Sec 6 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "187ddd7969b6",
+    "p1": "ADA 2026 Sec 6 text",
+    "p2": "ADA 2026 Sec 6 text",
+    "note": "Sec 6 hyperglycemic crises narrative (diagnosis); not in Sec 9/10 text"
+   }
+  },
+  "Q5.4-01": {
+   "0": {
+    "item": "ADA 2026 Rec 10.14 (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "bf300cebb86a",
+    "p1": "ADA 2026 Rec 10.14 (A)",
+    "p2": "ADA 2026 Rec 10.14 (A)",
+    "note": "Verified: full Rec 10.14 (lipid lifestyle intervention), grade A"
+   },
+   "1": {
+    "item": "ADA 2026 Rec 5.21 (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "41f71fb7af26",
+    "p1": "ADA 2026 Rec 5.21 (A)",
+    "p2": "ADA 2026 Rec 5.21 (A)",
+    "note": "Rec wording with grade A; the only listed Rec without a numbered passage"
+   }
+  },
+  "Q5.4-02": {
+   "0": {
+    "item": "ADA 2026 Rec 13.12 (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "66c07b19d42d",
+    "p1": "ADA 2026 Rec 13.12 (A)",
+    "p2": "ADA 2026 Rec 13.12 (A)",
+    "note": "Verified: full Rec 13.12 in Sec 13, grade A"
+   },
+   "1": {
+    "item": "ADA 2026 Rec 4.25 (B/C)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "a1aaa301ca64",
+    "p1": "ADA 2026 Rec 4.25 (B/C)",
+    "p2": "ADA 2026 Rec 4.25 (B/C)",
+    "note": "Rec 4.25 wording with inline grades B and C (numbered in Q3.2-02)"
+   },
+   "2": {
+    "item": "ADA 2026 Rec 8.8a (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "b69c5854ea4d",
+    "p1": "ADA 2026 Rec 8.8a (A)",
+    "p2": "ADA 2026 Rec 8.8a (A)",
+    "note": "High-frequency counseling rec ('when available'), grade A; 8.8b is the alternative"
+   },
+   "4": {
+    "item": "ADA 2026 Rec 8.8a (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "e82335e1f0c7",
+    "p1": "ADA 2026 Rec 8.8a (A)",
+    "p2": "ADA 2026 Rec 8.8a (A)",
+    "note": "Verified fragment of Rec 8.8a; Sec 8 narrative and Sec 5 word it differently"
+   },
+   "5": {
+    "item": "ADA 2026 Rec 8.9 (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "bb3145031a47",
+    "p1": "ADA 2026 Rec 8.9 (A)",
+    "p2": "ADA 2026 Rec 8.9 (A)",
+    "note": "Sec 8 rec wording (energy-deficit nutrition plan); the only listed Rec left"
+   },
+   "7": {
+    "item": "ADA 2026 Rec 4.25 (B/C)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "8f3be978bf35",
+    "p1": "ADA 2026 Rec 4.25 (B/C)",
+    "p2": "ADA 2026 Rec 4.25 (B/C)",
+    "note": "Verbatim fragment of Rec 4.25 (seg 1)"
+   },
+   "8": {
+    "item": "ADA 2026 Sec 5 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "6bd4ed2681bf",
+    "p1": "ADA 2026 Sec 5 text",
+    "p2": "ADA 2026 Sec 5 text",
+    "note": "Sec 5 intermittent fasting narrative; consensus words the 5:2 model differently"
+   },
+   "10": {
+    "item": "ADA/EASD 2026 Consensus (Fig. 2)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "0b0d525a018e",
+    "p1": "ADA/EASD 2026 Consensus (Fig. 2)",
+    "p2": "ADA/EASD 2026 Consensus (Fig. 2)",
+    "note": "Fig. 2 VLED cell; follows the prefixed consensus passage 'Very-low-energy diet'"
+   }
+  },
+  "Q5.4-03": {
+   "2": {
+    "item": "ADA 2026 Sec 11 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "d35fff3aaff6",
+    "p1": "ADA 2026 Sec 11 text",
+    "p2": "ADA 2026 Sec 11 text",
+    "note": "Sec 11 CKD nutrition narrative (sodium restriction for BP and CV risk)"
+   },
+   "3": {
+    "item": "ADA 2026 Sec 5 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "ba0a46d2b8d5",
+    "p1": "ADA 2026 Sec 5 text",
+    "p2": "ADA 2026 Sec 5 text",
+    "note": "Sec 5 sodium narrative ('As for the general population')"
+   },
+   "4": {
+    "item": "ADA 2026 Sec 5 text",
+    "candidates": [],
+    "basis": "adjudicated",
+    "confidence": "high",
+    "hash": "f2df3e04d024",
+    "p1": "ADA 2026 Sec 5 text",
+    "p2": "ADA 2026 Sec 5 text",
+    "note": "Verbatim in Sec 5 narrative, Sodium (continues seg 3)"
+   }
+  },
+  "Q5.4-06": {
+   "0": {
+    "item": null,
+    "candidates": [
+     "ADA 2026 Rec 9.39 (E)",
+     "ADA 2026 Rec 10.46 (E)"
+    ],
+    "basis": "uncertain",
+    "confidence": "high",
+    "hash": "c30d7eca7e52",
+    "p1": "ADA 2026 Rec 9.39 (E)",
+    "p2": "ADA 2026 Rec 5.26 (E)",
+    "note": "Verbatim in both Rec 9.39 and Rec 10.46 (SGLT inhibition); Rec 5.26 is the same rec with sodium-glucose cotransporter spelled out"
+   },
+   "1": {
+    "item": "ADA 2026 Sec 5 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "014c059cee0b",
+    "p1": "ADA 2026 Sec 5 text",
+    "p2": "ADA 2026 Sec 5 text",
+    "note": "Sec 5 low-carbohydrate eating pattern narrative; not in Sec 9 or consensus text"
+   },
+   "2": {
+    "item": "ADA 2026 Sec 5 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "3cd7747c0333",
+    "p1": "ADA 2026 Sec 5 text",
+    "p2": "ADA 2026 Sec 5 text",
+    "note": "Sec 5 low-carbohydrate narrative (groups for whom VLC plans are not advised)"
+   },
+   "3": {
+    "item": "ADA 2026 Sec 5 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "edb22e9a5d7c",
+    "p1": "ADA 2026 Sec 5 text",
+    "p2": "ADA 2026 Sec 5 text",
+    "note": "Sec 5 low-carbohydrate narrative (medical oversight, medication adjustment)"
+   },
+   "4": {
+    "item": "ADA 2026 Sec 5 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "940778c2871f",
+    "p1": "ADA 2026 Sec 5 text",
+    "p2": "ADA 2026 Sec 5 text",
+    "note": "Sec 5 narrative defining very low carbohydrate; consensus Fig. 2 says '<26% TEI'"
+   },
+   "5": {
+    "item": "ADA 2026 Sec 5 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "a93364b94425",
+    "p1": "ADA 2026 Sec 5 text",
+    "p2": "ADA 2026 Sec 5 text",
+    "note": "Sec 5 eating-pattern narrative (ketogenic); not in Sec 9 or consensus text"
+   },
+   "6": {
+    "item": "ADA 2026 Sec 9 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "7290b87207cb",
+    "p1": "ADA 2026 Sec 9 text",
+    "p2": "ADA 2026 Sec 9 text",
+    "note": "Verified: Sec 9 narrative, DKA risk factors with SGLT inhibitors"
+   },
+   "7": {
+    "item": "ADA 2026 Sec 5 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "4465d04b2f62",
+    "p1": "ADA 2026 Sec 5 text",
+    "p2": "ADA 2026 Sec 5 text",
+    "note": "Sec 5 intermittent fasting narrative"
+   },
+   "8": {
+    "item": "ADA 2026 Sec 5 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "0ac923937db5",
+    "p1": "ADA 2026 Sec 5 text",
+    "p2": "ADA 2026 Sec 5 text",
+    "note": "Sec 5 intermittent fasting narrative (monitoring with insulin/secretagogues)"
+   }
+  },
+  "Q5.4-07": {
+   "2": {
+    "item": "ADA 2026 Sec 6 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "ba3730e6779e",
+    "p1": "ADA 2026 Sec 6 text",
+    "p2": "ADA 2026 Sec 6 text",
+    "note": "Sec 6 Hypoglycemia Prevention narrative (fragment verified there in Q5.3-01)"
+   }
+  },
+  "Q5.4-08": {
+   "3": {
+    "item": "ADA 2026 Sec 5 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "1d3170aba571",
+    "p1": "ADA 2026 Sec 5 text",
+    "p2": "ADA 2026 Sec 5 text",
+    "note": "Sec 5 supplements narrative; curcumin is not in the Rec 5.16 wording"
+   }
+  },
+  "Q5.4-10": {
+   "0": {
+    "item": "ADA 2026 Rec 5.39 (C)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "d91973c9814a",
+    "p1": "ADA 2026 Rec 5.39 (C)",
+    "p2": "ADA 2026 Rec 5.39 (C)",
+    "note": "Rec wording with grade C; the only listed C-graded Rec without a passage"
+   },
+   "4": {
+    "item": "ADA 2026 Rec 5.34 (B/C)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "8e7c78c7ae1e",
+    "p1": "ADA 2026 Rec 5.34 (B/C)",
+    "p2": "ADA 2026 Rec 5.34 (B/C)",
+    "note": "Summary of Revisions: Rec 5.34 now encourages increases toward activity goals"
+   },
+   "5": {
+    "item": "ADA 2026 Rec 5.34 (B/C)",
+    "candidates": [],
+    "basis": "adjudicated",
+    "confidence": "high",
+    "hash": "37147aa8d66d",
+    "p1": "ADA 2026 Rec 5.34 (B/C)",
+    "p2": "ADA 2026 Rec 5.34 (B/C)",
+    "note": "Verbatim second statement (grade C) of Rec 5.34; seg 4 is its grade-B statement"
+   },
+   "7": {
+    "item": "ADA 2026 Rec 5.36 (B)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "408ec00023df",
+    "p1": "ADA 2026 Rec 5.36 (B)",
+    "p2": "ADA 2026 Rec 5.36 (B)",
+    "note": "Verified: second sentence of Rec 5.36"
+   },
+   "8": {
+    "item": "ADA 2026 Sec 5 text",
+    "candidates": [],
+    "basis": "adjudicated",
+    "confidence": "high",
+    "hash": "bc6c132ed439",
+    "p1": "ADA 2026 Sec 5 text",
+    "p2": "ADA 2026 Sec 5 text",
+    "note": "Verbatim in Sec 5 narrative, Flexibility and Balance Activities; absent from consensus"
+   },
+   "9": {
+    "item": "ADA 2026 Sec 4 text",
+    "candidates": [],
+    "basis": "adjudicated",
+    "confidence": "high",
+    "hash": "7112dd799bb9",
+    "p1": "ADA 2026 Sec 4 text",
+    "p2": "ADA 2026 Sec 4 text",
+    "note": "Verbatim in Sec 4 narrative, Bone Health > Management; absent from Sec 5 and consensus"
+   },
+   "12": {
+    "item": "ADA 2026 Sec 5 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "9a3463c8c8cc",
+    "p1": "ADA 2026 Sec 5 text",
+    "p2": "ADA 2026 Sec 5 text",
+    "note": "Sec 5 pre-exercise evaluation narrative (same sentence in Q5.4-12, Sec 5 only)"
+   }
+  },
+  "Q5.4-11": {
+   "0": {
+    "item": "ADA 2026 Sec 5 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "d0e199b618da",
+    "p1": "ADA 2026 Sec 5 text",
+    "p2": "ADA 2026 Sec 5 text",
+    "note": "Sec 5 physical activity narrative, Hypoglycemia"
+   },
+   "1": {
+    "item": "ADA 2026 Sec 5 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "22b3e92ab922",
+    "p1": "ADA 2026 Sec 5 text",
+    "p2": "ADA 2026 Sec 5 text",
+    "note": "Continuation of seg 0 (Sec 5, Hypoglycemia under physical activity)"
+   },
+   "2": {
+    "item": "ADA 2026 Sec 5 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "b6434c28b809",
+    "p1": "ADA 2026 Sec 5 text",
+    "p2": "ADA 2026 Sec 5 text",
+    "note": "Sec 5 physical activity narrative, Hypoglycemia (after exercise)"
+   },
+   "3": {
+    "item": "ADA 2026 Sec 6 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "dd420aba6893",
+    "p1": "ADA 2026 Sec 6 text",
+    "p2": "ADA 2026 Sec 6 text",
+    "note": "Sec 6 Hypoglycemia Prevention narrative (fragment verified there in Q5.3-01)"
+   }
+  },
+  "Q5.4-13": {
+   "0": {
+    "item": "ADA 2026 Rec 10.5 (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "90180b2d4f88",
+    "p1": "ADA 2026 Rec 10.5 (A)",
+    "p2": "ADA 2026 Rec 10.5 (A)",
+    "note": "Verified: full Rec 10.5 wording, grade A"
+   },
+   "2": {
+    "item": "ADA 2026 Rec 5.18 (B)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "6c11a57aba4f",
+    "p1": "ADA 2026 Rec 5.18 (B)",
+    "p2": "ADA 2026 Rec 5.18 (B)",
+    "note": "Verified: second sentence of Rec 5.18"
+   },
+   "3": {
+    "item": "ADA 2026 Sec 5 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "d1234354456b",
+    "p1": "ADA 2026 Sec 5 text",
+    "p2": "ADA 2026 Sec 5 text",
+    "note": "Sec 5 alcohol narrative (daily drink limits)"
+   },
+   "4": {
+    "item": "ADA 2026 Sec 5 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "74ff3a8902f8",
+    "p1": "ADA 2026 Sec 5 text",
+    "p2": "ADA 2026 Sec 5 text",
+    "note": "Sec 5 alcohol narrative ('Additionally'); not in Sec 9/10 text"
+   }
+  },
+  "Q5.4-15": {
+   "0": {
+    "item": "ADA 2026 Rec 9.24 (A)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "516e05e2b5ca",
+    "p1": "ADA 2026 Rec 9.24 (A)",
+    "p2": "ADA 2026 Rec 9.24 (A)",
+    "note": "Verified: full Rec 9.24 wording, grade A"
+   },
+   "1": {
+    "item": "ADA 2026 Rec 5.6 (B)",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "3fa008ba6e9e",
+    "p1": "ADA 2026 Rec 5.6 (B)",
+    "p2": "ADA 2026 Rec 5.6 (B)",
+    "note": "DSMES rec wording with grade B; the only listed Rec without a passage"
+   },
+   "5": {
+    "item": "ADA 2026 Fig. 9.4",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "177ecec076b1",
+    "p1": "ADA 2026 Fig. 9.4",
+    "p2": "ADA 2026 Fig. 9.4",
+    "note": "Labelled Fig. 9.4 box text (identify barriers to goals)"
+   }
+  },
+  "Q5.4-16": {
+   "0": {
+    "item": "ADA 2026 Sec 6 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "6093222e8bfb",
+    "p1": "ADA 2026 Sec 6 text",
+    "p2": "ADA 2026 Sec 6 text",
+    "note": "Sec 6 Intercurrent Illness narrative"
+   },
+   "1": {
+    "item": "ADA 2026 Sec 6 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "f4bce8847b29",
+    "p1": "ADA 2026 Sec 6 text",
+    "p2": "ADA 2026 Sec 6 text",
+    "note": "Sec 6 Intercurrent Illness narrative (illness may precipitate crises)"
+   },
+   "2": {
+    "item": "ADA 2026 Sec 6 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "187ddd7969b6",
+    "p1": "ADA 2026 Sec 6 text",
+    "p2": "ADA 2026 Sec 6 text",
+    "note": "Sec 6 hyperglycemic crises narrative (diagnosis); same sentence in Q5.3-04"
+   },
+   "3": {
+    "item": "ADA 2026 Sec 6 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "0aa93a519092",
+    "p1": "ADA 2026 Sec 6 text",
+    "p2": "ADA 2026 Sec 6 text",
+    "note": "Verified: Sec 6 narrative, Hyperglycemic Crises (when to seek care)"
+   },
+   "5": {
+    "item": "ADA 2026 Table 6.8",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "04fddf433fb2",
+    "p1": "ADA 2026 Table 6.8",
+    "p2": "ADA 2026 Table 6.8",
+    "note": "Risk-factor list row; the only table item (Rec 6.22 'high risk')"
+   },
+   "6": {
+    "item": "ADA 2026 Table 6.8",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "64eae913ddb6",
+    "p1": "ADA 2026 Table 6.8",
+    "p2": "ADA 2026 Table 6.8",
+    "note": "Risk-factor list row of Table 6.8"
+   },
+   "7": {
+    "item": "ADA 2026 Table 6.8",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "high",
+    "hash": "616f1df187b8",
+    "p1": "ADA 2026 Table 6.8",
+    "p2": "ADA 2026 Table 6.8",
+    "note": "Risk-factor list row of Table 6.8"
+   },
+   "8": {
+    "item": "ADA 2026 Sec 6 text",
+    "candidates": [],
+    "basis": "agreed",
+    "confidence": "medium",
+    "hash": "3ec3526c1f64",
+    "p1": "ADA 2026 Sec 6 text",
+    "p2": "ADA 2026 Sec 6 text",
+    "note": "Verified: Sec 6 narrative, Hyperglycemic Crises (outpatient DKA)"
+   }
+  }
+ }
+}

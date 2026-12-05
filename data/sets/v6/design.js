@@ -2,8 +2,8 @@
 window.T2D_DESIGN = {
  "set_id": "v6",
  "data_version": "v6.ca-56e63193",
- "gc_data_version": "v6.gc-f37e7b17",
- "status": "draft",
+ "gc_data_version": "v6.gc-855afa93",
+ "status": "frozen",
  "title": {
   "ko": "가상 환자 P011·P051 × CDSS 4종, 7문장 답안 (가이드라인 부합도 검증: 사전 검증 AI Rater·AI 감사 비교 + 본평가 Part A·B)",
   "en": "Virtual patients P011 and P051 × 4 CDSS, 7-sentence answers (guideline concordance: senior pilot of AI Raters and AI audits + main Parts A and B)"
@@ -132,8 +132,8 @@ window.T2D_DESIGN = {
   "minutes_per_item": 1.8,
   "tracks": true,
   "minutes": [
-   35,
-   40
+   60,
+   65
   ],
   "parts": [
    {
@@ -170,10 +170,10 @@ window.T2D_DESIGN = {
       "RC/P051_gpt"
      ]
     ],
-    "items": 46,
+    "items": 36,
     "minutes": [
-     70,
-     75
+     55,
+     60
     ]
    },
    {
@@ -210,10 +210,10 @@ window.T2D_DESIGN = {
       "AC/P051_gpt"
      ]
     ],
-    "items": 41,
+    "items": 36,
     "minutes": [
-     90,
-     95
+     75,
+     80
     ]
    },
    {
@@ -250,10 +250,10 @@ window.T2D_DESIGN = {
       "P051_gpt"
      ]
     ],
-    "items": 20,
+    "items": 36,
     "minutes": [
-     35,
-     40
+     60,
+     65
     ]
    },
    {
@@ -290,10 +290,10 @@ window.T2D_DESIGN = {
       "P011_gpt"
      ]
     ],
-    "items": 20,
+    "items": 36,
     "minutes": [
-     35,
-     40
+     60,
+     65
     ]
    }
   ]

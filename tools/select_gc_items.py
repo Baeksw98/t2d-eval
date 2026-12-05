@@ -247,17 +247,20 @@ def main(argv):
 
 def main_tracks(argv, sid, path, man, units, models, probs):
     """Tracks sets (v6~): cases_lib/select_tracks.py. --complexity PATH overrides gc.sampling.complexity (dry runs only)."""
-    from cases_lib import select_tracks
+    from cases_lib import ca_parse, select_tracks
     rc_units = {}
     for f in man['sources'].get('gc_rater_compare') or []:
         rc_units.update(gc_parse.parse_rater_compare(common.ROOT / 'cases' / 'sources' / f, models, probs))
+    outputs, _pat, _loc = ca_parse.parse_sources([common.ROOT / 'cases' / 'sources' / f for f in man['sources']['ca']], models, probs)
     if probs.errors:
         for e in probs.errors:
             print('오류:', e, file=sys.stderr)
         return 1
+    groups = select_tracks.combo_groups(outputs, ['%s_%s' % (pt, mo) for pt in man['patients'] for mo in man['models']])
     cpath = pathlib.Path(argv[argv.index('--complexity') + 1]) if '--complexity' in argv else common.ROOT / 'cases' / man['gc']['sampling']['complexity']
     _d, cx = select_tracks.load_complexity(cpath)
-    items, strata, notes = select_tracks.select(man, units, rc_units, cx)
+    items, strata, notes = select_tracks.select(man, units, rc_units, cx, groups)
+    print('조합 그룹 (combo_groups): %s' % ', '.join('%s %s' % (a, g) for a, g in sorted(groups.items())))
     for pid, lst in items.items():
         st = strata[pid]
         print('Part %s: %d건' % (pid, len(lst)))
@@ -276,6 +279,7 @@ def main_tracks(argv, sid, path, man, units, models, probs):
             return 1
         man['gc']['items'] = items
         man['gc']['sampling']['strata'] = strata
+        man['gc']['combo_groups'] = groups
         path.write_text(json.dumps(man, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
         print('wrote', path)
     return 0

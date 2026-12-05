@@ -55,7 +55,7 @@
 - Payload values stay canonical (Korean label + code) in any UI language; every payload carries `ui_lang` and `set_id`.
 
 ## Backends and redeploys
-- `gas/Code.gs` (CA, `BACKEND_VERSION …ca-backend-v6`) and `gas/GcCode.gs` (GC, `GC_BACKEND_VERSION 2026-12-04.gc-backend-v8`; deployed: v5) are generated with
+- `gas/Code.gs` (CA, `BACKEND_VERSION …ca-backend-v6`) and `gas/GcCode.gs` (GC, `GC_BACKEND_VERSION 2026-12-04.gc-backend-v8`; deployed: v8, see GC set v6) are generated with
   `python3 tools/build_gas.py` (run by build_cases). The PI pastes a generated file into Apps Script and redeploys it by hand, so always
   say whether a change needs a redeploy:
   - **Content changes (cases, models, sets, switching the active set) need no repaste.** CA reads models from the data; GC fetches each
@@ -74,12 +74,12 @@
 - Theme: `<html data-theme="light|dark">` is always set by i18n.js; dark tokens under `:root[data-theme="dark"]` and under
   `@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { … } }`. Check every page in both themes.
 
-## Current study state (2026-12-04)
+## Current study state (2026-12-05)
 - **CA and GC are open; About is not.** `assets/features.js` (`window.T2D_FEATURES = { gc: true, gc_pilot: true, about: false }`;
   `gc_pilot` = the pilot Parts of a tracks set, see GC set v6) gates every link into
   `/about/` (a "currently disabled" dialog instead of navigating; a gated GC card would show greyed with a "비활성화" badge). To open an
   area, set its flag to `true`. Loaded on the landing, About, QR pages, `/ca/` and `/gc/`.
-- **GC = set v3 (frozen, live 2026-12-02): P051 × Claude Fable 5.2 / GPT-6.1 Sol, 7-sentence answers** (exam `exam_ko_v8_s7`, runs
+- **GC set v3 (frozen, live 2026-12-02 – 2026-12-05, superseded by v6; sessions started on v3 finish on v3): P051 × Claude Fable 5.2 / GPT-6.1 Sol, 7-sentence answers** (exam `exam_ko_v8_s7`, runs
   `20261202_len_s7_*`, criteria `scoring_elements_20261202`; PI decision after the 3/5/7/9-sentence sensitivity analysis). These answers are
   NOT the CA v2 answers: `cases/sources/ca/2026-12-02_E11_P051_s7_2models.md` is made from the two final reports by `tools/report_to_ca.py`
   (checked word for word against the 채점 결과 files). 10 judgments per answer (all ✗, checkable △, risk-based ✓; `why` per item in
@@ -105,23 +105,31 @@
   'AI 감사 1·2' and the in-progress state = positions; payload/sheets = identity (`audit_*` = report audit 1, `audit2_*` = report audit 2)
   + `audit_order` / `AuditOrder`, `AuditPattern`; summary [4-13] = order effect. `docs/GC_CONTRACT.md` "Audit display order".
   Backend v7 (`2026-12-04.gc-backend-v7`) was never pasted; v8 contains it.
-- **GC set v6 (built 2026-12-04, `"status": "draft"`, NOT live yet) = the GC set to go live (PI decision 2026-12-04):** a *tracks* set
-  (`gc.parts[].kind`; `docs/GC_CONTRACT.md` "Tracks — set v6", site `gc-v6.0`, backend v8). Sources = v5's Part documents + the second-Rater
+- **GC = set v6 (frozen, live 2026-12-05; PI decision 2026-12-04):** a *tracks* set
+  (`gc.parts[].kind`; `docs/GC_CONTRACT.md` "Tracks — set v6", site `gc-v6.1`, backend v8). Sources = v5's Part documents + the second-Rater
   document `cases/sources/gc/2026-12-04_E11_P051_rater_compare.md`. The `/gc/` start screen offers four Parts in two groups:
   - 사전 검증 (`pilot: true`; senior evaluators first — human on the loop; they do not take the main evaluation, so pilot and main judgments
     may overlap): **RC AI Rater 비교 검증** (P051 × 4 CDSS; Raters `haiku` = the Part documents' Rater vs `kimi`, side by side → 질문 1 correct
-    verdict → 질문 2 which is better + reasons; 46 = 31 judgments where the two verdicts differ + 15 where they agree; about 70–75 min) and
+    verdict → 질문 2 which is better + reasons; 36 = 24 judgments where the two verdicts differ + 12 where they agree; about 55–60 min) and
     **AC AI Audit 비교 검증** (P051; Rater `haiku`, audits `opus` vs `terra` side by side, agreement per audit + preference — the
-    self-enhancement test; 41; about 90–95 min).
-  - 본평가 (endocrinologists): **Part A** = P051 × 4 CDSS, **Part B** = P011 × 4 CDSS; 20 judgments each (5 per answer), Rater `haiku` +
-    one audit `opus` (instrument v3 flow + reference pop-ups); about 35–40 min.
+    self-enhancement test; 36; about 75–80 min).
+  - 본평가 (endocrinologists): **Part A** = P051 × 4 CDSS, **Part B** = P011 × 4 CDSS; 36 judgments each, Rater `haiku` +
+    one audit `opus` (instrument v3 flow + reference pop-ups); about 60–65 min.
+  - **Every Part = 4 answers × 3 combinations × 3 judgments (PI 2026-12-05, site `gc-v6.1`)**, shown by combination group 1 → 2 → 3 (12
+    each; `gc.combo_groups`: combination 1 = group 1, the others aligned by drug classes — v6: only P011 DeepSeek's 2/3 swapped; item field
+    `group`), a group intro with each answer's regimen (no counts), "CDSS 답변 n · 조합 k" + drug chips on every item; payload `item_order` =
+    screen ordinal, `unit_order` = answer position. Evidence markers inside the 판정 사유 / 감사 의견 text (at the sentence sharing the most
+    words with the reference, else the last) replace the reference lists and open the same pop-ups. Open PI options: 2 per combination
+    (24 per Part) if 36 is too long; a stronger same-element overlap inside a group (now only a tie-break, rarely decisive).
   - Selection (`tools/cases_lib/select_tracks.py` via `select_gc_items.py --set v6 --write`; contract "Selection of set v6"): Phases 3–5,
-    cells Met / Not met × ✓ / △ / ✗ (comparison Parts: the combinations of the two Raters / audits; small cells in full = census),
+    blocks = answer × combination (exactly 3 each), cells Met / Not met × ✓ / △ / ✗ (comparison Parts: the combinations of the two Raters /
+    audits; small cells = census, as many as the blocks allow: RC disc-r1x 12/17, disc-nox 9/11, AC a2x 9/11, A Met △ 4/8),
     complexity first (`cases/expert/gc_complexity.json`: patient × element 1–5, two independent AI-proxy expert passes blind to all AI
-    outputs + adjudication, quadratic weighted κ 0.907; the PI should spot-check), soft cap 2 judgments per rubric element per Part (gives
-    way only for census cells), main Parts exactly 5 per answer — the exact optimum (min-cost flow + Lagrangian branch-and-bound, checked
-    against a MILP). `gc.sampling.strata` = N/n per cell × complexity tier = analysis weights. Part A has no Phase 4 judgment (P051 has only
-    two high-tier Phase-4 elements; a Phase floor is an open PI option). Comparison Parts: `left` (1|2) halved per cell / answer / Part /
+    outputs + adjudication, quadratic weighted κ 0.907; the PI should spot-check), soft cap 4 judgments per rubric element per Part (v6:
+    exceeded once, RC Q3.8-15 = 5, all disagreements) — the exact optimum (Lagrangian branch-and-bound + min-cost-flow primal heuristic,
+    checked against a MILP; `tools/test_cases.py` recomputes the objective and checks exchange optimality). `gc.sampling.strata` = N/n per
+    cell × complexity tier = analysis weights. Phase 4 judgments: RC 3, AC 0, A 0, B 6 (a Phase floor is an open PI option). Comparison
+    Parts: `left` (1|2) halved per cell / answer / Part /
     (RC) direction of disagreement; the session `audit_pattern` flips the positions A/B.
   - References: every guideline reference opens a dialog with its source at Section / Rec / Table level and the cited passage marked
     (`GC_DATA.sources`, `tools/cases_lib/guideline.py`). Passages the deterministic rules cannot place come from
@@ -129,12 +137,20 @@
     when a source text changes; uncertain → candidate items shown, labelled AI-estimated). The PI should spot-check it.
   - `T2D_FEATURES.gc_pilot` = `true` shows the pilot Parts; set it `false` when the pilot is done (pilot sessions in progress still
     finish). The landing, About and QR pages never show pilot Parts or their times. Preview on any device without sending anything:
-    `/gc/?preview=v6` (once deployed). `gc/gc-config.js` `PREF_REASONS` wording is a draft awaiting PI approval (codes fixed).
+    `/gc/?preview=v6`. `gc/gc-config.js` `PREF_REASONS` wording is a draft awaiting PI approval (codes fixed).
   - Backend v8 (`2026-12-04.gc-backend-v8`, contains v6 + v7): pilot answers → new sheets `GC_Pilot` / `GC_PilotSummary` (never
-    `GC_Judgments`), `GC_Sessions.Kind` appended (column 60). Go-live order: the PI pastes `gas/GcCode.gs` v8 → `setup()` → new version of
-    the same deployment → a GET of the web app shows `gc-backend-v8` → `"status": "frozen"` in `cases/sets/v6.json` → `cases/active.json`
-    `gc_set` = `v6` → build → `/gc/` og:description time (static in `gc/index.html`) → re-render `qr/gc-*` and `qr/main-*` (two main
-    Parts) → tests + `tools/e2e_gc_tracks.js` (preview and `--backend`) → deploy. Sessions started on v3 finish on v3.
+    `GC_Judgments`), `GC_Sessions.Kind` appended (column 60). **Deployed 2026-12-05 as a new deployment** (its own `/exec` URL, now
+    `gc/gc-config.js` ENDPOINT; same project, same sheet). The old deployment's URL still answers with backend v5 on the same sheet but
+    the site no longer uses it. The deployed v8 was built while `gc_set` was v3, so its embedded fallback `GC_ITEMS` is v3 (used only if
+    the site JSON cannot be fetched; then the site's values are kept with a `ClientMismatch` note); repasting the regenerated
+    `gas/GcCode.gs` (v6 embedded) as a new version of the new deployment is optional. Live switch done in this order: frozen →
+    `gc_set` = `v6` → build → og:description time (static in `gc/index.html`) → `qr/gc-*`, `qr/main-*` re-rendered → tests → deploy.
+  - **Sessions of an archived set and links to another Part (site `gc-v6.0.1`):** a browser that holds a session of an older set (e.g. an
+    unfinished v3 session) resumes it on a plain `/gc/` link or a link to the same Part (sessions started on v3 finish on v3). A link that
+    names a *different* Part of the active set (`/gc/?part=RC`) moves that session intact to `gc:parked:v2:<session id>` (a finished
+    session with nothing unsent is dropped instead) and opens the link's Part; the start screen then shows 「이전 검증 이어서 하기」, which
+    restores it (unsent answers inside it are sent then). The new session's `entry.parked_of` = the parked session id (GC_Raw only).
+    Sessions of the active set are never parked. Checked against the 12-02 site code (`gc-v3.0.1`) and origin/main state formats.
 - **GC screen words (site `gc-v4.0.1`):** `screenTerms` in `gc/gc.js` shows 'Rater' as 'AI 채점' and rubric field names in reasons/opinions
   as screen words (`guideline_text` → 가이드라인 원문, `guideline_quote` → 가이드라인 인용, `deduct_if` → 감점 기준, particle fixed);
   display only. `tools/e2e_gc.js` mirrors it and fails if such a name is visible.
@@ -158,7 +174,7 @@
   `cases/sources/ca/2026-12-03_E11_{P011,P051}_s7_4models.md` (format B, made from the Part documents by `tools/report_to_ca.py --patient`).
   Types A–D (the PI's "Part A–D", labelled Type), each = one closed + one open model, one per patient, crossed: A = P011 Claude + P051 GLM,
   B = P011 DeepSeek + P051 Claude, C = P011 GLM + P051 GPT, D = P011 GPT + P051 DeepSeek; both orders; 2 answers, about 20–30 min.
-  `cases/active.json` = `{ "set": "v4", "gc_set": "v3" }`. Set v2 (P051 × 4 models, Types A/B, live 2026-11-24) is archived: sessions
+  `cases/active.json` = `{ "set": "v4", "gc_set": "v6" }`. Set v2 (P051 × 4 models, Types A/B, live 2026-11-24) is archived: sessions
   started on v2 finish on v2 and continue into v2's other Type (`node tools/e2e_set_switch.js` checks this against `origin/main`).
   Model names for analysis: Claude Fable 5.2, GPT-6.1 Sol (closed), DeepSeek-V4.1-Flash, GLM-5.3 Flash (open).
   The CA Summary analyses the set with the most completed cases: set the script property `SUMMARY_SET=v4` to analyse v4 only.
@@ -177,7 +193,8 @@ Every evaluation screen must let the respondent take in the information quickly 
 - Changing the CA site must not break a respondent's in-progress session (`localStorage` state) or a continuation into the other Type.
 - Tests: `python3 tools/test_cases.py`, `node tools/test_summary.js`, `node tools/test_gc.js` (runs test_summary too), mock backend
   `node tools/mock_gas_server.js <port>` (serves the site; UrlFetchApp serves repository files), and the e2e suites `tools/e2e.js`
-  (site root → `/ca/`) and `tools/e2e_gc.js`; landing redirects/resume banner: `node tools/test_site.js <mock url>`; CA resume/restart
+  (site root → `/ca/`) and `tools/e2e_gc.js` (sets v1–v5; prints SKIPPED for a tracks set) / `tools/e2e_gc_tracks.js` (tracks sets: preview
+  mode on any mock, `--backend` on a mock whose `gc_set` is the tracks set); landing redirects/resume banner: `node tools/test_site.js <mock url>`; CA resume/restart
   flow: `node tools/e2e_restart.js <mock url>`; CA set switch (a session started on the live set resumes on it):
   `node tools/e2e_set_switch.js <mock url> [live rev = origin/main]` — run it before deploying any change of `cases/active.json` `set`.
 - The landing banner (`assets/site.js`) hardcodes the CA key `t2d-ca:T2D-CA-2026:v3`: change it there too if `STUDY_ID` or the key suffix changes.

@@ -578,3 +578,27 @@ details.gc-rd-all { margin-top: 16px; }
 .gc-r-pref { display: inline-flex; align-items: center; gap: 4px; }
 .gc-r-pref small { font-size: 12px; font-weight: 600; color: var(--muted); }
 .gc-r-pref b { display: inline-flex; align-items: center; font-size: 13px; color: var(--navy); }
+
+/* 보관된 이전 세트의 검증 (링크가 활성 세트의 다른 검증을 고름) — 시작 화면 알림 + 되돌리기 */
+.gc-parked { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.gc-parked p { flex: 1 1 260px; margin: 0; line-height: 1.55; }
+.gc-parked .btn { flex: none; }
+
+/* 조합 묶음 안내 화면 (트랙 세트, PI 2026-12-05): 답변마다 이 묶음의 약물 조합 (판정 수는 묶음 전체만) */
+@media (min-width: 700px) { .gc-grp-combos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.gc-grp-combos .cc-head { margin-bottom: 8px; }
+/* 판정 사유·감사 의견 안의 근거 표시: 문장 끝의 작은 표시 (누르면 그 근거의 팝업). 색 = 근거 종류 */
+.gc-refmk {
+  display: inline-flex; align-items: center; gap: 3px; min-height: 24px; margin: 1px 0 1px 5px; padding: 1px 8px 1px 8px;
+  border: 1px solid var(--teal-soft-line); border-radius: 999px; background: var(--teal-soft); color: var(--teal-soft-ink);
+  font: inherit; font-size: 12.5px; font-weight: 800; line-height: 1.3; vertical-align: 1px; white-space: nowrap;
+  cursor: pointer; touch-action: manipulation;
+}
+.gc-refmk::after { content: '›'; opacity: .75; }
+.gc-refmk:hover { border-color: var(--line-hover); }
+.gc-refmk:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.gc-refmk.k-answer { background: var(--amber-soft); color: var(--amber-ink); border-color: var(--amber-line); }
+.gc-refmk.k-crit { background: var(--chip-bg); color: var(--navy-2); border-color: var(--line-2); }
+.gc-refmk.k-patient, .gc-refmk.k-other { background: var(--keep-bg); color: var(--keep-ink); border-color: var(--line-2); }
+.gc-why-marks .gc-mk-lead { font-size: 13px; font-weight: 800; color: var(--muted); }
+.gc-mk-hint { font-size: 12.5px; color: var(--muted); margin-top: 4px; }

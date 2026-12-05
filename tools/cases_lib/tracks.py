@@ -89,6 +89,7 @@ def build(man, models, units3, rc_units, expert_sources, problems, where):
     doc_rater, doc_audits = judges.get('rater'), judges.get('audits') or []
     sel = gc['items_by_part']
     strata = ((gc.get('sampling') or {}).get('strata') or {})
+    cgroups = gc.get('combo_groups') or {}   # {answer: [screen group of combination 1, 2, …]}; absent → group = combination
     gc_units, backend_units, parts, sources = {}, {}, [], {}
     stats = {'found': 0, 'not_found': 0}
     n_err = len(problems.errors)
@@ -143,15 +144,17 @@ def build(man, models, units3, rc_units, expert_sources, problems, where):
                     continue
                 st = ((strata.get(pid) or {}).get(x.get('cell')) or {}).get(x.get('tier')) or {}
                 iid = item_key(p, x['id'])
+                grp = cgroups[b][rec['combo'] - 1] if b in cgroups and rec['combo'] <= len(cgroups[b]) else rec['combo']
                 it = {
-                    'id': iid, 'base_id': x['id'], 'unit': ukey, 'patient': rec['patient'], 'combo': rec['combo'],
+                    'id': iid, 'base_id': x['id'], 'unit': ukey, 'patient': rec['patient'], 'combo': rec['combo'], 'group': grp,
                     'question': rec['question'], 'question_text': rec['question_text'], 'element': rec['element'],
                     'title': rec['title'], 'criterion': rec['criterion'], 'source': copy.deepcopy(rec['source']),
                     'target_key': item_key(p, rec['target_key']),
                 }
                 bk = {
                     'id': iid, 'base_id': x['id'], 'unit': ukey, 'patient': rec['patient'], 'model': u3['model'], 'combo': rec['combo'],
-                    'question': rec['question'], 'element': rec['element'], 'title': rec['title'], 'target_key': it['target_key'],
+                    'group': grp, 'question': rec['question'], 'element': rec['element'], 'title': rec['title'],
+                    'target_key': it['target_key'],
                     'kind': kind, 'cell': x.get('cell'), 'tier': x.get('tier'), 'complexity': x.get('complexity'),
                     'stratum': '%s|%s' % (x.get('cell'), x.get('tier')) if x.get('cell') else None,
                     'stratum_N': st.get('N'), 'stratum_n': st.get('n'),

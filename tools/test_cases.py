@@ -684,9 +684,10 @@ if b5 and b4:
 
 # =====================================================================
 # Set v6 (GC tracks, PI 2026-12-04): 'AI Rater 비교 검증' (RC, P051) and 'AI Audit 비교 검증' (AC, P051) for one senior reviewer,
-# then main Parts A (P051) / B (P011) with the AI Rater and one AI audit; cells × expert clinical complexity, element cap,
-# left/right halves; guideline references down to the source item. Every rule is re-derived here independently of
-# tools/cases_lib/select_tracks.py (cells, quotas, strata, optimality conditions, balance).
+# then main Parts A (P051) / B (P011) with the AI Rater and one AI audit; 3 judgments per CDSS answer × combination (36 per
+# Part, PI 2026-12-05), cells × expert clinical complexity, element cap, combination groups (screen order), left/right halves;
+# guideline references down to the source item. Every rule is re-derived here independently of tools/cases_lib/select_tracks.py
+# (cells, quotas, blocks, groups, strata, the objective and its optimality conditions, balance).
 # =====================================================================
 from cases_lib import guideline, select_tracks  # noqa: E402
 b6, P6 = build_in(common.CASES, 'v6')
@@ -713,8 +714,9 @@ if b6 and b5:
        [(pid, [pat], True, sorted(man6['models'])) for pid, pat in (('RC', 'P051'), ('AC', 'P051'), ('A', 'P051'), ('B', 'P011'))])
     ok('v6: 4 orders per Part, every answer in every position once (Latin square)', all(
         len(p['sequences']) == 4 and all(len({s[i] for s in p['sequences']}) == 4 for i in range(4)) for p in g6['parts']))
-    eq('v6 rule: Phases 3–5, every judgment eligible, tiers high ≥ 3.5 · mid ≥ 2.5, at most 2 per rubric element and Part',
-       [smp6['phases'], smp6['eligible'], smp6['tiers'], cap6], [[3, 4, 5], 'all', {'high': 3.5, 'mid': 2.5}, 2])
+    eq('v6 rule: Phases 3–5, every judgment eligible, tiers high ≥ 3.5 · mid ≥ 2.5, 3 judgments per CDSS answer × combination, '
+       'at most 4 per rubric element and Part (soft)',
+       [smp6['phases'], smp6['eligible'], smp6['tiers'], smp6['per_block'], cap6], [[3, 4, 5], 'all', {'high': 3.5, 'mid': 2.5}, 3, 4])
     # --- expert complexity ratings: agreement statistics recomputed from the two passes
     cxd, cx6 = select_tracks.load_complexity(common.CASES / smp6['complexity'])
     rr = cxd['ratings']
@@ -745,6 +747,45 @@ if b6 and b5:
         rc6.update(gc_parse.parse_rater_compare(common.CASES / 'sources' / f, mods, Pp))
     ok('v6 sources: the rater-comparison document holds the 4 P051 answers and parses without errors',
        sorted(rc6) == sorted('P051_' + m for m in man6['models']) and not Pp.errors, Pp.errors[:3])
+    # --- combination groups (the screen order, PI 2026-12-05 '조합 1 기준부터 순차적으로'): re-derived by brute force from the
+    # regimens of the CA answers — combination 1 of every answer in group 1; the other combinations permuted so that the most pairs
+    # of answers keep or start exactly the same drug classes in the same group; ties → the fewest answers permuted
+    import collections  # noqa: E402
+    import itertools  # noqa: E402
+    from cases_lib import ca_parse  # noqa: E402
+    P6c = common.Problems()
+    outs6, _pp6, _ll6 = ca_parse.parse_sources([common.CASES / 'sources' / f for f in man6['sources']['ca']], common.load_models(P6c), P6c)
+    answers6 = ['%s_%s' % (pt, mo) for pt in man6['patients'] for mo in man6['models']]
+    cg6 = g6.get('combo_groups') or {}
+
+    def classes6(comb):
+        return frozenset(str(d.get('class') or '').strip().casefold() for d in comb.get('prescription') or []
+                         if str(d.get('class') or '').strip() and str(d.get('decision') or '').strip() != '중단')
+
+    bad_cg = []
+    for pt in man6['patients']:
+        ans = sorted(a for a in answers6 if a.startswith(pt + '_'))
+        ncomb = len(outs6[ans[0]]['combinations'])
+        cls6 = {a: [classes6(c) for c in outs6[a]['combinations']] for a in ans}
+
+        def cg_score(assign):
+            sc = 0
+            for g_ in range(1, ncomb + 1):
+                sets = [cls6[a][assign[a].index(g_)] for a in ans]
+                sc += sum(1 for i in range(len(sets)) for j in range(i + 1, len(sets)) if sets[i] == sets[j])
+            return sc
+
+        perms6 = [[1] + list(x) for x in itertools.permutations(range(2, ncomb + 1))]
+        allc = [dict(zip(ans, ch)) for ch in itertools.product(perms6, repeat=len(ans))]
+        top = max(cg_score(a_) for a_ in allc)
+        fewest = min(sum(1 for a in ans if a_[a] != sorted(a_[a])) for a_ in allc if cg_score(a_) == top)
+        got = {a: cg6.get(a) for a in ans}
+        if (any(got[a] not in perms6 for a in ans) or cg_score(got) != top
+                or sum(1 for a in ans if got[a] != sorted(got[a])) != fewest):
+            bad_cg.append(pt)
+    ok('v6 combination groups: every answer once per group, combination 1 in group 1, the most same-regimen pairs per group, '
+       'the fewest answers permuted (brute force)', sorted(cg6) == sorted(answers6) and not bad_cg and not P6c.errors, bad_cg or P6c.errors[:3])
+    eq('v6 combination groups = tools/select_gc_items.py output (reproducible)', select_tracks.combo_groups(outs6, answers6), cg6)
 
     def cell6(kind, rec, pair):
         if kind == 'rater_compare':
@@ -761,8 +802,9 @@ if b6 and b5:
 
     TR6 = {'high': 2, 'mid': 1, 'low': 0}
     sel6 = g6['items']
-    eq('v6 GC: RC 46, AC 41, Part A 20, Part B 20 judgments', {k: len(v) for k, v in sel6.items()}, {'RC': 46, 'AC': 41, 'A': 20, 'B': 20})
-    items6, strata6, notes6 = select_tracks.select(man6, units6, rc6, cx6)
+    eq('v6 GC: 36 judgments per Part (4 CDSS answers × 3 combinations × 3)', {k: len(v) for k, v in sel6.items()},
+       {'RC': 36, 'AC': 36, 'A': 36, 'B': 36})
+    items6, strata6, notes6 = select_tracks.select(man6, units6, rc6, cx6, cg6)
     eq('v6 GC: gc.items = tools/select_gc_items.py output (reproducible)', sel6, items6)
     eq('v6 GC: gc.sampling.strata = tool output', smp6['strata'], strata6)
     cands6 = {}
@@ -782,66 +824,141 @@ if b6 and b5:
                 x = float(cx6[(r['patient'], r['element'])]['overall_final'])
                 verdict = 'Met' if r['rater']['verdict'] == 'deducted' else 'NotMet'
                 spc = cs_by.get(c)
-                gid = None if spc is None else c if spc.get('census') or not isinstance(spc['n'], dict) else '%s:%s' % (c, verdict)
-                cand[iid] = {'cell': c, 'gid': gid, 'unit': bkey, 'element': r['element'], 'verdict': verdict, 'x': x,
-                             'tier': 'high' if x >= 3.5 else 'mid' if x >= 2.5 else 'low', 'rec': r, 'pair': pair,
-                             'census': bool(spc and spc.get('census'))}
+                split = bool(spc) and (isinstance(spc.get('n'), dict) or (bool(spc.get('rest')) and spc.get('split') == 'verdict'))
+                gid = None if spc is None else '%s:%s' % (c, verdict) if split else c
+                tier = 'high' if x >= 3.5 else 'mid' if x >= 2.5 else 'low'
+                grp = cg6[bkey][r['combo'] - 1]
+                tie = int(hashlib.sha256(('%s|%s|g%d|%s' % (smp6['seed'], pid, grp, r['element'])).encode('utf-8')).hexdigest()[:6], 16) / 16.0 ** 6 * 1e-3
+                cand[iid] = {'cell': c, 'gid': gid, 'unit': bkey, 'block': '%s|C%d' % (bkey, r['combo']), 'group': grp,
+                             'element': r['element'], 'verdict': verdict, 'x': x, 'tier': tier, 'rec': r, 'pair': pair,
+                             'census': bool(spc and spc.get('census')), 'split_rest': bool(spc and spc.get('rest') and split),
+                             'quota': bool(spc and spc.get('n') is not None), 'prio': 10 * TR6[tier] + x + tie}
         cands6[pid] = cand
         chosen = {i['id']: i for i in sel6[pid]}
+        S0 = frozenset(chosen)
         ok('v6 %s: every judgment from Phases 3–5, in its cell, with its tier and complexity (recomputed)' % pid, all(
             i in cand and it['cell'] == cand[i]['gid'] and it['tier'] == cand[i]['tier'] and it['complexity'] == cand[i]['x']
             for i, it in chosen.items()), [i for i, it in chosen.items() if i not in cand or it['cell'] != cand[i]['gid']][:5])
-        # quotas: census cells in full, others exactly (verdict halves where split)
+        eq('v6 %s: exactly 3 judgments per CDSS answer × combination' % pid,
+           dict(collections.Counter(cand[i]['block'] for i in chosen)), {'%s|C%d' % (u, k): 3 for u in p['sequences'][0] for k in (1, 2, 3)})
+        # "n" cells exactly at their counts (verdict halves where split)
         got_q, want_q = {}, {}
         for spc in spec['cells']:
             mem = [i for i in chosen if cand[i]['cell'] == spc['id']]
-            if spc.get('census'):
-                got_q[spc['id']] = sorted(mem)
-                want_q[spc['id']] = sorted(i for i in cand if cand[i]['cell'] == spc['id'])
-            elif isinstance(spc['n'], dict):
+            if isinstance(spc.get('n'), dict):
                 got_q[spc['id']] = {v: sum(1 for i in mem if cand[i]['verdict'] == v) for v in spc['n']}
                 want_q[spc['id']] = spc['n']
-            else:
+            elif spc.get('n') is not None:
                 got_q[spc['id']] = len(mem)
                 want_q[spc['id']] = spc['n']
-        eq('v6 %s: census cells complete, every other cell exactly at its quota' % pid, got_q, want_q)
+        eq('v6 %s: every "n" cell exactly at its count' % pid, got_q, want_q)
+        # census cells: as many as the blocks allow; a shortfall is reported by the selection
+        for spc in spec['cells']:
+            if spc.get('census'):
+                mem = [i for i in cand if cand[i]['cell'] == spc['id']]
+                took = sum(1 for i in mem if i in S0)
+                if took < len(mem):
+                    ok('v6 %s: census cell %s — %d of %d (the blocks are full); the shortfall is reported by the selection' % (pid, spc['id'], took, len(mem)),
+                       any(('Part %s' % pid) in n and spc['id'] in n and ('%d건 중 %d건' % (len(mem), took)) in n for n in notes6))
         # strata N/n recomputed (every candidate of a rule cell, by tier)
         st = {}
         for i, c in cand.items():
             if c['gid'] is None:
                 continue
-            s = st.setdefault(c['gid'], {}).setdefault(c['tier'], {'N': 0, 'n': 0})
-            s['N'] += 1
-            s['n'] += i in chosen
+            s_ = st.setdefault(c['gid'], {}).setdefault(c['tier'], {'N': 0, 'n': 0})
+            s_['N'] += 1
+            s_['n'] += i in chosen
         eq('v6 %s: strata (N eligible / n selected per cell × tier) recomputed from the records' % pid, smp6['strata'][pid],
            {gg: {t: st[gg][t] for t in ('high', 'mid', 'low') if t in st[gg]} for gg in st})
-        cnt = {}
-        for i in chosen:
-            cnt[cand[i]['element']] = cnt.get(cand[i]['element'], 0) + 1
-        # consequences of the exact optimum (select_tracks.py docstring): a better judgment left out must have its element at the cap
+        cnt = collections.Counter(cand[i]['element'] for i in chosen)
+        # the objective of select_tracks.py's docstring, recomputed here (higher = better): priority + 100 per census judgment
+        # − 2 × m(m−1)/2 per census cell − 0.4 × m(m−1)/2 per cell × block and per verdict half of a split rest cell
+        # − 50 per judgment over the element cap
+        pen_g = {}
+        for c in cand.values():
+            if c['gid'] is not None:
+                pen_g[c['gid']] = 2.0 if c['census'] else 0.4 if c['split_rest'] else 0.0
+        gain = {i: c['prio'] + (100.0 if c['census'] else 0.0) for i, c in cand.items()}
+        keyfs = ((lambda i: (cand[i]['gid'], cand[i]['block']), lambda k, m: 0.4 * m * (m - 1) / 2.0),
+                 (lambda i: cand[i]['gid'], lambda k, m: pen_g[k] * m * (m - 1) / 2.0),
+                 (lambda i: cand[i]['element'], lambda k, m: 50.0 * max(0, m - cap6)))
+
+        def obj6(ids):
+            v = sum(gain[i] for i in ids)
+            for kf, pen in keyfs:
+                for k, m in collections.Counter(kf(i) for i in ids).items():
+                    v -= pen(k, m)
+            return v
+
+        base6 = obj6(S0)
+        base_cnt = [collections.Counter(kf(i) for i in S0) for kf, _pen in keyfs]
+
+        def delta6(rem, add):
+            d = sum(gain[i] for i in add) - sum(gain[i] for i in rem)
+            for (kf, pen), cnt0 in zip(keyfs, base_cnt):
+                ch = collections.Counter()
+                for i in rem:
+                    ch[kf(i)] -= 1
+                for i in add:
+                    ch[kf(i)] += 1
+                for k, x_ in ch.items():
+                    if x_:
+                        d -= pen(k, cnt0[k] + x_) - pen(k, cnt0[k])
+            return d
+
+        by_block = collections.defaultdict(list)
+        for i, c in cand.items():
+            if c['gid'] is not None and i not in S0:
+                by_block[c['block']].append(i)
+        quota_g = {c['gid'] for c in cand.values() if c['quota']}
+        # (1) exchanges inside a block that keep every count: a selected judgment for a left-out one of the same block (the same
+        #     cell half when either is in an "n" cell) — none may raise the objective
+        better1, mism = [], 0
+        for j in sorted(S0):
+            for c_ in by_block[cand[j]['block']]:
+                if (cand[j]['gid'] in quota_g or cand[c_]['gid'] in quota_g) and cand[j]['gid'] != cand[c_]['gid']:
+                    continue
+                dd = delta6((j,), (c_,))
+                if abs(obj6((S0 - {j}) | {c_}) - base6 - dd) > 1e-9:
+                    mism += 1
+                if dd > 1e-9:
+                    better1.append((j, c_, round(dd, 4)))
+        ok('v6 %s: no exchange inside a block that keeps every count improves the objective (recomputed here)' % pid,
+           not better1 and not mism, (better1[:3], mism))
+        # (2) moving one place of an "n" cell to another block (two exchanges) — none may raise the objective
+        better2 = []
+        for q in sorted(quota_g):
+            q_out = [i for i in cand if cand[i]['gid'] == q and i not in S0]
+            for j1 in sorted(i for i in S0 if cand[i]['gid'] == q):
+                b1 = cand[j1]['block']
+                for c1 in by_block[b1]:
+                    if cand[c1]['gid'] in quota_g:
+                        continue
+                    for c2 in q_out:
+                        b2 = cand[c2]['block']
+                        if b2 == b1:
+                            continue
+                        for j2 in S0:
+                            if cand[j2]['block'] == b2 and cand[j2]['gid'] not in quota_g:
+                                dd = delta6((j1, j2), (c1, c2))
+                                if dd > 1e-9:
+                                    better2.append((j1, c1, j2, c2, round(dd, 4)))
+        ok('v6 %s: no move of an "n" cell place to another block (two exchanges) improves the objective' % pid, not better2, better2[:3])
+        # consequence: complexity first inside a cell × block
         worse = []
         for i, c in cand.items():
-            if i in chosen or c['gid'] is None or c['census'] or cnt.get(c['element'], 0) >= cap6:
+            if i in chosen or c['gid'] is None or cnt.get(c['element'], 0) >= cap6:
                 continue
-            for s_ in chosen:
-                s = cand[s_]
-                if s['gid'] != c['gid'] or s['census']:
-                    continue
-                if (s['unit'] == c['unit'] and (TR6[c['tier']], c['x']) > (TR6[s['tier']], s['x'])) or (
-                        kind != 'main' and TR6[c['tier']] > TR6[s['tier']]):
-                    worse.append((i, s_))
-        ok('v6 %s: complexity first — no left-out judgment outranks a selected one of its cell (same answer; comparison Parts: '
-           'a higher tier from any answer) unless its rubric element is already at the cap' % pid, not worse, worse[:3])
+            for s2 in chosen:
+                s = cand[s2]
+                if s['gid'] == c['gid'] and s['block'] == c['block'] and (TR6[c['tier']], c['x']) > (TR6[s['tier']], s['x']):
+                    worse.append((i, s2))
+        ok('v6 %s: complexity first — inside a cell × block no left-out judgment outranks a selected one unless its rubric element '
+           'is already at the cap' % pid, not worse, worse[:3])
         over = sorted(e for e, n in cnt.items() if n > cap6)
-        ok('v6 %s: at most %d judgments per rubric element; the cap gives way only to census cells (%s)' % (pid, cap6, ', '.join(over) or 'none'),
-           all(cand[i]['census'] for i in chosen if cand[i]['element'] in over))
-        ok('v6 %s: an element over the cap is reported by the selection' % pid,
+        ok('v6 %s: at most %d judgments per rubric element; an element over the cap (%s) is reported by the selection' % (pid, cap6, ', '.join(over) or 'none'),
            all(any(('Part %s' % pid) in n and e in n for n in notes6) for e in over))
         if kind == 'main':
-            per = {}
-            for i in chosen:
-                per[cand[i]['unit']] = per.get(cand[i]['unit'], 0) + 1
-            eq('v6 %s: exactly 5 judgments per CDSS answer' % pid, per, {u: 5 for u in p['sequences'][0]})
             ok('v6 %s: no left/right field (one audit)' % pid, all('left' not in it for it in chosen.values()))
         else:
             ok('v6 %s: left = 1 or 2 on every judgment' % pid, all(it.get('left') in (1, 2) for it in chosen.values()))
@@ -852,13 +969,14 @@ if b6 and b5:
             for gname, f in groupings.items():
                 tally = {}
                 for i in chosen:
-                    a = tally.setdefault(f(i), [0, 0])
-                    a[chosen[i]['left'] - 1] += 1
+                    a_ = tally.setdefault(f(i), [0, 0])
+                    a_[chosen[i]['left'] - 1] += 1
                 ok('v6 %s: identity 1 / 2 on the left in halves within every %s (±1)' % (pid, gname),
                    all(abs(x - y) <= 1 for x, y in tally.values()), str({k: v for k, v in tally.items() if abs(v[0] - v[1]) > 1}))
-    eq('v6 RC: every disagreement of the two Raters (Phases 3–5) + 15 agreements',
-       [sum(1 for i in sel6['RC'] if i['cell'].startswith('disc-')), sum(1 for c in cands6['RC'].values() if c['cell'].startswith('disc-')),
-        sum(1 for i in sel6['RC'] if i['cell'].startswith('conc-'))], [31, 31, 15])
+        # screen order inside the Part's item list: answer (sequence 1), combination group, question
+        order6 = {u: n for n, u in enumerate(p['sequences'][0])}
+        keys = [(order6[cand[i['id']]['unit']], cand[i['id']]['group']) for i in sel6[pid]]
+        ok('v6 %s: gc.items in answer → combination group order' % pid, keys == sorted(keys))
     # --- screen data (gc/data/sets/v6/gc_items.js) and backend copy (gc/data/sets/v6.json)
     G6 = common.read_window_js(ROOT / 'gc/data/sets/v6/gc_items.js', 'GC_DATA')
     B6 = json.loads((ROOT / 'gc/data/sets/v6.json').read_text(encoding='utf-8'))
@@ -909,6 +1027,9 @@ if b6 and b5:
        'and the screen shows those two judgments', not bad_r1, bad_r1[:3])
     ok('v6 screen data by kind: RC two Raters + left (no audit shown) · AC the Rater + report audits 1 and 2 + left · main the Rater '
        '+ report audit 1 only', not bad_shape, bad_shape[:3])
+    ok('v6 screen data and backend copy: every judgment carries its combination group = gc.combo_groups[answer][combination − 1]',
+       all(it.get('group') == cg6[u['out']][it['combo'] - 1] for u in G6['units'].values() for it in u['items']) and
+       all(m.get('group') == cg6[u['out']][m['combo'] - 1] for u in B6['units'].values() for m in u['items']))
     ok('v6 screen data: the judgments of each Part = its selection', all(
         sorted(it['base_id'] for u in G6['units'].values() if u['part'] == pid for it in u['items']) == sorted(i['id'] for i in sel6[pid])
         for pid in sel6))
@@ -946,8 +1067,8 @@ if b6 and b5:
     d6 = b6.design['gc']
     eq('v6 design: pilot flags, judgments and minutes per Part (RC 1.6 · AC 2.2 · main 1.8 min per judgment)',
        [(p['id'], p['pilot'], p['items'], p['minutes']) for p in d6['parts']],
-       [('RC', True, 46, [70, 75]), ('AC', True, 41, [90, 95]), ('A', False, 20, [35, 40]), ('B', False, 20, [35, 40])])
-    eq('v6 design: the landing / QR time = the main Parts only', d6['minutes'], [35, 40])
+       [('RC', True, 36, [55, 60]), ('AC', True, 36, [75, 80]), ('A', False, 36, [60, 65]), ('B', False, 36, [60, 65])])
+    eq('v6 design: the landing / QR time = the main Parts only', d6['minutes'], [60, 65])
     c6 = common.read_window_js(ROOT / 'data/sets/v6/cases.js', 'T2D_DATA')
     ok('v6 CA data = v5 apart from set_id and data_version (the same CDSS answers)',
        {k: v for k, v in c5.items() if k not in ('set_id', 'data_version')} == {k: v for k, v in c6.items() if k not in ('set_id', 'data_version')})

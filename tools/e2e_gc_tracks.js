@@ -68,7 +68,10 @@ fs.mkdirSync(OUT, { recursive: true });
 const ROOT = path.join(__dirname, '..');
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
-// Known site bugs (expected failures). id → short description; a check that hits one calls R.xfail(id, …).
+// Known site bugs (expected failures): id → short description. A check that hits a bug calls R.xfail(id, …); an id listed here
+// is reported as an expected failure, any other id as a failure. Empty: the four bugs this test found on 2026-12-04 (CDSS-answer
+// pop-up 'here' → 'answer-here', focus under the dock after a blocked [다음] → 'focus-offscreen', 기타 text kept across a preference
+// change → 'pref-other-stale', Tab leaving the source pop-up → 'src-tab-escape') are fixed in gc/gc.js, so they fail again if they return.
 const KNOWN = {};
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -93,6 +96,13 @@ const T = (key, vars) => {
 const TX = (key, vars) => T(key, vars).replace(/<[^>]+>/g, '');   // the text of an *Html key as the page shows it
 const G = loadWindowScript(`gc/data/sets/${SET}/gc_items.js`).GC_DATA;
 const DESIGN = loadWindowScript(`data/sets/${SET}/design.js`).T2D_DESIGN;
+const CADATA = loadWindowScript(`data/sets/${SET}/cases.js`).T2D_DATA;
+const MAN = JSON.parse(fs.readFileSync(path.join(ROOT, 'cases', 'sets', SET + '.json'), 'utf8'));
+const PER_BLOCK = ((MAN.gc || {}).sampling || {}).per_block || 0;   // judgments per answer × combination (= per answer in a combination group)
+const rxDrugs = (unitKey, combo) => {   // the drugs of an answer's combination as the page shows them (drugChipsHTML)
+  const o = CADATA.outputs[(G.units[unitKey] && G.units[unitKey].out) || unitKey];
+  return combo ? o.combinations[combo - 1].prescription.map(rx => rx.drug) : [];
+};
 const BACKSET = JSON.parse(fs.readFileSync(path.join(ROOT, 'gc', 'data', 'sets', SET + '.json'), 'utf8'));
 if (!G || !G.tracks || !DESIGN || !DESIGN.gc || !DESIGN.gc.tracks) throw new Error(`set ${SET} is not a track set`);
 const PARTS = DESIGN.gc.parts;
@@ -208,7 +218,7 @@ function planPrefAC(it, k) {
 // ---------------------------------------------------------------------------------------------------------------------------
 const RESULTS = [];
 function makeRun(name) {
-  const R = { name, passed: 0, failed: 0, xfailed: 0, fails: [], xfails: [], notes: [], shotN: 0, refN: 0, refTypes: new Set(), tabTrapDone: false,
+  const R = { name, passed: 0, failed: 0, xfailed: 0, fails: [], xfails: [], notes: [], shotN: 0, refN: 0, refTypes: new Set(), tabDone: new Set(),
     metrics: { itemScreens: {}, focusHidden: [] }, gate: { pilot: true }, posts: [] };
   R.ok = () => { R.passed++; };
   R.fail = (m) => { R.failed++; R.fails.push(m); console.log(`  [${name}] ✗ ${m}`); };
@@ -243,6 +253,7 @@ async function newPage(browser, R, dev, o = {}) {
   const page = await ctx.newPage();
   page.on('pageerror', e => R.fail(`pageerror: ${e.message}`));
   page.on('console', m => {
+    if (m.type() === 'warning' && /\[i18n\] missing key: ca\.instrument\.q\.here$/.test(m.text())) { R.xfail('answer-here', m.text()); return; }
     if (m.type() === 'warning' && /\[i18n\]/.test(m.text())) { R.fail(m.text()); return; }
     if (m.type() !== 'error') return;
     const url = (m.location() && m.location().url) || '';
@@ -265,7 +276,7 @@ const S = (page) => page.evaluate(() => {
   const steps = A.steps(), st = steps[s.stepIdx] || {};
   const it = (s.screen === 'eval' && st.i >= 0 && s.order) ? window.GC_DATA.units[s.order[st.u]].items[st.i] : null;
   return {
-    screen: s.screen, stepIdx: s.stepIdx, u: st.u, i: st.i, itemId: it ? it.id : null, review: s.review,
+    screen: s.screen, stepIdx: s.stepIdx, u: st.u, i: st.i, g: st.g || 0, itemId: it ? it.id : null, review: s.review,
     k: steps.slice(0, s.stepIdx + 1).filter(x => x.i >= 0).length, nItems: steps.filter(x => x.i >= 0).length, nSteps: steps.length,
     part: s.part, order: s.order, session_id: s.session_id, audit_pattern: s.audit_pattern, audit_pattern_source: s.audit_pattern_source,
     seq_index: s.seq_index, seq_source: s.seq_source, is_test: s.is_test, preview: !!s.preview, resumes: s.metrics.resumes, set_id: s.set_id,
@@ -309,13 +320,16 @@ async function checkScreen(R, label) {
   }
 }
 
+// wait until a (smooth) scroll has ended: scrollY unchanged for 300 ms, at least 450 ms after the action (a busy page may
+// start the smooth scroll late), at most 4 s
 async function settleScroll(page) {
-  let last = null;
-  for (let i = 0; i < 25; i++) {
+  const t0 = Date.now();
+  let last = await page.evaluate(() => window.scrollY), same = 0;
+  while (Date.now() - t0 < 4000) {
+    await sleep(100);
     const y = await page.evaluate(() => window.scrollY);
-    if (y === last) return;
-    last = y;
-    await sleep(70);
+    if (y !== last) { last = y; same = 0; continue; }
+    if (++same >= 3 && Date.now() - t0 >= 450) return;
   }
 }
 
@@ -343,16 +357,20 @@ async function blocked(R, key, vars, focusSel, hint, label) {
   R.check(nextDisabled === 'true', `[${label}] [다음] not marked aria-disabled while ${key}`);
   await settleScroll(page);
   const v = await page.evaluate(() => {
-    const a = document.activeElement, r = a.getBoundingClientRect();
+    const a = document.activeElement, r = a.getBoundingClientRect(), box = (a.closest('.gc-qs') || a).getBoundingClientRect();
     const tb = document.getElementById('topbar').getBoundingClientRect();
     const dock = document.getElementById('dock');
     const dTop = dock && dock.innerHTML && getComputedStyle(dock).position === 'fixed' ? dock.getBoundingClientRect().top : window.innerHeight;
-    return { top: Math.round(r.top), bottom: Math.round(r.bottom), tb: Math.round(tb.bottom), dock: Math.round(dTop), vh: window.innerHeight };
+    return { top: Math.round(r.top), bottom: Math.round(r.bottom), tb: Math.round(tb.bottom), dock: Math.round(dTop), vh: window.innerHeight,
+      boxH: Math.round(box.height), boxTop: Math.round(box.top) };
   });
   const visible = v.top >= v.tb - 2 && v.bottom <= v.dock + 2;
   if (!visible) {
-    R.metrics.focusHidden.push(`${label} ${key}: control ${v.top}–${v.bottom}, visible ${v.tb}–${v.dock} (vh ${v.vh})`);
-    R.xfail('focus-offscreen', `[${label}] after ${key} the focused control (${focusSel}) is outside the visible area: ${v.top}–${v.bottom} px, visible ${v.tb}–${v.dock}`);
+    const band = v.dock - v.tb;
+    R.metrics.focusHidden.push(`${label} ${key}: control ${v.top}–${v.bottom}, visible ${v.tb}–${v.dock} (vh ${v.vh}), question box ${v.boxH} px`);
+    if (R.metrics.focusHidden.length <= 3) await shot(R, `focus_hidden_${label}_${key}`);
+    const m = `[${label}] after ${key} the focused control (${focusSel}) is outside the visible area: ${v.top}–${v.bottom} px, visible ${v.tb}–${v.dock}, question box ${v.boxH} px high (visible band ${band} px)`;
+    if (v.boxH > band) R.xfail('focus-offscreen', m); else R.fail(m);
   } else R.ok();
 }
 
@@ -530,17 +548,112 @@ async function checkUnitIntro(R, s, kind, label) {
   await checkScreen(R, label);
 }
 
+// Combination groups (set v6~, PI 2026-12-05): the steps are group by group — group 1 (intro, then every answer in session order with
+// its PER_BLOCK judgments of that group) → group 2 → …; every judgment exactly once; the items of an answer in one group share one
+// combination; the item ordinal = its place on the screen.
+async function checkGroupOrder(R, sess, label) {
+  const steps = await R.page.evaluate(() => window.__GC_APP__.steps().map(x => ({ u: x.u, i: x.i, g: x.g || 0 })));
+  const got = [], seen = new Set(), bad = [];
+  let g = 0;
+  steps.forEach((st, n) => {
+    if (st.i < 0) { if (!(st.g > g)) bad.push(`intro ${n} group ${st.g} after ${g}`); g = st.g; got.push('G' + st.g); return; }
+    const it = G.units[sess.order[st.u]].items[st.i];
+    if (it.group !== st.g || st.g !== g) bad.push(`step ${n}: ${it.id} group ${it.group} under ${g}`);
+    if (seen.has(it.id)) bad.push(`twice ${it.id}`);
+    seen.add(it.id);
+    got.push(st.u + ':' + it.combo);
+  });
+  const groups = Array.from(new Set(sess.order.flatMap(k => G.units[k].items.map(it => it.group)))).sort((a, b) => a - b);
+  const want = [];
+  groups.forEach(gg => {
+    want.push('G' + gg);
+    sess.order.forEach((k, u) => G.units[k].items.filter(it => it.group === gg).forEach(it => want.push(u + ':' + it.combo)));
+  });
+  R.check(!bad.length, `[${label}] group order: ${bad.slice(0, 3).join('; ')}`);
+  R.check(JSON.stringify(got) === JSON.stringify(want), `[${label}] steps ${got.slice(0, 8).join(',')}… (expected ${want.slice(0, 8).join(',')}…)`);
+  R.check(seen.size === partItems(PART(sess.part)), `[${label}] ${seen.size} judgments on screen of ${partItems(PART(sess.part))}`);
+  // every answer: PER_BLOCK judgments in every group, all of one combination (its own combination number may differ from the group)
+  sess.order.forEach((k, u) => groups.forEach(gg => {
+    const its = G.units[k].items.filter(it => it.group === gg);
+    R.check(its.length === PER_BLOCK, `[${label}] answer ${u + 1} has ${its.length} judgments in group ${gg} (expected ${PER_BLOCK})`);
+    R.check(new Set(its.map(it => it.combo)).size === 1, `[${label}] answer ${u + 1}: group ${gg} mixes combinations`);
+  }));
+  R.check(groups.length === 3 && groups.join() === '1,2,3', `[${label}] groups ${groups.join()}`);
+}
+
+async function checkGroupIntro(R, s, sess, label) {
+  const r = await R.page.evaluate(() => ({
+    howto: (document.querySelector('.gc-howto .gc-howto-k') || {}).textContent || '',
+    order: Array.from(document.querySelectorAll('.gc-howto .gc-order li')).map(li => li.textContent),
+    next: (document.querySelector('#dock [data-act="next"]') || {}).textContent,
+    pills: Array.from(document.querySelectorAll('#main .case-head .pill')).map(p => p.textContent),
+    h1: (document.querySelector('#main h1') || {}).textContent,
+    rows: Array.from(document.querySelectorAll('#main .gc-grp-combos .gc-combo')).map(a => ({
+      head: (a.querySelector('.cc-no') || {}).textContent, drugs: Array.from(a.querySelectorAll('.drug b')).map(b => b.textContent) })),
+    counts: document.querySelectorAll('#main .gc-cnt').length, pt: !!document.querySelector('#main .gc-pt')
+  }));
+  const groups = Array.from(new Set(sess.order.flatMap(k => G.units[k].items.map(it => it.group)))).sort((a, b) => a - b);
+  const gi = groups.indexOf(s.g) + 1, k = sess.order.reduce((a, key) => a + G.units[key].items.filter(it => it.group === s.g).length, 0);
+  R.check(r.pills[0] === T('gc.grp.pill', { g: gi, n: groups.length }), `[${label}] group pill "${r.pills[0]}"`);
+  R.check(r.h1 === T('gc.grp.h1', { g: gi, k }), `[${label}] group h1 "${r.h1}"`);
+  const want = sess.order.map((key, u) => {
+    const c = G.units[key].items.find(it => it.group === s.g).combo;
+    return { head: T('gc.grp.row', { u: u + 1, loc: T('gc.combo.n', { n: c }) }), drugs: rxDrugs(key, c) };
+  });
+  R.check(JSON.stringify(r.rows) === JSON.stringify(want), `[${label}] regimens ${JSON.stringify(r.rows).slice(0, 200)} (expected ${JSON.stringify(want).slice(0, 200)})`);
+  R.check(r.counts === 0, `[${label}] per-combination counts shown (${r.counts})`);
+  if (gi === 1) {
+    const key = sess.kind === 'rater_compare' ? 'gc.unit.howtoRcHtml' : sess.kind === 'audit_compare' ? 'gc.unit.howtoAcHtml' : 'gc.unit.howtoHtml';
+    R.check(r.howto === TX(key), `[${label}] how-to "${r.howto}"`);
+    R.check(JSON.stringify(r.order) === JSON.stringify(orderExpect(sess.kind)), `[${label}] reading order ${JSON.stringify(r.order)}`);
+    R.check(r.pt, `[${label}] no patient card on the first group`);
+  } else R.check(!r.howto && !r.pt, `[${label}] how-to / patient card repeated on group ${gi}`);
+  R.check(r.next === T('gc.dock.start'), `[${label}] start button "${r.next}"`);
+  await checkScreen(R, label);
+}
+
+// every item of a grouped Part: '답변 u · 조합 c' pill, ① title, ① drugs = that combination; the evidence of every shown AI as
+// markers in its reasoning (one per reference, none as a list)
+async function checkItemHead(R, s, it, label) {
+  const r = await R.page.evaluate(() => ({
+    pills: Array.from(document.querySelectorAll('#main .case-head .pill')).map(p => p.textContent),
+    h: ((document.querySelector('#gcS1h') || {}).textContent || ''),
+    drugs: Array.from(document.querySelectorAll('#gcStep1 > .card > .cc-drugs .drug b, #gcStep1 .cc-drugs .drug b')).map(b => b.textContent)
+  }));
+  const loc = T('gc.combo.n', { n: it.combo });
+  R.check(r.pills[0] === T('gc.grp.row', { u: s.u + 1, loc }), `[${label}] answer pill "${r.pills[0]}"`);
+  R.check(r.h.endsWith(T('gc.ans.titleT', { u: s.u + 1, loc })), `[${label}] ① title "${r.h}"`);
+  const want = rxDrugs(s.order[s.u], it.combo);
+  R.check(JSON.stringify(r.drugs.slice(0, want.length)) === JSON.stringify(want), `[${label}] ① drugs ${JSON.stringify(r.drugs)} (expected ${JSON.stringify(want)})`);
+}
+async function checkMarkers(R, it, label) {
+  const kind = itemKind(it);
+  const refsOf = (x) => (x && Array.isArray(x.refs) ? x.refs.length : 0);
+  const want = (it.raters || [it.rater]).reduce((a, x) => a + refsOf(x), 0) + (kind === 'rater_compare' ? 0 : (it.audits || []).reduce((a, x) => a + refsOf(x), 0));
+  const r = await R.page.evaluate(() => ({
+    n: document.querySelectorAll('#main .gc-refmk').length, lists: document.querySelectorAll('#main .gc-refs').length,
+    inWhy: Array.from(document.querySelectorAll('#main .gc-refmk')).every(b => !!b.closest('.gc-why')),
+    kinds: Array.from(document.querySelectorAll('#main .gc-refmk')).map(b => b.getAttribute('data-kind'))
+  }));
+  R.check(r.n === want, `[${label}] ${r.n} evidence markers (expected ${want})`);
+  R.check(r.lists === 0, `[${label}] a reference list is still shown (${r.lists})`);
+  R.check(r.inWhy, `[${label}] an evidence marker outside the reasoning text`);
+  R.check(r.kinds.every(k => ['guide', 'answer', 'crit', 'patient', 'other'].includes(k)), `[${label}] marker kinds ${r.kinds.join(',')}`);
+}
+
 // columns A / B of the pair step: identity, badge, heading; the grid has two columns on tablets / wide screens, else A above B
 async function checkPair(R, it, sess, label) {
   const kind = itemKind(it), rc = kind === 'rater_compare', step = rc ? '#gcStep2' : '#gcStep3';
   const got = await R.page.evaluate((step) => ['pa', 'pb'].map(c => {
+    // the reasoning text without its evidence markers (tracks sets put them inside .gc-why)
+    const bare = (el) => { const x = el.cloneNode(true); x.querySelectorAll('.gc-mks, .gc-refmk, .gc-mk-lead').forEach(e => e.remove()); return x.textContent; };
     const col = document.querySelector(step + ' .gc-col.' + c);
     if (!col) return null;
     const why = col.querySelector('.gc-why');
     const vd = col.querySelector('.gc-col-head .vd'), mk = col.querySelector('.gc-col-head .mk');
     return { h3: col.querySelector('.gc-col-head h3').textContent, badge: col.querySelector('.gc-col-head .gc-ab').textContent,
       vd: vd ? (vd.className.match(/v-(\S+)/) || [])[1] : null, mk: mk ? (mk.className.match(/mk (\S+)/) || [])[1] : null,
-      cls: col.className, why: why ? why.textContent : null, rect: col.getBoundingClientRect().toJSON(),
+      cls: col.className, why: why ? (bare(why) || null) : null, rect: col.getBoundingClientRect().toJSON(),
       q: col.parentElement && col.parentElement.classList.contains('gc-pcol') ? Array.from(col.parentElement.querySelectorAll('.gc-qs')).map(x => x.id) : null };
   }), step);
   const vw = await R.page.evaluate(() => window.innerWidth);
@@ -761,7 +874,12 @@ async function driveMain(R, sess, it, k, cfg, label) {
   await answerQ1(R, it, q1, walk, label, walk ? lockCheck : null);
   R.check(JSON.stringify(await stepIds(page)) === JSON.stringify(['gcStep1', 'gcStep2', 'gcQ1', 'gcStep3', 'gcQ2']), `[${label}] main steps after 질문 1 ${await stepIds(page)}`);
   R.check(await qTag(page, 'gcQ2') === T('gc.q2.tag'), `[${label}] main 질문 2 tag`);
-  const au = await page.evaluate(() => { const s = document.querySelector('#gcStep3 section.gc-audit'); return s ? { cls: s.className, why: (s.querySelector('.gc-why') || {}).textContent || null } : null; });
+  const au = await page.evaluate(() => {
+    const s = document.querySelector('#gcStep3 section.gc-audit'), w = s && s.querySelector('.gc-why');
+    let why = null;
+    if (w) { const x = w.cloneNode(true); x.querySelectorAll('.gc-mks, .gc-refmk, .gc-mk-lead').forEach(e => e.remove()); why = x.textContent || null; }
+    return s ? { cls: s.className, why } : null;
+  });
   R.check(au && au.cls.includes('gc-audit ' + MARKKEY(a.mark)), `[${label}] main audit mark ${au && au.cls} (expected ${a.mark})`);
   if (au) R.check(ws(au.why) === (ws(screenTerms(a.explanation)) || (MARKKEY(a.mark) === 'ok' ? '' : '—')), `[${label}] main audit text`);
   if (cfg.resumeAt === k) await resumeCheck(R, label + ' resume', false);
@@ -778,14 +896,16 @@ async function refButtons(page) {
     const chips = Array.from(document.querySelectorAll('#main .gc-src-chip'));
     return Array.from(document.querySelectorAll('#main [data-ref]')).map(b => {
       let type;
+      const l = ((b.querySelector('.ev-src') || {}).textContent || '').trim();
       if (b.classList.contains('gc-src-chip')) type = 'src';
       else if (b.classList.contains('gc-src-all')) type = 'srcAll';
+      else if (b.classList.contains('gc-refmk')) type = b.getAttribute('data-kind');
       else {
-        const o = b.querySelector('.gc-ref-open'), l = ((b.querySelector('.ev-src') || {}).textContent || '').trim();
+        const o = b.querySelector('.gc-ref-open');
         type = o && o.textContent.replace(/›/g, '').trim() === openGuide ? 'guide' : /^CDSS 답변/.test(l) ? 'answer' : /^환자 기록/.test(l) ? 'patient' : /^채점 항목/.test(l) ? 'crit' : 'other';
       }
       const where = b.closest('.gc-col.pa') ? 'A' : b.closest('.gc-col.pb') ? 'B' : b.closest('.gc-rater') ? 'rater' : b.closest('.gc-audit') ? 'audit' : '';
-      return { idx: b.getAttribute('data-ref'), type, where, chipK: chips.indexOf(b) };
+      return { idx: b.getAttribute('data-ref'), type, where, chipK: chips.indexOf(b), label: l };
     });
   }, T('gc.ref.openGuide'));
 }
@@ -821,11 +941,17 @@ async function openOneRef(R, sess, it, kind, b, label) {
   const how = ['escape', 'backdrop', 'button'][R.refN % 3];
   R.refN++;
   R.refTypes.add(b.type);
+  (R.allRefTypes = R.allRefTypes || new Set()).add(b.type + (b.where ? '@' + b.where : ''));
   const sel = `#main [data-ref="${b.idx}"]`;
   await page.evaluate((s) => { const e = document.querySelector(s); if (e) e.setAttribute('data-e2e-opener', '1'); }, sel);
   await page.click(sel);
   await page.waitForSelector('#refDlg:not([hidden])', { timeout: 4000 });
-  await sleep(240);   // the sheet / dialog animation
+  // the sheet / dialog slides in (gc.css gcSheetIn / gcDlgIn, 0.2 s): measure once its animations have finished
+  await page.waitForFunction(() => ['refDlg', 'refBackdrop'].every(id => {
+    const e = document.getElementById(id);
+    return !e || !e.getAnimations || e.getAnimations().every(a => a.playState !== 'running' && !a.pending);
+  }), null, { timeout: 4000 }).catch(() => {});
+  await sleep(60);
   rec.refs++;
   if (b.type === 'src' || b.type === 'srcAll') rec.source = true;
   const d = await page.evaluate(() => {
@@ -840,7 +966,7 @@ async function openOneRef(R, sess, it, kind, b, label) {
       marks: Array.from(body.querySelectorAll('mark.gc-hl')).map(m => m.textContent), rdAt: !!body.querySelector('.gc-rd-at'),
       rdSrc: Array.from(body.querySelectorAll('.gc-rd-src')).map(x => x.textContent.trim()), atNone: !!body.querySelector('.gc-rd-at ul.gc-rd-items'),
       cited: body.querySelectorAll('.gc-psg.cited').length, warn: Array.from(body.querySelectorAll('.notice.warn')).map(x => x.textContent),
-      ans: !!body.querySelector('.gc-rd-ans'), pt: body.querySelector('.gc-rd-pt') ? body.querySelector('.gc-rd-pt').textContent.length : 0,
+      ans: !!body.querySelector('.gc-rd-ans'), rx: !!body.querySelector('.rx-list'), pt: body.querySelector('.gc-rd-pt') ? body.querySelector('.gc-rd-pt').textContent.length : 0,
       rdItems: Array.from(body.querySelectorAll('section.gc-rd-item[id^="rdItem"]')).map(x => x.id),
       text: dlg.innerText, sw: body.scrollWidth, cw: body.clientWidth, rect: dlg.getBoundingClientRect().toJSON(), vw: innerWidth, vh: innerHeight
     };
@@ -876,16 +1002,26 @@ async function openOneRef(R, sess, it, kind, b, label) {
         R.check(!bad.length, `[${L}] highlight outside the quote: ${JSON.stringify(bad.slice(0, 2))}`);
       } else R.note(`${L}: quote not found in the guideline text (notice shown)`);
     }
-    if (b.type === 'answer') R.check(d.ans ? (d.marks.length >= 1 || d.warn.length > 0) : d.warn.length > 0, `[${L}] CDSS answer without the highlighted quote`);
+    if (b.type === 'answer') {
+      if (/· 답 here|ca\.instrument\.q\./.test(d.text)) R.xfail('answer-here', `[${L}] the pop-up shows "${(d.text.match(/조합[^\n]*here[^\n]*/) || [''])[0]}" and no answer text`);
+      else if (/처방/.test(b.label)) R.check(d.rx || d.warn.length > 0, `[${L}] prescription reference without the prescription list`);
+      else R.check(d.ans ? (d.marks.length >= 1 || d.warn.length > 0) : d.warn.length > 0, `[${L}] CDSS answer without the highlighted quote`);
+    }
     if (b.type === 'patient') R.check(d.pt > 20, `[${L}] patient record missing`);
   }
-  if (!R.tabTrapDone) {   // Tab stays inside the dialog
-    R.tabTrapDone = true;
-    let out = 0;
-    for (let i = 0; i < 6; i++) { await page.keyboard.press('Tab'); if (!(await page.evaluate(() => document.getElementById('refDlg').contains(document.activeElement)))) out++; }
-    await page.keyboard.press('Shift+Tab');
-    if (!(await page.evaluate(() => document.getElementById('refDlg').contains(document.activeElement)))) out++;
-    R.check(out === 0, `[${L}] Tab left the dialog ${out} times`);
+  const tabKey = b.type === 'src' || b.type === 'srcAll' ? 'src' : 'ref';
+  if (!R.tabDone.has(tabKey)) {   // Tab / Shift+Tab stay inside the dialog (once per run for the source pop-up and for a reference)
+    R.tabDone.add(tabKey);
+    const where = () => page.evaluate(() => { const a = document.activeElement; return { inD: document.getElementById('refDlg').contains(a), rd: !!(a && /^rdItem\d+$/.test(a.id || '')), id: a ? a.tagName + (a.id ? '#' + a.id : '') : '' }; });
+    let prev = await where(), out = [], outRd = 0;
+    for (const key of ['Tab', 'Tab', 'Tab', 'Tab', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab']) {
+      await page.keyboard.press(key);
+      const now = await where();
+      if (!now.inD) { if (prev.rd && key === 'Tab') outRd++; else out.push(`${key} from ${prev.id} → ${now.id}`); }
+      prev = now;
+    }
+    if (outRd) R.xfail('src-tab-escape', `[${L}] Tab from section#rdItem left the dialog (${outRd}×)`);
+    R.check(!out.length, `[${L}] Tab left the dialog: ${out.join('; ')}`);
   }
   if (R.refN <= 3 || (b.type === 'guide' && R.refN < 12)) await shot(R, `dlg_${b.type}`);
   if (how === 'escape') await page.keyboard.press('Escape');
@@ -934,6 +1070,14 @@ async function runPart(R, sess, cfg) {
   for (;;) {
     const s = await S(page);
     if (s.screen !== 'eval') break;
+    if (s.i < 0 && s.g) {
+      units++;
+      if (units === 1) await checkGroupOrder(R, sess, `${tag} steps`);
+      await checkGroupIntro(R, s, sess, `${tag} group ${s.g}`);
+      if (units <= 2) await shot(R, `${tag}_group${s.g}`, true);
+      await clickNext(R, `${tag} group ${s.g}`);
+      continue;
+    }
     if (s.i < 0) {
       units++;
       await checkUnitIntro(R, s, sess.kind, `${tag} unit ${s.u + 1}`);
@@ -949,12 +1093,13 @@ async function runPart(R, sess, cfg) {
     if (itemKind(it) === 'rater_compare') await driveRC(R, sess, it, k, cfg, label);
     else if (itemKind(it) === 'audit_compare') await driveAC(R, sess, it, k, cfg, label);
     else await driveMain(R, sess, it, k, cfg, label);
+    if (s.g) { await checkItemHead(R, s, it, label); await checkMarkers(R, it, label); }
     if (k === 1) await openExtras(R, sess, it, label);
     await openRefs(R, sess, it, k, cfg.refs(k), label);
     const st = await S(page);
     R.check(st.j.answered_at === null || typeof st.j.answered_at === 'string', `[${label}] state`);
     const h = await page.evaluate(() => ({ sh: document.documentElement.scrollHeight, vh: window.innerHeight }));
-    (R.metrics.itemScreens[sess.kind] = R.metrics.itemScreens[sess.kind] || []).push(+(h.sh / h.vh).toFixed(1));
+    if (k > 1) (R.metrics.itemScreens[sess.kind] = R.metrics.itemScreens[sess.kind] || []).push(+(h.sh / h.vh).toFixed(1));
     await checkScreen(R, label);
     if (cfg.shots(k)) await shot(R, `${tag}_item${k}_done`, true);
     await clickNext(R, label);
@@ -1034,9 +1179,17 @@ function blindIds(s, order) {
 }
 async function checkDownload(R, sess) {
   const page = R.page, tag = sess.part + ' json';
+  // the name the page asks for (headless Chromium replaces a download name with non-ASCII letters — the evaluator's name — by 'download')
+  await page.evaluate(() => {
+    if (window.__e2eDl) return;
+    window.__e2eDl = [];
+    const click = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () { if (this.download) window.__e2eDl.push(this.download); return click.apply(this, arguments); };
+  });
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#dlBtn')]);
-  const name = dl.suggestedFilename();
-  R.check(new RegExp(`^guideline-concordance_.+_Part${sess.part}_[0-9a-f]{8}\\.json$`).test(name), `[${tag}] file name ${name}`);
+  const name = await page.evaluate(() => window.__e2eDl[window.__e2eDl.length - 1]);
+  R.check(name === `guideline-concordance_E2E 검증자_Part${sess.part}_${sess.sessionId.slice(0, 8)}.json`, `[${tag}] file name ${name}`);
+  if (dl.suggestedFilename() !== name) R.note(`download name "${name}" arrives as "${dl.suggestedFilename()}" in headless Chromium`);
   const text = fs.readFileSync(await dl.path(), 'utf8');
   fs.writeFileSync(path.join(OUT, `${R.name}_${sess.part}.json`), text);
   const bm = text.match(BLIND.re);
@@ -1211,7 +1364,7 @@ async function runProbe(browser) {
       for (const part of ['RC', 'AC', 'A']) {
         await newPage(browser, R, dev, ctxOpts);
         R.refTypes = new Set();
-        const sess = await intro(R, { part, urlPart: part, apattern: part === 'AC' ? 1 : 0 });
+        const sess = await intro(R, { part, urlPart: part, apattern: part === 'AC' ? 1 : part === 'RC' ? null : 0 });
         await clickNext(R, `${tag} ${part} unit`);
         const s = await S(R.page), it = ITEM[s.itemId], label = `${tag} ${part} #1`;
         sess.opened[it.id] = { refs: 0, source: false };
@@ -1239,7 +1392,8 @@ async function runProbe(browser) {
 // ---------------------------------------------------------------------------------------------------------------------------
 // Backend mode
 // ---------------------------------------------------------------------------------------------------------------------------
-const tableOf = (sheets, name) => { const rows = sheets[name] || []; const h = rows[0] || []; return rows.slice(1).map(r => Object.fromEntries(h.map((k, i) => [k, r[i]]))); };
+const cellVal = (v) => (v === 'TRUE' || v === 'true' ? true : v === 'FALSE' || v === 'false' ? false : v);
+const tableOf = (sheets, name) => { const rows = sheets[name] || []; const h = rows[0] || []; return rows.slice(1).map(r => Object.fromEntries(h.map((k, i) => [k, cellVal(r[i])]))); };
 async function getJson(u) { const r = await fetch(u); return r.json(); }
 
 async function runBackend(browser) {
@@ -1249,7 +1403,7 @@ async function runBackend(browser) {
   const plan = [['RC', 'iPhone 13', null], ['AC', 'desktop', 1], ['A', 'iPhone 13', null]];
   for (const [part, dev, ap] of plan) {
     await newPage(browser, R, dev);
-    R.refTypes = new Set(); R.tabTrapDone = false;
+    R.refTypes = new Set(); R.tabDone = new Set();
     try {
       const sess = await intro(R, { part, urlPart: part, apattern: ap });
       await runPart(R, sess, cfg);
@@ -1374,6 +1528,7 @@ async function runBackend(browser) {
     if (sc.length) console.log('   ' + sc.join(' · '));
     if (R.metrics.focusHidden.length) console.log(`   focus outside the visible area: ${R.metrics.focusHidden.length}× e.g. ${R.metrics.focusHidden.slice(0, 3).join(' | ')}`);
     R.notes.slice(0, 5).forEach(m => console.log('   note: ' + m));
+    if (R.refN) console.log(`   reference pop-ups opened: ${R.refN} (types: ${Array.from(R.allRefTypes || []).join(', ')})`);
   });
   console.log(`\nTOTAL ${P} passed, ${F} failed, ${X} expected failures — ${Math.round((Date.now() - t0) / 1000)} s`);
   process.exit(F ? 1 : 0);
