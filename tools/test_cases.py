@@ -860,6 +860,11 @@ if b6 and b5:
                 if took < len(mem):
                     ok('v6 %s: census cell %s — %d of %d (the blocks are full); the shortfall is reported by the selection' % (pid, spc['id'], took, len(mem)),
                        any(('Part %s' % pid) in n and spc['id'] in n and ('%d건 중 %d건' % (len(mem), took)) in n for n in notes6))
+        # "as many as the blocks allow": every census judgment left out sits in a block whose places all hold census judgments or
+        # judgments of an "n" cell (the counts), i.e. it is not left out for a non-census judgment of higher priority
+        crowded = sorted(i for i in cand if cand[i]['census'] and i not in S0
+                         and not all(cand[j]['census'] or cand[j]['quota'] for j in S0 if cand[j]['block'] == cand[i]['block']))
+        ok('v6 %s: every census judgment left out has its block full of census or "n"-cell judgments' % pid, not crowded, crowded[:3])
         # strata N/n recomputed (every candidate of a rule cell, by tier)
         st = {}
         for i, c in cand.items():

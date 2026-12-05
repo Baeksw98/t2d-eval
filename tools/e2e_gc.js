@@ -143,7 +143,9 @@ if (INSTRUMENT.length > 120) throw new Error(`instrument version is ${INSTRUMENT
 // the app's screen terms: Rater → AI 채점; the rubric field names in reasons/opinions → screen words with the particle fixed after a final consonant
 const FIELD_WORD = { guideline_text: '가이드라인 원문', 'guideline_text 원문': '가이드라인 원문', guideline_quote: '가이드라인 인용', deduct_if: '감점 기준' };
 const screenTerms = (s) => String(s == null ? '' : s).replace(/Rater(는|가)?/g, (_, p) => 'AI 채점' + (p === '는' ? '은' : p === '가' ? '이' : ''))
-  .replace(/(guideline_text 원문|guideline_text|guideline_quote|deduct_if)(를|가|는|와|로)?/g, (_, f, p) => FIELD_WORD[f] + ({ '를': '을', '가': '이', '는': '은', '와': '과', '로': '으로' }[p] || ''));
+  .replace(/(guideline_text 원문|guideline_text|guideline_quote|deduct_if)(를|가|는|와|로)?/g, (_, f, p) => FIELD_WORD[f] + ({ '를': '을', '가': '이', '는': '은', '와': '과', '로': '으로' }[p] || ''))
+  .replace(/(항목(?:의)?\s+(?:전체\s+)?)source(?![A-Za-z_])/g, '$1가이드라인 출처');   // the rubric item's 'source' field → 가이드라인 출처
+const FIELD_RE = /guideline_text|guideline_quote|deduct_if|항목(?:의)?\s+(?:전체\s+)?source(?![A-Za-z_])/;   // a field name the screen must not show
 // answers of the same combination (or Phase 1) — other than the item's own — that contain a ②/③ quote, in answer order
 const ALL_Q = ['2.1', '2.2', '2.3', '3.1', '3.2', '3.3', '3.4', '3.5', '3.6', '3.7', '3.8', '4.1', '4.2', '4.3', '5.1', '5.2', '5.3', '5.4'];
 function answerText(it, q) {
@@ -340,7 +342,7 @@ function plan(k, it, sessionNo) {
 // item screen before 질문 1: 채점 항목 → ① CDSS 답변 → ② AI 채점 → 질문 1 → ③ (locked) → 채점표 적용 근거; nothing of the audit
 async function checkItemBefore(page, kind, it) {
   const tag = `[${kind}] item ${it.id}`;
-  const d = await page.evaluate((hasBasis) => {
+  const d = await page.evaluate(([hasBasis, fre]) => {
     const q = (s) => document.querySelector(s);
     const txt = (s) => { const e = q(s); return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; };
     const after = (a, b) => !!(a && b && (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING));
@@ -365,10 +367,10 @@ async function checkItemBefore(page, kind, it) {
       raterMini: Array.from(document.querySelectorAll('#gcStep2 h3.mini')).map(e => e.textContent.trim()),
       cited: Array.from(document.querySelectorAll('#gcStep1 .gc-cited-row')).map(e => e.getAttribute('data-q')),
       citedMarked: Array.from(document.querySelectorAll('#gcStep1 .gc-cited-row')).every(e => !!e.querySelector('mark.gc-hl')),
-      body: document.body.innerText, rater: /Rater/.test(document.body.innerText), field: (document.body.innerText.match(/guideline_text|guideline_quote|deduct_if/) || [''])[0],
+      body: document.body.innerText, rater: /Rater/.test(document.body.innerText), field: (document.body.innerText.match(new RegExp(fre)) || [''])[0],
       hint: txt('#dock [data-act="to-q"]'), next: (q('#dock [data-act="next"]') || { getAttribute: () => '' }).getAttribute('aria-disabled')
     };
-  }, !!it.basis);
+  }, [!!it.basis, FIELD_RE.source]);
   const bad = [];
   if (d.missing.length) bad.push('missing ' + d.missing.join(', '));
   if (d.strip) bad.push('outcome strip / comparison above the reading flow');
@@ -425,7 +427,7 @@ async function checkItemBefore(page, kind, it) {
 const lockIdOf = (n) => n === 1 ? 'gcAuditSlot' : 'gcAudit' + n + 'Slot';
 async function checkItemAfter(page, kind, it, n = 1, open = n) {   // open = audits open on the page (≥ n)
   const au = AUDS(it)[n - 1], changed = changedByAudit(it, n), k = MARK_KEY(au.mark), st = n + 2, qn = n + 1, ci = n === 1 ? '③' : '④';
-  const d = await page.evaluate(([st, qn, nextLock]) => {
+  const d = await page.evaluate(([st, qn, nextLock, fre]) => {
     const q = (s) => document.querySelector(s);
     const txt = (s) => { const e = q(s); return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; };
     const ol = q('ol.gc-steps'), S = '#gcStep' + st;
@@ -439,9 +441,9 @@ async function checkItemAfter(page, kind, it, n = 1, open = n) {   // open = aud
       qh: q('#gcQ' + qn + 'h') ? q('#gcQ' + qn + 'h').tagName + '|' + txt('#gcQ' + qn + 'h') : '', qsub: txt('#gcQ' + qn + ' .gc-q-sub'),
       lock: nextLock ? txt('#' + nextLock) : '',
       cited: Array.from(document.querySelectorAll('#gcStep1 .gc-cited-row')).map(e => e.getAttribute('data-q')),
-      rater: /Rater/.test(document.body.innerText), field: (document.body.innerText.match(/guideline_text|guideline_quote|deduct_if/) || [''])[0]
+      rater: /Rater/.test(document.body.innerText), field: (document.body.innerText.match(new RegExp(fre)) || [''])[0]
     };
-  }, [st, qn, open < NAUD(it) ? lockIdOf(open + 1) : '']);
+  }, [st, qn, open < NAUD(it) ? lockIdOf(open + 1) : '', FIELD_RE.source]);
   const bad = [];
   let want = 'LI#gcStep1,LI#gcStep2,LI#gcQ1';
   for (let m = 1; m <= open; m++) want += `,LI#gcStep${m + 2},LI#gcQ${m + 1}`;

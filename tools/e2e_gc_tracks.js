@@ -22,6 +22,14 @@
  *   ipad           iPad (gen 7) portrait probe (RC, AC, Part A first items: two columns, A left of B, centred pop-up) and a
  *                  desktop dark probe (screenshots)
  *   gate           assets/features.js with gc_pilot=false: only the main group, ?part=RC / ?part=AC select nothing
+ *   loadfail       an unfinished v3 preview session whose set files cannot be loaded: 3 tries, then the 'try again' screen (state
+ *                  untouched, nothing to start); 'try again' with the network back resumes it on v3; a one-request blip resumes directly
+ * Combination groups (every Part): exactly 3 group intros (pill, '판정 a–b / 36' range, h1/lead/dock without any count, regimens in
+ *   answer order, how-to + patient on group 1 only, top bar), steps group-major, every item shown at its expected ordinal (= payload
+ *   item_order, GC_* ItemOrder; unit_order = the answer's place), item head ('답변 u · 조합 c', ① title and drugs, top bar not cut off,
+ *   dock kicker), evidence markers (one reasoning per shown AI with exactly its references' kinds; labels 'name' or 'name 1, 2…' in
+ *   reading order; '답변 인용', never 'CDSS 답변'; lang), the progress beacon at group intros = the last judgment before; [이전] across
+ *   a group intro + reload + [다음] (navAt); the final recap (group headings, rows 1…n) and a [수정] in group 2 (recapEdit).
  * Every item, by kind:
  *   RC   ① CDSS 답변 → ② AI 채점 A·B (badges; column A = raters[idx], idx = (left===2) XOR pattern) → 질문 1 (올바른 판정) →
  *        질문 2 (더 나은 AI 채점: A / 비슷함 / B → reasons; '판정이 맞음' (verdict) only when the two verdicts differ); no audit
@@ -167,10 +175,29 @@ const physOf = (it, q1) => (q1.agree ? it.rater.verdict : q1.verdict === 'same' 
 const FIELD_WORD = { guideline_text: '가이드라인 원문', guideline_quote: '가이드라인 인용', deduct_if: '감점 기준' };
 const AFTER = { '를': '을', '가': '이', '는': '은', '와': '과', '로': '으로' };
 const screenTerms = (s) => String(s == null ? '' : s).replace(/Rater(는|가)?/g, (_, p) => 'AI 채점' + (p === '는' ? '은' : p === '가' ? '이' : ''))
-  .replace(/(guideline_text(?: 원문)?|guideline_quote|deduct_if)(를|가|는|와|로)?/g, (_, f, p) => FIELD_WORD[f.split(' ')[0]] + (p ? AFTER[p] : ''));
+  .replace(/(guideline_text(?: 원문)?|guideline_quote|deduct_if)(를|가|는|와|로)?/g, (_, f, p) => FIELD_WORD[f.split(' ')[0]] + (p ? AFTER[p] : ''))
+  .replace(/(항목(?:의)?\s+(?:전체\s+)?)source(?![A-Za-z_])/g, '$1가이드라인 출처');   // the rubric item's 'source' field
+const FIELD_RE = /guideline_text|guideline_quote|deduct_if|항목(?:의)?\s+(?:전체\s+)?source(?![A-Za-z_])/;   // never visible (screenTerms)
 const ws = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
 const normQ = (s) => String(s || '').replace(/[‘’“”'"「」『』]/g, '').replace(/\s+/g, '').toLowerCase();
 const pairCols = (vw) => ((vw >= 720 && vw < 1024) || vw >= 1180 ? 2 : 1);
+// the screen ordinal of every judgment of a session (= payload item_order, the recap number): combination group by group, the answers
+// in session order, each answer's judgments of that group in data order
+function expOrd(order) {
+  const groups = Array.from(new Set(order.flatMap(k => G.units[k].items.map(it => it.group)))).sort((a, b) => a - b);
+  const m = {};
+  let n = 0;
+  groups.forEach(g => order.forEach(k => G.units[k].items.forEach(it => { if (it.group === g) m[it.id] = ++n; })));
+  return m;
+}
+const unitPos = (order, it) => order.indexOf(it.unit) + 1;   // the answer's place in the session (= payload unit_order)
+// the last judgment before group g on the screen: [item id, ordinal] (null before group 1)
+const lastBefore = (sess, g) => Object.entries(sess.expOrd).filter(([id]) => ITEM[id].group < g).sort((a, b) => b[1] - a[1])[0] || null;
+// the kind of a reference as the app names it (gc.js refKind / isGuideRef)
+const refKindT = (x) => {
+  const l = String((x && x.label) || '');
+  return (x && (Array.isArray(x.seg) || /^가이드라인/.test(l))) ? 'guide' : /^CDSS 답변/.test(l) ? 'answer' : /^채점 항목/.test(l) ? 'crit' : /^환자 기록/.test(l) ? 'patient' : 'other';
+};
 
 // answer plans (deterministic by the item's order k in the session)
 function planRC(it, k) {
@@ -258,6 +285,7 @@ async function newPage(browser, R, dev, o = {}) {
     if (m.type() !== 'error') return;
     const url = (m.location() && m.location().url) || '';
     if (/jsdelivr|fonts\.|pretendard/i.test(url + m.text())) return;   // the web-font CDN may be unreachable
+    if (R.ignoreConsole && R.ignoreConsole.test(url + ' ' + m.text())) return;   // requests a run fails on purpose
     R.fail(`console error: ${m.text()} ${url}`);
   });
   page.on('request', r => {
@@ -294,10 +322,10 @@ async function shot(R, label, full = false) {
 
 // every screen: horizontal scroll, blinding (visible text, labels, title), theme
 async function checkScreen(R, label) {
-  const r = await R.page.evaluate(({ src, flags }) => {
+  const r = await R.page.evaluate(({ src, flags, fre }) => {
     const re = new RegExp(src, flags);
     const txt = document.body.innerText;
-    const m = txt.match(re);
+    const m = txt.match(re), fm = txt.match(new RegExp(fre));
     const attrs = [];
     document.querySelectorAll('[aria-label], [title], [placeholder]').forEach(el => {
       ['aria-label', 'title', 'placeholder'].forEach(a => { const v = el.getAttribute(a); if (v && re.test(v)) attrs.push(v.slice(0, 60)); });
@@ -305,8 +333,10 @@ async function checkScreen(R, label) {
     const bg = getComputedStyle(document.body).backgroundColor;
     return { sw: document.documentElement.scrollWidth, w: window.innerWidth, blind: m ? m[0] : null,
       ctx: m ? txt.slice(Math.max(0, m.index - 40), m.index + 40).replace(/\s+/g, ' ') : '', attrs, title: document.title,
-      titleHit: re.test(document.title), theme: document.documentElement.getAttribute('data-theme'), bg, lang: document.documentElement.lang };
-  }, { src: BLIND.re.source, flags: BLIND.re.flags });
+      titleHit: re.test(document.title), theme: document.documentElement.getAttribute('data-theme'), bg, lang: document.documentElement.lang,
+      field: fm ? txt.slice(Math.max(0, fm.index - 30), fm.index + 40).replace(/\s+/g, ' ') : '' };
+  }, { src: BLIND.re.source, flags: BLIND.re.flags, fre: FIELD_RE.source });
+  R.check(!r.field, `a rubric field name is visible on ${label}: …${r.field}…`);
   R.check(r.sw <= r.w + 1, `horizontal scroll on ${label}: scrollWidth ${r.sw} > ${r.w}`);
   R.check(!r.blind, `blinding: "${r.blind}" visible on ${label} (…${r.ctx}…)`);
   R.check(!r.attrs.length && !r.titleHit, `blinding: attribute/title ${JSON.stringify(r.attrs)} ${r.title} on ${label}`);
@@ -527,7 +557,8 @@ async function sessionStarted(R, o) {
   else if (o.apattern === 0 || o.apattern === 1) R.check(s.audit_pattern === o.apattern && s.audit_pattern_source === 'test', `?apattern=${o.apattern}: pattern ${s.audit_pattern} (${s.audit_pattern_source})`);
   else if (BACKEND) R.check((s.audit_pattern === 0 || s.audit_pattern === 1) && s.audit_pattern_source === 'server', `server pattern ${s.audit_pattern} (${s.audit_pattern_source})`);
   else R.check(s.audit_pattern === s.seq_index % 2 && s.audit_pattern_source === 'seq', `pattern ${s.audit_pattern} (${s.audit_pattern_source}) for seq ${s.seq_index}`);
-  return { part: o.part, kind, pattern: s.audit_pattern, order: s.order, sessionId: s.session_id, seq: s.seq_index, ans: {}, opened: {}, k: 0, prefCount: { A: 0, B: 0, same: 0 } };
+  return { part: o.part, kind, pattern: s.audit_pattern, order: s.order, sessionId: s.session_id, seq: s.seq_index, ans: {}, opened: {}, k: 0, prefCount: { A: 0, B: 0, same: 0 },
+    expOrd: expOrd(s.order), groupsSeen: 0 };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -590,12 +621,20 @@ async function checkGroupIntro(R, s, sess, label) {
     h1: (document.querySelector('#main h1') || {}).textContent,
     rows: Array.from(document.querySelectorAll('#main .gc-grp-combos .gc-combo')).map(a => ({
       head: (a.querySelector('.cc-no') || {}).textContent, drugs: Array.from(a.querySelectorAll('.drug b')).map(b => b.textContent) })),
-    counts: document.querySelectorAll('#main .gc-cnt').length, pt: !!document.querySelector('#main .gc-pt')
+    counts: document.querySelectorAll('#main .gc-cnt').length, pt: !!document.querySelector('#main .gc-pt'),
+    lead: (document.querySelector('#main p.lead') || {}).textContent || '',
+    dockMsg: (document.querySelector('#dock .dock-msg') || {}).textContent || '', dockKicker: (document.querySelector('#dock .dock-kicker') || {}).textContent || '',
+    top: (document.getElementById('topbarProgress') || {}).textContent || ''
   }));
   const groups = Array.from(new Set(sess.order.flatMap(k => G.units[k].items.map(it => it.group)))).sort((a, b) => a - b);
-  const gi = groups.indexOf(s.g) + 1, k = sess.order.reduce((a, key) => a + G.units[key].items.filter(it => it.group === s.g).length, 0);
+  const gi = groups.indexOf(s.g) + 1, ords = Object.entries(sess.expOrd).filter(([id]) => ITEM[id].group === s.g).map(([, n]) => n);
   R.check(r.pills[0] === T('gc.grp.pill', { g: gi, n: groups.length }), `[${label}] group pill "${r.pills[0]}"`);
-  R.check(r.h1 === T('gc.grp.h1', { g: gi, k }), `[${label}] group h1 "${r.h1}"`);
+  // progress only as the range of judgments ('판정 a–b / 36'); no count of judgments per group or per combination anywhere (PI 2026-12-05)
+  R.check(r.pills[1] === T('gc.unit.range', { a: Math.min(...ords), b: Math.max(...ords), total: partItems(PART(sess.part)) }), `[${label}] range pill "${r.pills[1]}"`);
+  R.check(r.h1 === T('gc.grp.h1', { g: gi }), `[${label}] group h1 "${r.h1}"`);
+  R.check(r.lead === TX('gc.grp.leadHtml', { p: G.units[sess.order[0]].patient, u: sess.order.length }), `[${label}] group lead "${r.lead}"`);
+  R.check(r.dockKicker === T('gc.grp.pill', { g: gi, n: groups.length }) && r.dockMsg === TX('gc.dock.grpMsgHtml'), `[${label}] dock "${r.dockKicker}" "${r.dockMsg}"`);
+  R.check(r.top === T('gc.top.grp', { g: gi, n: groups.length }) + ' · ' + T('gc.top.start'), `[${label}] top bar "${r.top}"`);
   const want = sess.order.map((key, u) => {
     const c = G.units[key].items.find(it => it.group === s.g).combo;
     return { head: T('gc.grp.row', { u: u + 1, loc: T('gc.combo.n', { n: c }) }), drugs: rxDrugs(key, c) };
@@ -616,12 +655,19 @@ async function checkGroupIntro(R, s, sess, label) {
 // markers in its reasoning (one per reference, none as a list)
 async function checkItemHead(R, s, it, label) {
   const r = await R.page.evaluate(() => ({
+    top: (document.getElementById('topbarProgress') || {}).textContent || '',
+    topCut: (() => { const e = document.getElementById('topbarProgress'); return e ? e.scrollWidth - e.clientWidth : 0; })(),
+    kicker: (document.querySelector('#dock .dock-kicker > span') || {}).textContent || '',
     pills: Array.from(document.querySelectorAll('#main .case-head .pill')).map(p => p.textContent),
     h: ((document.querySelector('#gcS1h') || {}).textContent || ''),
     drugs: Array.from(document.querySelectorAll('#gcStep1 > .card > .cc-drugs .drug b, #gcStep1 .cc-drugs .drug b')).map(b => b.textContent)
   }));
   const loc = T('gc.combo.n', { n: it.combo });
   R.check(r.pills[0] === T('gc.grp.row', { u: s.u + 1, loc }), `[${label}] answer pill "${r.pills[0]}"`);
+  const groups = Array.from(new Set(s.order.flatMap(k => G.units[k].items.map(x => x.group)))).sort((a, b) => a - b), total = s.nItems;
+  R.check(r.top === T('gc.top.grp', { g: groups.indexOf(it.group) + 1, n: groups.length }) + ' · ' + T('gc.top.item', { k: s.k, total }), `[${label}] top bar "${r.top}"`);
+  R.check(r.topCut <= 1, `[${label}] top bar text cut off (${r.topCut}px): "${r.top}"`);
+  R.check(r.kicker === T('gc.dock.kicker', { n: s.k, total }), `[${label}] dock kicker "${r.kicker}"`);
   R.check(r.h.endsWith(T('gc.ans.titleT', { u: s.u + 1, loc })), `[${label}] ① title "${r.h}"`);
   const want = rxDrugs(s.order[s.u], it.combo);
   R.check(JSON.stringify(r.drugs.slice(0, want.length)) === JSON.stringify(want), `[${label}] ① drugs ${JSON.stringify(r.drugs)} (expected ${JSON.stringify(want)})`);
@@ -633,12 +679,67 @@ async function checkMarkers(R, it, label) {
   const r = await R.page.evaluate(() => ({
     n: document.querySelectorAll('#main .gc-refmk').length, lists: document.querySelectorAll('#main .gc-refs').length,
     inWhy: Array.from(document.querySelectorAll('#main .gc-refmk')).every(b => !!b.closest('.gc-why')),
-    kinds: Array.from(document.querySelectorAll('#main .gc-refmk')).map(b => b.getAttribute('data-kind'))
+    kinds: Array.from(document.querySelectorAll('#main .gc-refmk')).map(b => b.getAttribute('data-kind')),
+    paras: Array.from(document.querySelectorAll('#main .gc-why')).filter(p => p.querySelector('.gc-refmk')).map(p => ({
+      marks: Array.from(p.querySelectorAll('.gc-refmk')).map(b => ({ k: b.getAttribute('data-kind'), t: (b.querySelector('.gc-mk-k') || {}).textContent || '' })),
+      lang: Array.from(p.querySelectorAll('.gc-mks')).map(x => x.getAttribute('lang'))
+    }))
   }));
   R.check(r.n === want, `[${label}] ${r.n} evidence markers (expected ${want})`);
   R.check(r.lists === 0, `[${label}] a reference list is still shown (${r.lists})`);
   R.check(r.inWhy, `[${label}] an evidence marker outside the reasoning text`);
   R.check(r.kinds.every(k => ['guide', 'answer', 'crit', 'patient', 'other'].includes(k)), `[${label}] marker kinds ${r.kinds.join(',')}`);
+  // one reasoning per shown AI holds exactly that AI's references (kinds as the app names them)
+  const lists = (it.raters || [it.rater]).concat(kind === 'rater_compare' ? [] : (it.audits || [])).map(x => (x && Array.isArray(x.refs) ? x.refs : []));
+  const sig = (ks) => ks.slice().sort().join(',');
+  const wantSigs = lists.filter(l => l.length).map(l => sig(l.map(refKindT))).sort(), gotSigs = r.paras.map(p => sig(p.marks.map(m => m.k))).sort();
+  R.check(JSON.stringify(gotSigs) === JSON.stringify(wantSigs), `[${label}] marker kinds per reasoning ${JSON.stringify(gotSigs)} (expected ${JSON.stringify(wantSigs)})`);
+  // labels: a kind once in a reasoning = its name; several = 'name 1', 'name 2', … in reading (DOM) order; a quote of the CDSS answer is
+  // '답변 인용' — never 'CDSS 답변 …', the screen's name of an answer; the marker labels are in the screen language
+  const bad = [];
+  r.paras.forEach((p, n) => {
+    const per = {}, seen = {};
+    p.marks.forEach(m => { per[m.k] = (per[m.k] || 0) + 1; });
+    p.marks.forEach(m => {
+      seen[m.k] = (seen[m.k] || 0) + 1;
+      const lab = T('gc.mk.' + m.k), w = per[m.k] > 1 ? T('gc.mk.nth', { k: lab, n: seen[m.k] }) : lab;
+      if (m.t !== w) bad.push(`reasoning ${n + 1}: ${m.k} "${m.t}" (expected "${w}")`);
+      if (/^CDSS 답변/.test(m.t)) bad.push(`reasoning ${n + 1}: label "${m.t}"`);
+    });
+    if (p.lang.some(l => l !== 'ko')) bad.push(`reasoning ${n + 1}: marker lang ${p.lang.join(',')}`);
+  });
+  R.check(!bad.length, `[${label}] marker labels: ${bad.slice(0, 4).join('; ')}`);
+}
+
+// the progress beacon (GC_Sessions.FurthestUnit / FurthestItem) on the first arrival at a group intro = the last judgment before it
+// (an intro belongs to no answer, so it never resets the item to 0)
+async function checkFurthestAtGroup(R, sess, s, label) {
+  const f = await R.page.evaluate(() => JSON.parse(JSON.stringify(window.__GC_APP__.state().furthest || null)));
+  const prev = lastBefore(sess, s.g), wantItem = prev ? prev[1] : 0, wantUnit = prev ? unitPos(sess.order, ITEM[prev[0]]) : 1;
+  R.check(!!f && f.rank === s.stepIdx + 1 && f.item === wantItem && f.unit === wantUnit,
+    `[${label}] furthest ${JSON.stringify(f)} (expected rank ${s.stepIdx + 1}, unit ${wantUnit}, item ${wantItem})`);
+}
+
+// [이전] on a group intro (group ≥ 2) → the last judgment of the group before, answered as before; a reload there resumes it;
+// [다음] → the same group intro again (nothing re-asked)
+async function navAcrossGroup(R, sess, s, label) {
+  const page = R.page, prev = lastBefore(sess, s.g);
+  if (!R.check(!!prev, `[${label}] no judgment before group ${s.g}`)) return;
+  await sleep(520);
+  const back = await page.$('#dock [data-act="back"]');
+  if (!R.check(!!back, `[${label}] no [이전] on the group intro`)) return;
+  await back.click();
+  await page.waitForFunction(b => window.__GC_APP__.state().stepIdx !== b, s.stepIdx, { timeout: 8000 });
+  const p = await S(page);
+  R.check(p.screen === 'eval' && p.stepIdx === s.stepIdx - 1 && p.itemId === prev[0] && p.k === prev[1],
+    `[${label}] [이전] → step ${p.stepIdx} ${p.itemId} #${p.k} (expected step ${s.stepIdx - 1} ${prev[0]} #${prev[1]})`);
+  R.check(!!(p.j && p.j.answered_at), `[${label}] the judgment before the intro is not answered after [이전]`);
+  await checkItemHead(R, p, ITEM[prev[0]], `${label} item`);
+  await resumeCheck(R, `${label} reload`);
+  await clickNext(R, `${label} next`);
+  const q = await S(page);
+  R.check(q.screen === 'eval' && q.stepIdx === s.stepIdx && q.i < 0 && q.g === s.g, `[${label}] [다음] → step ${q.stepIdx} i ${q.i} g ${q.g} (expected the group ${s.g} intro, step ${s.stepIdx})`);
+  await checkGroupIntro(R, q, sess, `${label} intro again`);
 }
 
 // columns A / B of the pair step: identity, badge, heading; the grid has two columns on tablets / wide screens, else A above B
@@ -989,7 +1090,9 @@ async function openOneRef(R, sess, it, kind, b, label) {
     else R.check(d.active === 'refDlgClose', `[${L}] focus on ${d.active}, expected the close button`);
   } else {
     const kindKey = b.type === 'guide' ? 'guide' : b.type;
-    R.check(d.title === T('gc.refdlg.t.' + kindKey), `[${L}] title "${d.title}"`);
+    // a quote of the CDSS answer names the answer being judged ('CDSS 답변 u의 인용', u = its place in the session)
+    const wantTitle = kindKey === 'answer' ? T('gc.refdlg.t.answerU', { u: unitPos(sess.order, it) }) : T('gc.refdlg.t.' + kindKey);
+    R.check(d.title === wantTitle, `[${L}] title "${d.title}" (expected "${wantTitle}")`);
     R.check(d.who === T('gc.refdlg.who', { who: whoName(kind, b.where) }), `[${L}] who "${d.who}" (expected ${T('gc.refdlg.who', { who: whoName(kind, b.where) })})`);
     R.check(d.active === 'refDlgClose', `[${L}] focus on ${d.active}, expected the close button`);
     R.check(!!d.quote && d.quote.trim().length > 0, `[${L}] no quote`);
@@ -1072,14 +1175,18 @@ async function runPart(R, sess, cfg) {
     if (s.screen !== 'eval') break;
     if (s.i < 0 && s.g) {
       units++;
+      sess.groupsSeen++;
       if (units === 1) await checkGroupOrder(R, sess, `${tag} steps`);
       await checkGroupIntro(R, s, sess, `${tag} group ${s.g}`);
+      if (units > 1) await checkFurthestAtGroup(R, sess, s, `${tag} group ${s.g} progress`);
+      if (cfg.navAt === s.g) await navAcrossGroup(R, sess, s, `${tag} group ${s.g} back`);
       if (units <= 2) await shot(R, `${tag}_group${s.g}`, true);
       await clickNext(R, `${tag} group ${s.g}`);
       continue;
     }
     if (s.i < 0) {
       units++;
+      R.fail(`[${tag}] an answer intro (step ${s.stepIdx}) in a Part of a tracks set (expected combination groups only)`);
       await checkUnitIntro(R, s, sess.kind, `${tag} unit ${s.u + 1}`);
       if (units === 1) await shot(R, `${tag}_unit1`);
       await clickNext(R, `${tag} unit ${s.u + 1}`);
@@ -1089,11 +1196,13 @@ async function runPart(R, sess, cfg) {
     sess.k = k;
     sess.opened[it.id] = { refs: 0, source: false, full: false, patient: false };
     R.check(itemKind(it) === sess.kind, `[${label}] item kind ${itemKind(it)} in a ${sess.kind} Part`);
+    R.check(k === sess.expOrd[it.id] && s.g === it.group, `[${label}] ${it.id} shown as #${k} in group ${s.g} (expected #${sess.expOrd[it.id]} in group ${it.group})`);
     if (cfg.shots(k)) await shot(R, `${tag}_item${k}_start`);
     if (itemKind(it) === 'rater_compare') await driveRC(R, sess, it, k, cfg, label);
     else if (itemKind(it) === 'audit_compare') await driveAC(R, sess, it, k, cfg, label);
     else await driveMain(R, sess, it, k, cfg, label);
-    if (s.g) { await checkItemHead(R, s, it, label); await checkMarkers(R, it, label); }
+    await checkItemHead(R, s, it, label);
+    await checkMarkers(R, it, label);
     if (k === 1) await openExtras(R, sess, it, label);
     await openRefs(R, sess, it, k, cfg.refs(k), label);
     const st = await S(page);
@@ -1104,6 +1213,7 @@ async function runPart(R, sess, cfg) {
     if (cfg.shots(k)) await shot(R, `${tag}_item${k}_done`, true);
     await clickNext(R, label);
   }
+  R.check(sess.groupsSeen === 3, `[${tag}] ${sess.groupsSeen} combination group intros (expected 3)`);
   await finishPart(R, sess, cfg);
 }
 
@@ -1135,6 +1245,7 @@ async function finishPart(R, sess, cfg) {
   R.check(JSON.stringify(fin.stats) === JSON.stringify(statsExpect(sess)), `[${tag}] final stats ${JSON.stringify(fin.stats)} (expected ${JSON.stringify(statsExpect(sess))})`);
   await checkScreen(R, `${tag} final`);
   await shot(R, `${tag}_final`, true);
+  await checkRecap(R, sess, cfg);
   if (!pilot) {
     await sleep(520);
     await page.evaluate(() => { const t = document.getElementById('toast'); t.hidden = true; t.textContent = ''; });
@@ -1164,6 +1275,51 @@ async function finishPart(R, sess, cfg) {
   await shot(R, `${tag}_done`, true);
   await checkDownload(R, sess);
   return done;
+}
+
+// the summary list of the final screen: one heading per combination group, the rows numbered 1…n in screen order with '답변 u · 조합 c';
+// [수정] on the first judgment of group 2 opens it in review mode (no [이전]; [저장하고 요약으로 →]) and returns to the final screen
+// with nothing changed
+async function checkRecap(R, sess, cfg) {
+  const page = R.page, tag = `${sess.part} recap`;
+  const r = await page.evaluate(() => ({
+    heads: Array.from(document.querySelectorAll('#main .gc-recap .gc-recap-unit')).map(e => e.textContent),
+    rows: Array.from(document.querySelectorAll('#main .gc-recap .gc-recap-row')).map(e => ({
+      no: (e.querySelector('.gc-r-no') || {}).textContent, t: (e.querySelector('.gc-r-t') || {}).textContent || '',
+      edit: (e.querySelector('[data-edit]') || { getAttribute: () => null }).getAttribute('data-edit') }))
+  }));
+  const groups = Array.from(new Set(sess.order.flatMap(k => G.units[k].items.map(it => it.group)))).sort((a, b) => a - b);
+  const pt = G.units[sess.order[0]].patient, byOrd = Object.entries(sess.expOrd).sort((a, b) => a[1] - b[1]);
+  R.check(JSON.stringify(r.heads) === JSON.stringify(groups.map((g, i) => T('gc.recap.grp', { g: i + 1, p: pt }))), `[${tag}] headings ${JSON.stringify(r.heads)}`);
+  const badRows = [];
+  r.rows.forEach((row, n) => {
+    const it = byOrd[n] && ITEM[byOrd[n][0]];
+    if (!it) { badRows.push(`row ${n + 1} has no judgment`); return; }
+    const head = it.element + ' ' + T('gc.grp.row', { u: unitPos(sess.order, it), loc: T('gc.combo.n', { n: it.combo }) }) + ' · ';
+    if (row.no !== String(n + 1)) badRows.push(`row ${n + 1} numbered ${row.no}`);
+    if (!row.t.startsWith(head)) badRows.push(`row ${n + 1} "${row.t.slice(0, 70)}" (expected "${head}…")`);
+  });
+  R.check(r.rows.length === byOrd.length && !badRows.length, `[${tag}] ${r.rows.length} rows (expected ${byOrd.length}): ${badRows.slice(0, 3).join('; ')}`);
+  if (!cfg.recapEdit) return;
+  const target = byOrd.find(([id]) => ITEM[id].group === groups[1]);
+  const row = target && r.rows[target[1] - 1];
+  if (!R.check(!!(row && row.edit !== null), `[${tag}] no [수정] for the first judgment of group ${groups[1]}`)) return;
+  await sleep(200);
+  await page.click(`#main .gc-recap [data-edit="${row.edit}"]`);
+  await page.waitForFunction(() => window.__GC_APP__.state().screen === 'eval', null, { timeout: 8000 });
+  const e = await S(page);
+  const dock = await page.evaluate(() => ({ back: !!document.querySelector('#dock [data-act="back"]'), next: (document.querySelector('#dock [data-act="next"]') || {}).textContent }));
+  R.check(e.review === true && e.itemId === target[0] && e.k === target[1] && e.g === ITEM[target[0]].group,
+    `[${tag}] [수정] opened ${e.itemId} #${e.k} group ${e.g} review ${e.review} (expected ${target[0]} #${target[1]})`);
+  R.check(!dock.back && dock.next === T('gc.dock.saveBack'), `[${tag}] review dock: back ${dock.back}, next "${dock.next}"`);
+  await checkItemHead(R, e, ITEM[target[0]], `${tag} edit`);
+  await checkScreen(R, `${tag} edit`);
+  await shot(R, `${sess.part}_recap_edit`);
+  await clickNext(R, `${tag} save back`);
+  const f = await S(page);
+  R.check(f.screen === 'final' && !f.review, `[${tag}] after [저장하고 요약으로]: screen ${f.screen} review ${f.review}`);
+  const st2 = await page.evaluate(() => Array.from(document.querySelectorAll('#main .stat-row .stat b')).map(b => b.textContent));
+  R.check(JSON.stringify(st2) === JSON.stringify(statsExpect(sess)), `[${tag}] stats after the review ${JSON.stringify(st2)} (expected ${JSON.stringify(statsExpect(sess))})`);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -1217,6 +1373,8 @@ async function checkDownload(R, sess) {
     each(j.opened && j.opened.refs === op.refs && !!j.opened.source === !!op.source, `${L} opened ${JSON.stringify(j.opened)} (expected refs ${op.refs}, source ${op.source})`);
     each(j.opened && !!j.opened.full_answer === !!op.full && !!j.opened.patient === !!op.patient, `${L} opened.full_answer/patient ${JSON.stringify(j.opened)}`);
     each(j.ui_lang === 'ko', `${L} ui_lang ${j.ui_lang}`);
+    each(j.item_order === sess.expOrd[it.id] && j.unit_order === unitPos(sess.order, it),
+      `${L} item_order ${j.item_order} unit_order ${j.unit_order} (expected ${sess.expOrd[it.id]} / ${unitPos(sess.order, it)})`);
     if (kind === 'rater_compare') {
       const pv = a.rcv, w = 'r', idA = w + (idxAt(it, 'A', sess.pattern) + 1);
       each(j.phys_verdict === pv, `${L} phys_verdict ${j.phys_verdict} (expected ${pv})`);
@@ -1303,9 +1461,9 @@ async function continueTo(R, prev, next, o) {
 // ---------------------------------------------------------------------------------------------------------------------------
 const every = (n) => (k) => (k - 1) % n === 0;
 const CFG = {
-  phone: { walk: QUICK ? (k) => k === 1 : every(3), refs: () => 'all', shots: (k) => k <= 2 },
-  desk: { walk: QUICK ? (k) => k === 1 : every(4), refs: () => 'cover', shots: (k) => k <= 2 },
-  small: { walk: QUICK ? (k) => k === 1 : every(6), refs: (k) => (k % 3 === 1 ? 'cover' : 'none'), shots: (k) => k <= 2 }
+  phone: { walk: QUICK ? (k) => k === 1 : every(3), refs: () => 'all', shots: (k) => k <= 2, navAt: 2, recapEdit: true },
+  desk: { walk: QUICK ? (k) => k === 1 : every(4), refs: () => 'cover', shots: (k) => k <= 2, navAt: 3, recapEdit: true },
+  small: { walk: QUICK ? (k) => k === 1 : every(6), refs: (k) => (k % 3 === 1 ? 'cover' : 'none'), shots: (k) => k <= 2, navAt: 2 }
 };
 
 async function chain(browser, name, dev, ctxOpts, first, second, cfg, o) {
@@ -1389,6 +1547,93 @@ async function runProbe(browser) {
   return R;
 }
 
+// An unfinished session of an archived set (a v3 preview session) whose set files cannot be loaded (network down): the page never
+// opens it with the active set's data — a 'try again' screen, the saved state byte-for-byte untouched, nothing to start; 'try again'
+// resumes it on its own set once the files load. A failure of the first try only (a blip) is retried by the page and resumes directly.
+async function runLoadFail(browser) {
+  const R = makeRun('loadfail');
+  const page = await newPage(browser, R, 'iPhone 13');
+  const OLD = 'v3', all = `**/data/sets/${OLD}/**`;
+  R.ignoreConsole = new RegExp(`/data/sets/${OLD}/`);
+  const waitEval = () => page.waitForFunction(() => { const s = window.__GC_APP__ && window.__GC_APP__.state(); return s && s.screen === 'eval'; }, null, { timeout: 20000 });
+  try {
+    if (!fs.existsSync(path.join(ROOT, 'gc', 'data', 'sets', OLD, 'gc_items.js'))) throw new Error(`no archive of set ${OLD}`);
+    await page.goto(`${BASE}/gc/?preview=${OLD}&reset=1&src=e2e-loadfail`);
+    await page.waitForSelector('#eligCard');
+    await page.click('[data-elig="yes"]');
+    await page.waitForSelector('#evaluatorCard');
+    await fillProfile(R);
+    const parts = await page.$$eval('[data-part]', els => els.map(e => [e.getAttribute('data-part'), e.getAttribute('aria-pressed')]));
+    if (parts.length && !parts.some(x => x[1] === 'true')) await page.click(`[data-part="${parts[0][0]}"]`);
+    await sleep(200);
+    await page.click('#startBtn');
+    await waitEval();
+    await clickNext(R, 'v3 first answer intro');
+    const s0 = await S(page);
+    R.check(s0.set_id === OLD && s0.gcSet === OLD && s0.preview === true && s0.i >= 0, `[v3 session] set ${s0.set_id} data ${s0.gcSet} preview ${s0.preview} item ${s0.i}`);
+    const rawSeen = await page.evaluate(() => localStorage.getItem('gc:state:v2'));
+    // the stored state as the next page finds it at document start: leaving the session page flushes its timing (pagehide), so the
+    // reference for "untouched" is that state, not the one read above; the flush itself may change only timing fields.
+    await R.ctx.addInitScript(() => { window.__GC_RAW_AT_START__ = localStorage.getItem('gc:state:v2'); });
+    // 1) every request for the archived set's files fails: 3 tries, then the 'try again' screen
+    let hits = 0;
+    const block = (route) => { hits++; return route.abort('failed'); };
+    await R.ctx.route(all, block);
+    await page.goto(`${BASE}/gc/?src=e2e-loadfail`);
+    await page.waitForSelector('#loadFailCard', { timeout: 20000 });
+    const raw0 = await page.evaluate(() => window.__GC_RAW_AT_START__);
+    const TIMING = new Set(['active_ms', 'idle_ms', 'hidden_ms', 'wall_ms', 'interruptions', 'rev']);   // gc.js metrics / per-judgment buckets
+    const nonTiming = (a, b, p = '') => {
+      if (JSON.stringify(a) === JSON.stringify(b)) return [];
+      if (a && b && typeof a === 'object' && typeof b === 'object') {
+        return Array.from(new Set([...Object.keys(a), ...Object.keys(b)])).filter(k => !TIMING.has(k)).flatMap(k => nonTiming(a[k], b[k], p + '.' + k));
+      }
+      return [p];
+    };
+    const flushDiff = raw0 && rawSeen ? nonTiming(JSON.parse(rawSeen), JSON.parse(raw0)) : ['(missing state)'];
+    R.check(!flushDiff.length, `[loadfail] leaving the session page changed more than its timing: ${flushDiff.slice(0, 5).join(', ')}`);
+    const lf = await page.evaluate(() => ({
+      eyebrow: (document.querySelector('#loadFailCard .eyebrow') || {}).textContent, h1: (document.querySelector('#loadFailCard h1') || {}).textContent,
+      lead: (document.querySelector('#loadFailCard .lead') || {}).textContent, btn: (document.querySelector('#loadFailCard [data-act="takeover"]') || {}).textContent,
+      dock: document.getElementById('dock').innerHTML.trim(), other: !!document.querySelector('#startBtn, #eligCard, #evaluatorCard, ol.gc-steps'),
+      state: window.__GC_APP__.state(), raw: localStorage.getItem('gc:state:v2'), set: window.GC_DATA && window.GC_DATA.set_id
+    }));
+    R.check(lf.eyebrow === T('gc.loadfail.eyebrow') && lf.h1 === T('gc.loadfail.title') && lf.lead === T('gc.loadfail.lead') && lf.btn === T('gc.loadfail.btn'),
+      `[loadfail] texts ${JSON.stringify([lf.eyebrow, lf.h1, lf.lead, lf.btn])}`);
+    R.check(!lf.dock && !lf.other && lf.state === null, `[loadfail] dock "${lf.dock.slice(0, 60)}" other screen ${lf.other} state ${JSON.stringify(lf.state)}`);
+    R.check(lf.raw === raw0, '[loadfail] the saved session changed while its set could not be loaded');
+    R.check(hits === 3, `[loadfail] ${hits} tries for the set files (expected 3: the first and two retries)`);
+    await checkScreen(R, 'loadfail');
+    await shot(R, 'loadfail', true);
+    // the button does nothing else while the files are still unreachable: the same screen after a reload
+    await page.click('#loadFailCard [data-act="takeover"]');
+    for (let w = 0; w < 200 && hits < 6; w++) await sleep(100);
+    await page.waitForSelector('#loadFailCard', { timeout: 20000 });
+    await sleep(300);
+    R.check(await page.evaluate(() => localStorage.getItem('gc:state:v2')) === raw0 && hits === 6, `[loadfail] second failure: ${hits} tries (expected 6), state kept`);
+    // 2) the network is back: 'try again' resumes the session on its own set, on the same item
+    await R.ctx.unroute(all, block);
+    await page.click('#loadFailCard [data-act="takeover"]');
+    await waitEval();
+    const s1 = await S(page);
+    R.check(s1.session_id === s0.session_id && s1.set_id === OLD && s1.gcSet === OLD && s1.stepIdx === s0.stepIdx && s1.itemId === s0.itemId,
+      `[loadfail retry] session ${s1.session_id} set ${s1.set_id}/${s1.gcSet} step ${s1.stepIdx} item ${s1.itemId} (expected ${s0.session_id} ${OLD} ${s0.stepIdx} ${s0.itemId})`);
+    await checkScreen(R, 'loadfail resumed');
+    // 3) a blip: only the first request fails → the page retries by itself (a new address) and resumes without the 'try again' screen
+    let first = true, hits2 = 0;
+    const blip = (route) => { hits2++; if (first) { first = false; return route.abort('failed'); } return route.continue(); };
+    await R.ctx.route(`**/gc/data/sets/${OLD}/gc_items.js*`, blip);
+    await page.reload();
+    await waitEval();
+    const s2 = await S(page);
+    R.check(s2.session_id === s0.session_id && s2.gcSet === OLD && s2.itemId === s0.itemId && hits2 === 2 && !(await page.$('#loadFailCard')),
+      `[loadfail blip] session ${s2.session_id} data ${s2.gcSet} item ${s2.itemId}, ${hits2} requests (expected 2)`);
+    await R.ctx.unroute(`**/gc/data/sets/${OLD}/gc_items.js*`, blip);
+  } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
+  await R.ctx.close();
+  return R;
+}
+
 // ---------------------------------------------------------------------------------------------------------------------------
 // Backend mode
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -1398,7 +1643,7 @@ async function getJson(u) { const r = await fetch(u); return r.json(); }
 
 async function runBackend(browser) {
   const R = makeRun('backend');
-  const cfg = { walk: (k) => k <= 2, refs: (k) => (k <= 3 ? 'cover' : 'none'), shots: (k) => k === 1 };
+  const cfg = { walk: (k) => k <= 2, refs: (k) => (k <= 3 ? 'cover' : 'none'), shots: (k) => k === 1, navAt: 2, recapEdit: true };
   const sessions = [];
   const plan = [['RC', 'iPhone 13', null], ['AC', 'desktop', 1], ['A', 'iPhone 13', null]];
   for (const [part, dev, ap] of plan) {
@@ -1424,6 +1669,9 @@ async function runBackend(browser) {
     const pil = PIL.filter(r => r.SessionId === sess.sessionId), jud = JUD.filter(r => r.SessionId === sess.sessionId);
     if (sess.kind === 'main') {
       R.check(jud.length === n && !pil.length, `[${tag}] main session: ${jud.length} GC_Judgments rows, ${pil.length} GC_Pilot rows`);
+      R.check(new Set(jud.map(r => r.ItemId)).size === n, `[${tag}] GC_Judgments: ${new Set(jud.map(r => r.ItemId)).size} distinct items (expected ${n})`);
+      const badOrd = jud.filter(r => { const it = ITEM[r.ItemId]; return !it || Number(r.ItemOrder) !== sess.expOrd[it.id] || Number(r.UnitOrder) !== unitPos(sess.order, it); });
+      R.check(!badOrd.length, `[${tag}] GC_Judgments ItemOrder/UnitOrder: ${badOrd.slice(0, 3).map(r => `${r.ItemId} ${r.ItemOrder}/${r.UnitOrder}`).join('; ')}`);
       continue;
     }
     R.check(!jud.length, `[${tag}] pilot session has ${jud.length} GC_Judgments rows`);
@@ -1440,6 +1688,8 @@ async function runBackend(browser) {
       each(r.IdentityA === idA && r.IdentityB === idB, `${L} IdentityA/B ${r.IdentityA}/${r.IdentityB} (expected ${idA}/${idB})`);
       each(r.JudgeA === judges[ia] && r.JudgeB === judges[1 - ia], `${L} JudgeA/B ${r.JudgeA}/${r.JudgeB}`);
       each(r.BaseItemId === it.base_id, `${L} BaseItemId ${r.BaseItemId}`);
+      each(Number(r.ItemOrder) === sess.expOrd[it.id] && Number(r.UnitOrder) === unitPos(sess.order, it),
+        `${L} ItemOrder ${r.ItemOrder} UnitOrder ${r.UnitOrder} (expected ${sess.expOrd[it.id]} / ${unitPos(sess.order, it)})`);
       each(r.PrefPosition === a.pref && r.Pref === (a.pref === 'same' ? 'same' : a.pref === 'A' ? idA : idB), `${L} PrefPosition ${r.PrefPosition} Pref ${r.Pref}`);
       each(r.PrefJudge === (a.pref === 'same' ? '' : judges[a.pref === 'A' ? ia : 1 - ia]), `${L} PrefJudge ${r.PrefJudge}`);
       const list = prefList(it, a.pref);
@@ -1499,7 +1749,8 @@ async function runBackend(browser) {
     'rc-se-dark': () => chain(browser, 'rc-se-dark', 'iPhone SE', { colorScheme: 'dark' }, 'RC', null, { ...CFG.small, closeGateOnResume: true }, { urlPart: 'RC', apattern: 1, resumeAt: 6 }),
     'ac-se-dark': () => chain(browser, 'ac-se-dark', 'iPhone SE', { theme: 'dark' }, 'AC', null, CFG.small, { urlPart: 'AC', apattern: 0, resumeAt: 2 }),
     ipad: () => runProbe(browser),
-    gate: () => runGate(browser)
+    gate: () => runGate(browser),
+    loadfail: () => runLoadFail(browser)
   };
   // the theme of each run (checkScreen compares <html data-theme> and the body colour)
   const names = Object.keys(RUNS).filter(n => !ONLY || ONLY.includes(n));

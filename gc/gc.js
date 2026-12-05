@@ -389,7 +389,12 @@
       var raw = localStorage.getItem(STORE_KEY);
       if (!raw) return null;
       var s = JSON.parse(raw);
-      if (!s || s.v !== 2 || !partById(s.part)) return null;
+      if (!s || s.v !== 2) return null;
+      // 지금 불러온 세트 자료가 그 세션의 세트가 아니면 그 자료로 열지 않는다 (ensureSet 이 그 세트를 불러오지 못한 경우)
+      // (세트 id 꼴이 아니면 불러올 세트가 없으므로 '다시 시도' 화면 대신 새로 시작)
+      var sid = String(s.set_id || 'v1');
+      if (sid !== setOf(G, DATA)) { if (SET_ID_RE.test(sid)) SET_LOAD_FAILED = sid; return null; }
+      if (!partById(s.part)) return null;
       if (s.order && s.order.some(function (k) { return !G.units[k] || !DATA.outputs[outKey(k)]; })) return null;
       return s;
     } catch (_) { return null; }
@@ -1077,7 +1082,14 @@
     ui.critOpen = false;
     navLockUntil = performance.now() + NAV_LOCK_MS;
     var st = curStep();
-    markFurthest(S.stepIdx + 1, st.u + 1, st.i >= 0 ? itemOrder(st.u, st.i) : 0);
+    if (st.i < 0 && st.g) {
+      // 조합 묶음 안내 화면 (트랙 세트): 답변·판정 번호는 그 앞에서 마지막으로 본 판정의 것 (묶음 안내는 답변에 속하지 않음)
+      var pv = null;
+      for (var q = S.stepIdx - 1; q >= 0 && !pv; q--) if (STEPS[q] && STEPS[q].i >= 0) pv = STEPS[q];
+      markFurthest(S.stepIdx + 1, pv ? pv.u + 1 : 1, pv ? itemOrder(pv.u, pv.i) : 0);
+    } else {
+      markFurthest(S.stepIdx + 1, st.u + 1, st.i >= 0 ? itemOrder(st.u, st.i) : 0);
+    }
     if (st.i >= 0) {
       var j = jm(curItem());
       j.visits += 1;
@@ -1613,8 +1625,9 @@
       title = t('gc.refdlg.srcTitle', { el: spec.item.element });
       h = srcDlgHTML(spec.item, spec.k);
     } else {
-      var x = spec.x, kind = refKind(x);
-      title = t('gc.refdlg.t.' + kind);
+      var x = spec.x, kind = refKind(x), cs = S && S.order ? curStep() : null;
+      // CDSS 답변 인용: 지금 판정하는 답변(화면의 'CDSS 답변 n')의 문장임을 제목에 밝힌다
+      title = kind === 'answer' && cs && cs.i >= 0 ? t('gc.refdlg.t.answerU', { u: cs.u + 1 }) : t('gc.refdlg.t.' + kind);
       who = spec.who ? t('gc.refdlg.who', { who: spec.who }) : '';
       h = kind === 'guide' ? guideDlgHTML(x, spec.item) : kind === 'answer' ? answerDlgHTML(x, spec.item, spec.out)
         : kind === 'crit' ? critDlgHTML(x, spec.item) : kind === 'patient' ? patientDlgHTML(x, spec.item, spec.out) : otherDlgHTML(x);
@@ -2149,12 +2162,13 @@
   // (를→을, 가→이, 는→은, 와→과, 로→으로). 저장 값·데이터는 그대로다.
   var FIELD_TERMS = { guideline_text: '가이드라인 원문', guideline_quote: '가이드라인 인용', deduct_if: '감점 기준' };
   var AFTER_CONSONANT = { '를': '을', '가': '이', '는': '은', '와': '과', '로': '으로' };
+  // 채점 항목의 source 필드 = 화면의 '가이드라인 출처' ('항목(의) (전체) source' 꼴만; '출처'는 'source'처럼 모음으로 끝나 조사는 그대로)
   function screenTerms(s) {
     return String(s == null ? '' : s).replace(/Rater(는|가)?/g, function (_, p) {
       return 'AI 채점' + (p === '는' ? '은' : p === '가' ? '이' : '');
     }).replace(/(guideline_text(?: 원문)?|guideline_quote|deduct_if)(를|가|는|와|로)?/g, function (_, f, p) {
       return FIELD_TERMS[f.split(' ')[0]] + (p ? AFTER_CONSONANT[p] : '');
-    });
+    }).replace(/(항목(?:의)?\s+(?:전체\s+)?)source(?![A-Za-z_])/g, '$1가이드라인 출처');
   }
   // 고정 용어(채점 감점 유형 · 감사 오류 유형 '… · …')의 영어 화면 문구. 저장 값(payload audit_category 등)은 한국어 그대로이고,
   // 모르는 용어가 하나라도 있으면 null → 원문(한국어, lang="ko")을 그대로 보여 준다 (새 세트에 새 용어가 들어와도 깨지지 않게).
@@ -2332,39 +2346,51 @@
     });
     return out;
   }
+  // 점수가 가장 높은 문장 (2 이상일 때만; 같은 최고 점수가 여럿이면 그중 뒤의 문장), 아니면 마지막 문장
   function refSentence(sents, x) {
     if (sents.length < 2) return sents.length - 1;
     var rt = mkTokens((x.quote || '') + ' ' + String(x.label || '').replace(/^(가이드라인|채점 항목|CDSS 답변|환자 기록)\s*/, ''));
-    var best = -1, bestS = 0, second = 0;
-    sents.forEach(function (snt, k) {
-      var st = mkTokens(snt), sc = 0;
-      Object.keys(st).forEach(function (w) { if (rt[w]) sc += rt[w]; });
-      if (sc > bestS) { second = bestS; bestS = sc; best = k; } else if (sc > second) second = sc;
+    var sc = sents.map(function (snt) {
+      var st = mkTokens(snt), s = 0;
+      Object.keys(st).forEach(function (w) { if (rt[w]) s += rt[w]; });
+      return s;
     });
-    return bestS >= 2 && bestS > second ? best : sents.length - 1;
+    var bestS = Math.max.apply(null, sc);
+    if (bestS < 2) return sents.length - 1;
+    for (var k = sc.length - 1; k >= 0; k--) if (sc[k] === bestS) return k;
+    return sents.length - 1;
   }
-  function refMarksHTML(refs, n0, item, out, who) {
-    var per = {}, seen = {};
+  // 근거 표시 버튼들 (refs 순서). at = 각 reference 가 붙는 문장 번호 (있으면): 같은 종류가 여럿이면 읽는 순서(문장 → reference 순)로
+  //   1, 2… 번호를 붙인다. CDSS 답변의 인용은 '답변 인용'으로 부른다 (화면의 'CDSS 답변 n'(답변 순서)과 헷갈리지 않게).
+  function refMarksHTML(refs, item, out, who, at) {
+    var per = {}, nth = {};
     refs.forEach(function (x) { var k = refKind(x); per[k] = (per[k] || 0) + 1; });
-    return refs.map(function (x) {
+    var order = refs.map(function (_, n) { return n; });
+    if (at) order.sort(function (p, q) { return (at[p] - at[q]) || (p - q); });
+    var seen = {};
+    order.forEach(function (n) { var k = refKind(refs[n]); seen[k] = (seen[k] || 0) + 1; nth[n] = seen[k]; });
+    return refs.map(function (x, n) {
       var k = refKind(x), lab = t('gc.mk.' + k);
-      seen[k] = (seen[k] || 0) + 1;
-      var shown = per[k] > 1 ? t('gc.mk.nth', { k: lab, n: seen[k] }) : lab;
+      var shown = per[k] > 1 ? t('gc.mk.nth', { k: lab, n: nth[n] }) : lab;
       var full = isGuideRef(x) ? (guideRefLabel(x, item) || x.label || '') : (trEvidenceLabel(x.label) || screenTerms(x.label || ''));
       return refBtnHTML({ type: 'ref', x: x, item: item, out: out, who: who || '' },
         '<span class="gc-mk-k">' + esc(shown) + '</span><span class="sr-only ev-src">' + esc(full) + '</span>',
         'gc-refmk k-' + k, ' data-kind="' + k + '" title="' + esc(t('gc.mk.title', { src: full })) + '"');
     });
   }
-  // 사유 문장 + 문장 끝의 근거 표시 (text 가 비면 표시만 한 줄)
+  // 사유 문장 + 문장 끝의 근거 표시 (text 가 비면 표시만 한 줄). 사유 문장은 한국어(lang="ko"), 표시는 화면 언어.
   function reasonWithMarksHTML(text, refs, item, out, who) {
-    var marks = refMarksHTML(refs || [], 0, item, out, who);
+    refs = refs || [];
     var sents = splitSents(text);
-    if (!sents.length) return marks.length ? '<p class="gc-why gc-why-marks">' + '<span class="gc-mk-lead">' + esc(t('gc.mk.lead')) + '</span>' + marks.join('') + '</p>' : '';
-    var at = (refs || []).map(function (x) { return refSentence(sents, x); });
+    if (!sents.length) {
+      var only = refMarksHTML(refs, item, out, who, null);
+      return only.length ? '<p class="gc-why gc-why-marks">' + '<span class="gc-mk-lead">' + esc(t('gc.mk.lead')) + '</span>' + only.join('') + '</p>' : '';
+    }
+    var at = refs.map(function (x) { return refSentence(sents, x); });
+    var marks = refMarksHTML(refs, item, out, who, at);
     return '<p class="gc-why" lang="ko">' + sents.map(function (snt, k) {
       var mk = marks.filter(function (_, n) { return at[n] === k; }).join('');
-      return esc(snt) + (mk ? '<span class="gc-mks">' + mk + '</span>' : '');
+      return esc(snt) + (mk ? '<span class="gc-mks" lang="' + uiLang() + '">' + mk + '</span>' : '');
     }).join('') + '</p>';
   }
   function refsListHTML(refs, item, out, cls, who) {
@@ -2991,16 +3017,13 @@
   }
 
   // 조합 묶음 안내 화면 (트랙 세트, 조합 묶음 순서): 이 묶음에서 볼 답변별 약물 조합 (+ 첫 묶음: 읽는 순서 · 환자)
-  //   판정 수는 묶음 전체만 (조합마다 판정 수를 따로 보여 주지 않음 — PI 2026-12-05)
+  //   판정 수는 보여 주지 않는다 (PI 2026-12-05: 조합별 판정 수는 의미 없음). 진행 위치만 '판정 a–b / 전체' 표시로.
   function renderGroupMain() {
     var st = curStep(), gs = groupList(), gi = gs.indexOf(st.g) + 1, steps = groupSteps(st.g);
     var first = steps[0], last = steps[steps.length - 1];
     var a = first ? itemOrder(first.u, first.i) : 0, b = last ? itemOrder(last.u, last.i) : 0;
     var key0 = S.order[0], out0 = outOf(key0), p = DATA.patients[out0.patient], kind = (G.units[key0] && G.units[key0].kind) || 'main';
-    var per = {};
-    steps.forEach(function (x) { per[x.u] = (per[x.u] || 0) + 1; });
-    var cnt = Object.keys(per).map(function (u) { return per[u]; });
-    var even = cnt.length > 0 && cnt.every(function (c) { return c === cnt[0]; });
+    var nAns = S.order.filter(function (k) { return unitItems(k).some(function (it) { return groupOf(it) === st.g; }); }).length;
     var rows = S.order.map(function (k, u) {
       var its = unitItems(k).filter(function (it) { return groupOf(it) === st.g; });
       if (!its.length) return '';
@@ -3012,8 +3035,8 @@
     elMain.innerHTML =
       '<div class="case-head"><span class="pill navy">' + esc(t('gc.grp.pill', { g: gi, n: gs.length })) + '</span>' +
         '<span class="pill">' + esc(t('gc.unit.range', { a: a, b: b, total: totalItems() })) + '</span></div>' +
-      '<h1 class="gc-h1">' + esc(t('gc.grp.h1', { g: gi, k: steps.length })) + '</h1>' +
-      '<p class="lead">' + t(even ? 'gc.grp.leadHtml' : 'gc.grp.leadAnyHtml', { p: esc(out0.patient), u: cnt.length, per: cnt[0] || 0, k: steps.length }) + '</p>' +
+      '<h1 class="gc-h1">' + esc(t('gc.grp.h1', { g: gi })) + '</h1>' +
+      '<p class="lead">' + t('gc.grp.leadHtml', { p: esc(out0.patient), u: nAns }) + '</p>' +
       (gi === 1 ? seenNote(out0.patient, 0) +
         '<section class="card tight gc-howto"><p class="gc-howto-k">' + t(kind === 'rater_compare' ? 'gc.unit.howtoRcHtml' : kind === 'audit_compare' ? 'gc.unit.howtoAcHtml'
           : multiAud() ? 'gc.unit.howtoNHtml' : 'gc.unit.howtoHtml') + '</p>' + readOrderHTML(kind) + '</section>' + srcNoteHTML() : '') +
@@ -3086,7 +3109,7 @@
     if (st.i < 0 && st.g) {
       var gl = groupList();
       html += '<div class="dock-kicker"><span>' + esc(t('gc.grp.pill', { g: gl.indexOf(st.g) + 1, n: gl.length })) + '</span></div>' +
-        '<p class="dock-msg">' + t('gc.dock.grpMsgHtml', { k: groupSteps(st.g).length }) + '</p>' +
+        '<p class="dock-msg">' + t('gc.dock.grpMsgHtml') + '</p>' +
         nav(t('gc.dock.start'), true);
     } else if (st.i < 0) {
       var n = unitItems(S.order[st.u]).length;
@@ -3341,7 +3364,8 @@
     var preview = S ? !!S.preview : !!PREVIEW_SET;
     elTestBanner.textContent = t(preview ? 'gc.banner.preview' : !CFG.ENDPOINT ? 'gc.banner.noEndpoint' : 'gc.banner.test');
 
-    if (staleTab) renderStale();
+    if (SET_LOAD_FAILED) renderLoadFail();
+    else if (staleTab) renderStale();
     else if (!S) { if (draft.eligible === 'no') renderBlocked(); else renderIntro(); }
     else if (S.screen === 'starting') renderStarting();
     else if (S.screen === 'eval') { if (curItem()) renderItemMain(); else if (curStep().g) renderGroupMain(); else renderUnitMain(); renderDock(); }
@@ -3652,28 +3676,54 @@
     ['part', 'reset', 'preview'].forEach(function (k) { q.delete(k); });
     location.replace(location.pathname + (q.toString() ? '?' + q.toString() : ''));
   }
+  // 저장된 진행 상태(또는 이어서 하기 초안)의 세트 자료를 끝내 불러오지 못하면(네트워크 끊김 등) 그 세션을 활성 세트의 자료로 열지
+  // 않는다 (다른 세트의 판정이 그 세션의 응답으로 섞이지 않게): 저장된 상태는 그대로 두고 '다시 시도' 화면만 보인다 (SET_LOAD_FAILED).
+  var SET_LOAD_FAILED = '';
+  var SET_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$/;
   function ensureSet(cb) {
     parkForLink();
-    var want = savedSetId() || PREVIEW_SET;   // 저장된 진행 상태가 있으면 그 세트가 우선, 없으면 미리 보기 세트
-    if (!want || want === setOf(G, DATA) || !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$/.test(want)) { cb(); return; }
+    var saved = savedSetId();
+    var want = saved || PREVIEW_SET;   // 저장된 진행 상태가 있으면 그 세트가 우선, 없으면 미리 보기 세트
+    if (!want || want === setOf(G, DATA) || !SET_ID_RE.test(want)) { cb(); return; }
     var active = { g: window.GC_DATA, data: window.T2D_DATA, design: window.T2D_DESIGN };
-    var restore = function () { window.GC_DATA = active.g; window.T2D_DATA = active.data; window.T2D_DESIGN = active.design; cb(); };
-    loadScript('data/sets/' + want + '/gc_items.js', function (ok) {
-      var g = window.GC_DATA;
-      if (!ok || !g || g === active.g || (g.set_id && g.set_id !== want)) { restore(); return; }
-      loadScript('../data/sets/' + want + '/cases.js', function (ok2) {
-        var d = window.T2D_DATA;
-        if (!ok2 || !d || d === active.data || (d.set_id && d.set_id !== want)) { restore(); return; }
-        if (!g.set_id) g.set_id = want;
-        if (!d.set_id) d.set_id = want;
-        window.T2D_DESIGN = undefined;
-        loadScript('../data/sets/' + want + '/design.js', function (ok3) {
-          var ds = window.T2D_DESIGN;
-          if (!ok3 || !ds || (ds.set_id && ds.set_id !== want)) window.T2D_DESIGN = null;   // → gc-config.js 기본 Part (세트 v1)
-          cb();
+    var attempt = 0;
+    var fail = function () {
+      window.GC_DATA = active.g; window.T2D_DATA = active.data; window.T2D_DESIGN = active.design;
+      if (!saved) { cb(); return; }   // 미리 보기만: 활성 세트로 (저장된 응답 없음)
+      if (attempt < 2) { attempt += 1; setTimeout(tryLoad, 700 * attempt); return; }   // 잠깐 끊긴 경우: 두 번 더 시도
+      SET_LOAD_FAILED = want;
+      cb();
+    };
+    // 다시 시도할 때는 주소 뒤에 ?r= 를 붙여 실패한 응답을 다시 쓰지 않게 한다
+    var src = function (path) { return path + (attempt ? '?r=' + attempt + '.' + Date.now() : ''); };
+    function tryLoad() {
+      loadScript(src('data/sets/' + want + '/gc_items.js'), function (ok) {
+        var g = window.GC_DATA;
+        if (!ok || !g || g === active.g || (g.set_id && g.set_id !== want)) { fail(); return; }
+        loadScript(src('../data/sets/' + want + '/cases.js'), function (ok2) {
+          var d = window.T2D_DATA;
+          if (!ok2 || !d || d === active.data || (d.set_id && d.set_id !== want)) { fail(); return; }
+          if (!g.set_id) g.set_id = want;
+          if (!d.set_id) d.set_id = want;
+          window.T2D_DESIGN = undefined;
+          loadScript('../data/sets/' + want + '/design.js', function (ok3) {
+            var ds = window.T2D_DESIGN;
+            if (!ok3 || !ds || (ds.set_id && ds.set_id !== want)) window.T2D_DESIGN = null;   // → gc-config.js 기본 Part (세트 v1)
+            cb();
+          });
         });
       });
-    });
+    }
+    tryLoad();
+  }
+  // 세트 자료를 불러오지 못한 화면: 응답은 이 기기에 그대로 있음 + 다시 시도(새로 고침). 새 검증을 시작할 수 있는 버튼은 두지 않는다.
+  function renderLoadFail() {
+    elMain.innerHTML =
+      '<section class="card" id="loadFailCard"><span class="eyebrow">' + esc(t('gc.loadfail.eyebrow')) + '</span>' +
+        '<h1 class="gc-h1" style="margin-top:6px">' + esc(t('gc.loadfail.title')) + '</h1>' +
+        '<p class="lead" style="margin-top:8px">' + esc(t('gc.loadfail.lead')) + '</p>' +
+        '<button type="button" class="btn btn-primary" data-act="takeover" style="margin-top:14px">' + esc(t('gc.loadfail.btn')) + '</button></section>';
+    elDock.innerHTML = '';
   }
   // 이어서 하는 세션: 방문자가 언어를 직접 고른 적이 없으면(?lang= 없음, 't2d:lang' 없음) 세션을 시작한 언어로 보여 준다
   // (ui_lang_start 가 없는 이전 버전 세션 = 한국어). 직접 고른 것이 아니므로 't2d:lang' 에 저장하지 않는다. (app.js 와 같음)

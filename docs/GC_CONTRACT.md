@@ -9,12 +9,13 @@ every ✗, every △ a physician can check on screen, and risk-based ✓ (the ma
 Set v4 (built 2026-12-03, frozen; goes live when `cases/active.json` `gc_set` = `v4`, after backend v6 is pasted): the main run
 `20261202_ko_profile12_s7`, P011 + P051 × 4 CDSS, the PI's two Part documents (format 3), **two AI audits** and references, Parts A/B of
 4 blocks × 5 judgments each, chosen by seeded stratified random selection (below).
-Set v5 (built 2026-12-04, GC only, **the set to go live** instead of v4, frozen at go-live): v4's CDSS answers, Parts, blocks and seed;
+Set v5 (built 2026-12-04, GC only, never live, not frozen; superseded by v6, whose main Parts use the same Part documents): v4's CDSS
+answers, Parts, blocks and seed;
 the PI's re-scored Part documents of 2026-12-04 (`cases/sources/gc/2026-12-04_Part{A,B}_s7_report.md`: the Rater and **both audits cite a
 guideline reference on every judgment**); Phases 3–5 only, strata by which audit flagged (below). Instrument v4 with the **two audits'
 display order counterbalanced per judgment** (instrument v4.1, below); backend v7 (v6 was never pasted).
-Set v6 (draft 2026-12-04, **replaces v5 as the set to go live**): four evaluations ("tracks") on the same CDSS answers — a senior
-pilot that compares two AI Raters and two AI audits, then the main evaluation with the AI Rater and one AI audit (next section).
+Set v6 (built 2026-12-04, **live since 2026-12-05**, frozen; replaces v5): four evaluations ("tracks") on the same CDSS answers — a
+senior pilot that compares two AI Raters and two AI audits, then the main evaluation with the AI Rater and one AI audit (next section).
 
 ## Tracks — set v6 (site `gc-v6.0`–`gc-v6.1`, backend `2026-12-04.gc-backend-v8`)
 **Live since 2026-12-05** (`cases/active.json` `gc_set` = `v6`, set frozen). Backend v8 runs as a new Apps Script deployment of the
@@ -38,6 +39,15 @@ and **evidence markers inside the reasoning text** (below); no backend change.
 `gc:state:v2` and reopens `/gc/` without `part`, so the archived session resumes on its own set and sends anything still unsent.
 The session started from the link carries `entry.parked_of` = the parked session id (GC_Raw payload only; no sheet column).
 `?preview=` links never park. Checked end to end with states written by the 12-02 site (`gc-v3.0.1`) and by origin/main.
+
+**An archived set's files cannot be loaded (site `gc-v6.1`).** A stored session (or continuation draft) of another set needs that
+set's files (`gc/data/sets/<id>/gc_items.js`, `data/sets/<id>/cases.js`, `design.js`). If they fail to load (network), `ensureSet`
+tries twice more (after 0.7 s and 1.4 s, with a fresh `?r=` address) and then shows 「진행하던 검증의 자료를 불러오지 못했습니다」 with
+「다시 시도」 (= reload) and nothing else (no start screen, no dock). The stored state is left byte-for-byte as it was and is never
+opened with the active set's data: `load()` refuses a state whose `set_id` differs from the loaded set (a malformed `set_id` →
+a fresh start instead). A preview link (`?preview=`) without a stored session falls back to the active set as before.
+`tools/e2e_gc_tracks.js` run `loadfail` checks all three cases (down: 3 tries, the screen, state unchanged; back: resumes on its set
+and item; a one-request blip: resumes without the screen).
 
 `/gc/` offers four evaluations (Parts); the evaluator picks one on the start screen (cards grouped 사전 검증 / 본평가):
 
@@ -80,18 +90,30 @@ Every Part = 4 CDSS answers × 3 drug combinations × **3 judgments** (PI 2026-1
   `tools/select_gc_items.py`; `{answer: [group of combination 1, 2, 3]}`, carried as `group` on every item of the screen data and the
   backend copy) puts combination 1 of every answer in group 1 and permutes the others so that a group holds the same drug classes in
   as many answers as possible (v6: only P011 DeepSeek's combinations 2 and 3 swap → every P011 group has one regimen class set; P051's
-  answers differ in their regimens, combination 1 = each CDSS's first choice). Each group starts with an intro screen (pill "조합
-  그룹 g / 3", the regimen of each answer in this group: "CDSS 답변 n · 조합 k" + its drug chips; the how-to and the patient card only
-  before group 1; no counts of judgments). Every item head shows "CDSS 답변 n · 조합 k" and ① shows the regimen's drug chips. The
-  progress counter, recap and dock name the group. `item_order` in the payload = the screen ordinal (1–36), `unit_order` = the
-  answer's position in the session order (1–4), so the analysis keys are unchanged. Sets that are not tracks sets (v1–v5) keep their
-  answer-by-answer order.
+  answers differ in their regimens, combination 1 = each CDSS's first choice). Each group starts with an intro screen (pills "조합
+  묶음 g / 3" and "판정 a–b / 36"; title "조합 묶음 g"; the regimen of each answer in this group in answer order: "답변 n · 조합 k" + its
+  drug chips; the how-to and the patient card only before group 1). **No count of judgments anywhere** (PI 2026-12-05: not per group,
+  not per combination); the only numbers are the progress: "판정 a–b / 36", the top bar "묶음 g/3 · 판정 k/36" and the dock "판정
+  k / 36". Every item head shows the pill "답변 n · 조합 k", ① is titled "CDSS 답변 n · 조합 k" and shows the regimen's drug chips. The
+  recap on the final screen has one heading per group ("조합 묶음 g · 환자 P051") and numbers the rows 1–36 in screen order. `item_order`
+  in the payload = the screen ordinal (1–36), `unit_order` = the answer's position in the session order (1–4), so the analysis keys are
+  unchanged. The progress beacon (`GC_Sessions.FurthestUnit` / `FurthestItem`) at a group intro = the last judgment before it (an intro
+  belongs to no answer). Sets that are not tracks sets (v1–v5) keep their answer-by-answer order.
 - **Evidence markers (site `gc-v6.1`, tracks sets):** the references of a Rater judgment or an audit are no longer listed below it;
   each becomes a small marker inside the reasoning text (판정 사유 / 감사 의견), at the end of the sentence it supports — the sentence
-  that shares the most words (numbers, English words, Korean syllable pairs) with the reference's quote and label, when one sentence
-  clearly does; otherwise the last sentence. Marker text = the kind of source (가이드라인 / CDSS 답변 / 채점 기준 / 환자 기록, numbered
-  when one kind repeats); it opens the same reference pop-up as before. An empty reasoning text with references shows the markers
-  after "근거:". Display only: the payload's `opened.refs` counts these pop-ups as before.
+  that shares the most words (numbers, English words, Korean syllable pairs) with the reference's quote and label (score ≥ 2; equal
+  best scores → the later of those sentences); otherwise the last sentence. Marker text = the kind of source: 가이드라인 / 답변 인용 /
+  채점 기준 / 환자 기록 / 근거; when one kind repeats in a reasoning they are numbered 1, 2, … in reading order (sentence, then reference
+  order). A quote of the CDSS answer is called 「답변 인용」, never 'CDSS 답변 …' (that is the screen's name of an answer); its pop-up is
+  titled 「CDSS 답변 n의 인용」 (n = the answer being judged). The reasoning text keeps `lang="ko"`, the markers the screen language.
+  A marker opens the same reference pop-up as before; an empty reasoning text with references shows the markers after "근거:".
+  Display only: the payload's `opened.refs` counts these pop-ups as before. **Limitation:** the placement is a word-overlap heuristic,
+  so a marker can sit at a sentence other than the one the reference supports. Most reasoning texts are one sentence (no choice); in
+  the AC Part the last-sentence fallback places 16 of audit 2's 94 markers vs 6 of audit 1's 79 (the review before go-live judged
+  4 vs 2 AC markers to sit at another sentence than the one they support) — an asymmetry to keep in mind for the audit comparison.
+  The reference itself is always the right one; only its position in the text can be off. Rubric field names in reasons and opinions are shown as screen
+  words (`guideline_text` → 가이드라인 원문, `guideline_quote` → 가이드라인 인용, `deduct_if` → 감점 기준, '항목(의) (전체) source' → 항목(의)
+  (전체) 가이드라인 출처; v3 has none of the last form).
 - **Flows** (reading order top → bottom; questions are in the page under what they ask about):
   - `main`: 채점 항목 → ① CDSS 답변 → ② AI 채점 → 질문 1 (AI 채점에 동의?) → ③ AI 감사 (locked until 질문 1 is complete) →
     질문 2 (AI 감사에 동의?). Questions, reasons and payload = instrument v3 (one audit) plus references and pop-ups.
@@ -108,6 +130,8 @@ Every Part = 4 CDSS answers × 3 drug combinations × **3 judgments** (PI 2026-1
     본문", "ADA/EASD 2026 합의문 · Fig. 4", "HIRA 고시 2026-117 · 가.2)가)(1)"), the passage with the quoted words highlighted and
     (folded) every passage of the element; a CDSS-answer reference shows that answer with the quote highlighted; a criterion reference
     the criterion; a patient-record reference the quote and a button to the record. Uncertain items are shown as candidates, never guessed.
+    5 of the 322 guideline references of v6 quote words not found verbatim in the element's passages (`seg` = []): their pop-up says
+    so and opens every passage of the element instead of marking one.
   - End items: main Parts ask `GC_CONFIG.END_ITEMS`; pilot Parts ask none (optional comment only).
 - **Payloads** (every payload of a tracks set carries `kind`; other sets unchanged):
   - `gc_start`: pilot Parts send `audit_patterns: 2` (response `audit_pattern` = the session's side pattern); main Parts of v6 send none.
@@ -149,7 +173,8 @@ Every Part = 4 CDSS answers × 3 drug combinations × **3 judgments** (PI 2026-1
   `a12ok` rest split → a1x 4 of 4, a2x 9 of 11, a1minor 2 of 2, a12x 4, a12minor 4, a2minor 6, a12ok 3 + 4 = 36. Main A and B: Rater
   verdict × the shown audit's mark — Met ✓ 7, Met △ census, Met ✗ 7, Not met △ 7, Not met ✗ census, Not met ✓ rest → A: Met ✓ 7 ·
   Met △ 4 of 8 · Met ✗ 7 · Not met ✓ 8 · Not met △ 7 · Not met ✗ 3 of 3; B: 7 · 4 of 4 · 7 · 9 · 7 · 2 of 2. A census cell stops short
-  only where its blocks are full (the tool reports it).
+  only where its blocks are full (the tool reports it; `tools/test_cases.py` checks that every census judgment left out has its block
+  full of census or n-cell judgments).
 - **Complexity first** (`cases/expert/gc_complexity.json`): every patient × rubric element of Phases 3–5 (144) is rated 1–5 for how
   demanding it is for a diabetes specialist to judge for this patient (sub-scores reasoning, nuance, stakes, patient fit). Two
   independent passes, each **blind to every CDSS answer, AI Rater verdict and AI audit** (only the element's title, criterion, Phase and
@@ -165,6 +190,9 @@ Every Part = 4 CDSS answers × 3 drug combinations × **3 judgments** (PI 2026-1
   5 judgments, all disagreements) subject to exactly 3 per block and every n cell at its count. Solved exactly by branch-and-bound
   (Lagrangian bound over the min-cost flow without the block counts; feasible choices from a min-cost flow with the block counts and
   the cap priced by multipliers); the result equals an independent MILP solution (HiGHS, outside the repository) on all four Parts.
+  The optimum of Parts A and B is not unique: each has a second choice of the same value (two judgments of the same cell, equal in
+  priority, exchanged between two answers of one combination group); the flow's deterministic order picks one and the frozen archive
+  keeps it. RC and AC have a unique optimum.
   Tested (`tools/test_cases.py`, objective recomputed there): no exchange inside a block and no move of an n-cell place to another block
   improves it; inside a cell × block no left-out judgment outranks a selected one unless its rubric element is already at the cap.
   Phases chosen: RC 3: 22 · 4: 3 · 5: 11; AC 25 · 0 · 11; A 30 · 0 · 6; B 22 · 6 · 8 (P051 has few Phase-4 elements of high tier; a
@@ -176,6 +204,15 @@ Every Part = 4 CDSS answers × 3 drug combinations × **3 judgments** (PI 2026-1
   judgments of each cell, not a random sample of the cell: say so when generalising.
 - **Left / right**: comparison Parts get `left` (1|2) halved (±1) per cell, per CDSS answer, per Part and (RC) per direction of the
   verdict disagreement (seeded attempts, `assign_left`); the session's `audit_pattern` flips it, so each identity is at A equally often.
+
+**Preference reasons of the pilot Parts (`GC_CONFIG.PREF_REASONS`; draft wording awaiting PI approval, codes fixed — the backend
+stores the codes and the Korean labels):**
+
+| list | code · label (hint) |
+|---|---|
+| `rater_compare` (A / B preferred) | `verdict` 판정이 맞음 (다른 쪽의 판정은 틀림; only when the two verdicts differ) · `reason` 판정 사유가 더 정확함 · `quotes` 답변 인용이 더 정확함 · `refs` 근거(Reference)가 더 적절함 · `patient` 환자 정보를 더 정확히 반영함 · `concise` 더 간결하고 명확함 · `other` 기타 (text) |
+| `audit_compare` (A / B preferred) | `caught` 실제 오류를 바르게 짚음 · `no_false` 문제없는 채점을 바르게 인정함 · `correction` 보정한 판정이 맞음 (only when an audit changed the verdict) · `explanation` 감사 의견이 더 정확하고 구체적임 · `refs` 근거(Reference)가 더 적절함 · `concise` 더 간결하고 명확함 · `other` 기타 (text) |
+| `same` (비슷함) | `both_good` 둘 다 적절함 · `both_flawed` 둘 다 비슷한 문제가 있음 · `minor_diff` 차이가 사소함 · `other` 기타 (text) |
 
 ## Instrument v4 — three questions per judgment (site `gc-v4.0`/`gc-v4.0.1`, backend `2026-12-04.gc-backend-v6`; sets with two AI audits; v4.1 = site `gc-v4.1`, backend v7, counterbalanced audit order, below)
 Used whenever an item has `audits` with two entries (set v4); a set with one audit (v1, v3) keeps instrument v3 below, unchanged.

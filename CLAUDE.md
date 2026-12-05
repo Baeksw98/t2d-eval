@@ -117,9 +117,12 @@
     one audit `opus` (instrument v3 flow + reference pop-ups); about 60–65 min.
   - **Every Part = 4 answers × 3 combinations × 3 judgments (PI 2026-12-05, site `gc-v6.1`)**, shown by combination group 1 → 2 → 3 (12
     each; `gc.combo_groups`: combination 1 = group 1, the others aligned by drug classes — v6: only P011 DeepSeek's 2/3 swapped; item field
-    `group`), a group intro with each answer's regimen (no counts), "CDSS 답변 n · 조합 k" + drug chips on every item; payload `item_order` =
-    screen ordinal, `unit_order` = answer position. Evidence markers inside the 판정 사유 / 감사 의견 text (at the sentence sharing the most
-    words with the reference, else the last) replace the reference lists and open the same pop-ups. Open PI options: 2 per combination
+    `group`), a group intro ('조합 묶음 g / 3', each answer's regimen as '답변 n · 조합 k' + drug chips), pill '답변 n · 조합 k' and ① 'CDSS
+    답변 n · 조합 k' + drug chips on every item; **no count of judgments anywhere** (only the progress '판정 a–b / 36', top bar '묶음 g/3 ·
+    판정 k/36'); payload `item_order` = screen ordinal, `unit_order` = answer position. Evidence markers inside the 판정 사유 / 감사 의견
+    text replace the reference lists and open the same pop-ups: labels 가이드라인 / 답변 인용 / 채점 기준 / 환자 기록 / 근거, numbered in
+    reading order when a kind repeats; placed at the sentence sharing the most words with the reference, else the last — a heuristic
+    (AC: fallback for 16 of audit 2's 94 markers vs 6 of audit 1's 79; contract "Evidence markers"). Open PI options: 2 per combination
     (24 per Part) if 36 is too long; a stronger same-element overlap inside a group (now only a tie-break, rarely decisive).
   - Selection (`tools/cases_lib/select_tracks.py` via `select_gc_items.py --set v6 --write`; contract "Selection of set v6"): Phases 3–5,
     blocks = answer × combination (exactly 3 each), cells Met / Not met × ✓ / △ / ✗ (comparison Parts: the combinations of the two Raters /
@@ -132,14 +135,15 @@
     Parts: `left` (1|2) halved per cell / answer / Part /
     (RC) direction of disagreement; the session `audit_pattern` flips the positions A/B.
   - References: every guideline reference opens a dialog with its source at Section / Rec / Table level and the cited passage marked
-    (`GC_DATA.sources`, `tools/cases_lib/guideline.py`). Passages the deterministic rules cannot place come from
+    (`GC_DATA.sources`, `tools/cases_lib/guideline.py`; 5 of the 322 guideline references quote words not found verbatim → the dialog
+    says so and opens every passage). Passages the deterministic rules cannot place come from
     `cases/expert/gc_sources.json` (two AI-proxy passes + adjudication, each entry tied to the sha1 of its passage → `[stale-source-map]`
     when a source text changes; uncertain → candidate items shown, labelled AI-estimated). The PI should spot-check it.
   - `T2D_FEATURES.gc_pilot` = `true` shows the pilot Parts; set it `false` when the pilot is done (pilot sessions in progress still
     finish). The landing, About and QR pages never show pilot Parts or their times. Preview on any device without sending anything:
     `/gc/?preview=v6`. `gc/gc-config.js` `PREF_REASONS` wording is a draft awaiting PI approval (codes fixed).
   - Backend v8 (`2026-12-04.gc-backend-v8`, contains v6 + v7): pilot answers → new sheets `GC_Pilot` / `GC_PilotSummary` (never
-    `GC_Judgments`), `GC_Sessions.Kind` appended (column 60). **Deployed 2026-12-05 as a new deployment** (its own `/exec` URL, now
+    `GC_Judgments`), `GC_Sessions.Kind` appended at the right end (column 60). **Deployed 2026-12-05 as a new deployment** (its own `/exec` URL, now
     `gc/gc-config.js` ENDPOINT; same project, same sheet). The old deployment's URL still answers with backend v5 on the same sheet but
     the site no longer uses it. The deployed v8 was built while `gc_set` was v3, so its embedded fallback `GC_ITEMS` is v3 (used only if
     the site JSON cannot be fetched; then the site's values are kept with a `ClientMismatch` note); repasting the regenerated
@@ -151,9 +155,12 @@
     session with nothing unsent is dropped instead) and opens the link's Part; the start screen then shows 「이전 검증 이어서 하기」, which
     restores it (unsent answers inside it are sent then). The new session's `entry.parked_of` = the parked session id (GC_Raw only).
     Sessions of the active set are never parked. Checked against the 12-02 site code (`gc-v3.0.1`) and origin/main state formats.
+    If an archived set's files cannot be loaded (network), the page retries twice and then shows only 「다시 시도」 (site `gc-v6.1`): the
+    stored state is untouched and never opened with the active set's data (`load()` refuses a `set_id` that differs from the loaded set).
 - **GC screen words (site `gc-v4.0.1`):** `screenTerms` in `gc/gc.js` shows 'Rater' as 'AI 채점' and rubric field names in reasons/opinions
-  as screen words (`guideline_text` → 가이드라인 원문, `guideline_quote` → 가이드라인 인용, `deduct_if` → 감점 기준, particle fixed);
-  display only. `tools/e2e_gc.js` mirrors it and fails if such a name is visible.
+  as screen words (`guideline_text` → 가이드라인 원문, `guideline_quote` → 가이드라인 인용, `deduct_if` → 감점 기준, particle fixed;
+  since `gc-v6.1` also '항목(의) (전체) source' → '… 가이드라인 출처' — none in v3); display only. `tools/e2e_gc.js` and
+  `tools/e2e_gc_tracks.js` mirror it and fail if such a name is visible.
 - **GC instrument v3 (two questions):** ① CDSS 답변 → ② AI 채점 → 질문 1 "AI 채점의 판정과 근거에 동의하십니까?" (비동의 → 올바른 판정 incl.
   '그대로' + reasons) → ③ AI 감사 의견 (locked until 질문 1 is answered) → 질문 2 "AI 감사의 의견에 동의하십니까?" (비동의 → reasons per mark).
   Reasons are chips (`GC_CONFIG.RATER_REASONS` / `AUDIT_REASONS`, PI-approved wording; codes never change), free text only via 기타.

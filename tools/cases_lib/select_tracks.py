@@ -47,10 +47,13 @@ How the judgments are chosen (complexity first):
                  − 0.4 × Σ over cell (verdict half where split) × block of m(m − 1)/2
                  − 0.4 × Σ over the verdict halves of a split rest cell of m(m − 1)/2 − 50 × (judgments over the element cap)
       subject to exactly per_block judgments in every block; every "n" cell exactly at its count.
-  (m = judgments chosen in that group.) So census cells come first (they give way only to the blocks' counts; where a block cannot
-  hold all its census judgments, the m-th judgment of the same census cell costs 2 × (m − 1), so the rarer cell keeps its
-  judgment), then the element cap (it gives way only to census cells, the counts and the blocks: a judgment over it costs 50
-  points, more than any priority difference), then complexity; inside a block the judgments spread over the cells.
+  (m = judgments chosen in that group.) So census cells come first: they give way to the counts (per block and of the "n"
+  cells) and, where a block cannot hold all its census judgments, to the rarer census cell (the m-th judgment of the same census
+  cell costs 2 × (m − 1)); only a very large census cell could in principle lose a judgment to a non-census one (when 2 × (m − 1)
+  plus the over-cap cost exceeds the bonus minus the priority gap, from about m = 15). In v6 every census judgment left out has
+  its block full of census or "n"-cell judgments (tools/test_cases.py). Then the element cap (it gives way only to census cells,
+  the counts and the blocks: a judgment over it costs 50 points, more than any priority difference), then complexity; inside a
+  block the judgments spread over the cells.
   Solved exactly by branch-and-bound on the per-block counts: the bound of a branch is the Lagrangian relaxation (the min-cost
   flow with every rule but the per-block counts, _relax; block multipliers from a subgradient ascent, _lagrange); the incumbent
   comes from _transport (the min-cost flow with every rule but the element cap, which enters through multipliers from a
@@ -59,7 +62,10 @@ How the judgments are chosen (complexity first):
   than NODE_LIMIT branches → an error, never a silently non-optimal choice. Checked 2026-12-05 against an independent MILP solver
   (HiGHS, outside this repository): the same optimal choice in every Part of v6; in a stress run on other rules (seeds ×
   per_block 2–4 × element_cap 2–5) every instance it solved had the MILP's optimal value, and the branch limit stopped a few
-  with element_cap 2–3 (an error, never a wrong choice). Consequences that tools/test_cases.py checks with the
+  with element_cap 2–3 (an error, never a wrong choice). The optimum need not be unique: Parts A and B of v6 each have a second
+  choice of the same value (two judgments of the same cell, equal in priority, exchanged between two answers of one combination
+  group); the deterministic order of the flow picks one and the frozen archive keeps it; RC and AC have a unique optimum.
+  Consequences that tools/test_cases.py checks with the
   objective recomputed there: no exchange inside a block and no move of an "n" cell place to another block improves it; inside a
   cell × block no unselected judgment outranks a selected one unless its element is already at the cap.
   gc.sampling.strata[Part][cell][tier] = {N eligible, n selected} for N/n weights.
@@ -176,8 +182,9 @@ def combo_groups(outputs, answers):
     """{answer: [group of combination 1, 2, …]} — the screen's combination groups, per patient (PI 2026-12-05: '조합 1 기준부터
     순차적으로', the same combination together as far as possible). Combination 1 of every answer forms group 1. For the other
     combinations every answer may be permuted; the permutations kept make the most pairs of answers whose combinations in the same
-    group keep or start exactly the same drug classes (active_classes); ties → the fewest answers permuted → the answers in model
-    order permuted last (itertools order of the identity first). outputs = {answer: CA output with 'combinations'}."""
+    group keep or start exactly the same drug classes (active_classes); ties → the fewest answers permuted → the lexicographically
+    first choice over the answers in alphabetical order (each answer's permutations in itertools order, the identity first), so an
+    answer later in the alphabet is permuted before an earlier one. outputs = {answer: CA output with 'combinations'}."""
     by_pat = {}
     for a in answers:
         by_pat.setdefault(a.split('_', 1)[0], []).append(a)
