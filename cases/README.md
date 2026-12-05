@@ -64,14 +64,20 @@ v4 = `gc.sampling` 규칙으로 `python3 tools/select_gc_items.py --set v4 --wri
 `eligible: full_refs`·`scheme: by_audit`(층 F1 감사 1 지적 / F2 감사 1 ✓·감사 2 지적 / M / N) 규칙(`docs/GC_CONTRACT.md` "Selection of set v5").
 v6(트랙 세트, `gc.parts[].kind` 가 있음) = 같은 명령이 `tools/cases_lib/select_tracks.py` 를 씁니다: Part 마다 cell(판정 Met/Not met ×
 감사 ✓/△/✗, 비교 Part 는 두 Rater·두 감사의 조합) 할당을 정확히 채우고, cell 안에서는 **임상적으로 까다로운 판정부터**
-(`cases/expert/gc_complexity.json` 의 환자 × 채점 항목 복잡도 1–5, 독립 2회 평정 + 판정), 본평가 Part 는 CDSS 답변마다 정확히 5개,
-같은 채점 항목은 Part 당 2개까지 — 이 조건 아래의 **정확한 최적해**를 구합니다(min-cost flow + branch-and-bound; `docs/GC_CONTRACT.md`
+(`cases/expert/gc_complexity.json` 의 환자 × 채점 항목 복잡도 1–5, 독립 2회 평정 + 판정), 블록(CDSS 답변 × 조합)마다 정확히 3개
+(Part 당 36), 같은 채점 항목은 Part 당 4개까지(넘으면 벌점) — 이 조건 아래의 **정확한 최적해**를 구합니다(min-cost flow + branch-and-bound; `docs/GC_CONTRACT.md`
 "Selection of set v6"). `gc.sampling.strata` = cell × 복잡도 층마다 N(후보)/n(선택) — 분석 가중치. 비교 Part 의 `left`(패턴 0 에서
 자리 A 의 정체)는 cell·답변·Part 마다 반씩입니다. 가이드라인 reference 의 출처 항목(Section·권고·표)은 `cases/expert/gc_sources.json`
 (독립 2회 매핑 + 판정, 원문 sha1 로 묶임 — 원문이 바뀌면 `[stale-source-map]` 오류)이 정합니다.
 `gc.sampling.audit_order: "balanced"` 이면 도구가 고른 판정마다 `audit_first`(1|2, 패턴 0 에서 먼저 보이는 보고서 감사)를 모델 × 층마다
 정확히 반씩 정합니다(고르는 판정은 그대로; `docs/GC_CONTRACT.md` "Audit display order"). 판정 이름은 `gc.verdict_style` 이 정합니다
 (`"criterion"` = Met (−1) / Not met (0); 저장 코드는 늘 `deducted` / `met`).
+v7(Part 의 `kind` 가 `audit_check`) = 같은 명령이 `tools/cases_lib/select_audit_check.py` 를 씁니다: 평가자가 CDSS 답변(화면의
+「모델 A–D」)마다 처방 조합 하나를 고르고 그 조합의 판정만 보므로, **모든 답변 × 조합**마다 미리 고릅니다 — Phase 3–5 판정 중
+AI 감사의 이의(△/✗) 최대 6건(판정을 바꾼 ✗ `major` 전부 → 인용 불일치가 아닌 △ `minor-content` → △ 인용 불일치 `minor-quote` 순서)
++ 감사 ✓ 2건(Rater Met (−1) 인 `met-ok` 1 · Not met (0) 인 `notmet-ok` 1). 칸 안에서는 sha256(seed|판정 id) 순서입니다.
+`gc.sampling.strata` = Part × 답변 × 조합 × 칸마다 N(후보)/n(선택) — 분석 가중치이며, 가중 추정은 평가자가 고른 조합에만 해당합니다.
+복잡도는 판정의 정보(`complexity` · `tier`)로만 씁니다(`docs/GC_CONTRACT.md` "Selection of set v7").
 
 **블라인딩** — 평가자 화면에 보이는 글(CA: 환자 기록·출력 전체, GC: 채점 항목·질문·AI 채점 사유·인용·감사 의견·근거·적용 근거)에
 `models.json` 의 모델 이름·별칭·code 나 GC 실행 ID 가 있으면 오류(`[model-name-in-text]`, `[run-id-in-text]`)로 멈춥니다.
@@ -98,12 +104,24 @@ GC 자료가 아직 없으면 매니페스트에 `"gc": false` 로 두세요(CA 
 - `per_session` = 평가자 한 명이 한 세션에 보는 답변 수입니다. `"auto"` 이면 Type/Part 가 자동으로 만들어집니다(아래 「자동 배정 규칙」). 직접 쓰려면 v1.json 처럼 적습니다.
 - `data_version` 을 쓰지 않으면 내용에서 자동으로 정합니다(내용이 같으면 늘 같은 값).
 - 세트 ID 는 다시 쓰지 마세요. 내용을 바꾸려면 새 ID 를 쓰세요(이미 응답한 사람의 자료가 섞이지 않도록).
+- **AI 감사 확인 세트(Part `kind` = `audit_check`, v7~ — `cases/sets/v7.json` 참고)** 의 `gc`:
+  `parts` = Part 마다 `{"id", "kind": "audit_check", "label", "judges": {"rater": …, "audits": [감사 하나]}, "sequences"}`
+  (한 세트의 Part 는 모두 `audit_check` — 다른 kind 와 섞으면 `[mixed-kinds]`, 감사가 하나가 아니면 `[bad-judge]`),
+  `minutes_per_item`(판정 1건, v7 1.5)과 **`minutes_per_choice`**(조합 고르기 1회, v7 2.5 — 없으면 `[bad-minutes]`),
+  `sampling` = `{"seed", "phases", "eligible", "audit_check": {"objections": 6, "ok": {"met-ok": 1, "notmet-ok": 1}}, "complexity", "tiers", "strata"}`
+  (`audit_check` 를 빼면 이 값; `strata[Part][답변]["C<k>"][칸] = {"N", "n"}`, 다섯 칸 모두, N = 0 포함),
+  `items[Part]` = `[{"id": "P051_claude|C1|Q3.2-02", "cell", "tier", "complexity", "why"}, …]` — `strata` 와 `items` 는
+  `python3 tools/select_gc_items.py --set <세트> --write` 가 씁니다. `combo_groups` · `group` · `left` 는 쓰지 않습니다.
+  예상 시간 = [round5(답변 수 × minutes_per_choice + 최소 판정 수 × minutes_per_item), round5(답변 수 × minutes_per_choice + 최대 판정 수
+  × minutes_per_item)] — round5 = 가장 가까운 5의 배수(반은 올림), 판정 수는 고른 조합에 따라 다릅니다(`items_range`).
+  v7: Part A 세션당 12–28건, Part B 12–25건 → 둘 다 약 30–50분.
 
 ### 4. 확인 (아무 파일도 쓰지 않음)
 ```
 python3 tools/build_cases.py --set v2 --check
 ```
-- 맨 위에 Type/Part 구성, 세션당 건수, 예상 시간(CA: 답변당 10–15분, GC: 판정당 1.2분)이 나옵니다.
+- 맨 위에 Type/Part 구성, 세션당 건수, 예상 시간(CA: 답변당 10–15분, GC: 판정당 1.2분 — 세트의 `minutes_per_item`; `audit_check` Part 는
+  조합 고르기 시간을 더하고 판정 수를 범위로 보임, 예: `판정 62건 (조합 선택에 따라 세션당 12–28건) · 약 30–50분`)이 나옵니다.
 - `검증 결과` 에 `✗ 오류` 가 있으면 고친 뒤 다시 실행합니다. 각 줄에 파일:줄 번호, 이유, 고치는 방법(→)이 있습니다.
   `△ 확인` 은 경고입니다(예: 검증할 판정이 없는 답변은 GC Part 에서 빠짐).
 
@@ -144,6 +162,11 @@ python3 tools/build_cases.py
 - 트랙 세트(v6~: AI Rater·AI Audit 비교 검증)를 GC 에 처음 쓸 때 한 번: GC `gc-backend-v8`(v6·v7 포함; 새 시트 `GC_Pilot`·`GC_PilotSummary`,
   `GC_Sessions.Kind`). **붙여 넣고 `setup()` → 새 버전 배포 → 웹 앱 GET 으로 `gc-backend-v8` 확인 → 그다음에 `gc_set` 을 v6 으로.** 순서가 바뀌면
   비교 검증 답이 본평가 시트(`GC_Judgments`)에 섞여 들어갑니다.
+- AI 감사 확인 세트(v7~: 모델마다 조합 고르기)를 GC 에 처음 쓸 때 한 번: GC `gc-backend-v9`(새 시트 `GC_Choices`, `GC_Sessions` 의
+  `Choices`·`ChoicesN`·`RestartOf`, `GC_Judgments` 의 `Kind`·`VerdictSource`, 요약 [7-1]–[7-5], 모든 응답에 `backend`).
+  **붙여 넣고 `setup()` → [배포 관리] → 지금 쓰는 배포의 ✏️ → '새 버전'(새 배포가 아님 — 웹 앱 URL 유지) → 웹 앱 GET 으로 `gc-backend-v9`
+  확인 → 그다음에 `gc_set` 을 v7 로.** 순서가 바뀌면 사이트가 v7 의 답을 보낸 것으로 치지 않고 평가자 기기에 남겨 두었다가 v9 가 배포된
+  뒤 다시 보냅니다(응답 지연).
 
 ---
 
@@ -168,6 +191,15 @@ GC 보고서 형식: `[bad-element]` 채점 항목 줄 형식이 다름 · `[tab
 `[bad-audit]` 감사 칸이 ✓/△/✗ → 충족|감점 이 아님 · `[phase-mismatch]` Phase 1 행과 조합 행이 항목과 맞지 않음 ·
 블라인딩: `[model-name-in-text]` 화면에 보이는 글에 모델 이름·별칭·code · `[run-id-in-text]` 화면에 보이는 글에 실행 ID ·
 `[frozen-changed]` 동결된 세트의 보관본이 바뀌게 됨(아무 파일도 쓰지 않음).
+AI 감사 확인 세트(`audit_check`, v7~): `[mixed-kinds]` audit_check 와 다른 kind 의 Part 가 한 세트에 있음 · `[combo-groups-with-audit-check]`
+`gc.combo_groups` 를 씀 · `[bad-minutes]` `minutes_per_choice` 가 없거나 양수가 아님 · `[bad-audit-check-rule]` `sampling.audit_check` 형식 오류 ·
+`[bad-judge]` Part 의 감사가 하나가 아님 · `[group-in-audit-check]` 판정에 `group` 이 있음 · `[bad-cell]` 다섯 칸이 아닌 cell ·
+`[bad-combo]` 판정의 조합이 그 답변의 조합이 아님 · `[cell-mismatch]` cell 이 보고서와 다름 · `[missing-stratum]` 판정의 층이 `strata` 에 없음 ·
+`[empty-combination]` 판정이 없는 답변 × 조합 · `[too-many-objections]` 조합당 이의 6건 초과 · `[too-many-ok]` 조합당 ✓ 2건 초과 ·
+`[stratum-mismatch]` `strata` 의 n 이 고른 판정 수와 다름 · `[bad-phase]` 판정의 Phase 가 `sampling.phases` 밖 ·
+`[not-eligible]` 판정이 `sampling.eligible` 규칙(근거 인용)을 만족하지 않음 · `[stratum-N-mismatch]` `strata` 의 N(분석 가중치의
+분자)이 Part 문서의 표본틀(Phase 3–5 · 자격 판정을 칸별로 센 수)과 다름 (대부분 `select_gc_items.py --set <세트> --write` 로 다시
+만들면 해결).
 경고(△, 빌드는 됨): `[no-flagged-items]` 검증할 판정이 없는 답변(GC Part 에서 빠짐) · `[many-groups]` Type 이 너무 많음(per_session 을 단위 수의 약수로) ·
 `[unbalanced]` / `[unit-not-assigned]` 직접 쓴 Type/Part 의 균형이 맞지 않음 · `[no-report-title]` GC 파일에서 보고서 제목 줄을 찾지 못함 ·
 `[model-code-compound]` code 로 시작하는 일반 용어(예: alpha-glucosidase) · `[vendor-name-in-text]` AI 회사·제품 이름.
@@ -188,19 +220,21 @@ GC 보고서 형식: `[bad-element]` 채점 항목 줄 형식이 다름 · `[tab
    When the new set goes live, set `"status": "frozen"` and write its generated `data_version`s and Types/Parts into the manifest
    (like `v1.json`); the build then refuses any change to its archive (`[frozen-changed]`).
 5. Content changes need no Apps Script redeploy; say so explicitly. Backend code changes (`gas/src`, `gas/gc`) do.
-6. Pipeline code: `tools/cases_lib/` (`ca_parse.py`, `gc_parse.py`, `design.py`, `validate.py`, `blinding.py`, `build.py`); fixture set
+6. Pipeline code: `tools/cases_lib/` (`ca_parse.py`, `gc_parse.py`, `design.py`, `validate.py`, `blinding.py`, `build.py`; GC selection
+   `select_tracks.py` (v6) and `select_audit_check.py` (v7), both via `tools/select_gc_items.py`; tracks data `tracks.py`); fixture set
    (3 patients × 3 fictional models) in `tools/fixtures/cases/`. `tools/parse_md.py`, `build_data.py`, `build_gc_data.py` are legacy wrappers.
 
 
-## 지금 평가 중인 세트 (2026-12-04) — CA v4, GC v3 (v6 준비 완료 — GC 에 열 세트; v5 는 v6 로 대체)
-- `active.json` = `{ "set": "v4", "gc_set": "v3" }`. 세트 v2(P051 × 4모델, CA 만)·v3(P051 × 2모델, 7문장 GC)은 동결·보관본으로 남고,
-  v2 로 시작한 평가자는 v2 로 끝까지 진행하며 다른 Type 도 v2 의 Type 으로 이어집니다.
+## 지금 평가 중인 세트 (2026-12-05) — CA v4, GC v7 (백엔드 v9 를 붙여 넣은 뒤 공개 — 그때까지 사이트는 v6)
+- `active.json` = `{ "set": "v4", "gc_set": "v7" }`. 세트 v2(P051 × 4모델, CA 만)·v3(P051 × 2모델, 7문장 GC)·v6(GC 트랙 세트)은
+  동결·보관본으로 남고, v2 로 시작한 평가자는 v2 로 끝까지 진행하며 다른 Type 도 v2 의 Type 으로 이어집니다. v3·v6 으로 시작한 GC 세션도
+  그 세트로 끝나며, 다시 열 때 「처음부터 다시 하기」를 고르면 v7 로 새로 시작합니다.
 - **CA v4** — 본 실행 `20261202_ko_profile12_s7`(7문장 답안), 원본 `sources/ca/2026-12-03_E11_P011_s7_4models.md`,
   `…_P051_s7_4models.md`(형식 B, `tools/report_to_ca.py --patient` 로 Part 문서에서 만듦). Type A–D = 환자 P011 과 P051 의 답변을
   closed 1 · open 1 모델로 교차 배치(A: P011 Claude + P051 GLM, B: P011 DeepSeek + P051 Claude, C: P011 GLM + P051 GPT,
   D: P011 GPT + P051 DeepSeek), 두 제시 순서 모두, 세션당 2건, 약 20–30분. 매니페스트 `sets/v4.json` — 동결.
 - **GC v4** — `sources/gc/2026-12-03_PartA_s7_report.md`, `…_PartB_s7_report.md`(형식 ③, AI 감사 2개). Part A/B 각 4블록 × 5판정
-  (층 F 2 · M 1 · N 2, `eligible: full_refs`), 질문 3개. 동결(CA 가 사용 중)이지만 GC 에는 v5 를 씁니다.
+  (층 F 2 · M 1 · N 2, `eligible: full_refs`), 질문 3개. 동결(CA 가 사용 중)이지만 GC 에서는 v5 → v6 → v7 로 대체되었습니다.
 - **GC v5** (2026-12-04, GC 전용, 아직 동결 전) — CDSS 답변·Part·블록·seed 는 v4 와 같고, 판정은 PI 가 다시 만든 Part 문서
   `sources/gc/2026-12-04_PartA_s7_report.md`, `…_PartB_s7_report.md`(같은 답을 다시 채점, Rater 와 감사 둘이 **모든 판정에 reference**;
   답변·기록·처방은 CA v4 원본과 같음 — `tools/test_cases.py` 가 확인). 규칙: Phase 3–5, `eligible: full_refs`, 층 F1 1 · F2 1 · M 1 · N 2
@@ -209,23 +243,39 @@ GC 보고서 형식: `[bad-element]` 채점 항목 줄 형식이 다름 · `[tab
   **GC 백엔드 v7(`2026-12-04.gc-backend-v7`; v6 는 붙여 넣지 않았고 v7 에 포함)를 붙여 넣은 뒤** `sets/v5.json` 에 `"status": "frozen"` → `gc_set` 을 `v5` 로 →
   다시 빌드(`gc/index.html` 의 og:description 시간도 Part당 약 40–45분으로, `qr/gc-*`·`qr/main-*` 다시 그리기).
   → 열지 않고 **v6 로 대체**(PI 요청 2026-12-04: 본평가는 AI 채점 1 + AI 감사 1 로 고정, 그 전에 선임 평가자의 비교 검증).
-- **GC v6** (2026-12-04, GC 전용 트랙 세트, 아직 동결 전 — GC 에 열 세트) — v5 와 같은 Part 문서 + AI Rater 비교 문서
-  `sources/gc/2026-12-04_E11_P051_rater_compare.md`(같은 판정을 두 번째 Rater 가 채점, 같은 AI 감사). `/gc/` 시작 화면에서 넷 중 하나를 고릅니다:
-  - **AI Rater 비교 검증**(Part `RC`, P051, 46판정 = 두 Rater 판정이 다른 31 + 같은 15): 두 AI 채점을 나란히 → 질문 1 올바른 판정 →
-    질문 2 어느 쪽이 더 나은지(+ 이유). 약 70–75분.
-  - **AI Audit 비교 검증**(Part `AC`, P051, 41판정): AI 채점 → 질문 1 → 두 AI 감사를 나란히, 감사마다 동의 여부 → 어느 쪽이 더 나은지
-    (자기 강화 편향 검증). 약 90–95분.
-  - **본평가 Part A**(P051 × CDSS 4) · **Part B**(P011 × CDSS 4): 각 20판정(답변당 5), AI 채점 1 + AI 감사 1, Phase 3–5, 약 35–40분.
-  - 비교 검증 두 Part 는 선임 평가자용이며(허교수님 등; 본평가에는 참여하지 않으므로 본평가와 판정이 겹쳐도 됨), 끝나면
-    `assets/features.js` 의 `gc_pilot` 을 `false` 로 — 시작 화면에서 사라지고 본평가 Part 만 남습니다(진행 중 세션은 이어서 함).
+- **GC v6** (2026-12-04, GC 전용 트랙 세트, 동결, 2026-12-05 공개 → v7 로 대체) — v5 와 같은 Part 문서 + AI Rater 비교 문서
+  `sources/gc/2026-12-04_E11_P051_rater_compare.md`(같은 판정을 두 번째 Rater 가 채점, 같은 AI 감사). `/gc/` 시작 화면에서 넷 중 하나를 골랐습니다:
+  - **AI Rater 비교 검증**(Part `RC`, P051, 36판정 = 두 Rater 판정이 다른 24 + 같은 12): 두 AI 채점을 나란히 → 질문 1 올바른 판정 →
+    질문 2 어느 쪽이 더 나은지(+ 이유). 약 55–60분.
+  - **AI Audit 비교 검증**(Part `AC`, P051, 36판정): AI 채점 → 질문 1 → 두 AI 감사를 나란히, 감사마다 동의 여부 → 어느 쪽이 더 나은지
+    (자기 강화 편향 검증). 약 75–80분.
+  - **본평가 Part A**(P051 × CDSS 4) · **Part B**(P011 × CDSS 4): 각 36판정(CDSS 답변 × 조합마다 3, 조합 묶음 순서), AI 채점 1 + AI 감사 1,
+    Phase 3–5, 약 60–65분.
+  - 비교 검증 두 Part 는 선임 평가자용(본평가에는 참여하지 않으므로 본평가와 판정이 겹쳐도 됨)이었고, 2026-12-05 `assets/features.js` 의
+    `gc_pilot` = `false`(PI: 사람은 본평가만) — 시작 화면에서 사라졌습니다(진행 중 세션은 이어서 함).
   - 판정 고르기: `docs/GC_CONTRACT.md` "Selection of set v6"(cell 할당 + 복잡도 우선의 정확한 최적해). 좌우 자리(A/B)는 cell·답변마다
     반씩, 세션 패턴(`audit_pattern`)이 다시 뒤집습니다. 가이드라인 근거는 눌러서 여는 창에 Section·권고·표 단위 출처와 원문.
   - 화면 미리 보기: `/gc/?preview=v6` (이 기기에서만, 서버로 아무것도 보내지 않음).
-  - 여는 순서: **GC 백엔드 v8 을 붙여 넣고** `setup()` → 새 버전 배포 → 웹 앱 GET 으로 `gc-backend-v8` 확인 → `sets/v6.json` 에
+  - 연 순서(2026-12-05 완료): GC 백엔드 v8 을 새 배포로 붙여 넣고 `setup()` → 웹 앱 GET 으로 `gc-backend-v8` 확인 → `sets/v6.json` 에
     `"status": "frozen"` → `active.json` 의 `gc_set` = `v6` → 빌드 → `gc/index.html` og:description 시간 → `qr/gc-*`·`qr/main-*` 다시 그리기
-    (본평가 Part 둘) → 테스트 + `tools/e2e_gc_tracks.js` → 배포. v3 로 시작한 세션은 v3 로 끝납니다.
+    → 테스트 + `tools/e2e_gc_tracks.js` → 배포. v3 로 시작한 세션은 v3 로 끝납니다.
+- **GC v7** (2026-12-05, GC 전용, `"status": "draft"` — 공개할 때 동결; PI 2026-12-05: 사람은 AI 감사가 이의를 낸 곳만 확인, 민감도 분석은
+  AI 로) — v6 의 본평가 두 Part(같은 Part 문서·CDSS 답변·제시 순서, AI 채점 `haiku` + AI 감사 `opus`)를 Part 종류 **`audit_check`** 로:
+  - 흐름: CDSS 답변마다(화면에는 「모델 A–D」, 세션 순서의 자리) 처방 조합 3개 중 **이 환자에게 가장 적합한 조합 하나**를 고르고
+    (「조합 k로 시작」 → 바꿀 수 없음; 조합 이름·판정 수·AI 판정은 보이지 않음), 그 조합의 판정마다 ① AI 감사 의견 → ② 충돌 지점
+    (채점 항목 · CDSS 답변 · AI 채점) → 질문 하나 「AI 감사의 의견에 동의하십니까?」(비동의 → 가장 가까운 이유 하나, 기타 → 내용 + 올바른 판정).
+    전문의 판정은 답에서 정해집니다(`docs/GC_CONTRACT.md` "Set v7 — audit check" 의 표).
+  - 판정 고르기: 답변 × 조합마다 이의 최대 6건(✗ 먼저) + ✓ 2건 → Part A 62건(세션당 12–28건), Part B 56건(12–25건), 둘 다 약 30–50분
+    (조합 고르기 2.5분 × 4 + 판정 1.5분 × 건수). ✗ 32건은 모두 들어갑니다.
+  - 화면 미리 보기: `/gc/?preview=v7`. 하던 세션을 다시 열면 「이어서 하기」 / 「처음부터 다시 하기」를 묻습니다(모든 세트;
+    `?resume=1` · `?restart=1`).
+  - 여는 순서: **GC 백엔드 v9 를 붙여 넣고**(지금 쓰는 배포의 새 버전 — URL 그대로) `setup()` → 웹 앱 GET 으로 `gc-backend-v9` 확인 →
+    `sets/v7.json` 에 `"status": "frozen"` → 빌드 → 테스트 → 연구책임자 확인 뒤 배포 → v6 세션이 진행 중인 평가자는 `/gc/` 를 다시 열고
+    「처음부터 다시 하기」. (`active.json` 의 `gc_set` = `v7`, og:description 시간, `qr/gc-*`·`qr/main-*` 은 이미 바꿈.)
 - 분석: 응답 시트의 `SetId` 열로 세트를 구분합니다. CA 요약을 v4 만으로 보려면 스크립트 속성 `SUMMARY_SET` = `v4`.
   v6 의 비교 검증 답은 `GC_Pilot` 시트(요약 `GC_PilotSummary`), 본평가 답은 지금처럼 `GC_Judgments` 로 갑니다.
+  v7 의 답은 `GC_Judgments`(`Kind` = `audit_check`, `VerdictSource`), 조합 선택은 `GC_Choices`, 요약은 `GC_Summary` [7-1]–[7-5].
+  가중치(N/n)로 낸 추정은 평가자가 고른 조합의 판정에만 해당합니다(고르지 않은 조합에는 일반화하지 않음).
 
 ## A GC-only set from final scoring reports (e.g. a CDSS re-run with another exam)
 When the GC answers are not the ones of a CA set (set v3: the 7-sentence exam), the CDSS answers come from the final reports themselves:

@@ -14,11 +14,347 @@ answers, Parts, blocks and seed;
 the PI's re-scored Part documents of 2026-12-04 (`cases/sources/gc/2026-12-04_Part{A,B}_s7_report.md`: the Rater and **both audits cite a
 guideline reference on every judgment**); Phases 3–5 only, strata by which audit flagged (below). Instrument v4 with the **two audits'
 display order counterbalanced per judgment** (instrument v4.1, below); backend v7 (v6 was never pasted).
-Set v6 (built 2026-12-04, **live since 2026-12-05**, frozen; replaces v5): four evaluations ("tracks") on the same CDSS answers — a
-senior pilot that compares two AI Raters and two AI audits, then the main evaluation with the AI Rater and one AI audit (next section).
+Set v6 (built 2026-12-04, live 2026-12-05, frozen; replaces v5; superseded by v7): four evaluations ("tracks") on the same CDSS
+answers — a senior pilot that compares two AI Raters and two AI audits, then the main evaluation with the AI Rater and one AI audit
+("Tracks — set v6").
+Set v7 (built 2026-12-05, `"status": "draft"` until it goes live, then frozen; replaces v6): the main evaluation only, Part kind
+`audit_check` — for every CDSS answer the physician picks the most appropriate of its three drug combinations, then checks in that
+combination where the AI audit objected to the AI Rater and two judgments it found unproblematic, audit first (next section).
+Every set (v7 and sessions of the archived sets): an unfinished session first asks 「이어서 하기」 / 「처음부터 다시 하기」 ("Restart
+(처음부터 다시)").
+
+## Set v7 — audit check (site `gc-v7.0`, backend `2026-12-05.gc-backend-v9`)
+**Status:** built 2026-12-05; `cases/sets/v7.json` `"status": "draft"` until it goes live, then frozen (data_version `v7.gc-a468574f`
+at build time); `cases/active.json` = `{ "set": "v4", "gc_set": "v7" }`. Go-live order: backend v9 pasted and checked ("Backend v9")
+→ v7 frozen, rebuilt, tests → push after the PI's approval → whoever has a v6 session in progress reloads `/gc/` and picks
+「처음부터 다시 하기」 (「이어서 하기」 finishes it on v6). PI 2026-12-05: per CDSS answer the physician picks one of its three drug
+combinations, then checks, in that combination, where the AI audit objected to the AI Rater (the conflict points) and two judgments
+it found unproblematic, audit first; sensitivity analyses run with AI, not with physicians; humans do only the main evaluation (no
+pilot Parts in v7, `assets/features.js` `gc_pilot: false`; a v6 pilot session in progress still finishes). Sessions started on v6 or
+v3 finish on their own set with their own flow. Preview: `/gc/?preview=v7` (this device only, nothing sent).
+
+| Part | kind | label | content | judgments per session | time |
+|---|---|---|---|---|---|
+| A | `audit_check` | Part A | P051 × 4 CDSS (claude, gpt, glm, deepseek), v6 Part A's four Latin-square orders | 12–28 (depends on the choices) | 약 30–50분 |
+| B | `audit_check` | Part B | P011 × the same 4 CDSS, v6 Part B's four orders | 12–25 | 약 30–50분 |
+
+- **Manifest** (`cases/sets/v7.json`): patients P011, P051; models claude, deepseek, gpt, glm; `sources.ca` = v6's two CA sources
+  (`ca/2026-12-03_E11_{P011,P051}_s7_4models.md` — the screen needs the combinations' prescriptions and answers; the CA set stays v4),
+  `sources.gc` = v6's Part documents (`gc/2026-12-04_Part{A,B}_s7_report.md`; no rater-comparison document); `ca` = v6's. `gc`:
+  `per_session` 4, `minutes_per_item` 1.5, `minutes_per_choice` 2.5, `scope`, `verdict_style` `criterion`, `judges` {rater `haiku`,
+  audits [`opus`, `terra`]} (the documents' two audit columns), `expert` (`sources` → guideline pop-ups; `complexity` → item metadata
+  `complexity` / `tier` only, not used for the selection), `parts[]` {id, kind `audit_check`, label, judges {rater `haiku`, audits
+  [`opus`]} = the documents' audit 1 (the audit of v6 Parts A/B), sequences}, `sampling` and `items` ("Selection of set v7").
+- **Blinding:** the four answers of a Part are **모델 A, 모델 B, 모델 C, 모델 D** = their position in this session's order
+  (`gc.js modelLetter`), never a model name, run id or item id; identities only in the manifest and the backend copy.
+- **Time** (`tools/cases_lib/design.py` `audit_check_minutes`): [round5(answers × `minutes_per_choice` + n_min × `minutes_per_item`),
+  round5(answers × `minutes_per_choice` + n_max × `minutes_per_item`)]; n_min / n_max = the fewest / most judgments a session can get
+  over all choices (`items_range`); round5 = the nearest multiple of 5, half up, at least 5. A: 4 × 2.5 + 12 × 1.5 = 28 → 30,
+  4 × 2.5 + 28 × 1.5 = 52 → 50; B: 28 → 30, 47.5 → 50. The landing, the QR pages and `gc/index.html` og:description show 약 30–50분
+  (both rates are estimates; the PI may change them).
+- **`data/design.js`** (gc_set ≠ set): `gc` = {per_session, minutes_per_item, minutes_per_choice, tracks: true, minutes [30, 50],
+  parts[{id, kind, pilot: false, label, minutes, items_range, sequences, items}]}, plus `gc_set_id` `v7` and `gc_data_version`.
+- **Screen data** (`gc/data/sets/v7/gc_items.js`, `tracks: true`): 8 units keyed by answer (`P051_claude` …), each `{key, out, part,
+  kind: "audit_check", patient, model, run, items, concordance_base}`; the items of all three combinations of an answer (118: A 62,
+  B 56), each with `combo` and the fields of a v6 main item (`question_text, element, title, criterion, source, target_key, rater {verdict,
+  type, quotes, reason, refs}, audits` [one: `{mark, corrected, category, explanation, refs}`], `final, finals, basis, nf`) + `kind`,
+  `cell`, `stratum`, `stratum_N`, `stratum_n`. No `group`, no `left`, no count per combination. 5 of the 233 guideline references of
+  the selected judgments quote words not found verbatim in the element's passages (pop-up as in v6).
+- **Backend copy** (`gc/data/sets/v7.json`): `{set_id, data_version, scope, tracks, judges, parts[{id, kind, judges, sequences, minutes,
+  items_range, items}], units{key: {key, out, part, kind, patient, model, concordance_base, items[{id, base_id, unit, patient, model,
+  combo, question, element, title, target_key, kind, cell, tier, complexity, stratum, stratum_N, stratum_n, rater_verdict,
+  audit_mark, audit_category, audit_corrected, final, n_audits}]}}}` — 64,125 characters, below the 95,000 that `gcFetchJson_` keeps in
+  CacheService (larger files are fetched on every request).
+
+### Combination choice
+Flow: `Part 시작 → [모델 A: 조합 고르기 → 모델 A의 판정들] → [모델 B …] → [모델 C …] → [모델 D …] → 마무리 (END_ITEMS) → 완료`.
+The steps are built from the choices (`buildSteps`): every answer has a choice step; its judgment steps exist only once its
+combination is chosen (rebuilt after a choice and on resume). Forward navigation never skips an unanswered step.
+- **Start screen:** only Parts A and B (no pilot group header; help line 「하나를 골라 주세요. 마치신 뒤 다른 Part도 이어서 하실 수
+  있습니다.」 when only one group is visible, `gc.part.helpT1`); the to-do line names the regimen choice first (`gc.ak.intro.todoHtml`);
+  card = label, 약 30–50분, 「가상 환자 P051 · CDSS 모델 4개」 — no number of judgments anywhere (it depends on the choices); 진행
+  방법 = four short steps (`gc.ak.how.1–4Html`): choose the most appropriate combination per model → check the audit's objections and
+  a few unproblematic judgments → per judgment ① AI 감사 의견 → ② 충돌 지점, one question → two closing questions; under them (also
+  under the first choice screen's how-to) 「모델 A–D는 이 Part에서 보이는 순서대로 붙인 이름입니다. Part마다 새로 붙이므로, 다른 Part의
+  같은 글자가 같은 CDSS라는 뜻은 아닙니다.」 (`gc.ak.lettersNote`).
+- **Choice screen** (one per answer): pill 「모델 A · 1/4」, title 「모델 A의 처방 조합」, lead 「가상 환자 P051에게 CDSS 모델 A가 제시한
+  처방 조합 3개입니다. 이 환자에게 가장 적합한 조합 하나를 골라 주세요. 고른 조합에 대한 AI 판정을 확인합니다.」. First answer: the
+  how-to card and the full patient record (`assets/clinical.js` layout; a patient seen in the previous Part gets the v6 note); later
+  answers: the key summary with 「전체 환자 기록 펼치기」. Three cards 「조합 1」–「조합 3」 in the CDSS's order, each with drug chips
+  (drug + 신규 / 유지 / 중단 / 증량 / 감량) and 「처방 자세히」 (per drug: 약물(계열), 용량, 복용법, 결정, 조절 계획, 급여 · 월 비용, from the
+  CA output's prescription). **No combination name** (it holds the CDSS's own rank words such as "1순위", which would anchor the
+  choice), no number of judgments, no AI verdict.
+- **Choosing:** tapping a card selects it (`aria-pressed`, radio semantics, keyboard); the primary button stays disabled until one is
+  picked, then reads 「조합 k로 시작 →」 over the note 「시작하면 이 모델의 조합은 바꿀 수 없습니다.」. Pressing it **locks** the choice
+  (no dialog): `S.choices[<answer key>] = {combo, chosen_at (ISO), choice_ms (active ms on the choice screen until the lock),
+  details_opened [combinations whose 「처방 자세히」 was opened], changes (pick changes before the lock)}`; the steps are rebuilt and a
+  `gc_progress` carrying the choices is queued in the outbox at once (sessions that send). Back on a locked choice screen (이전 from
+  the answer's first judgment): no request to choose — heading 「처방 조합 3개」 (`gc.ak.cardsTitleLocked`), dock kicker 「모델 A · 조합
+  k」 (`gc.ak.kickerChosen`) —; the chosen card tagged 「고른 조합」, the others muted (grey background and dashed border only; the text
+  keeps its contrast and 「처방 자세히」 still opens) and not selectable, note 「이 모델은 조합 k로 확인하고 있습니다.」, button 「계속 →」.
+  The top bar keeps 「모델 u/4 · 조합 고르기」 there (SPEC wording).
+- **Counts** (`sessItems`, `counts`, `totalItems`, `itemsDone`): only the chosen combination's items of each answer; an answer
+  without a choice contributes nothing. Top bar 「모델 2/4 · 조합 고르기」 / 「모델 2/4 · 판정 3/5」 (k of n inside this answer; n is
+  known only after the choice). No count per combination anywhere.
+- **Final screen:** END_ITEMS; recap grouped by answer (「모델 A · 조합 2」), one row per judgment (audit mark, element, 동의 / 비동의, the physician's
+  verdict, 수정) linking back to it. Done screen and the continuation into the other Part as before (the other Part has the other patient).
+- **Analysis:** the choice is itself a physician judgment (the regimen most appropriate for this patient): sheet `GC_Choices`,
+  GC_Summary [7-1]; `CdssFirst` = the CDSS's first-listed combination was chosen (1/3 expected if the choice were random).
+
+### Judgment screen (audit first)
+Pills 「모델 A · 조합 2」, 「P051 · Q3.4」, 「판정 3/5」. Reading order (the PI's: the audit's answer → where the conflict is → is the
+audit's objection right?):
+1. **① AI 감사 의견** (first, always open): ✗ 「✗ 판정 보정」 + 「AI 채점 ~~Met (−1)~~ → AI 감사 **Not met (0)**」; △ 「△ 미세한 오류」 +
+   「판정 **Met (−1)**은 그대로 두고, AI 채점의 근거(사유·인용)에 작은 오류가 있다고 봅니다.」; ✓ 「✓ 문제 없음」 + 「AI 채점의 판정
+   **Not met (0)**과 근거에 문제가 없다고 봅니다.」; then 「유형: <category>」 and the audit's opinion with evidence markers (pop-ups as
+   v6.1; a ✓ audit has no opinion text — only its reference markers, if any).
+2. **② 충돌 지점** (✓: **② AI 채점이 판정한 곳**): a one-line summary (✗ 「같은 답변을 AI 채점은 Met (−1), AI 감사는 Not met (0)로
+   봅니다.」; △ 「판정은 같지만, AI 감사는 AI 채점의 근거에 오류가 있다고 봅니다 (인용 불일치).」; ✓ none) → **채점 항목** (「Q3.4-06 ·
+   title」, the first sentence of the 감점 기준 + 「감점 기준 전체 보기」, one button 「가이드라인 출처 {n}곳 보기」 that opens the
+   element's guideline sources in one pop-up — no chip per source, so the answer stays high on a phone) → **CDSS 답변** (「모델 A ·
+   조합 2 · 문항 3.4」, the question text — an exam field-name suffix such as 「(next_visit 답변에 포함)」 is dropped, `questionText` —,
+   the regimen's drug chips, the answer with the AI Rater's and the audit's quotes highlighted, other questions they cite, 「전체 답변
+   보기」) → **AI 채점** (verdict badge + reason with evidence markers). screenTerms apply to every reason and opinion: besides the
+   v4/v6 field names, the quote field `where` (followed by a Korean particle) shows as 「출처 표시」 — the word of the reference pop-up
+   (「reference에 적힌 출처 표시」); the e2e/test `FIELD_RE` fail on `where` + particle and `next_visit`.
+3. **질문 · AI 감사의 의견에 동의하십니까?** 동의 / 비동의. 비동의 → 「가장 가까운 것 하나를 골라 주세요」: **one** reason of
+   `GC_CONFIG.AUDIT_REASONS[kind]` (the PI-approved labels, hints and codes of instrument v3, the full list of that kind); 기타 → text
+   (required) + 「올바른 판정」 (the three verdicts in the set's verdict style; required). After an answer, one muted line 「이 판정은
+   **{verdict}**(으)로 기록됩니다.」. Complete = 동의, or 비동의 + one reason (+ text and verdict for 기타); 다음 is enabled only then.
+   A later change is allowed (the judgment is re-sent; upsert). Buttons 이전 / 다음 (「다음 모델 →」 at an answer's last judgment,
+   「마무리 →」 at the last answer's last judgment). No restart or leave control on these screens.
+
+**Physician verdict** (`gc.js akDerive` = backend `gcAcDerive_`; V_r = the AI Rater's verdict, V_a = the audit-corrected verdict = the
+AI final of a ✗, ¬V = met ↔ deducted):
+
+| audit kind | 동의 | 비동의 reason → physician verdict |
+|---|---|---|
+| major (✗ that changes the verdict) | V_a | `wrong_correction` → V_r · `minor_enough` → V_r · `wrong_target` → not_applicable · `wrong_reason` → V_a · `misread` → V_r · `other` → chosen |
+| minor (△; a ✗ that keeps the verdict — none in v7) | V_r | `no_problem` → V_r · `needs_change` → ¬V_r · `wrong_reason` → V_r · `other` → chosen |
+| ok (✓) | V_r | `missed_verdict` → ¬V_r · `missed_basis` → V_r · `other` → chosen |
+
+`verdict_source` = `agree` (동의) | `reason` (from the reason) | `explicit` (기타; also `needs_change` / `missed_verdict` when V_r is
+`not_applicable` — never in this data — then the verdict is asked). `agree` = physician verdict = `ai_final`, as in every set.
+
+### Payloads (instrument `ak7`)
+- Every payload of an audit_check session carries `kind: "audit_check"` and `choices: [{unit, unit_order, combo, chosen_at,
+  choice_ms, details_opened, changes}]` (every choice so far, in model order). `instrument_version` =
+  `GC_CONFIG.INSTRUMENT_VERSIONS.ak7` = 'GC physician validation v7 (per CDSS model: physician picks one of three regimens; per
+  judgment: AI audit first, then the conflict point; one question — agree with the AI audit?; single structured reason, derived
+  verdict)' (221 characters: backend v9 keeps 300, v8 cut at 120); APP_VERSION `2026-12-05.gc-v7.0`. **No new action** (backend v8
+  answers an unknown action with 'bad request', which would jam the outbox): a choice travels on the `gc_progress` queued at the lock
+  and on every later payload.
+- `judgment` (`gc_judgment`, and `judgments[]` of `gc_finish`):
+  ```
+  item_id, base_id, unit, unit_order (model position 1–4), item_order (screen ordinal in the session), patient, combo, question,
+  element, target_key, audit_mark, audit_category, rater_verdict, audit_corrected, ai_final, audit_kind ('major'|'minor'|'ok'),
+  audit_agree (bool), audit_reasons [one code], audit_reasons_ko [its Korean label], audit_other, phys_verdict,
+  verdict_source ('agree'|'reason'|'explicit'), agree (phys_verdict = ai_final), kind 'audit_check', cell, stratum, stratum_N,
+  stratum_n, n_audits 1, answered_at, item_ms, active_ms, ttfd_ms, changes, visits, ui_lang, ui_langs, ui_lang_mixed,
+  opened {criterion, full_answer, patient, source, refs}
+  ```
+  No `rater_agree` or Rater reasons (there is no Rater question) and no `pre_audit_*`.
+- **Safety net (old backend):** for a payload with `kind: "audit_check"` a POST counts as delivered only if the answer is `ok` **and**
+  its `backend` matches `/gc-backend-v(\d+)/` with a number ≥ 9 (`gc.js backendOk`). The deployed v8 answers without `backend`: the
+  payload stays in the outbox (message 「서버가 아직 이전 버전입니다. 응답은 이 기기에 보관했다가 다시 보냅니다.」) and is re-sent like
+  after any send failure until a v9 answers (rows a v8 may have written meanwhile are upserted by the same keys); `gc_start` falls back
+  as after a timeout (local presentation order, `seq_source: 'local'`, the `gc_start` queued). The same rule covers the restart queue.
+  Other sets and kinds are unaffected. Mock: `tools/mock_gas_server.js` `/__gcbackend?v=8` makes `/gc-exec` answer like v8 (no
+  `backend`; audit_check payloads answered `{ok: true}` without being stored and listed under `dropped`), `?v=9` restores.
+
+### Selection of set v7
+`python3 tools/select_gc_items.py --set v7 --write` → `tools/cases_lib/select_audit_check.py` (rule in its docstring and in
+`gc.sampling`; `tools/test_cases.py` re-derives the selection and its properties). Deterministic; every combination of every answer
+is selected in advance, because the physician chooses at run time.
+- `gc.sampling` = {`seed` 't2d-eval v7 GC 2026-12-05', `phases` [3, 4, 5], `eligible` `all`, `audit_check` {`objections` 6, `ok`
+  {`met-ok` 1, `notmet-ok` 1}} (the PI's numbers; absent = these), `complexity` (metadata only), `tiers` {high 3.5, mid 2.5}, `strata`}.
+- **Frame** = one answer × one combination: its judgments in Phases 3–5 of the Part document. The AI audit = the Part's one audit
+  (`parts[].judges.audits[0]` = the documents' audit 1).
+- **Audit kind** (as `gc.js auditKind`, gas `gcAuditKind_`): major = ✗ that changes the Rater's verdict; minor = △ (and a ✗ that keeps
+  the verdict — none in v7); ok = ✓.
+- **Cells** (every judgment of a frame in exactly one; met = the report term "Met (−1)" = code `deducted`, as in v6): `major`;
+  `minor-content` (△ with an error type other than 인용 불일치 — 사유 부족, 답변 내용 오독, 환자 사실 오류); `minor-quote` (△ 인용
+  불일치); `met-ok` (✓, Rater Met (−1)); `notmet-ok` (✓, Rater Not met (0)).
+- **Per frame:** up to 6 objections filled in severity order — every `major` (census; if more than 6, the best-ranked), then
+  `minor-content`, then `minor-quote` — plus 1 `met-ok` + 1 `notmet-ok` (a ✓ cell with fewer judgments gives its place to the other,
+  reported; both empty → none, reported; in v7 every frame has both). Inside a cell the judgments are ranked by
+  `sha256("<seed>|<judgment id>")` (hex ascending, the `rank()` of `select_tracks.py`) and taken from the top.
+- **Order** of `gc.items[Part]`: answer (the Part's first sequence), combination, then reading order (question numerically, element
+  id) = the display order inside a chosen combination. Item = {id `P051_claude|C1|Q3.2-02`, cell, tier, complexity, why}.
+- **Result** — judgments per answer × combination (objections + ✓):
+
+  | Part A | C1 | C2 | C3 | | Part B | C1 | C2 | C3 |
+  |---|---|---|---|---|---|---|---|---|
+  | P051_claude | 7 (5 + 2) | 3 (1 + 2) | 4 (2 + 2) | | P011_claude | 6 (4 + 2) | 3 (1 + 2) | 5 (3 + 2) |
+  | P051_gpt | 4 (2 + 2) | 5 (3 + 2) | 2 (0 + 2) | | P011_gpt | 8 (6 + 2) | 4 (2 + 2) | 8 (6 + 2) |
+  | P051_glm | 5 (3 + 2) | 8 (6 + 2) | 8 (6 + 2) | | P011_glm | 3 (1 + 2) | 7 (5 + 2) | 3 (1 + 2) |
+  | P051_deepseek | 2 (0 + 2) | 6 (4 + 2) | 8 (6 + 2) | | P011_deepseek | 2 (0 + 2) | 4 (2 + 2) | 3 (1 + 2) |
+
+  Part A 62 judgments (a session sees 12–28), Part B 56 (12–25), 118 in all. Selected n of eligible N per cell:
+
+  | cell | Part A | Part B | all | weight N/n |
+  |---|---|---|---|---|
+  | `major` | 21 of 21 | 11 of 11 | 32 of 32 | 1 |
+  | `minor-content` | 3 of 4 | 7 of 7 | 10 of 11 | 1–2 |
+  | `minor-quote` | 14 of 31 | 14 of 17 | 28 of 48 | 1–4 |
+  | `met-ok` | 12 of 92 | 12 of 82 | 24 of 174 | 1–14 |
+  | `notmet-ok` | 12 of 646 | 12 of 515 | 24 of 1,161 | 33–64 |
+  | all | 62 of 794 | 56 of 632 | 118 of 1,426 | |
+
+  Frame (Phases 3–5): Rater Met (−1) 213 · Not met (0) 1,213; audit ✓ 1,335 · △ 59 · ✗ 32, every ✗ changes the verdict (Met (−1) →
+  Not met (0) 27, Not met (0) → Met (−1) 5) and all 32 are selected. Objections left out because a frame's 6 places were full: Part A
+  P051_glm C2 `minor-quote` 4 of 16, P051_glm C3 `minor-content` 1 of 2 and `minor-quote` 0 of 3, P051_deepseek C3 `minor-quote` 1 of 3;
+  Part B P011_gpt C1 `minor-quote` 5 of 8. A stratum with n = 0 (P051_glm C3 `minor-quote`, 3 judgments) is represented by no checked
+  judgment.
+- **Strata and weights:** stratum = answer × combination × cell; `gc.sampling.strata[Part][answer]["C<k>"][cell]` = {N eligible,
+  n selected} for all five cells (N = 0 included); every item carries `stratum` (= the cell id), `stratum_N`, `stratum_n`, and the
+  backend writes `SampleWeight` = N/n. **What a weighted estimate generalises to:** the Phase 3–5 judgments of the same answer and
+  the same audit cell **in the combinations the physicians chose** — not to combinations no physician chose; the choice is not random
+  (the combination the physician found most appropriate), so every estimate is conditional on it. ✗ are a census (weight 1); △ fill
+  the remaining objection places; ✓ is one judgment per cell, hence the large weights (a missed-verdict rate on ✓ estimates the error
+  rate where the audit raised nothing). Wilson CIs in GC_Summary ignore clustering within physicians and the strata — compute reporting
+  CIs separately (e.g. a bootstrap over physicians).
+- **Checks** (`validate.py`, `tracks.py`; readable Korean errors, nothing written): `[mixed-kinds]` a set with an audit_check Part has a
+  Part of another kind · `[combo-groups-with-audit-check]` · `[bad-minutes]` `minutes_per_choice` missing or not positive ·
+  `[bad-audit-check-rule]` · `[bad-judge]` an audit_check Part without exactly one audit · `[group-in-audit-check]` · `[bad-left]` ·
+  `[bad-cell]` · `[bad-combo]` an item's combination is not one of its answer's · `[cell-mismatch]` the cell differs from the report ·
+  `[missing-stratum]` · `[empty-combination]` an answer × combination without items · `[too-many-objections]` (> 6) ·
+  `[too-many-ok]` (> 2) · `[stratum-mismatch]` strata n ≠ selected items. A set without audit_check Parts builds exactly as before (the
+  v1–v6 archives are byte-identical).
+
+### Backend v9
+`GC_BACKEND_VERSION 2026-12-05.gc-backend-v9` (contains v8; new file `gas/gc/gc_check.gs`; `gas/GcCode.gs` regenerated with the
+embedded fallback `GC_ITEMS` = v7). **Needs a repaste before the site switches to set v7** — otherwise the safety net keeps the
+answers on the physicians' devices until a v9 answers.
+- **`backend`** in every POST answer (`gcJson_`: results, errors, 'busy', the `view` beacon); `doGet` had it already.
+- **Kind `audit_check`** (the item's `kind` in the server's set data, else its unit's; fallback the payload's `kind`): judgments →
+  `GC_Judgments` (never `GC_Pilot`); the session's `Kind` = `audit_check`. Per row: `RaterAgree`, `RaterReasons…` blank; `AuditKind` =
+  the server's `gcAuditKind_`; `AuditAgree` = `audit_agree`; `AuditReasons` / `AuditReasonCodes` / `AuditOther` from `audit_reasons`,
+  checked against `GC_REASONS.audit[kind]` (unknown codes dropped and noted; several known codes are stored but none derives the
+  verdict, noted); `PhysVerdict` = the site's
+  `phys_verdict` when it is a verdict, else `gcAcDerive_` — a site value that differs from the table is kept and noted in
+  `ClientMismatch`, as are a differing `verdict_source`, `audit_kind` or `kind`; `Agree` = PhysVerdict = AIFinal (server);
+  `VerdictSource`; stratum columns from the set data (`Stratum` = the cell id — the stratum is UnitKey × Combo × Stratum —, `StratumN`,
+  `StratumSampled`, `SampleWeight` = round(N/n, 4)).
+- **Columns appended at the right end** (no position moves): `GC_Sessions` `Choices` (61), `ChoicesN` (62), `RestartOf` (63) after
+  `Kind` (60) — 63 columns; `GC_Judgments` `Kind` (85), `VerdictSource` (86) — 86 columns. `Choices` = the session's choices in model
+  order, e.g. `1:P051_claude=C2 > 2:P051_gpt=C1` (from `GC_Choices`); `ChoicesN` = answers with a choice; `ItemsTotal` of an
+  audit_check session = Σ over the chosen answers of that combination's item count in the set data (blank until a choice exists);
+  `RestartOf` = `entry.restart_of` (every set); `Kind` of a judgment = `audit_check`, `main` for the other rows of a tracks set, blank
+  for v1–v5. `InstrumentVersion` keeps up to 300 characters (v8: 120).
+- **New sheet `GC_Choices`** (created by `setup()`; one row per session × answer, upsert `SessionId` + `UnitKey`), 25 columns:
+  `ServerUpdatedAt, SessionId, IsTest, EvaluatorName, EvaluatorCode, EvaluatorId, Part, SequenceIndex, SessionOrdinal, UnitOrder,
+  UnitKey, PatientId, Model, ChosenCombo, CdssFirst (ChosenCombo = 1), ChosenAt, ChoiceSec, DetailsOpened (e.g. 1;3), PickChanges,
+  ItemsInCombo, AppVersion, DataVersion, BackendVersion, UiLang, SetId`. Written from `p.choices` by every action that carries it,
+  before the session row: at most 16 entries; when the set data was read exactly, only answers of the session's Part and combinations
+  that answer has; an identical choice is not rewritten; an older `ChosenAt` never overwrites a newer one; a blank never erases a
+  stored `SequenceIndex`, `SessionOrdinal`, `UnitOrder` or `ItemsInCombo`.
+- **Counts:** `GC_Sessions` `AuditAgreeN` / `AuditDisagreeN` count the single question (Rater counts stay 0); `GC_Adjudication`
+  `AuditAgreeN` = physicians who agreed with the audit's opinion (`RaterAgreeN` blank).
+- **GC_Summary:** [0] adds the line 「AI 감사 확인 Part (세트 v7~) 검증 대상 판정 수 — 세 조합 전체」 (118); [4], [4-2], [4-3], [4-5]
+  leave the audit_check judgments out (another instrument and sample; a note says so), as do the weighted tables [4-8]–[4-12] and the
+  comment ratio of [8]. **Restart in the summary:** [1] does not count a session replaced by 「처음부터 다시 하기」 (= another session's
+  `RestartOf`) as started / in progress / in the completion rate's denominator (it is not a drop-out); when there is one, a column
+  「처음부터 다시 하기로 대체된 세션」 is appended at the right end with a note. [2] and every per-physician column read the replacing
+  session's answers first (the profile can be corrected on the restart start screen), the replaced session's only where those are blank.
+  New block **[7-1]–[7-5]** (built when an audit_check set is read or a choice exists) on the audit_check judgments of non-test,
+  non-pilot sessions, the latest answer per physician × judgment; choices: the latest per physician × set × answer; [7-2]–[7-5] keep
+  only the judgments of that latest choice (a restart that chose another combination for the same answer drops the first
+  combination's judgments from [7-2]–[7-5] — they stay in GC_Judgments, GC_Adjudication and [3]; a note after [7-2] gives 「이번 집계에서
+  뺀 판정 n건 (전문의 m명 …)」), so [7-1] and [7-2]–[7-5] describe the same choices:
+  - **[7-1] 조합 선택** per Part × answer (+ per model and overall when there is more than one Part): physicians, n and % per
+    combination, the share of combination 1 (the CDSS's first-listed) with Wilson CI (1/3 if random), choice rows of all sessions,
+    median ChoiceSec.
+  - **[7-2] validity of the AI audit's objections:** cell (✗, △ content, △ quote, all objections) × model and overall — judgments,
+    physicians, agree n, raw %, Wilson CI, weighted % (N/n), weight sum; then the distribution of the disagreement reasons (one per
+    judgment; denominator = that cell's disagreements; per model).
+  - **[7-3] ✓ checks** (all ✓, `met-ok`, `notmet-ok`) × model: agree, `missed_verdict`, `missed_basis`, other — raw with CI and
+    weighted; report the CI upper bound of the missed-verdict rate even with 0 events.
+  - **[7-4] physician verdict vs AI final** (Agree) and vs the AI Rater, by cell, all objections, all ✓, overall and per model — raw,
+    CI, weighted; distribution of the physician verdicts; VerdictSource counts.
+  - **[7-5] time:** ItemSec, ActiveSec, TTFDSec by cell (median, Q1, Q3, min, max); ChoiceSec overall and per Part; completed
+    sessions' TotalActiveMin, TotalWallMin and ItemsTotal.
+  - The notes repeat the population of the weights (above: the chosen combinations only, conditional on a non-random choice) and the
+    unadjusted Wilson CIs. GC_Codebook describes every new column, `GC_Choices`, the VerdictSource values and [7-1]–[7-5].
+- **Redeploy v8 → v9** (header of `gas/gc/gc_main.gs`): ① paste the whole `gas/GcCode.gs` (replace everything) → save; ② run `setup`
+  (last log line 「✅ GC 응답 시트 준비 완료」; it only appends the new columns and creates `GC_Choices`); ③ 배포 → 배포 관리 → ✏️ on the
+  deployment in use (the v8 deployment of 2026-12-05 = the URL in `gc/gc-config.js` ENDPOINT); ④ 버전 「새 버전」 → 배포 — **not 새
+  배포** (a new deployment gets a new URL that the site does not use); same deployment, same `/exec` URL, no site change; ⑤ open the
+  `/exec` URL and check `"backend":"2026-12-05.gc-backend-v9"`.
+- Tests: `tools/test_gc_v9.js` (run by `tools/test_summary.js`).
+
+## Restart (처음부터 다시)
+Every GC set — v7, sessions of the archived sets v3 / v6, preview sessions (site `gc-v7.0`; PI: always resuming is a problem too —
+someone who stopped must be able to start again). Code: the "하던 검증" block of `gc/gc.js`; landing `assets/site.js`.
+- **The question:** at boot a stored session at `eval` or `final` is not opened directly. The page shows 「진행 중인 검증」,
+  「하던 검증이 있습니다」 and one line 「{M월 D일}에 시작한 **{Part}** · 판정 {done}/{total} 완료」 (audit_check: 「… · 모델 {u}/{n} ·
+  판정 {done}건 완료」; never the evaluator's name — the device may be shared), then 「이어서 하기」 with where it resumes (마무리
+  화면부터 / 모델 B 조합 고르기부터 / 모델 B의 판정 2부터 / 판정 7부터 / 조합 묶음 2부터 / 답변 2부터) and the ghost button 「처음부터
+  다시 하기」 over the note 「이미 보낸 답은 저장되어 있습니다. 같은 판정에 다시 답하시면 나중 답이 분석에 쓰입니다. 시작 화면부터 다시
+  합니다.」. While it shows (`askResume`) nothing is saved and no time is counted; the outbox is flushed as at any boot. `done` and
+  `starting` sessions are never asked about (`starting` keeps the `settleStarting` rules).
+- **이어서 하기** = the former resume: `metrics.resumes` + 1, `device.last_resume`, the current item's `visits` + 1, language noted,
+  saved, rendered, outbox flushed.
+- **처음부터 다시 하기:** the stored state is read again (another tab stored another session → this tab becomes stale and nothing is
+  removed; extra outbox entries another tab added to this session are merged in); `window.confirm` 「처음부터 다시 하시겠습니까? 이 기기에
+  저장된 진행 상황은 지워집니다.」 (+ 「아직 보내지 못한 답 {n}건은 따로 보관했다가 보냅니다.」 when answers are unsent: n counts
+  judgment answers — the same judgment once — and the final answers, never progress or start records; `unsentAnswers`); then
+  `dropSession`: the outbox moves to localStorage `gc:state:v2:unsent` (merged, deduplicated by `msg_id`; not for preview sessions,
+  which never send), `gc:state:v2` is removed, and this tab's sessionStorage keeps `gc:restart_of` (the old session id) and
+  `gc:restart_ev` (its `evaluator_id`) — both empty for a preview session — and `gc:restart_pf` ({name, fields, part}, + `preview:
+  true` for a preview session, + `cont` = {set_id, linked, done_parts, prev_patients, prev_outs} when it was the second Part of a
+  continuation). If the move or the removal fails, the session stays (toast). The start screen opens prefilled with the old name and
+  profile answers (editable) and the old Part (if it is visible in the active set and the link names no Part, or names a Part already
+  done); eligibility and consent are asked again. A session of another set than the active one (archived v3 / v6), or a preview link
+  of another set, reloads the page so that the active set loads. **Preview and real are kept apart:** a real session's restart info
+  prefills only a real start screen, a preview session's (`preview: true`) only a preview one (`restartDraft`).
+- **A continuation restarted** (`cont`, same set): the start screen marks the finished Part(s) done (not selectable) and the next
+  session continues the first one — `linked_session_id` = the finished Part's session, `session_ordinal` 2, `done_parts`, the patients
+  and answers seen before — so its done screen offers no finished Part. Another name typed on that start screen (another physician on
+  the device) makes every Part selectable and starts an unlinked session (`syncRestartCont`); the same name again restores the link.
+- **The next session** (the first one started in this tab afterwards) gets `entry.restart_of` = the old session id (`S.entry` is a
+  copy of `ENTRY`, as in CA; not for preview sessions) → `GC_Sessions.RestartOf` (backend v9; before, GC_Raw only), and `evaluator_id`
+  = the old one when the name is the same (whitespace and letter case ignored, as the server's `EvaluatorCode`; another name → a new
+  id). The three keys are then cleared. A preview session neither uses nor clears a real session's restart info (the next real
+  session still gets it); it clears only a preview session's.
+- **Restart info is per tab** (sessionStorage, SPEC §3.3): a restart whose next session starts in another tab or after the tab was
+  closed gets no `restart_of` and a new `evaluator_id`; with the same name and profile the server still joins the two (same
+  `EvaluatorCode`, [0] notes the judgment redone), with a changed profile the server keeps two physicians (the same judgments count
+  twice) and [0] flags the split (「전문의 정보(Eval_*)가 서로 다름」) — check [0] for that and merge by hand if needed.
+- **Links:** `/gc/?resume=1` resumes without asking (toast 「이전에 진행하던 검증을 불러왔습니다.」). `/gc/?restart=1` restarts without
+  the question and without the confirm, before any set is loaded (so also for an archived-set session; after `separatePreview`, before
+  `parkForLink`), for `eval` / `final` only — a `done` session is kept (it may hold a continuation and unsent answers) — and only a
+  session of the link's kind: `?preview=…&restart=1` never drops a real session (it shows the question about it), and on a real link a
+  preview session has already been set aside by `separatePreview`; toast 「이전 검증을 지우고 시작 화면부터 다시 합니다.」. Both parameters are removed from the address (`history.replaceState`; other parameters and
+  the hash kept). The app's own reloads (stale-tab takeover, load-fail 「다시 시도」, 「이전 검증 이어서 하기」) set the one-shot
+  sessionStorage `gc:resume_once` = that session id, so they never ask.
+- **Unsent queue** `gc:state:v2:unsent`: `flushUnsent()` sends the payloads one by one, as they are, removes each after success and
+  stops at the first failure (retried later) — at boot, on `online` and every 30 s while the page is visible; never on a preview page,
+  in a stopped (stale) tab or without an ENDPOINT. One tab at a time: a Web Lock (`navigator.locks`, name
+  `gc:state:v2:unsent:lock`, `ifAvailable`) — the `online` event reaches every open tab at once —, else a localStorage lock of the same
+  name that expires after 45 s. A restart while the outbox of the same session is being sent: that send stops after the current
+  request (`flush` checks that the session is still `S`), a request that succeeds removes its copy from the queue (`forgetCopies`), and
+  the queue is sent after it (`flushRun`) — every payload is POSTed once. The audit_check safety net applies to these payloads too.
+- **A page whose session was replaced** (another tab, or a page coming back from the back/forward cache, after 「처음부터 다시 하기」,
+  `?restart=1` or a new session in another page): before any save, on `pageshow` (persisted) and on `visibilitychange` the page compares
+  the stored state with its own session; if it was removed or is another session it stops — 「지난 화면 · 이 기기에 저장된 검증이
+  바뀌었습니다」, button 「지금 상태 열기」 (reload with `gc:resume_once`) — and never writes over it (`lostSession` / `becomeStale(true)`).
+  A page restored from the cache whose session another tab advanced meanwhile hands its unsent answers over and stops (the old
+  same-session rule).
+- **Focus:** the question's h1 gets the focus once the page is shown (`focusTopShown`: an English page is hidden by i18n.js until
+  DOMContentLoaded).
+- **Landing** (`assets/site.js`): a GC session at `eval` / `final` → 「이어서 하기」 `gc/?resume=1` and 「처음부터 다시」 `gc/?restart=1`
+  (the CA item's markup; `#pcCaRestart` stays CA-only); with no GC item, a non-empty `gc:state:v2:unsent` → 「전송되지 않은 가이드라인
+  부합도 검증 응답이 있습니다」 → `gc/` (opening `/gc/` sends them). The GC card links to plain `gc/`, which asks.
+- No restart or leave control on judgment screens. Multi-tab protection, parking, preview separation, `settleStarting`, the load-fail
+  retry, continuation drafts, language pinning and blinding are unchanged.
+- **Analysis:** answers already sent stay on the server; a physician who restarts and answers a judgment again counts once — the latest
+  answer per physician × judgment (GC_Adjudication, GC_Summary); the two sessions are linked by `RestartOf` (and share `EvaluatorId`
+  when the name was the same).
 
 ## Tracks — set v6 (site `gc-v6.0`–`gc-v6.1`, backend `2026-12-04.gc-backend-v8`)
-**Live since 2026-12-05** (`cases/active.json` `gc_set` = `v6`, set frozen). Backend v8 runs as a new Apps Script deployment of the
+**Live since 2026-12-05** (`cases/active.json` `gc_set` was `v6`, set frozen); **superseded by set v7** (above) when v7 goes live —
+sessions started on v6 finish on v6 with this flow, or restart on v7 ("Restart (처음부터 다시)"). Backend v8 runs as a new Apps Script deployment of the
 same project (same spreadsheet); `gc/gc-config.js` ENDPOINT points at it. Site `gc-v6.0.1` adds the hand-off below and fixes three
 screen defects found by `tools/e2e_gc_tracks.js` (answer pop-up of a quote in the judged answer itself, a preference '기타' text that
 survived a change of the preferred side, focus scrolling on phones; keyboard focus inside the source pop-up). Site `gc-v6.1`
@@ -81,6 +417,7 @@ Every Part = 4 CDSS answers × 3 drug combinations × **3 judgments** (PI 2026-1
 - **Pilot gate**: parts with `pilot: true` (design.js `gc.parts[]`, every non-main kind) are offered only while
   `window.T2D_FEATURES.gc_pilot !== false` (`assets/features.js`). With the flag off they disappear from the start screen, from the
   done screen's "이어서" buttons and from `?part=`; a pilot session already in progress still resumes and finishes (its Part stays known).
+  `false` since 2026-12-05 (PI: humans do only the main evaluation; set v7 has no pilot Parts).
   The done screen offers only Parts of the same group (pilot → the other pilot Part, main → the other main Part).
 - **Identities** (cases/models.json `ai_models` codes) are in the manifest (`gc.judges`, `gc.parts[].judges`) and in the backend copy
   `gc/data/sets/v6.json` only — never on screen, never in the screen data: Rater `haiku`, audits [`opus`, `terra`]; RC Raters
@@ -437,13 +774,13 @@ web-app URL and its own Google Sheet. The CA project/spreadsheet is not touched 
 | file | role |
 |---|---|
 | `gc/index.html`, `gc/gc.js`, `gc/gc.css` | GC site (vanilla JS, reuses `../styles.css` tokens/components) |
-| `gc/gc-config.js` | `window.GC_CONFIG` (ENDPOINT, STUDY_ID `T2D-GC-2026`, APP_VERSION `2026-12-04.gc-v4.1`, INSTRUMENT_VERSIONS (by number of audits; `2o` = two audits in counterbalanced order), PARTS, PROFILE_FIELDS, VERDICTS, VERDICT_STYLES, RATER_REASONS, AUDIT_REASONS, END_ITEMS …) |
+| `gc/gc-config.js` | `window.GC_CONFIG` (ENDPOINT, STUDY_ID `T2D-GC-2026`, APP_VERSION `2026-12-05.gc-v7.0`, INSTRUMENT_VERSIONS (`1`, `2`, `2o` by number of audits — `2o` = two audits in counterbalanced order —, `main6`, `rc6`, `ac6` by Part kind of set v6, `ak7` = audit_check), PARTS, PROFILE_FIELDS, VERDICTS, VERDICT_STYLES, RATER_REASONS, AUDIT_REASONS, PREF_REASONS, END_ITEMS …) |
 | `gc/data/gc_items.js` | `window.GC_DATA` of the active case set, generated by `tools/build_cases.py` from `cases/sources/gc/*.md` (archives `gc/data/sets/<id>/gc_items.js`) |
 | `gc/data/sets/<id>.json` | the backend copy of a set (compact items + `concordance_base` + `parts`), fetched by the GC Apps Script; `gc/data/sets/index.json` = `{active, sets}` |
-| `../data/design.js` | `window.T2D_DESIGN` — `gc.parts[{id, label, sequences, items, minutes}]` of the active set (fallback: `GC_CONFIG.PARTS`) |
+| `../data/design.js` | `window.T2D_DESIGN` — `gc.parts[{id, label, sequences, items, minutes}]` of the active set (tracks sets add `kind`, `pilot`; audit_check Parts `items_range`, and `gc.minutes_per_choice`) (fallback: `GC_CONFIG.PARTS`) |
 | `../data/cases.js` | `window.T2D_DATA` (patients + CDSS outputs, shared with CA) — answers/prescriptions shown for context |
-| `gas/gc/*.gs` | GC backend (actions, `GC_*` sheets, `buildGcSummary`, entry points) → `gas/GcCode.gs` via `tools/build_gas.py` |
-| `tools/select_gc_items.py` | seeded stratified selection of the judgments (set v4~; `--write` fills `gc.items` + `gc.sampling.strata` of the manifest) |
+| `gas/gc/*.gs` | GC backend (actions, `GC_*` sheets, `buildGcSummary`, entry points; `gc_pilot.gs` pilot Parts, `gc_check.gs` audit_check Parts) → `gas/GcCode.gs` via `tools/build_gas.py` |
+| `tools/select_gc_items.py` | seeded stratified selection of the judgments (set v4~; `--write` fills `gc.items` + `gc.sampling.strata` of the manifest; tracks sets v6 → `tools/cases_lib/select_tracks.py`, audit_check sets v7~ → `tools/cases_lib/select_audit_check.py`) |
 
 ## GC_DATA (gc/data/gc_items.js)
 ```
@@ -545,6 +882,8 @@ entry { src, site, wave, part_preselected, in_app, referrer_origin }, consent { 
 `entry.referrer_origin` is the external origin of the visit. When the visit comes through the landing page `/` or `/about/`,
 `document.referrer` on `/gc/` is this site, so `gc.js` uses the origin those pages stored on entry in `sessionStorage['t2d:entry_ref']`
 (`''` = direct). Visitors who leave on the landing page send no beacon.
+Added later: `kind` on every payload of a tracks set ("Tracks — set v6"), `choices[]` on every audit_check payload ("Set v7 — audit
+check"), `entry.parked_of` ("Sessions of an archived set") and `entry.restart_of` ("Restart (처음부터 다시)").
 - `gc_start`: + `device{…}` (same shape as CA). Response `{ ok, seq_index }` (balanced within the Part).
 - `gc_judgment`: + `judgment` (below). Sent when the evaluator presses 다음 on an item (re-sent on edit; upsert).
 - `gc_finish`: + `judgments[]` (all), `end_items {id: {value, code}}`, `overall_comment`, `session {started_at,
@@ -570,7 +909,8 @@ categories, rater deduction types and audit-evidence source labels are translate
 ## Sheets (backend `gas/gc/*.gs` → `gas/GcCode.gs`, GC spreadsheet)
 Conventions as CA (`docs/DATA_CONTRACT.md`): text cells with leading apostrophe, real booleans/numbers, label + `_code`.
 The lists below are the base columns; columns appended by later instruments are listed in their sections (Instrument v3, Instrument v4,
-Audit display order). The GC_Codebook sheet describes every column.
+Audit display order, Tracks — set v6: `GC_Sessions.Kind`, sheets `GC_Pilot` / `GC_PilotSummary`; Backend v9: `GC_Sessions.Choices`,
+`ChoicesN`, `RestartOf`, `GC_Judgments.Kind`, `VerdictSource`, sheet `GC_Choices`). The GC_Codebook sheet describes every column.
 - **Visits**: GC intro views (same columns as the CA `Visits`; `TypeParam` = the link's `?part=`).
 - **GC_Sessions** (one row per session = one Part):
   `FirstSeenAt, ServerUpdatedAt, SessionId, IsTest, EvaluatorName, EvaluatorCode, EvaluatorId, Part, SequenceIndex,
@@ -634,7 +974,9 @@ Sheets written:
   × item (latest); a physician's level = `Eval_ai_freq` of their first session that has it; Wilson CI per level, with a
   note that judgments cluster within physicians), inter-physician agreement (percent agreement; Fleiss κ when every item in
   a Part has the same n ≥ 2), score table per output (Phase 1, Phase 2–5, per combination: raw Rater → AI audit →
-  physician-adjudicated), time per item (median, IQR), END_ITEMS distribution.
+  physician-adjudicated), time per item (median, IQR), END_ITEMS distribution. Audit_check judgments (set v7): [7-1]–[7-5] ("Backend
+  v9"); they are left out of [4], [4-2], [4-3], [4-5], [4-8]–[4-12] and of the comment ratio in [8]. Sessions replaced by 「처음부터
+  다시 하기」 are not drop-outs in [1] ("Backend v9").
 - **GC_Codebook**: Sheet, Column, Description, Type / values, InSheet for every GC sheet (incl. dynamic `Eval_*` / `End_*`).
 The GC data needed server-side (item metadata, concordance_base, parts) is read from the site per set (above); a fallback copy of
 the active set is embedded in `gas/GcCode.gs` as `GC_ITEMS` by `tools/build_gas.py` from `gc/data/sets/<active>.json` (written by

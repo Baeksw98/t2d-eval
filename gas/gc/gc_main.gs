@@ -21,7 +21,7 @@
  *      → 실행 로그 마지막 줄이 '✅ GC 응답 시트 준비 완료' 인지 확인 ('⚠️' 로 끝나면 setup 을 한 번 더 실행)
  *   4) 아래 [실행 로그]에 나오는 시트 링크(https://docs.google.com/spreadsheets/…)를 눌러 확인
  *      → 내 드라이브에 새 스프레드시트 '가이드라인 부합도 검증 (GC) 응답' 이 만들어져 있습니다
- *        (Visits · GC_Sessions · GC_Judgments · GC_Pilot · GC_Raw 시트, 10분마다 요약을 갱신하는 트리거 1개 포함)
+ *        (Visits · GC_Sessions · GC_Judgments · GC_Pilot · GC_Choices · GC_Raw 시트, 10분마다 요약을 갱신하는 트리거 1개 포함)
  *   5) 오른쪽 위 [배포] → [새 배포] → 유형 선택(⚙) → [웹 앱]
  *      → 설명: 'GC v1' / 다음 사용자 인증 정보로 실행: '나' / 액세스 권한이 있는 사용자: '모든 사용자' → [배포]
  *   6) 나타난 '웹 앱 URL'(https://script.google.com/macros/s/…/exec)을 복사
@@ -43,6 +43,17 @@
  *    끝나면 웹 앱 URL 을 브라우저 주소창에 열어 "backend":"2026-12-04.gc-backend-v8" 이 보이는지 확인하세요.
  *    ⚠️ 사이트의 GC 세트가 트랙 세트(v6: 사전 검증 Part RC · AC 포함)로 바뀌기 전에 v8 을 붙여 넣으세요. 그 전 백엔드(v5 · v7)는
  *    사전 검증 판정을 본평가 판정처럼 GC_Judgments 에 적어 GC_Adjudication · GC_Summary 에 섞습니다.
+ *  · v8 → v9 로 바꿀 때 (세트 v7: 모델마다 처방 조합을 고르고 AI 감사 의견을 확인, 2026-12-05) — 사이트를 세트 v7 로 바꾸기 전에:
+ *      ① 이 파일 전체를 붙여넣기(기존 코드를 모두 지우고) → 저장(💾)
+ *      ② 함수 선택 칸에서 setup → [실행] (로그 마지막 줄 '✅ GC 응답 시트 준비 완료' 확인)
+ *      ③ [배포] → [배포 관리] → 지금 쓰는 배포(2026-12-05 에 만든 v8 배포, 사이트 gc/gc-config.js ENDPOINT 의 URL)의 ✏️(수정)
+ *      ④ 버전: '새 버전' → [배포]   ※ [새 배포]는 누르지 마세요 — 웹 앱 URL 이 바뀌어 사이트가 응답을 보내지 못합니다.
+ *         같은 배포 · 같은 웹 앱 URL 이라 사이트 설정은 바꾸지 않아도 됩니다.
+ *      ⑤ 웹 앱 URL(…/exec)을 브라우저 주소창에 열어 "backend":"2026-12-05.gc-backend-v9" 가 보이는지 확인
+ *    setup 은 GC_Sessions 오른쪽 끝에 Choices · ChoicesN · RestartOf, GC_Judgments 오른쪽 끝에 Kind · VerdictSource 열만 덧붙이고,
+ *    조합 선택 시트 GC_Choices 를 만듭니다. 기존 응답 · 열 위치는 그대로입니다.
+ *    ⚠️ v9 를 먼저 붙여 넣고, 그다음에 사이트를 세트 v7 로 바꾸세요. 사이트는 세트 v7 의 답을 응답에 "backend" 가 v9 이상일 때만
+ *    보낸 것으로 칩니다 — 그 전 백엔드(v8)가 응답하면 답은 전문의 기기에 남아 있다가(다시 보내기 대기) v9 가 배포된 뒤 보내집니다.
  *  · 이미 만들어 둔 GC 전용 빈 스프레드시트를 쓰려면 아래 GC_SPREADSHEET_ID 에 시트 주소의 /d/ 와 /edit 사이 ID 를 넣고 저장하세요
  *    (주소 전체를 붙여넣어도 ID 만 골라 씁니다).
  *    임상 수용성 평가(CA) 응답 스프레드시트의 ID 는 절대 넣지 마세요 (두 평가의 Visits 가 섞입니다). 넣으면 오류로 멈춥니다.
@@ -51,9 +62,12 @@
  * ── 시트 구성 ─────────────────────────────────────────────────────────────────────
  *   Visits          GC 소개 화면 방문 1건당 1행 (참여 흐름 분모)
  *   GC_Sessions     검증 세션(Part 1개) 1건당 1행: 전문의 정보(Eval_*), 진행 상태, 소요 시간, 마지막 문항(End_*)
- *   GC_Judgments    세션 × 검증 대상 판정 1행: 질문 1–3 의 답·이유, 전문의 판정, 판정별 시간, 층화 표본 가중치(세트 v4~)
+ *   GC_Judgments    세션 × 검증 대상 판정 1행: 질문 1–3 의 답·이유, 전문의 판정, 판정별 시간, 층화 표본 가중치(세트 v4~);
+ *                   세트 v7 의 AI 감사 확인 판정(Kind = audit_check: 질문 하나 = AI 감사 의견에 동의?, VerdictSource)
  *   GC_Pilot        사전 검증 Part(트랙 세트 v6~: AI Rater 비교 RC · AI Audit 비교 AC)의 세션 × 판정 1행: 올바른 판정, 화면 자리 A·B 의
  *                   정체(서버 계산), 더 나은 쪽 · 이유, AC 의 감사별 동의 (백엔드 v8~; 본평가 시트 · 요약에는 들어가지 않음)
+ *   GC_Choices      AI 감사 확인 Part(세트 v7~, kind audit_check)의 세션 × CDSS 모델(답변) 1행: 전문의가 고른 처방 조합, 고른 시각 ·
+ *                   걸린 시간 · 펼쳐 본 조합 · 고르기를 바꾼 횟수, 그 조합의 판정 수 (백엔드 v9~). 판정은 GC_Judgments (Kind = audit_check)
  *   GC_Raw          받은 요청 원문 (감사 추적용)
  *   GC_Adjudication · GC_Concordance · GC_Summary · GC_Codebook  — buildGcSummary 가 만드는 요약 (docs/GC_CONTRACT.md)
  *   GC_PilotSummary 사전 검증 요약 [P-0]–[P-13] (GC_Pilot 에 판정이 생기면 buildGcSummary 가 함께 만듦)
@@ -65,13 +79,23 @@
 // GC 응답 스프레드시트 ID. 비워 두면 setup 이 새 스프레드시트를 만들고 그 ID 를 스크립트 속성(GC_SPREADSHEET_ID)에 저장합니다.
 var GC_SPREADSHEET_ID = "";
 var GC_SPREADSHEET_NAME = '가이드라인 부합도 검증 (GC) 응답';
-var GC_BACKEND_VERSION = '2026-12-04.gc-backend-v8';
+var GC_BACKEND_VERSION = '2026-12-05.gc-backend-v9';
 
 // ============================================================
 // HTTP ENTRY POINTS
 // ============================================================
 function doGet(e) {
   return json_({ ok: true, service: 'guideline-concordance', backend: GC_BACKEND_VERSION, time: new Date().toISOString() });
+}
+
+/**
+ * POST 응답 (백엔드 v9~): 오류를 포함한 모든 응답에 backend = GC_BACKEND_VERSION.
+ * 사이트(세트 v7~, kind audit_check)는 응답의 backend 가 gc-backend-v9 이상일 때만 보낸 것으로 친다 — 그 전 백엔드가 받으면
+ * (backend 없음) 답을 기기에 두고 다시 보낸다 (docs/GC_CONTRACT.md "Backend v9").
+ */
+function gcJson_(o) {
+  o.backend = GC_BACKEND_VERSION;
+  return json_(o);
 }
 
 function doPost(e) {
@@ -85,17 +109,17 @@ function doPost(e) {
   try {
     lock.waitLock(12000);   // 클라이언트 대기 한도보다 짧게 → 혼잡 시 빨리 'busy' 응답 후 재전송
   } catch (errLock) {
-    return json_({ ok: false, error: 'busy' });
+    return gcJson_({ ok: false, error: 'busy' });
   }
   var t0 = Date.now();
   var p = null, ss = null;
   try {
     var body = (e && e.postData && e.postData.contents) || '';
-    if (body.length > 900000) return json_({ ok: false, error: 'payload too large' });
+    if (body.length > 900000) return gcJson_({ ok: false, error: 'payload too large' });
     p = JSON.parse(body);
-    if (!p || GC_ACTIONS.indexOf(p.action) < 0) return json_({ ok: false, error: 'bad request' });
-    if (!UUID_RE.test(String(p.session_id || ''))) return json_({ ok: false, error: 'bad session id' });
-    if (p.study_id !== GC_STUDY_ID) return json_({ ok: false, error: 'unknown study' });
+    if (!p || GC_ACTIONS.indexOf(p.action) < 0) return gcJson_({ ok: false, error: 'bad request' });
+    if (!UUID_RE.test(String(p.session_id || ''))) return gcJson_({ ok: false, error: 'bad session id' });
+    if (p.study_id !== GC_STUDY_ID) return gcJson_({ ok: false, error: 'unknown study' });
 
     ss = gcSs_();
     var db = {};   // 요청 단위 시트 캐시: 시트마다 1번만 읽고, 끝에서 한 번에 쓴다
@@ -106,11 +130,11 @@ function doPost(e) {
       PropertiesService.getScriptProperties().setProperty('GC_SUMMARY_DIRTY', '1');
     }
     gcLogRaw_(ss, p, Date.now() - t0, '');
-    return json_(result);
+    return gcJson_(result);
   } catch (err) {
     console.error(err && err.stack || err);
     try { if (ss && p) gcLogRaw_(ss, p, Date.now() - t0, String(err && err.message || err)); } catch (_) {}
-    return json_({ ok: false, error: String(err && err.message || err) });
+    return gcJson_({ ok: false, error: String(err && err.message || err) });
   } finally {
     gcRelease_(lock);
   }
@@ -128,19 +152,19 @@ function gcRelease_(lock) {
 /** GC 소개 화면 방문 → Visits (CA 와 같은 컬럼; TypeParam = 링크의 ?part=) */
 function gcHandleView_(body) {
   var lock = LockService.getScriptLock();
-  if (!lock.tryLock(3000)) return json_({ ok: false, error: 'busy' });
+  if (!lock.tryLock(3000)) return gcJson_({ ok: false, error: 'busy' });
   try {
     var p = JSON.parse(body);
-    if (!p || p.study_id !== GC_STUDY_ID || !UUID_RE.test(String(p.visit_id || ''))) return json_({ ok: false, error: 'bad request' });
+    if (!p || p.study_id !== GC_STUDY_ID || !UUID_RE.test(String(p.visit_id || ''))) return gcJson_({ ok: false, error: 'bad request' });
     var en = p.entry || {};
     var sh = sheet_(gcSs_(), GC_SHEET.VISITS, visitsHeaders_());
     sh.appendRow([new Date(), p.visit_id, short_(p.device_id), short_(en.src), short_(en.site), short_(en.wave),
       short_(en.type_param || ''), short_(p.form_factor), short_(en.in_app), short_(en.referrer_origin, 120),
       !!p.is_test, short_(p.app_version), uiLang_(p.ui_lang), setId_(p.set_id)].map(cell_));
     sh.getRange(sh.getLastRow(), 1).setNumberFormat(TIME_FMT);   // ReceivedAt: 초 단위
-    return json_({ ok: true });
+    return gcJson_({ ok: true });
   } catch (err) {
-    return json_({ ok: false, error: String(err && err.message || err) });
+    return gcJson_({ ok: false, error: String(err && err.message || err) });
   } finally {
     gcRelease_(lock);
   }
@@ -248,7 +272,9 @@ function setup() {
     else Logger.log('✅ 사이트 케이스 세트 자료 읽기 확인: 활성 세트 ' + rec.id + ' (' + (rec.data.data_version || '') + ')');
   } catch (eSet) { Logger.log('⚠️ 케이스 세트 자료 확인 실패: ' + eSet); }
   var url = ss.getUrl();
-  Logger.log('다음 단계: [배포] → [새 배포] → 웹 앱 (실행 사용자: 나 / 액세스: 모든 사용자) → 웹 앱 URL 을 gc/gc-config.js ENDPOINT 에');
+  Logger.log('다음 단계 — 처음 설치: [배포] → [새 배포] → 웹 앱 (실행 사용자: 나 / 액세스: 모든 사용자) → 웹 앱 URL 을 gc/gc-config.js ENDPOINT 에. ' +
+    '코드만 바꿔 다시 붙여넣은 경우(예: 백엔드 v8 → v9): [배포] → [배포 관리] → 지금 쓰는 배포의 ✏️ → 버전 \'새 버전\' → [배포] ' +
+    '([새 배포]는 누르지 마세요 — 웹 앱 URL 이 바뀝니다)');
   // 마지막 줄 = 결과 (헤더 3) 단계에서 이 줄을 확인하도록 안내)
   if (trigOk) {
     Logger.log('✅ GC 응답 시트 준비 완료 — 이 링크에서 확인하세요: ' + url);
@@ -262,13 +288,13 @@ function setup() {
 /** GC 응답 데이터 시트와 헤더 (setup·resetAllGcResponses 공용) */
 function gcDataSheets_() {
   return [[GC_SHEET.VISITS, visitsHeaders_()], [GC_SHEET.SESS, gcSessHeaders_()], [GC_SHEET.JUDG, gcJudgHeaders_()],
-    [GC_SHEET.PILOT, gcPilotHeaders_()], [GC_SHEET.RAW, rawHeaders_()]];
+    [GC_SHEET.PILOT, gcPilotHeaders_()], [GC_SHEET.CHOICES, gcChoiceHeaders_()], [GC_SHEET.RAW, rawHeaders_()]];
 }
 
 /**
  * ⚠️ 모든 GC 응답 삭제 (처음부터 다시 수집할 때만 실행)
  *  1) 지금 GC 스프레드시트 전체를 '… (백업 yyyy-MM-dd HH:mm:ss)' 사본으로 내 드라이브에 저장
- *  2) Visits · GC_Sessions · GC_Judgments · GC_Pilot · GC_Raw 의 응답 행을 모두 지우고 최신 헤더만 남김
+ *  2) Visits · GC_Sessions · GC_Judgments · GC_Pilot · GC_Choices · GC_Raw 의 응답 행을 모두 지우고 최신 헤더만 남김
  *  3) 전문의 가명 코드(G001…, GT001…)·순서 배정 카운터 초기화, GC 요약 시트를 빈 데이터로 다시 만듦
  */
 function resetAllGcResponses() {

@@ -17,6 +17,12 @@
  *                       the mock serves the REPOSITORY file for any https://eval.asclep.org/<path> URL (404 if missing), so a
  *                       set built with tools/build_cases.py is visible at once. /__nofetch?on=1 makes every fetch fail (fallback to
  *                       the embedded GC_ITEMS), /__nofetch?on=0 restores it. CacheService = in-memory per project (/__cache?clear=1).
+ *   - old GC backend    /__gcbackend?v=8 makes /gc-exec answer like the deployed backend v8 (for the site's safety net, set v7~):
+ *                       no `backend` in POST answers (doGet reports 2026-12-04.gc-backend-v8), and a payload with
+ *                       kind "audit_check" is answered { ok: true } (gc_start: + seq_index 0) WITHOUT being stored — the site must
+ *                       keep it in its outbox; every such payload is listed in `dropped` ({ action, session_id, item_id, unit, msg_id }).
+ *                       Other payloads are stored by the running v9 code as usual. /__gcbackend?v=9 restores the real answers
+ *                       (the list is kept), /__gcbackend?v=8 clears it; /__gcbackend alone returns { v, backend, dropped }.
  * Usage: node tools/mock_gas_server.js [port]
  */
 const http = require('http');
@@ -186,6 +192,22 @@ const GC = makeProject('GC', 'GcCode.gs', { bound: false });  // GC: standalone 
 // ---------------- HTTP ----------------
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.txt': 'text/plain', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.pdf': 'application/pdf', '.webmanifest': 'application/manifest+json' };
 let failNext = 0, delayMs = 0;
+// /__gcbackend: simulate the deployed GC backend v8 (answers without `backend`; audit_check payloads not stored)
+const GC_V8 = '2026-12-04.gc-backend-v8';
+const gcSim = { v: 9, dropped: [] };
+function gcSimPost(body) {
+  if (gcSim.v !== 8) return null;
+  let p = null;
+  try { p = JSON.parse(body); } catch (e) { p = null; }
+  if (!p || p.kind !== 'audit_check') return null;
+  const j = p.judgment || {};
+  if (gcSim.dropped.length < 2000) gcSim.dropped.push({ action: p.action || '', session_id: p.session_id || '', item_id: j.item_id || '', unit: j.unit || '', msg_id: p.msg_id || '' });
+  return JSON.stringify(p.action === 'gc_start' ? { ok: true, seq_index: 0 } : { ok: true });
+}
+function gcSimAnswer(text) {
+  if (gcSim.v !== 8) return text;
+  try { const o = JSON.parse(text); delete o.backend; return JSON.stringify(o); } catch (e) { return text; }
+}
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
   const cors = { 'Access-Control-Allow-Origin': '*' };
@@ -193,7 +215,9 @@ const server = http.createServer((req, res) => {
     const app = url.pathname === '/gc-exec' ? GC : CA;
     if (req.method === 'GET') {
       const out = app.ctx.doGet({ parameter: Object.fromEntries(url.searchParams) });
-      res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }); res.end(out.getContent()); return;
+      let text = out.getContent();
+      if (app === GC && gcSim.v === 8) { try { const o = JSON.parse(text); o.backend = GC_V8; text = JSON.stringify(o); } catch (e) {} }
+      res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }); res.end(text); return;
     }
     if (req.method === 'OPTIONS') { res.writeHead(405, cors); res.end(); return; }  // GAS has no preflight support
     let body = '';
@@ -203,8 +227,10 @@ const server = http.createServer((req, res) => {
       if (!/^text\/plain/i.test(ct)) console.warn('[mock] non-simple content-type:', ct);
       setTimeout(() => {
         if (failNext > 0) { failNext--; res.writeHead(500, cors); res.end('fail'); return; }
+        const sim = app === GC ? gcSimPost(body) : null;
+        if (sim !== null) { res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }); res.end(sim); return; }
         const out = app.ctx.doPost({ postData: { contents: body, type: ct } });
-        res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }); res.end(out.getContent());
+        res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }); res.end(app === GC ? gcSimAnswer(out.getContent()) : out.getContent());
       }, delayMs);
     });
     return;
@@ -215,6 +241,12 @@ const server = http.createServer((req, res) => {
   if (url.pathname === '/__fail') { failNext = Number(url.searchParams.get('n') || 1); res.end('ok'); return; }
   if (url.pathname === '/__delay') { delayMs = Number(url.searchParams.get('ms') || 0); res.end('ok'); return; }
   if (url.pathname === '/__props') { sendJson(app.props); return; }
+  if (url.pathname === '/__gcbackend') {
+    const v = url.searchParams.get('v');
+    if (v === '8') { gcSim.v = 8; gcSim.dropped = []; } else if (v === '9') gcSim.v = 9;
+    sendJson({ v: gcSim.v, backend: gcSim.v === 8 ? GC_V8 : GC.ctx.GC_BACKEND_VERSION, dropped: gcSim.dropped });
+    return;
+  }
   if (url.pathname === '/__nofetch') { noFetch = url.searchParams.get('on') !== '0'; CA.cache = {}; GC.cache = {}; sendJson({ noFetch }); return; }
   if (url.pathname === '/__cache') { if (url.searchParams.get('clear')) { CA.cache = {}; GC.cache = {}; } sendJson({ keys: Object.keys(app.cache), fetches: app.fetches.slice(-20) }); return; }
   if (url.pathname === '/__refresh') {

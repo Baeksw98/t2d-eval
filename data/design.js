@@ -2,7 +2,7 @@
 window.T2D_DESIGN = {
  "set_id": "v4",
  "data_version": "v4.ca-56e63193",
- "gc_data_version": "v6.gc-855afa93",
+ "gc_data_version": "v7.gc-a468574f",
  "status": "frozen",
  "title": {
   "ko": "가상 환자 P011·P051 × CDSS 4종, 7문장 답안 (2026년 12월 본평가)",
@@ -129,100 +129,20 @@ window.T2D_DESIGN = {
  },
  "gc": {
   "per_session": 4,
-  "minutes_per_item": 1.8,
+  "minutes_per_item": 1.5,
   "tracks": true,
   "minutes": [
-   60,
-   65
+   30,
+   50
   ],
   "parts": [
    {
-    "id": "RC",
-    "kind": "rater_compare",
-    "pilot": true,
-    "label": {
-     "ko": "AI Rater 비교 검증",
-     "en": "AI Rater comparison"
-    },
-    "sequences": [
-     [
-      "RC/P051_claude",
-      "RC/P051_gpt",
-      "RC/P051_glm",
-      "RC/P051_deepseek"
-     ],
-     [
-      "RC/P051_gpt",
-      "RC/P051_deepseek",
-      "RC/P051_claude",
-      "RC/P051_glm"
-     ],
-     [
-      "RC/P051_deepseek",
-      "RC/P051_glm",
-      "RC/P051_gpt",
-      "RC/P051_claude"
-     ],
-     [
-      "RC/P051_glm",
-      "RC/P051_claude",
-      "RC/P051_deepseek",
-      "RC/P051_gpt"
-     ]
-    ],
-    "items": 36,
-    "minutes": [
-     55,
-     60
-    ]
-   },
-   {
-    "id": "AC",
-    "kind": "audit_compare",
-    "pilot": true,
-    "label": {
-     "ko": "AI Audit 비교 검증",
-     "en": "AI audit comparison"
-    },
-    "sequences": [
-     [
-      "AC/P051_claude",
-      "AC/P051_gpt",
-      "AC/P051_glm",
-      "AC/P051_deepseek"
-     ],
-     [
-      "AC/P051_gpt",
-      "AC/P051_deepseek",
-      "AC/P051_claude",
-      "AC/P051_glm"
-     ],
-     [
-      "AC/P051_deepseek",
-      "AC/P051_glm",
-      "AC/P051_gpt",
-      "AC/P051_claude"
-     ],
-     [
-      "AC/P051_glm",
-      "AC/P051_claude",
-      "AC/P051_deepseek",
-      "AC/P051_gpt"
-     ]
-    ],
-    "items": 36,
-    "minutes": [
-     75,
-     80
-    ]
-   },
-   {
     "id": "A",
-    "kind": "main",
+    "kind": "audit_check",
     "pilot": false,
     "label": {
-     "ko": "본평가 Part A",
-     "en": "Main evaluation Part A"
+     "ko": "Part A",
+     "en": "Part A"
     },
     "sequences": [
      [
@@ -250,19 +170,23 @@ window.T2D_DESIGN = {
       "P051_gpt"
      ]
     ],
-    "items": 36,
+    "items": 62,
     "minutes": [
-     60,
-     65
+     30,
+     50
+    ],
+    "items_range": [
+     12,
+     28
     ]
    },
    {
     "id": "B",
-    "kind": "main",
+    "kind": "audit_check",
     "pilot": false,
     "label": {
-     "ko": "본평가 Part B",
-     "en": "Main evaluation Part B"
+     "ko": "Part B",
+     "en": "Part B"
     },
     "sequences": [
      [
@@ -290,13 +214,18 @@ window.T2D_DESIGN = {
       "P011_gpt"
      ]
     ],
-    "items": 36,
+    "items": 56,
     "minutes": [
-     60,
-     65
+     30,
+     50
+    ],
+    "items_range": [
+     12,
+     25
     ]
    }
-  ]
+  ],
+  "minutes_per_choice": 2.5
  },
- "gc_set_id": "v6"
+ "gc_set_id": "v7"
 };

@@ -13,6 +13,9 @@
    a GC report that deviates in one place (element header, row, verdict, audit, phase) is an error with file:line;
    a model name / alias / code / run id in any text evaluators see is an error (blinding); a frozen set's archive never
    changes silently. The active-set checks follow cases/active.json, so they also pass after a set switch.
+4) Sets v4–v7: each selection = the tool's output and is re-derived here independently; set v7 (kind audit_check) also
+   against the specification's counts per answer × combination, its screen data / backend copy / design shapes, the
+   v1–v6 archives of the live site before v7, and synthetic bad manifests (each new error code).
 Prints PASS/FAIL lines; exit 1 on failure. No network.
 """
 import hashlib
@@ -1125,6 +1128,353 @@ if b6 and b5:
         ok('v6 source map: every guideline passage of the selection has its source item or (uncertain) its candidates', not nonmapped, nonmapped[:5])
     else:
         print('  ※ v6: cases/expert/gc_sources.json is still the placeholder — %d passages of the selection without a source item' % len(nonmapped))
+
+# =====================================================================
+# Set v7 (GC main evaluation only, PI 2026-12-05): Parts A (P051) / B (P011) of kind 'audit_check'. Per CDSS answer the physician
+# picks one of its drug combinations, then checks — for that combination — the AI audit's objections (at most 6: every ✗ that
+# changes the verdict, then △ with a content error type, then △ 인용 불일치) and 2 judgments the audit found unproblematic (✓:
+# 1 with the Rater's Met (−1) + 1 with Not met (0)). Every rule is re-derived here independently of
+# tools/cases_lib/select_audit_check.py (cells, sha256 ranks, quotas, strata, ranges, minutes) and checked against the counts of
+# the specification (Phases 3–5 of the 2026-12-04 Part documents); the validation errors of the new kind fire on bad manifests.
+# =====================================================================
+from cases_lib import ca_parse, select_audit_check, tracks  # noqa: E402
+b7, P7 = build_in(common.CASES, 'v7')
+ok('v7 builds without errors or warnings', b7 is not None and P7.ok() and not P7.warnings, P7.report())
+if b7:
+    man7 = json.loads((common.CASES / 'sets' / 'v7.json').read_text(encoding='utf-8'))
+    man6v = json.loads((common.CASES / 'sets' / 'v6.json').read_text(encoding='utf-8'))
+    g7 = man7['gc']
+    smp7 = g7['sampling']
+    ok('v7 status: draft until the go-live (then frozen)', man7.get('status') in ('draft', 'frozen'), man7.get('status'))
+    eq('v7: CA sources, patients, models and the ca section = v6 (CA set stays v4)', [man7['sources']['ca'], man7['patients'], man7['models'], man7['ca']],
+       [man6v['sources']['ca'], man6v['patients'], man6v['models'], man6v['ca']])
+    eq('v7: GC sources = v6\'s two Part documents, no AI Rater comparison document', man7['sources'],
+       {'ca': man6v['sources']['ca'], 'gc': man6v['sources']['gc']})
+    v6main = [p for p in man6v['gc']['parts'] if p['kind'] == 'main']
+    eq('v7: Parts A / B of kind audit_check = v6 Parts A / B (labels "Part A" / "Part B", Rater haiku + one audit opus, the four '
+       'Latin-square orders verbatim); no pilot Part',
+       [(p['id'], p['kind'], p['label'], p['judges'], p['sequences']) for p in g7['parts']],
+       [(p['id'], 'audit_check', {'ko': 'Part ' + p['id'], 'en': 'Part ' + p['id']}, {'rater': 'haiku', 'audits': ['opus']}, p['sequences'])
+        for p in v6main])
+    eq('v7: report judges, expert files and verdict wording = v6; no combination groups',
+       [g7['judges'], g7['expert'], g7['verdict_style'], 'combo_groups' in g7], [man6v['gc']['judges'], man6v['gc']['expert'], 'criterion', False])
+    eq('v7 rule: seed, Phases 3–5, every judgment eligible, ≤ 6 objections + met-ok 1 + notmet-ok 1, 1.5 min per judgment, '
+       '2.5 min per combination choice, 4 answers per session',
+       [smp7['seed'], smp7['phases'], smp7['eligible'], smp7['audit_check'], g7['minutes_per_item'], g7['minutes_per_choice'], g7['per_session']],
+       ['t2d-eval v7 GC 2026-12-05', [3, 4, 5], 'all', {'objections': 6, 'ok': {'met-ok': 1, 'notmet-ok': 1}}, 1.5, 2.5, 4])
+    Pv7 = common.Problems()
+    mods7 = common.load_models(Pv7)
+    units7 = {}
+    for f in man7['sources']['gc']:
+        for u in gc_parse.parse(common.CASES / 'sources' / f, mods7, Pv7):
+            units7[u['key']] = u
+    outs7, _pp7, _ll7 = ca_parse.parse_sources([common.CASES / 'sources' / f for f in man7['sources']['ca']], mods7, Pv7)
+    ans7 = sorted('%s_%s' % (pt, mo) for pt in man7['patients'] for mo in man7['models'])
+    ok('v7 sources parse without errors (the 8 answers = patients × models in the Part documents and in the CA sources)',
+       not Pv7.errors and sorted(units7) == ans7 and all(a in outs7 for a in ans7), Pv7.errors[:3])
+    ncomb7 = {k: len(o.get('combinations') or []) for k, o in outs7.items()}
+    eq('v7: every CDSS answer of the Parts has 3 drug combinations', sorted({ncomb7.get(a) for p in g7['parts'] for a in p['sequences'][0]}), [3])
+    # --- the selection = the tool's output (reproducible)
+    _cxd7, cx7 = select_tracks.load_complexity(common.CASES / smp7['complexity'])
+    try:   # a failing selection tool is one FAIL; the checks below do not depend on its output
+        items_t7, strata_t7, notes7 = select_audit_check.select(man7, units7, cx7, ncomb7)
+    except Exception as e:  # noqa: BLE001
+        items_t7 = strata_t7 = notes7 = None
+        ok('v7 GC: the selection tool (select_audit_check.select) runs on the v7 manifest', False, '%s: %s' % (type(e).__name__, e))
+    if items_t7 is not None:
+        eq('v7 GC: gc.items = tools/select_gc_items.py output (reproducible)', g7['items'], items_t7)
+        eq('v7 GC: gc.sampling.strata = tool output', smp7['strata'], strata_t7)
+        eq('v7 GC: the selection reports nothing (every combination has both ✓ cells, none has more than 6 ✗)', notes7, [])
+    # --- cells and the rule re-derived here (definitions in select_audit_check.py's docstring; audit = the documents' audit 1)
+    CELLS7 = ('major', 'minor-content', 'minor-quote', 'met-ok', 'notmet-ok')
+
+    def cell7(rec):
+        a, v = rec['audits'][0], rec['rater']['verdict']
+        if a['mark'] == 'ok':
+            return 'met-ok' if v == 'deducted' else 'notmet-ok'
+        if a['mark'] == 'major' and a.get('corrected') and a['corrected'] != v:
+            return 'major'
+        return 'minor-quote' if (a.get('category') or '').strip() == '인용 불일치' else 'minor-content'
+
+    def rk7(i):
+        return (hashlib.sha256(('%s|%s' % (smp7['seed'], i)).encode('utf-8')).hexdigest(), i)
+
+    def frame7(a, c):
+        return [r for r in units7[a]['all'].values() if r['combo'] == c and int(r['question'].split('.')[0]) in (3, 4, 5)]
+
+    sel7 = {pid: {i['id']: i for i in lst} for pid, lst in g7['items'].items()}
+    rec7 = lambda i: units7[i.split('|')[0]]['all'][i]   # noqa: E731
+    exp_strata7, per7, bad_rank7, census7, order_cells7, ok_cells7, max_obj7 = {}, {}, [], [], [], [], 0
+    for p in g7['parts']:
+        pid = p['id']
+        exp_strata7[pid], per7[pid] = {}, {}
+        for a in p['sequences'][0]:
+            exp_strata7[pid][a], per7[pid][a] = {}, {}
+            for c in range(1, ncomb7[a] + 1):
+                fr = frame7(a, c)
+                by = {k: sorted((r['id'] for r in fr if cell7(r) == k), key=rk7) for k in CELLS7}
+                got = {k: sorted((i for i in sel7[pid] if i.startswith('%s|C%d|' % (a, c)) and sel7[pid][i]['cell'] == k), key=rk7) for k in CELLS7}
+                room, want = 6, {}
+                for k in CELLS7[:3]:          # objections in severity order
+                    want[k] = min(room, len(by[k]))
+                    room -= want[k]
+                for k, o in (('met-ok', 'notmet-ok'), ('notmet-ok', 'met-ok')):   # 1 + 1; a missing one from the other ✓ cell
+                    want[k] = min(len(by[k]), 1 + max(0, 1 - len(by[o])))
+                for k in CELLS7:
+                    if got[k] != by[k][:want[k]]:
+                        bad_rank7.append((pid, a, c, k, got[k], by[k][:want[k]]))
+                n_obj = sum(len(got[k]) for k in CELLS7[:3])
+                max_obj7 = max(max_obj7, n_obj)
+                if len(by['major']) <= 6 and got['major'] != by['major']:
+                    census7.append((a, c))
+                if got['minor-quote'] and len(got['minor-content']) != len(by['minor-content']):
+                    order_cells7.append((a, c))
+                if (len(got['met-ok']), len(got['notmet-ok'])) != ((1, 1) if by['met-ok'] and by['notmet-ok'] else (want['met-ok'], want['notmet-ok'])):
+                    ok_cells7.append((a, c, len(got['met-ok']), len(got['notmet-ok'])))
+                exp_strata7[pid][a]['C%d' % c] = {k: {'N': len(by[k]), 'n': want[k]} for k in CELLS7}
+                per7[pid][a][c] = sum(len(v) for v in got.values())
+    ok('v7 GC: at most 6 objections (✗ / △) per answer × combination (most: %d)' % max_obj7, max_obj7 <= 6)
+    ok('v7 GC: every ✗ that changes the verdict is selected (census; no combination has more than 6)', not census7, census7)
+    ok('v7 GC: △ 인용 불일치 only after every △ with a content error type of its combination', not order_cells7, order_cells7)
+    ok('v7 GC: exactly 1 ✓ with Met (−1) + 1 ✓ with Not met (0) per answer × combination (as the data allow)', not ok_cells7, ok_cells7)
+    ok('v7 GC: inside every cell the selected judgments are the top of sha256("<seed>|<id>") (recomputed here)', not bad_rank7, bad_rank7[:2])
+    eq('v7 GC: strata (N judgments of the cell in the frame / n selected; all five cells) recomputed from the records', smp7['strata'], exp_strata7)
+    stray7 = [i for pid in sel7 for i, x in sel7[pid].items() if x['cell'] != cell7(rec7(i)) or rec7(i)['combo'] > ncomb7[i.split('|')[0]]
+              or int(rec7(i)['question'].split('.')[0]) not in (3, 4, 5)]
+    ok('v7 GC: every selected judgment is from Phases 3–5 and in its recorded cell', not stray7, stray7[:3])
+    # the specification's table (§8): ✗ that changes the verdict, △ and objections selected per answer × combination
+    SPEC8 = {
+        'P051_claude': [(0, 5, 5), (1, 0, 1), (2, 0, 2)], 'P051_gpt': [(1, 1, 2), (2, 1, 3), (0, 0, 0)],
+        'P051_glm': [(1, 2, 3), (1, 17, 6), (5, 5, 6)], 'P051_deepseek': [(0, 0, 0), (3, 1, 4), (5, 3, 6)],
+        'P011_claude': [(1, 3, 4), (1, 0, 1), (1, 2, 3)], 'P011_gpt': [(1, 8, 6), (0, 2, 2), (0, 6, 6)],
+        'P011_glm': [(1, 0, 1), (2, 3, 5), (1, 0, 1)], 'P011_deepseek': [(0, 0, 0), (2, 0, 2), (1, 0, 1)],
+    }
+    got8 = {a: [(st['C%d' % c]['major']['N'], st['C%d' % c]['minor-content']['N'] + st['C%d' % c]['minor-quote']['N'],
+                 sum(st['C%d' % c][k]['n'] for k in CELLS7[:3])) for c in (1, 2, 3)] for pid in exp_strata7 for a, st in exp_strata7[pid].items()}
+    eq('v7 GC: ✗ / △ / objections selected per answer × combination = the specification\'s table', got8, SPEC8)
+    eq('v7 GC: judgments in the data per Part (A 62, B 56; = objections + 2 ✓ per answer × combination)',
+       {pid: len(lst) for pid, lst in g7['items'].items()}, {'A': 62, 'B': 56})
+    fr_all7 = [r for u in units7.values() for r in u['all'].values() if int(r['question'].split('.')[0]) in (3, 4, 5)]
+    eq('v7 frame (Phases 3–5): Rater met 1213 · deducted 213; audit ✓ 1335 · △ 59 · ✗ 32; ✗ deducted→met 27 · met→deducted 5 (none keeps the verdict)',
+       [sum(1 for r in fr_all7 if r['rater']['verdict'] == v) for v in ('met', 'deducted')] +
+       [sum(1 for r in fr_all7 if r['audits'][0]['mark'] == m) for m in ('ok', 'minor', 'major')] +
+       [sum(1 for r in fr_all7 if r['audits'][0]['mark'] == 'major' and (r['rater']['verdict'], r['audits'][0].get('corrected')) == d)
+        for d in (('deducted', 'met'), ('met', 'deducted'), ('met', 'met'), ('deducted', 'deducted'))],
+       [1213, 213, 1335, 59, 32, 27, 5, 0, 0])
+    bad_meta7 = [i for pid in sel7 for i, x in sel7[pid].items()
+                 if set(x) != {'id', 'cell', 'tier', 'complexity', 'why'}
+                 or x['complexity'] != cx7[(rec7(i)['patient'], rec7(i)['element'])]['overall_final']
+                 or x['tier'] != ('high' if x['complexity'] >= 3.5 else 'mid' if x['complexity'] >= 2.5 else 'low')]
+    ok('v7 GC: complexity / tier = the expert ratings (item metadata only), no group / left on any judgment', not bad_meta7, bad_meta7[:3])
+    bad_ord7 = []
+    for p in g7['parts']:
+        seq = p['sequences'][0]
+        keys = [(seq.index(i['id'].split('|')[0]), rec7(i['id'])['combo'], [int(x) for x in rec7(i['id'])['question'].split('.')],
+                 rec7(i['id'])['element']) for i in g7['items'][p['id']]]
+        if keys != sorted(keys):
+            bad_ord7.append(p['id'])
+    ok('v7 GC: gc.items in answer → combination → reading order (question numerically, element id)', not bad_ord7, bad_ord7)
+    # --- judgments per session over all combination choices, minutes
+    rng7 = {pid: [sum(min(v.values()) for v in per7[pid].values()), sum(max(v.values()) for v in per7[pid].values())] for pid in per7}
+    eq('v7: judgments per session over all combination choices (A 12–28, B 12–25)', rng7, {'A': [12, 28], 'B': [12, 25]})
+    r5_7 = lambda x: int(x / 5.0 + 0.5) * 5   # noqa: E731
+    want_min7 = {pid: [r5_7(4 * 2.5 + lo * 1.5), r5_7(4 * 2.5 + hi * 1.5)] for pid, (lo, hi) in rng7.items()}
+    eq('v7: Part minutes = [round5(4 × 2.5 + n_min × 1.5), round5(4 × 2.5 + n_max × 1.5)] = [30, 50] for both Parts', want_min7,
+       {'A': [30, 50], 'B': [30, 50]})
+    eq('design.round5: the nearest multiple of 5, a half rounded up', [design.round5(x) for x in (27.4, 27.5, 47.5, 52, 52.5, 12.5)], [25, 30, 50, 50, 55, 15])
+    d7 = b7.design['gc']
+    eq('v7 design: Parts (kind, not pilot, judgments in the data, minutes, judgments per session)',
+       [(p['id'], p['kind'], p['pilot'], p['items'], p['minutes'], p['items_range']) for p in d7['parts']],
+       [(pid, 'audit_check', False, len(g7['items'][pid]), want_min7[pid], rng7[pid]) for pid in ('A', 'B')])
+    eq('v7 design: landing / QR time, minutes per judgment and per combination choice',
+       [d7['minutes'], d7['minutes_per_item'], d7['minutes_per_choice'], d7['per_session'], d7['tracks']], [[30, 50], 1.5, 2.5, 4, True])
+    # --- generated files: screen data (gc/data/sets/v7/gc_items.js), backend copy (gc/data/sets/v7.json), design, CA data
+    G7 = common.read_window_js(ROOT / 'gc/data/sets/v7/gc_items.js', 'GC_DATA')
+    B7text = (ROOT / 'gc/data/sets/v7.json').read_text(encoding='utf-8')
+    B7 = json.loads(B7text)
+    ok('v7 generated files = this build (screen data, backend copy, design, CA data)', G7 == b7.gc_data and B7text == build.backend_json(b7.gc_backend)
+       and common.read_window_js(ROOT / 'data/sets/v7/design.js', 'T2D_DESIGN') == b7.design
+       and common.read_window_js(ROOT / 'data/sets/v7/cases.js', 'T2D_DATA') == b7.ca_data)
+
+    def noseg7(x):
+        """A Rater judgment / audit as the screen data carries it, without the pinned passages ('seg'), the raw quote string and,
+        once the references are parsed, the raw evidence string (as noseg of the v6 checks)."""
+        x = json.loads(json.dumps(x))
+        if isinstance(x.get('refs'), list):
+            for r in x['refs']:
+                r.pop('seg', None)
+            x.pop('evidence', None)
+        x.pop('quotes_raw', None)
+        return x
+
+    eq('v7 screen data: top-level fields (no per-combination counts anywhere)', sorted(G7),
+       sorted(['data_version', 'set_id', 'scope', 'tracks', 'units', 'sources', 'verdict_style']))
+    eq('v7 screen data: units = the 8 CDSS answers (keys not prefixed), kind audit_check, Part A = P051, Part B = P011',
+       sorted((k, u['out'], u['part'], u['kind'], u['patient']) for k, u in G7['units'].items()),
+       sorted((a, a, p['id'], 'audit_check', a.split('_')[0]) for p in g7['parts'] for a in p['sequences'][0]))
+    UNIT7 = {'key', 'out', 'part', 'kind', 'patient', 'model', 'run', 'items', 'concordance_base'}
+    ITEM7 = {'id', 'base_id', 'unit', 'patient', 'combo', 'question', 'question_text', 'element', 'title', 'criterion', 'source', 'target_key',
+             'rater', 'audits', 'final', 'finals', 'basis', 'nf', 'kind', 'cell', 'stratum', 'stratum_N', 'stratum_n'}
+    bad_u7 = [k for k, u in G7['units'].items() if set(u) != UNIT7]
+    ok('v7 screen data: unit fields = key, out, part, kind, patient, model, run, items, concordance_base (no counts)', not bad_u7, bad_u7)
+    bad_i7, bad_o7 = [], []
+    for k, u in G7['units'].items():
+        for it in u['items']:
+            rec = units7[k]['all'][it['base_id']]
+            st = smp7['strata'][u['part']][k]['C%d' % it['combo']][it['cell']]
+            if (set(it) != ITEM7 or it['id'] != it['base_id'] or it['unit'] != k or it['kind'] != 'audit_check' or it['cell'] != cell7(rec)
+                    or it['stratum'] != it['cell'] or (it['stratum_N'], it['stratum_n']) != (st['N'], st['n']) or it['combo'] != rec['combo']
+                    or noseg7(it['rater']) != noseg7(rec['rater']) or [noseg7(a) for a in it['audits']] != [noseg7(rec['audits'][0])]
+                    or it['finals'] != [rec['finals'][0]] or it['final'] != rec['finals'][0]):
+                bad_i7.append(it['id'])
+        keys = [(it['combo'], [int(x) for x in it['question'].split('.')], it['element']) for it in u['items']]
+        if keys != sorted(keys):
+            bad_o7.append(k)
+    ok('v7 screen data: every judgment = its record (the Rater + the one audit, final), kind / cell / stratum = cell / N / n; '
+       'no group, left, raters or second audit', not bad_i7, bad_i7[:3])
+    ok('v7 screen data: judgments of a unit by combination, then reading order (the display order of a chosen combination)', not bad_o7, bad_o7)
+    ok('v7 screen data: the judgments of each Part = its selection', all(
+        sorted(it['base_id'] for u in G7['units'].values() if u['part'] == pid for it in u['items']) == sorted(sel7[pid]) for pid in sel7))
+    mj7 = json.loads((common.CASES / 'models.json').read_text(encoding='utf-8'))
+    jw7 = sorted({w for a in mj7.get('ai_models') or [] for w in [a['code'], a['name']] + a.get('aliases', []) if len(w) >= 4}, key=len)
+    gt7 = (ROOT / 'gc/data/sets/v7/gc_items.js').read_text(encoding='utf-8').lower()
+    ok('v7 screen data: no AI Rater / audit identity (code, name or alias of cases/models.json ai_models)',
+       not [w for w in jw7 if w.lower() in gt7], [w for w in jw7 if w.lower() in gt7][:5])
+    ok('v7 backend copy: %d characters < %d (gas gcFetchJson_ caches only below that)' % (len(B7text), build.GC_CACHE_MAX_CHARS),
+       len(B7text) < build.GC_CACHE_MAX_CHARS)
+    eq('v7 backend copy: parts (kind audit_check, judges, orders, judgments in the data, minutes, judgments per session)',
+       [(p['id'], p['kind'], p['judges'], p['sequences'], p['items'], p['minutes'], p['items_range']) for p in B7['parts']],
+       [(p['id'], 'audit_check', p['judges'], p['sequences'], len(g7['items'][p['id']]), want_min7[p['id']], rng7[p['id']]) for p in g7['parts']])
+    BK7 = {'id', 'base_id', 'unit', 'patient', 'model', 'combo', 'question', 'element', 'title', 'target_key', 'kind', 'cell', 'tier',
+           'complexity', 'stratum', 'stratum_N', 'stratum_n', 'rater_verdict', 'audit_mark', 'audit_category', 'audit_corrected', 'final', 'n_audits'}
+    bk_bad7 = []
+    for k, u in B7['units'].items():
+        for m in u['items']:
+            rec = units7[k]['all'][m['base_id']]
+            st = smp7['strata'][u['part']][k]['C%d' % m['combo']][m['cell']]
+            x = sel7[u['part']][m['base_id']]
+            if (set(m) != BK7 or m['kind'] != 'audit_check' or m['cell'] != cell7(rec) or m['stratum'] != m['cell'] or m['combo'] != rec['combo']
+                    or (m['stratum_N'], m['stratum_n']) != (st['N'], st['n']) or (m['tier'], m['complexity']) != (x['tier'], x['complexity'])
+                    or (m['rater_verdict'], m['audit_mark'], m['audit_category'], m['audit_corrected'], m['final'], m['n_audits']) != (
+                        rec['rater']['verdict'], rec['audits'][0]['mark'], rec['audits'][0].get('category', ''), rec['audits'][0].get('corrected'),
+                        rec['finals'][0], 1) or m['model'] != k.split('_', 1)[1] or u['kind'] != 'audit_check'):
+                bk_bad7.append(m['id'])
+    ok('v7 backend copy: every judgment with combo, kind, cell, stratum (= cell) N / n, tier, complexity, the verdicts and the one audit',
+       not bk_bad7 and sum(len(u['items']) for u in B7['units'].values()) == 118, bk_bad7[:3])
+    eq('v7 backend copy: identities = the manifest (report judges + per Part)', [B7['judges'], [(p['id'], p['judges']) for p in B7['parts']]],
+       [g7['judges'], [(p['id'], p['judges']) for p in g7['parts']]])
+    c6v = common.read_window_js(ROOT / 'data/sets/v6/cases.js', 'T2D_DATA')
+    c7 = common.read_window_js(ROOT / 'data/sets/v7/cases.js', 'T2D_DATA')
+    ok('v7 CA data = v6 apart from set_id and data_version (the same CDSS answers)',
+       {k: v for k, v in c6v.items() if k not in ('set_id', 'data_version')} == {k: v for k, v in c7.items() if k not in ('set_id', 'data_version')})
+    ok('v7 CA data: every combination of every answer has its prescription and its answers (T2D_DATA.outputs[answer].combinations[combo − 1])',
+       all(len(c7['outputs'][a]['combinations']) == 3 and all(cb.get('prescription') and cb.get('answers') for cb in c7['outputs'][a]['combinations'])
+           for a in G7['units']))
+    if GC_ACTIVE == 'v7':
+        dact = common.read_window_js(ROOT / 'data/design.js', 'T2D_DESIGN')
+        eq('active data/design.js: GC set v7, Parts A / B about 30–50 min, no pilot Part', [dact.get('gc_set_id'), dact['gc']['minutes'],
+           [(p['id'], p['pilot'], p['minutes']) for p in dact['gc']['parts']]], ['v7', [30, 50], [('A', False, [30, 50]), ('B', False, [30, 50])]])
+        ok('assets/features.js: gc_pilot false (set v7 has no pilot Part)',
+           'gc_pilot: false' in (ROOT / 'assets/features.js').read_text(encoding='utf-8'))
+    # --- v1–v6 archives byte-identical to the live site before v7 (commit 6075729): an absent kind builds exactly as before
+    LIVE7 = '6075729'
+    have_live = subprocess.run(['git', '-C', str(ROOT), 'cat-file', '-e', LIVE7 + '^{commit}'], capture_output=True).returncode == 0
+    if have_live:
+        changed7 = []
+        for sid in ('v1', 'v2', 'v3', 'v4', 'v5', 'v6'):
+            for relp in ('data/sets/%s/cases.js' % sid, 'data/sets/%s/design.js' % sid, 'gc/data/sets/%s/gc_items.js' % sid, 'gc/data/sets/%s.json' % sid):
+                r = subprocess.run(['git', '-C', str(ROOT), 'show', '%s:%s' % (LIVE7, relp)], capture_output=True)
+                old = r.stdout if r.returncode == 0 else None
+                fp = ROOT / relp
+                if (old is None) != (not fp.exists()) or (old is not None and fp.read_bytes() != old):
+                    changed7.append(relp)
+        ok('v1–v6 archives (data/sets/*, gc/data/sets/*) byte-identical to the live site before v7 (%s)' % LIVE7, not changed7, changed7)
+    else:
+        print('SKIP git commit %s not available (shallow clone): v1–v6 archives against the live site before v7' % LIVE7)
+    # --- validation of the new kind: synthetic bad manifests (copies of v7 in a scratch cases/ folder) are refused with their code
+    V7D = SCRATCH / 'v7cases'
+    (V7D / 'sets').mkdir(parents=True)
+    shutil.copy(common.CASES / 'models.json', V7D / 'models.json')
+    for f in man7['sources']['ca'] + man7['sources']['gc']:
+        (V7D / 'sources' / f).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(common.CASES / 'sources' / f, V7D / 'sources' / f)
+    shutil.copytree(common.CASES / 'expert', V7D / 'expert')
+
+    def v7_variant(name, mutate):
+        m = json.loads(json.dumps(man7))
+        m['id'] = name
+        mutate(m)
+        (V7D / 'sets' / ('%s.json' % name)).write_text(json.dumps(m, ensure_ascii=False, indent=2), encoding='utf-8')
+        return build_in(V7D, name)
+
+    def unselected7(a, c, cell):
+        pid = 'A' if a.startswith('P051') else 'B'
+        return next(r['id'] for r in sorted(frame7(a, c), key=lambda r: rk7(r['id'])) if cell7(r) == cell and r['id'] not in sel7[pid])
+
+    def add_item7(m, pid, a, c, cell):
+        m['gc']['items'][pid].append({'id': unselected7(a, c, cell), 'cell': cell})
+        m['gc']['sampling']['strata'][pid][a]['C%d' % c][cell]['n'] += 1
+
+    def drop_combo7(m, pid, a, c):
+        m['gc']['items'][pid] = [i for i in m['gc']['items'][pid] if not i['id'].startswith('%s|C%d|' % (a, c))]
+        for v in m['gc']['sampling']['strata'][pid][a]['C%d' % c].values():
+            v['n'] = 0
+
+    first_major7 = next(i['id'] for i in g7['items']['A'] if i['cell'] == 'major')
+
+    def phase2_swap7(m):
+        """A selected ✓ judgment replaced by a Phase-2 judgment of the same answer × combination and cell (outside the frame)."""
+        x = next(i for i in m['gc']['items']['A'] if i['id'].startswith('P051_claude|C1|') and i['cell'] == 'notmet-ok')
+        x['id'] = next(r['id'] for r in sorted(units7['P051_claude']['all'].values(), key=lambda r: r['id'])
+                       if r['combo'] == 1 and int(r['question'].split('.')[0]) == 2 and cell7(r) == 'notmet-ok')
+    bad7 = [
+        ('v7x1', 'audit_check Part with two audits', '[bad-judge]',
+         lambda m: m['gc']['parts'][0].update(judges={'rater': 'haiku', 'audits': ['opus', 'terra']})),
+        ('v7x2', 'an audit_check Part next to a Part of another kind', '[mixed-kinds]', lambda m: m['gc']['parts'][1].update(kind='main')),
+        ('v7x3', 'combination groups with audit_check', '[combo-groups-with-audit-check]',
+         lambda m: m['gc'].update(combo_groups={a: [1, 2, 3] for a in m['gc']['parts'][0]['sequences'][0]})),
+        ('v7x4', 'no gc.minutes_per_choice', '[bad-minutes]', lambda m: m['gc'].pop('minutes_per_choice')),
+        ('v7x5', 'gc.minutes_per_choice 0', '[bad-minutes]', lambda m: m['gc'].update(minutes_per_choice=0)),
+        ('v7x6', 'a malformed selection rule', '[bad-audit-check-rule]',
+         lambda m: m['gc']['sampling'].update(audit_check={'objections': -1, 'ok': {'met-ok': 1, 'notmet-ok': 1}})),
+        ('v7x7', 'a judgment with a combination group', '[group-in-audit-check]', lambda m: m['gc']['items']['A'][0].update(group=1)),
+        ('v7x8', 'a cell that is not one of the five', '[bad-cell]', lambda m: m['gc']['items']['A'][0].update(cell='F1')),
+        ('v7x9', 'a ✗ judgment declared △ 인용 불일치', '[cell-mismatch]',
+         lambda m: next(i for i in m['gc']['items']['A'] if i['id'] == first_major7).update(cell='minor-quote')),
+        ('v7x10', 'a selected judgment without its stratum', '[missing-stratum]',
+         lambda m: m['gc']['sampling']['strata']['A']['P051_claude']['C1'].pop('minor-quote')),
+        ('v7x11', 'a combination without judgments', '[empty-combination]', lambda m: drop_combo7(m, 'A', 'P051_gpt', 3)),
+        ('v7x12', 'a 7th objection in one combination', '[too-many-objections]', lambda m: add_item7(m, 'A', 'P051_glm', 2, 'minor-quote')),
+        ('v7x13', 'a 3rd ✓ judgment in one combination', '[too-many-ok]', lambda m: add_item7(m, 'A', 'P051_glm', 1, 'met-ok')),
+        ('v7x14', 'strata n that differs from the judgments taken', '[stratum-mismatch]',
+         lambda m: m['gc']['sampling']['strata']['A']['P051_glm']['C2']['minor-quote'].update(n=3)),
+        ('v7x15', 'left/right on an audit_check judgment', '[bad-left]', lambda m: m['gc']['items']['B'][0].update(left=1)),
+        ('v7x16', 'a Phase-2 judgment (same cell) in place of a selected one', '[bad-phase]', phase2_swap7),
+        ('v7x17', 'a stratum N (analysis weight) one less than the frame', '[stratum-N-mismatch]',
+         lambda m: m['gc']['sampling']['strata']['A']['P051_claude']['C1']['notmet-ok'].update(
+             N=m['gc']['sampling']['strata']['A']['P051_claude']['C1']['notmet-ok']['N'] - 1)),
+    ]
+    bctl, Pctl = v7_variant('v7ctl', lambda m: None)
+    ok('v7 validation: the unchanged manifest copied to a scratch cases/ folder builds (control)', bctl is not None and Pctl.ok(), Pctl.report())
+    for sid_, what, code, mut in bad7:
+        bx, Px = v7_variant(sid_, mut)
+        ok('v7 validation: %s → %s, nothing built' % (what, code), bx is None and code in codes(Px), Px.report()[-400:])
+    Pbc = common.Problems()
+    rc3 = next(r for r in frame7('P051_glm', 3))
+    st_bc = tracks._ak_check({'id': 'A'}, 'P051_glm', {'id': rc3['id'], 'cell': cell7(rc3)}, rc3, 0, smp7['strata'], {}, {'P051_glm': 2}, Pbc, 'test')
+    ok('v7 validation: a judgment of a combination its CDSS answer does not have → [bad-combo]', st_bc is None and '[bad-combo]' in codes(Pbc), Pbc.report())
+    # v7's rule is eligible 'all'; under 'full_refs' a judgment whose AI Rater cites nothing is outside the frame
+    Pne = common.Problems()
+    rne = json.loads(json.dumps(rc3))
+    rne['rater']['refs'] = []
+    st_ne = tracks._ak_check({'id': 'A'}, 'P051_glm', {'id': rne['id'], 'cell': cell7(rne)}, rne, 0, smp7['strata'], {}, {'P051_glm': 3}, Pne, 'test',
+                             smp=dict(smp7, eligible='full_refs'))
+    ok('v7 validation: a judgment the eligibility rule leaves out (eligible full_refs, AI Rater without references) → [not-eligible]',
+       st_ne is None and '[not-eligible]' in codes(Pne), Pne.report())
+    Pok = common.Problems()
+    st_ok = tracks._ak_check({'id': 'A'}, 'P051_glm', {'id': rc3['id'], 'cell': cell7(rc3)}, rc3, 0, smp7['strata'], {}, {'P051_glm': 3}, Pok, 'test', smp=smp7)
+    ok('v7 validation: the same frame judgment unchanged passes the Phase / eligibility checks (control)',
+       not any(c in codes(Pok) for c in ('[bad-phase]', '[not-eligible]', '[bad-combo]')), Pok.report())
 
 shutil.rmtree(SCRATCH, ignore_errors=True)
 print('\n%d passed, %d failed' % (passed, failed))

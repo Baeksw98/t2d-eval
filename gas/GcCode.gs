@@ -21,7 +21,7 @@
  *      → 실행 로그 마지막 줄이 '✅ GC 응답 시트 준비 완료' 인지 확인 ('⚠️' 로 끝나면 setup 을 한 번 더 실행)
  *   4) 아래 [실행 로그]에 나오는 시트 링크(https://docs.google.com/spreadsheets/…)를 눌러 확인
  *      → 내 드라이브에 새 스프레드시트 '가이드라인 부합도 검증 (GC) 응답' 이 만들어져 있습니다
- *        (Visits · GC_Sessions · GC_Judgments · GC_Pilot · GC_Raw 시트, 10분마다 요약을 갱신하는 트리거 1개 포함)
+ *        (Visits · GC_Sessions · GC_Judgments · GC_Pilot · GC_Choices · GC_Raw 시트, 10분마다 요약을 갱신하는 트리거 1개 포함)
  *   5) 오른쪽 위 [배포] → [새 배포] → 유형 선택(⚙) → [웹 앱]
  *      → 설명: 'GC v1' / 다음 사용자 인증 정보로 실행: '나' / 액세스 권한이 있는 사용자: '모든 사용자' → [배포]
  *   6) 나타난 '웹 앱 URL'(https://script.google.com/macros/s/…/exec)을 복사
@@ -43,6 +43,17 @@
  *    끝나면 웹 앱 URL 을 브라우저 주소창에 열어 "backend":"2026-12-04.gc-backend-v8" 이 보이는지 확인하세요.
  *    ⚠️ 사이트의 GC 세트가 트랙 세트(v6: 사전 검증 Part RC · AC 포함)로 바뀌기 전에 v8 을 붙여 넣으세요. 그 전 백엔드(v5 · v7)는
  *    사전 검증 판정을 본평가 판정처럼 GC_Judgments 에 적어 GC_Adjudication · GC_Summary 에 섞습니다.
+ *  · v8 → v9 로 바꿀 때 (세트 v7: 모델마다 처방 조합을 고르고 AI 감사 의견을 확인, 2026-12-05) — 사이트를 세트 v7 로 바꾸기 전에:
+ *      ① 이 파일 전체를 붙여넣기(기존 코드를 모두 지우고) → 저장(💾)
+ *      ② 함수 선택 칸에서 setup → [실행] (로그 마지막 줄 '✅ GC 응답 시트 준비 완료' 확인)
+ *      ③ [배포] → [배포 관리] → 지금 쓰는 배포(2026-12-05 에 만든 v8 배포, 사이트 gc/gc-config.js ENDPOINT 의 URL)의 ✏️(수정)
+ *      ④ 버전: '새 버전' → [배포]   ※ [새 배포]는 누르지 마세요 — 웹 앱 URL 이 바뀌어 사이트가 응답을 보내지 못합니다.
+ *         같은 배포 · 같은 웹 앱 URL 이라 사이트 설정은 바꾸지 않아도 됩니다.
+ *      ⑤ 웹 앱 URL(…/exec)을 브라우저 주소창에 열어 "backend":"2026-12-05.gc-backend-v9" 가 보이는지 확인
+ *    setup 은 GC_Sessions 오른쪽 끝에 Choices · ChoicesN · RestartOf, GC_Judgments 오른쪽 끝에 Kind · VerdictSource 열만 덧붙이고,
+ *    조합 선택 시트 GC_Choices 를 만듭니다. 기존 응답 · 열 위치는 그대로입니다.
+ *    ⚠️ v9 를 먼저 붙여 넣고, 그다음에 사이트를 세트 v7 로 바꾸세요. 사이트는 세트 v7 의 답을 응답에 "backend" 가 v9 이상일 때만
+ *    보낸 것으로 칩니다 — 그 전 백엔드(v8)가 응답하면 답은 전문의 기기에 남아 있다가(다시 보내기 대기) v9 가 배포된 뒤 보내집니다.
  *  · 이미 만들어 둔 GC 전용 빈 스프레드시트를 쓰려면 아래 GC_SPREADSHEET_ID 에 시트 주소의 /d/ 와 /edit 사이 ID 를 넣고 저장하세요
  *    (주소 전체를 붙여넣어도 ID 만 골라 씁니다).
  *    임상 수용성 평가(CA) 응답 스프레드시트의 ID 는 절대 넣지 마세요 (두 평가의 Visits 가 섞입니다). 넣으면 오류로 멈춥니다.
@@ -51,9 +62,12 @@
  * ── 시트 구성 ─────────────────────────────────────────────────────────────────────
  *   Visits          GC 소개 화면 방문 1건당 1행 (참여 흐름 분모)
  *   GC_Sessions     검증 세션(Part 1개) 1건당 1행: 전문의 정보(Eval_*), 진행 상태, 소요 시간, 마지막 문항(End_*)
- *   GC_Judgments    세션 × 검증 대상 판정 1행: 질문 1–3 의 답·이유, 전문의 판정, 판정별 시간, 층화 표본 가중치(세트 v4~)
+ *   GC_Judgments    세션 × 검증 대상 판정 1행: 질문 1–3 의 답·이유, 전문의 판정, 판정별 시간, 층화 표본 가중치(세트 v4~);
+ *                   세트 v7 의 AI 감사 확인 판정(Kind = audit_check: 질문 하나 = AI 감사 의견에 동의?, VerdictSource)
  *   GC_Pilot        사전 검증 Part(트랙 세트 v6~: AI Rater 비교 RC · AI Audit 비교 AC)의 세션 × 판정 1행: 올바른 판정, 화면 자리 A·B 의
  *                   정체(서버 계산), 더 나은 쪽 · 이유, AC 의 감사별 동의 (백엔드 v8~; 본평가 시트 · 요약에는 들어가지 않음)
+ *   GC_Choices      AI 감사 확인 Part(세트 v7~, kind audit_check)의 세션 × CDSS 모델(답변) 1행: 전문의가 고른 처방 조합, 고른 시각 ·
+ *                   걸린 시간 · 펼쳐 본 조합 · 고르기를 바꾼 횟수, 그 조합의 판정 수 (백엔드 v9~). 판정은 GC_Judgments (Kind = audit_check)
  *   GC_Raw          받은 요청 원문 (감사 추적용)
  *   GC_Adjudication · GC_Concordance · GC_Summary · GC_Codebook  — buildGcSummary 가 만드는 요약 (docs/GC_CONTRACT.md)
  *   GC_PilotSummary 사전 검증 요약 [P-0]–[P-13] (GC_Pilot 에 판정이 생기면 buildGcSummary 가 함께 만듦)
@@ -65,13 +79,23 @@
 // GC 응답 스프레드시트 ID. 비워 두면 setup 이 새 스프레드시트를 만들고 그 ID 를 스크립트 속성(GC_SPREADSHEET_ID)에 저장합니다.
 var GC_SPREADSHEET_ID = "";
 var GC_SPREADSHEET_NAME = '가이드라인 부합도 검증 (GC) 응답';
-var GC_BACKEND_VERSION = '2026-12-04.gc-backend-v8';
+var GC_BACKEND_VERSION = '2026-12-05.gc-backend-v9';
 
 // ============================================================
 // HTTP ENTRY POINTS
 // ============================================================
 function doGet(e) {
   return json_({ ok: true, service: 'guideline-concordance', backend: GC_BACKEND_VERSION, time: new Date().toISOString() });
+}
+
+/**
+ * POST 응답 (백엔드 v9~): 오류를 포함한 모든 응답에 backend = GC_BACKEND_VERSION.
+ * 사이트(세트 v7~, kind audit_check)는 응답의 backend 가 gc-backend-v9 이상일 때만 보낸 것으로 친다 — 그 전 백엔드가 받으면
+ * (backend 없음) 답을 기기에 두고 다시 보낸다 (docs/GC_CONTRACT.md "Backend v9").
+ */
+function gcJson_(o) {
+  o.backend = GC_BACKEND_VERSION;
+  return json_(o);
 }
 
 function doPost(e) {
@@ -85,17 +109,17 @@ function doPost(e) {
   try {
     lock.waitLock(12000);   // 클라이언트 대기 한도보다 짧게 → 혼잡 시 빨리 'busy' 응답 후 재전송
   } catch (errLock) {
-    return json_({ ok: false, error: 'busy' });
+    return gcJson_({ ok: false, error: 'busy' });
   }
   var t0 = Date.now();
   var p = null, ss = null;
   try {
     var body = (e && e.postData && e.postData.contents) || '';
-    if (body.length > 900000) return json_({ ok: false, error: 'payload too large' });
+    if (body.length > 900000) return gcJson_({ ok: false, error: 'payload too large' });
     p = JSON.parse(body);
-    if (!p || GC_ACTIONS.indexOf(p.action) < 0) return json_({ ok: false, error: 'bad request' });
-    if (!UUID_RE.test(String(p.session_id || ''))) return json_({ ok: false, error: 'bad session id' });
-    if (p.study_id !== GC_STUDY_ID) return json_({ ok: false, error: 'unknown study' });
+    if (!p || GC_ACTIONS.indexOf(p.action) < 0) return gcJson_({ ok: false, error: 'bad request' });
+    if (!UUID_RE.test(String(p.session_id || ''))) return gcJson_({ ok: false, error: 'bad session id' });
+    if (p.study_id !== GC_STUDY_ID) return gcJson_({ ok: false, error: 'unknown study' });
 
     ss = gcSs_();
     var db = {};   // 요청 단위 시트 캐시: 시트마다 1번만 읽고, 끝에서 한 번에 쓴다
@@ -106,11 +130,11 @@ function doPost(e) {
       PropertiesService.getScriptProperties().setProperty('GC_SUMMARY_DIRTY', '1');
     }
     gcLogRaw_(ss, p, Date.now() - t0, '');
-    return json_(result);
+    return gcJson_(result);
   } catch (err) {
     console.error(err && err.stack || err);
     try { if (ss && p) gcLogRaw_(ss, p, Date.now() - t0, String(err && err.message || err)); } catch (_) {}
-    return json_({ ok: false, error: String(err && err.message || err) });
+    return gcJson_({ ok: false, error: String(err && err.message || err) });
   } finally {
     gcRelease_(lock);
   }
@@ -128,19 +152,19 @@ function gcRelease_(lock) {
 /** GC 소개 화면 방문 → Visits (CA 와 같은 컬럼; TypeParam = 링크의 ?part=) */
 function gcHandleView_(body) {
   var lock = LockService.getScriptLock();
-  if (!lock.tryLock(3000)) return json_({ ok: false, error: 'busy' });
+  if (!lock.tryLock(3000)) return gcJson_({ ok: false, error: 'busy' });
   try {
     var p = JSON.parse(body);
-    if (!p || p.study_id !== GC_STUDY_ID || !UUID_RE.test(String(p.visit_id || ''))) return json_({ ok: false, error: 'bad request' });
+    if (!p || p.study_id !== GC_STUDY_ID || !UUID_RE.test(String(p.visit_id || ''))) return gcJson_({ ok: false, error: 'bad request' });
     var en = p.entry || {};
     var sh = sheet_(gcSs_(), GC_SHEET.VISITS, visitsHeaders_());
     sh.appendRow([new Date(), p.visit_id, short_(p.device_id), short_(en.src), short_(en.site), short_(en.wave),
       short_(en.type_param || ''), short_(p.form_factor), short_(en.in_app), short_(en.referrer_origin, 120),
       !!p.is_test, short_(p.app_version), uiLang_(p.ui_lang), setId_(p.set_id)].map(cell_));
     sh.getRange(sh.getLastRow(), 1).setNumberFormat(TIME_FMT);   // ReceivedAt: 초 단위
-    return json_({ ok: true });
+    return gcJson_({ ok: true });
   } catch (err) {
-    return json_({ ok: false, error: String(err && err.message || err) });
+    return gcJson_({ ok: false, error: String(err && err.message || err) });
   } finally {
     gcRelease_(lock);
   }
@@ -248,7 +272,9 @@ function setup() {
     else Logger.log('✅ 사이트 케이스 세트 자료 읽기 확인: 활성 세트 ' + rec.id + ' (' + (rec.data.data_version || '') + ')');
   } catch (eSet) { Logger.log('⚠️ 케이스 세트 자료 확인 실패: ' + eSet); }
   var url = ss.getUrl();
-  Logger.log('다음 단계: [배포] → [새 배포] → 웹 앱 (실행 사용자: 나 / 액세스: 모든 사용자) → 웹 앱 URL 을 gc/gc-config.js ENDPOINT 에');
+  Logger.log('다음 단계 — 처음 설치: [배포] → [새 배포] → 웹 앱 (실행 사용자: 나 / 액세스: 모든 사용자) → 웹 앱 URL 을 gc/gc-config.js ENDPOINT 에. ' +
+    '코드만 바꿔 다시 붙여넣은 경우(예: 백엔드 v8 → v9): [배포] → [배포 관리] → 지금 쓰는 배포의 ✏️ → 버전 \'새 버전\' → [배포] ' +
+    '([새 배포]는 누르지 마세요 — 웹 앱 URL 이 바뀝니다)');
   // 마지막 줄 = 결과 (헤더 3) 단계에서 이 줄을 확인하도록 안내)
   if (trigOk) {
     Logger.log('✅ GC 응답 시트 준비 완료 — 이 링크에서 확인하세요: ' + url);
@@ -262,13 +288,13 @@ function setup() {
 /** GC 응답 데이터 시트와 헤더 (setup·resetAllGcResponses 공용) */
 function gcDataSheets_() {
   return [[GC_SHEET.VISITS, visitsHeaders_()], [GC_SHEET.SESS, gcSessHeaders_()], [GC_SHEET.JUDG, gcJudgHeaders_()],
-    [GC_SHEET.PILOT, gcPilotHeaders_()], [GC_SHEET.RAW, rawHeaders_()]];
+    [GC_SHEET.PILOT, gcPilotHeaders_()], [GC_SHEET.CHOICES, gcChoiceHeaders_()], [GC_SHEET.RAW, rawHeaders_()]];
 }
 
 /**
  * ⚠️ 모든 GC 응답 삭제 (처음부터 다시 수집할 때만 실행)
  *  1) 지금 GC 스프레드시트 전체를 '… (백업 yyyy-MM-dd HH:mm:ss)' 사본으로 내 드라이브에 저장
- *  2) Visits · GC_Sessions · GC_Judgments · GC_Pilot · GC_Raw 의 응답 행을 모두 지우고 최신 헤더만 남김
+ *  2) Visits · GC_Sessions · GC_Judgments · GC_Pilot · GC_Choices · GC_Raw 의 응답 행을 모두 지우고 최신 헤더만 남김
  *  3) 전문의 가명 코드(G001…, GT001…)·순서 배정 카운터 초기화, GC 요약 시트를 빈 데이터로 다시 만듦
  */
 function resetAllGcResponses() {
@@ -371,12 +397,17 @@ function showGcCounter() {
  *   트랙 세트(v6~, 백엔드 v8~): 판정마다 kind(서버가 읽은 세트 자료의 item.kind)로 나눠 기록한다 — 본평가(main) 판정은 전과 같이
  *     GC_Judgments, 사전 검증(rater_compare = AI Rater 비교 RC, audit_compare = AI Audit 비교 AC) 판정은 GC_Pilot(세션 × 판정 1행,
  *     같은 upsert 규칙; gas/gc/gc_pilot.gs). GC_Sessions.Kind = 그 세션 Part 의 kind (트랙 세트가 아니면 빈칸).
+ *   AI 감사 확인(세트 v7~, kind audit_check, 백엔드 v9~; gas/gc/gc_check.gs): 판정은 GC_Judgments (Kind = audit_check, 질문 하나 =
+ *     AI 감사 의견에 동의?, PhysVerdict 는 사이트가 표로 정한 값을 서버가 다시 계산해 확인, VerdictSource), 요청마다 실려 오는
+ *     조합 선택(p.choices)은 GC_Choices (세션 × 답변 1행), GC_Sessions.Choices · ChoicesN · ItemsTotal(고른 조합의 판정 수 합).
+ *   모든 POST 응답에 backend(백엔드 버전)를 싣는다 (백엔드 v9~, gc_main.gs gcJson_).
  *
  * 요약 (buildGcSummary, 10분 트리거 refreshGcSummaryIfDirty 가 GC_SUMMARY_DIRTY='1' 일 때 실행)
  *   GC_Adjudication  검증 대상 판정(AI 감사가 △/✗ 표시)마다 전문의 판정 집계와 확정 상태
  *   GC_Concordance   TargetKey 별 부합도: AI Rater 원판정 → AI 감사 → 전문의 확정 반영 (ConcordanceScore)
  *   GC_Summary       논문용 표 (참여 흐름, 검증자 특성, 판정별 결과, 일치도, 점수표, 소요 시간, 마지막 문항)
  *   GC_PilotSummary  사전 검증 Part 의 요약 [P-0]… (GC_Pilot 행이 있을 때만, 백엔드 v8~). 위 세 시트에는 사전 검증 판정·세션이 들어가지 않음
+ *   (GC_Summary [7-1]–[7-5]: AI 감사 확인 Part(세트 v7~)의 조합 선택 · AI 감사 이의의 타당성 · ✓ 확인 · 시간, 백엔드 v9~)
  *   GC_Codebook      모든 GC 시트의 컬럼 설명
  *   CA 연결: GC_Concordance 의 TargetKey·ConcordanceScore 를 CA 스프레드시트의 Concordance 시트에 붙여 넣으면
  *   CA Summary [14] 에 나란히 표시된다 (두 프로젝트는 서로의 시트를 읽지 않음).
@@ -394,7 +425,9 @@ var GC_SHEET = {
   VISITS: 'Visits', SESS: 'GC_Sessions', JUDG: 'GC_Judgments', RAW: 'GC_Raw',
   ADJ: 'GC_Adjudication', CONC: 'GC_Concordance', SUMMARY: 'GC_Summary', CODEBOOK: 'GC_Codebook',
   // 백엔드 v8~ (트랙 세트 v6~): 사전 검증 Part 의 판정 · 그 요약
-  PILOT: 'GC_Pilot', PILOT_SUM: 'GC_PilotSummary'
+  PILOT: 'GC_Pilot', PILOT_SUM: 'GC_PilotSummary',
+  // 백엔드 v9~ (세트 v7~, kind audit_check): 답변(CDSS 모델)마다 전문의가 고른 처방 조합
+  CHOICES: 'GC_Choices'
 };
 var GC_VERDICTS = ['met', 'deducted', 'not_applicable'];          // PhysVerdict_code = 순서 + 1
 var GC_VERDICT_KO = { met: '충족', deducted: '감점', not_applicable: '채점 대상 아님' };
@@ -471,9 +504,12 @@ function gcSessHeaders_() {
     'Audit2AgreeN', 'Audit2DisagreeN',
     // 감사 제시 순서 (백엔드 v7~, 세트 v5~): 세션의 감사 순서 패턴 0/1 과 그 출처 (server / seq / test)
     'AuditPattern', 'AuditPatternSource',
-    // 트랙 세트 (백엔드 v8~, 세트 v6~): 세션 Part 의 kind (main / rater_compare / audit_compare; 빈칸 = 트랙 세트가 아님).
+    // 트랙 세트 (백엔드 v8~, 세트 v6~): 세션 Part 의 kind (main / rater_compare / audit_compare / audit_check; 빈칸 = 트랙 세트가 아님).
     // 사전 검증 Part 세션의 ItemsDone · 동의 수는 GC_Pilot 에서 센다 (AuditPattern = 화면 자리 A·B 패턴)
-    'Kind'];
+    'Kind',
+    // AI 감사 확인 (백엔드 v9~, 세트 v7~): 고른 조합 '<모델 순서>:<답변>=C<조합>' (' > ' 로 연결) · 고른 답변 수 (GC_Choices 에서),
+    // 처음부터 다시 하기로 시작한 세션이면 그 앞 세션 ID (entry.restart_of, 모든 세트)
+    'Choices', 'ChoicesN', 'RestartOf'];
 }
 
 function gcJudgHeaders_() {
@@ -493,7 +529,10 @@ function gcJudgHeaders_() {
     // 층화 무작위 표본 (세트 v4~, cases/sets/<세트>.json gc.sampling): 층(v4 F/M/N, v5 F1/F2/M/N), 그 답변·층의 자격 판정 수 N, 고른 수 n, 가중치 N/n
     'Stratum', 'StratumN', 'StratumSampled', 'SampleWeight',
     // 감사 제시 순서 (백엔드 v7~, 세트 v5~): 1-2 = 감사 1 이 먼저 / 2-1 = 감사 2 가 먼저. Audit* = 감사 1, Audit2* = 감사 2 (보인 순서와 무관)
-    'AuditOrder', 'PreAuditAudit2Agree'];
+    'AuditOrder', 'PreAuditAudit2Agree',
+    // 백엔드 v9~: 판정의 kind (트랙 세트: main / audit_check; 빈칸 = 트랙 세트가 아님) · 전문의 판정의 출처 (audit_check:
+    // agree = 감사 의견에 동의, reason = 비동의 이유로 정해짐, explicit = 기타에서 직접 고름; 그 밖 = 빈칸)
+    'Kind', 'VerdictSource'];
 }
 
 // ============================================================
@@ -622,10 +661,13 @@ function gcTargetKey_(itemId) {
 /** doPost(gc_main.gs)가 잠금을 잡고 검사를 마친 뒤 호출. result 에 응답 필드를 채운다. */
 function gcHandle_(ss, db, p, result) {
   gcHide_(p, '_set', gcSetData_(p.set_id));   // 이 세션의 케이스 세트 자료 (doPost 가 잠금 전에 읽어 둔 메모 → 캐시 → 사이트 → 내장 사본)
+  gcWriteChoices_(ss, db, p);   // 조합 선택 (세트 v7~: 요청마다 그때까지의 선택 전체) → GC_Choices, 세션 행보다 먼저 (Choices · ItemsTotal)
   if (p.action === 'gc_start') {
     var st = gcStart_(ss, db, p);
     result.seq_index = st.seq;
     if (st.pattern !== null) result.audit_pattern = st.pattern;
+    // 선택을 실어 온 gc_start (기기에 남아 있다가 나중에 보낸 시작 등): 방금 정한 제시 순서를 GC_Choices 행에도 적는다
+    if (Array.isArray(p.choices) && p.choices.length) gcWriteChoices_(ss, db, p);
   } else if (p.action === 'gc_judgment') {
     gcWriteJudgment_(ss, db, p, p.judgment, false);
     gcUpsertSession_(ss, db, p, 'in_progress');
@@ -636,7 +678,7 @@ function gcHandle_(ss, db, p, result) {
     gcProgress_(ss, db, p);
   }
   // 판정 시트를 마지막에 기록 (CA 의 Responses 와 같은 이유: 재전송 판단 기준이 다른 시트보다 먼저 생기지 않도록)
-  [GC_SHEET.SESS, GC_SHEET.JUDG, GC_SHEET.PILOT].forEach(function (k) { if (db[k]) tFlush_(db[k]); });
+  [GC_SHEET.SESS, GC_SHEET.CHOICES, GC_SHEET.JUDG, GC_SHEET.PILOT].forEach(function (k) { if (db[k]) tFlush_(db[k]); });
 }
 
 /**
@@ -892,7 +934,7 @@ function gcUpsertSession_(ss, db, p, status) {
   };
   var part = gcPart_(p);
   if (part) row.Part = part;
-  var kind = gcSessKind_(p);   // 트랙 세트(v6~)만: main / rater_compare / audit_compare
+  var kind = gcSessKind_(p);   // 트랙 세트(v6~)만: main / rater_compare / audit_compare / audit_check
   if (kind) row.Kind = kind;
   if (p.sequence_index !== null && p.sequence_index !== undefined) row.SequenceIndex = gcNum_(p.sequence_index);
   if (p.seq_source) row.SeqSource = short_(p.seq_source, 16);
@@ -901,8 +943,13 @@ function gcUpsertSession_(ss, db, p, status) {
     if (p.audit_pattern_source) row.AuditPatternSource = short_(p.audit_pattern_source, 16);
   }
   if (p.order && p.order.length) row.Order = p.order.map(function (k) { return short_(k, 40); }).join(' > ');
-  var tot = gcItemsTotal_(p);
-  if (tot !== '') row.ItemsTotal = tot;
+  if (kind === GC_AC_KIND) {
+    // AI 감사 확인 (세트 v7~): 판정 수 = 고른 조합의 판정 수 합 (조합을 고르기 전에는 빈칸), 고른 조합 (GC_Choices)
+    Object.assign(row, gcAcSessCols_(ss, db, p));
+  } else {
+    var tot = gcItemsTotal_(p);
+    if (tot !== '') row.ItemsTotal = tot;
+  }
   if (p.linked_session_id) row.LinkedSessionId = short_(p.linked_session_id, 40);
   if (p.device_id) row.DeviceId = short_(p.device_id, 40);
   if (p.visit_id) row.VisitId = short_(p.visit_id, 40);
@@ -910,9 +957,10 @@ function gcUpsertSession_(ss, db, p, status) {
   if (p.entry) {
     row.Src = short_(en.src); row.Site = short_(en.site); row.Wave = short_(en.wave || p.wave);
     row.PartPreselected = !!en.part_preselected;
+    if (en.restart_of) row.RestartOf = short_(en.restart_of, 40);   // 처음부터 다시 하기 (백엔드 v9~): 앞 세션 ID
   }
   if (p.consent) { row.ConsentVersion = short_(cs.version); row.ConsentAt = short_(cs.at, 40); row.ConsentInherited = !!cs.inherited; }
-  if (p.instrument_version) row.InstrumentVersion = short_(p.instrument_version, 120);
+  if (p.instrument_version) row.InstrumentVersion = short_(p.instrument_version, 300);   // 백엔드 v9~: 300자 (v7 문항 설명은 120자를 넘음; 이전 문항은 모두 120자 미만)
   if (p.incentive !== undefined) row.Incentive = short_(p.incentive, 120);
   if (idx < 0) row.FirstSeenAt = new Date();
   if (p.session && !stale) {
@@ -947,7 +995,10 @@ function gcWriteJudgment_(ss, db, p, j, fromFinish) {
   var rec = p._set || gcSetData_(p.set_id);
   var m = (rec.exact && gcItemOf_(rec.data, itemId)) || {};
   // 사전 검증 Part 의 판정(트랙 세트 v6~: rater_compare · audit_compare) → GC_Pilot (gc_pilot.gs). 본평가 판정은 아래 그대로 GC_Judgments
-  if (gcJudgKind_(m, j, rec.data) !== 'main') { gcWritePilot_(ss, db, p, j, fromFinish, itemId, m); return; }
+  var jk = gcJudgKind_(m, j, rec.data, p);
+  if (GC_PILOT_KINDS.indexOf(jk) >= 0) { gcWritePilot_(ss, db, p, j, fromFinish, itemId, m); return; }
+  // AI 감사 확인 (세트 v7~, 백엔드 v9~; gc_check.gs): 질문 하나 = AI 감사 의견에 동의? — 질문 1(AI 채점) 칸은 빈칸
+  var ac = jk === GC_AC_KIND;
   var t = table_(ss, db, GC_SHEET.JUDG, gcJudgHeaders_());
   var idx = tFind_(t, { SessionId: p.session_id, ItemId: itemId });
 
@@ -957,15 +1008,17 @@ function gcWriteJudgment_(ss, db, p, j, fromFinish) {
   var mark = m.audit_mark || short_(j.audit_mark, 20);
   var corrected = m.id ? (m.audit_corrected || '') : short_(j.audit_corrected, 20);
   // 두 질문 문항(사이트 v3~): rater_agree 가 있음. 전문의 판정 = 질문 1의 답 (동의 → AI 채점 판정)
-  var two = typeof j.rater_agree === 'boolean';
-  var phys = GC_VERDICTS.indexOf(j.phys_verdict) >= 0 ? j.phys_verdict
+  var two = !ac && typeof j.rater_agree === 'boolean';
+  var kind = gcAuditKind_(mark, corrected, rater);
+  var rr = gcReasonCodes_(two && j.rater_agree === false ? j.rater_reasons : [], GC_REASONS.rater);
+  var aa = (two || ac) && typeof j.audit_agree === 'boolean';
+  var ar = gcReasonCodes_(aa && j.audit_agree === false ? j.audit_reasons : [], GC_REASONS.audit[kind]);
+  // AI 감사 확인: 전문의 판정 = 사이트가 표로 정한 값 (없으면 서버가 같은 표로), 출처 VerdictSource
+  var acv = ac ? gcAcVerdict_(j, m, kind, rater, final, ar) : null;
+  var phys = ac ? acv.phys : GC_VERDICTS.indexOf(j.phys_verdict) >= 0 ? j.phys_verdict
     : two ? (j.rater_agree === true ? rater : '') : (j.agree === true ? final : '');
   // Agree 는 서버가 계산: 전문의 판정 = 서버의 AI 최종 판정(AIFinal). 사이트의 판정 자료가 서버와 어긋나도 Agree·AgreeN 이 모순되지 않게.
   var agree = phys ? phys === final : '';
-  var kind = gcAuditKind_(mark, corrected, rater);
-  var rr = gcReasonCodes_(two && j.rater_agree === false ? j.rater_reasons : [], GC_REASONS.rater);
-  var aa = two && typeof j.audit_agree === 'boolean';
-  var ar = gcReasonCodes_(aa && j.audit_agree === false ? j.audit_reasons : [], GC_REASONS.audit[kind]);
   var note = String(j.consistency_note || '');
   // AI 감사 2 (세트 v4~): 메타데이터는 서버가 읽은 세트 자료(audit2_*, final2) 우선. 감사가 하나인 세트의 행은 이 칸이 빈칸
   var nAud = Number(m.n_audits) || (j.n_audits ? gcNum_(j.n_audits) : '') || '';
@@ -982,13 +1035,14 @@ function gcWriteJudgment_(ss, db, p, j, fromFinish) {
     PhysVerdict: phys, Comment: clip_(String(j.comment || '')),
     RaterAgree: two ? j.rater_agree : '', RaterReasons: gcReasonLabels_(rr.codes, GC_REASONS.rater).join('; '),
     RaterReasonCodes: rr.codes.join(';'), RaterOther: rr.codes.indexOf('other') >= 0 ? clip_(String(j.rater_other || '').trim()) : '',
-    AuditKind: two ? kind : '', AuditAgree: aa ? j.audit_agree : '',
+    AuditKind: (two || ac) ? kind : '', AuditAgree: aa ? j.audit_agree : '',
     AuditReasons: gcReasonLabels_(ar.codes, GC_REASONS.audit[kind]).join('; '), AuditReasonCodes: ar.codes.join(';'),
     AuditOther: ar.codes.indexOf('other') >= 0 ? clip_(String(j.audit_other || '').trim()) : '',
     Audit2Agree: aa2 ? j.audit2_agree : '',
     Audit2Reasons: two2 ? gcReasonLabels_(ar2.codes, GC_REASONS.audit[kind2]).join('; ') : '', Audit2ReasonCodes: ar2.codes.join(';'),
     Audit2Other: ar2.codes.indexOf('other') >= 0 ? clip_(String(j.audit2_other || '').trim()) : ''
   };
+  if (ac) ans.VerdictSource = acv.source;
   if (idx >= 0) {
     // 늦게 도착한 이전 판정은 더 최근 판정을 덮지 않는다
     var prevAt = gcTime_(tGet_(t, idx, 'AnsweredAt')), newAt = gcTime_(j.answered_at);
@@ -1023,7 +1077,7 @@ function gcWriteJudgment_(ss, db, p, j, fromFinish) {
     OpenedCriterion: gcBool_(o.criterion), OpenedFullAnswer: gcBool_(o.full_answer), OpenedBasis: gcBool_(o.basis),
     OpenedPatient: gcBool_(o.patient),
     ClientMismatch: gcClientMismatch_(p, j, m, final, phys, { two: two, rater: rater, unknown: rr.unknown.concat(ar.unknown).concat(ar2.unknown),
-      final2: two2 ? final2 : '', order: ord.mismatch }),
+      final2: two2 ? final2 : '', order: ord.mismatch, extra: ac ? acv.notes : null }),
     AppVersion: short_(p.app_version, 80), DataVersion: short_(p.data_version, 80), BackendVersion: GC_BACKEND_VERSION,
     UiLang: uiLang_(j.ui_lang || p.ui_lang), UiLangs: uiLangs_(j.ui_langs), SetId: setId_(p.set_id),
     PreAuditRaterAgree: two && typeof j.pre_audit_rater_agree === 'boolean' ? j.pre_audit_rater_agree : '',
@@ -1040,16 +1094,18 @@ function gcWriteJudgment_(ss, db, p, j, fromFinish) {
     Audit2RevealSec: two2 ? gcSec_(j.reveal2_ms) : '', Audit2TTFDSec: two2 ? gcSec_(j.audit2_ttfd_ms) : '',
     OpenedSource: o.source === undefined ? '' : gcBool_(o.source),
     AuditOrder: ord.order,
-    PreAuditAudit2Agree: two2 && typeof j.pre_audit_audit2_agree === 'boolean' ? j.pre_audit_audit2_agree : ''
+    PreAuditAudit2Agree: two2 && typeof j.pre_audit_audit2_agree === 'boolean' ? j.pre_audit_audit2_agree : '',
+    // 백엔드 v9~: 판정의 kind (트랙 세트만; 서버가 세트 자료를 읽지 못하면 사이트가 보낸 main / audit_check)
+    Kind: ac ? GC_AC_KIND : rec.exact ? (rec.data.tracks ? 'main' : '') : (String(j.kind || '') === 'main' ? 'main' : '')
   };
-  Object.assign(row, gcStratumCols_(m, j));
+  Object.assign(row, gcStratumCols_(m, j, ac ? 40 : 4));
   Object.assign(row, ans);
   tWrite_(t, idx, row);
 }
 
-/** 층화 표본 열: 층, 그 답변·층의 자격 판정 수 N, 고른 수 n, 가중치 N/n (세트 자료 우선; 층이 없는 세트 = 빈칸) */
-function gcStratumCols_(m, j) {
-  var st = m.id ? (m.stratum || '') : short_(j.stratum, 4);
+/** 층화 표본 열: 층, 그 답변·층의 자격 판정 수 N, 고른 수 n, 가중치 N/n (세트 자료 우선; 층이 없는 세트 = 빈칸). len = 사이트 값의 층 이름 길이 */
+function gcStratumCols_(m, j, len) {
+  var st = m.id ? (m.stratum || '') : short_(j.stratum, len || 4);
   if (!st) return { Stratum: '', StratumN: '', StratumSampled: '', SampleWeight: '' };
   var N = gcNum_(m.id ? m.stratum_N : j.stratum_N), n = gcNum_(m.id ? m.stratum_n : j.stratum_n);
   return { Stratum: st, StratumN: N, StratumSampled: n, SampleWeight: (N !== '' && n !== '' && n > 0) ? Math.round(N / n * 10000) / 10000 : '' };
@@ -1077,6 +1133,7 @@ function gcClientMismatch_(p, j, m, final, phys, q) {
   if (q && q.unknown && q.unknown.length) out.push('모르는 이유 code ' + q.unknown.map(function (c) { return short_(c, 24); }).join(','));
   if (q && q.final2 && j.ai_final2 && String(j.ai_final2) !== String(q.final2)) out.push('ai_final2 ' + short_(j.ai_final2, 20) + ' ≠ ' + q.final2);
   if (q && q.order) out.push(q.order);
+  if (q && q.extra && q.extra.length) out = out.concat(q.extra);   // AI 감사 확인 (gcAcVerdict_)
   return out.join('; ');
 }
 
@@ -1119,17 +1176,21 @@ function gcProgress_(ss, db, p) {
     ServerUpdatedAt: new Date(), SessionId: p.session_id, IsTest: !!p.is_test,
     FurthestUnit: gcVal_(g.furthest_unit, 40), FurthestItem: gcVal_(g.furthest_item, 80), LastActivityAt: short_(g.last_activity_at, 40)
   };
+  var kind = gcSessKind_(p);
   if (idx < 0) {
     row.FirstSeenAt = new Date(); row.Status = 'started'; row.BackendVersion = GC_BACKEND_VERSION;
     var part = gcPart_(p);
     if (part) row.Part = part;
-    var kind = gcSessKind_(p);
     if (kind) row.Kind = kind;
     if (p.sequence_index !== null && p.sequence_index !== undefined) row.SequenceIndex = gcNum_(p.sequence_index);
     if (p.order && p.order.length) row.Order = p.order.map(function (k) { return short_(k, 40); }).join(' > ');
-    var tot = gcItemsTotal_(p);
-    if (tot !== '') row.ItemsTotal = tot;
+    if (kind !== GC_AC_KIND) {
+      var tot = gcItemsTotal_(p);
+      if (tot !== '') row.ItemsTotal = tot;
+    }
   }
+  // AI 감사 확인 (세트 v7~): 진행 중에 고른 조합 · 판정 수도 갱신 (이 요청의 선택은 gcHandle_ 가 먼저 GC_Choices 에 기록)
+  if (kind === GC_AC_KIND) Object.assign(row, gcAcSessCols_(ss, db, p));
   Object.assign(row, gcEvalCols_(p), gcLangSetCols_(p));
   tWrite_(t, idx, row);
 }
@@ -1187,6 +1248,7 @@ function gc_load_(ss, includeTests) {
     S: sm_read_(ss, GC_SHEET.SESS), J: sm_read_(ss, GC_SHEET.JUDG), V: sm_read_(ss, GC_SHEET.VISITS),
     raw: sm_readHeader_(ss, GC_SHEET.RAW),
     P: sm_read_(ss, GC_SHEET.PILOT),   // 사전 검증 판정 (백엔드 v8~) — GC_PilotSummary 와 Codebook 만 읽음
+    C: sm_read_(ss, GC_SHEET.CHOICES),   // 조합 선택 (백엔드 v9~, 세트 v7~) — [7-1] · [7-5] 와 Codebook
     units: [], items: [], itemBy: {}, sessions: [], sessBy: {}, pool: [], rows: [], counted: [], phys: [], physBy: {},
     unknownItems: 0, excludedTestSessions: 0, excludedPilotSessions: 0, pilotPartSessions: 0, mismatchRows: 0, visits: [],
     sets: [], setNotes: [], partKeys: [], multi: false
@@ -1209,7 +1271,12 @@ function gc_load_(ss, includeTests) {
   });
   gc_loadSets_(G);
 
+  // 「처음부터 다시 하기」로 대체된 세션 (다른 세션의 RestartOf, 백엔드 v9~): [1] 의 진행 중 · 완료율에서 빼고, [2] 의 전문의 특성은
+  // 대체한 세션의 답을 먼저 씀 (시작 화면에서 고칠 수 있음)
+  var replaced = {};
+  G.sessions.forEach(function (s) { var r = sm_str_(s.row && s.row.RestartOf); if (r && r !== s.id) replaced[r] = 1; });
   G.sessions.forEach(function (s) {
+    s.replaced = sm_has_(replaced, s.id);
     s.pilot = /^pilot/i.test(sm_str_(s.row && s.row.Wave));
     // 트랙 세트(v6~)의 Part 종류: GC_Sessions.Kind → 세트 자료 parts[].kind. 사전 검증 Part 의 세션은 이 요약에서 빼고 GC_PilotSummary 에서 센다
     s.kind = gc_sessKind_(G, s);
@@ -1240,6 +1307,7 @@ function gc_load_(ss, includeTests) {
       j.note2 = sm_str_(j.o.ConsistencyNote2);
       // 감사 제시 순서 (세트 v5~; 빈칸 = 감사 1개 또는 순서 고정 = 1-2) · 감사 1 이 열리던 순간의 감사 2 답 (감사 2 가 먼저 보인 판정)
       j.order = sm_str_(j.o.AuditOrder); j.preA2 = sm_bool_(j.o.PreAuditAudit2Agree);
+      j.vsrc = sm_str_(j.o.VerdictSource);   // AI 감사 확인 (세트 v7~): 전문의 판정의 출처 agree / reason / explicit
       // 어떤 감사도 보기 전의 질문 1 답 = 먼저 보인 감사가 열리던 순간의 답 (2-1 이면 PreAudit2*, 그 밖 = PreAudit*)
       j.indepAgree = j.order === '2-1' ? j.pre2Agree : j.preAgree; j.indepV = j.order === '2-1' ? j.pre2V : j.preV;
       // GC_Adjudication.Comments: 판정 의견(이전 문항) + 질문 1·2(·3) '기타' 내용
@@ -1372,7 +1440,8 @@ function gc_loadSets_(G) {
       if (GC_PILOT_KINDS.indexOf(String(u.kind || '')) >= 0) return;
       var part = gcPartOf_(k, data);
       var unit = { key: k, set: st.id, patient: u.patient || k.split('_')[0], model: u.model || '', base: u.concordance_base || {}, items: [],
-        part: part, partKey: st.id + '\u0001' + part, partLabel: (G.multi ? st.id + ' · ' : '') + part };
+        part: part, partKey: st.id + '\u0001' + part, partLabel: (G.multi ? st.id + ' · ' : '') + part,
+        ac: String(u.kind || '') === GC_AC_KIND };   // AI 감사 확인 (세트 v7~): 답변마다 고른 조합의 판정만 검증
       (u.items || []).forEach(function (m) {
         var it = { m: m, id: m.id, unit: unit, set: st.id, part: part, partKey: unit.partKey, partLabel: unit.partLabel, final: m.final,
           rater: m.rater_verdict, model: unit.model || m.model || '', kind: gcAuditKind_(m.audit_mark, m.audit_corrected, m.rater_verdict),
@@ -1383,6 +1452,9 @@ function gc_loadSets_(G) {
         it.final2 = it.two2 ? (m.final2 || m.audit2_corrected || m.rater_verdict) : '';
         it.kind2 = it.two2 ? gcAuditKind_(m.audit2_mark, m.audit2_corrected, m.rater_verdict) : '';
         it.weight = (m.stratum && Number(m.stratum_n) > 0) ? Number(m.stratum_N) / Number(m.stratum_n) : '';
+        // AI 감사 확인 (세트 v7~): 판정의 칸 major / minor-content / minor-quote / met-ok / notmet-ok ([7-2]–[7-5])
+        it.ac = unit.ac || String(m.kind || '') === GC_AC_KIND;
+        it.cell = it.ac ? gcAcCell_(m, it.kind) : '';
         unit.items.push(it);
         G.items.push(it);
         G.itemBy[st.id + '\u0001' + m.id] = it;
@@ -1497,10 +1569,12 @@ function gc_adjRows_(G) {
     var comments = it.votes.filter(function (v) { return v.notes !== ''; })
       .map(function (v) { return v.ev.code + ': ' + v.notes; }).join(' / ');
     var two = it.votes.filter(function (v) { return v.two; });
+    // AI 감사 확인 판정(세트 v7~): 질문 1 이 없음 → RaterAgreeN 빈칸, AuditAgreeN = 확인 질문(AI 감사 의견)에 동의한 전문의 수
+    var aq = it.ac ? it.votes.filter(function (v) { return v.aAgree !== null; }) : two;
     rows.push([it.id, it.unit.key, m.element, m.title, m.combo, m.question, m.audit_mark, m.audit_category, it.rater, it.final,
       it.n, it.agreeN, it.cnt.met, it.cnt.deducted, it.cnt.not_applicable, it.adj, it.status, comments, it.set,
       it.model, two.length ? two.filter(function (v) { return v.rAgree === true; }).length : '',
-      two.length ? two.filter(function (v) { return v.aAgree === true; }).length : '',
+      aq.length ? aq.filter(function (v) { return v.aAgree === true; }).length : '',
       it.mark2, it.two2 ? (m.audit2_category || '') : '', it.final2,
       it.two2 ? it.votes.filter(function (v) { return v.a2Agree === true; }).length : '',
       m.stratum || '', m.stratum ? m.stratum_N : '', m.stratum ? m.stratum_n : '', it.weight === '' ? '' : sm_round_(it.weight, 4)]);
@@ -1521,7 +1595,7 @@ function gc_concRows_(G) {
 // ---------------- GC_Summary ----------------
 function gc_summary_(G) {
   var o = sm_out_();
-  [gc_s0_, gc_s1_, gc_s2_, gc_s3_, gc_s4_, gc_s9_, gc_s9b_, gc_s5_, gc_s6_, gc_s7_, gc_s8_].forEach(function (f) { f(o, G); });
+  [gc_s0_, gc_s1_, gc_s2_, gc_s3_, gc_s4_, gc_s9_, gc_s9b_, gc_s5_, gc_s6_, gc_s7_, gc_v7_, gc_s8_].forEach(function (f) { f(o, G); });
   return o;
 }
 
@@ -1591,6 +1665,10 @@ function gc_s0_(o, G) {
     o.add(['사전 검증 Part 세션 수 (AI Rater · AI Audit 비교, 이 요약에서 제외)', G.pilotPartSessions,
       '판정은 GC_Pilot, 요약은 GC_PilotSummary (백엔드 v8~)']);
   }
+  if (G.items.some(function (it) { return it.ac; })) {
+    o.add(['AI 감사 확인 Part (세트 v7~) 검증 대상 판정 수 — 세 조합 전체', G.items.filter(function (it) { return it.ac; }).length,
+      '전문의는 답변마다 고른 조합의 판정만 봅니다. 조합 선택 · 감사 이의의 타당성 · ✓ 확인 · 시간은 [7-1]–[7-5]']);
+  }
   o.add(['동명이인 의심 (같은 EvaluatorCode 에 EvaluatorId 2개 이상)', G.same.flagged.length,
     G.same.flagged.map(function (f) {
       return f.code + ': 기기 ' + f.n + '개, ' + f.why + (f.split ? ' → 따로 집계 (' + f.code + '-1 …)' : ' → 1명으로 집계 (최신 판정)');
@@ -1607,15 +1685,18 @@ function gc_s0_(o, G) {
 // [1] 참여 흐름
 function gc_s1_(o, G) {
   o.title('[1] 참여 흐름 — 테스트 제외');
+  // 「처음부터 다시 하기」로 대체된 세션(백엔드 v9~)이 있으면: 시작만 · 진행 중에서 빼고(중도 포기가 아님) 완료율의 분모에서도 빼며, 오른쪽 끝 열에 따로 셈
+  var anyRep = G.pool.some(function (s) { return s.replaced; });
   o.head(['구분', '방문 수 (GC 소개 화면)', '방문 고유 기기', '세션 시작', '시작만 (started)', '진행 중 (in_progress)', '완료 (completed)',
-    '판정 1건 이상 세션', '완료율 (완료 ÷ 시작)', '참여율 (시작 ÷ 방문 기기)']);
+    '판정 1건 이상 세션', '완료율 (완료 ÷ 시작)', '참여율 (시작 ÷ 방문 기기)'].concat(anyRep ? ['처음부터 다시 하기로 대체된 세션'] : []));
   var row = function (label, sess, visits) {
-    var by = function (st) { return sess.filter(function (s) { return s.status === st; }).length; };
+    var live = sess.filter(function (s) { return !s.replaced; });
+    var by = function (st) { return live.filter(function (s) { return s.status === st; }).length; };
     var dev = visits ? sm_uniqCount_(visits.map(function (v) { return sm_str_(v.DeviceId); })) : '';
     var done = by('completed');
     o.add([label, visits ? visits.length : '', dev, sess.length, by('started'), by('in_progress'), done,
-      sess.filter(function (s) { return s.rows.length > 0; }).length, sess.length ? r3_(done / sess.length) : '',
-      (visits && dev) ? r3_(sess.length / dev) : '']);
+      sess.filter(function (s) { return s.rows.length > 0; }).length, live.length ? r3_(done / live.length) : '',
+      (visits && dev) ? r3_(sess.length / dev) : ''].concat(anyRep ? [sess.length - live.length] : []));
   };
   row('전체', G.pool, G.V.exists ? G.visits : null);
   if (G.multi || G.sets.some(function (st) { return st.id !== 'v1'; })) {
@@ -1630,6 +1711,8 @@ function gc_s1_(o, G) {
   o.note('방문 = Visits 시트(GC 사이트 소개 화면 조회). Part 는 소개 화면 이후에 고르므로 Part 별 방문 수는 없습니다(링크로 미리 지정한 Part 는 Visits.TypeParam).');
   o.note('참여 자격 질문에서 "아니요"를 고른 방문자는 서버에 기록되지 않습니다(자격/비자격 수는 집계 불가).');
   o.note('화면 언어 = 세션을 시작한 언어(UiLangStart, 없으면 UiLang, 둘 다 없으면 ko).');
+  if (anyRep) o.note('처음부터 다시 하기로 대체된 세션 = 다른 세션의 RestartOf 인 세션(전문의가 지우고 다시 시작함). 중도 포기가 아니므로 시작만 · 진행 중에서 빼고 ' +
+    '완료율의 분모(시작)에서도 뺍니다. 그 세션에서 보낸 판정은 그대로 남고, 같은 판정은 나중 답을 씁니다(전문의 × 판정 최신 1건).');
   if (G.excludedPilotSessions) o.note('이 표의 세션에는 파일럿 세션(Wave=pilot) ' + G.excludedPilotSessions + '개가 포함됩니다. 판정 집계([2]–[8])에서는 제외합니다.');
   if (G.pilotPartSessions) o.note('사전 검증 Part(AI Rater · AI Audit 비교) 세션 ' + G.pilotPartSessions + '개는 이 표에 없습니다 — GC_PilotSummary [P-1].');
   o.gap();
@@ -1653,9 +1736,16 @@ function gc_s1_(o, G) {
 }
 
 // [2] 검증자 특성
-/** 전문의의 세션 행에서 처음으로 값이 있는 컬럼 값 (세션은 처음 본 순서) */
+/** 전문의의 세션 행에서 처음으로 값이 있는 컬럼 값 (세션은 처음 본 순서). 「처음부터 다시 하기」로 대체된 세션은 맨 뒤에서만 봄
+ *  (다시 시작할 때 고친 전문의 정보가 쓰이도록 — 대체한 세션에 값이 없을 때만 대체된 세션의 값) */
 function gc_pick_(e, k) {
-  for (var i = 0; i < e.sessions.length; i++) { var r = e.sessions[i].row; if (r && !sm_blank_(r[k])) return r[k]; }
+  for (var pass = 0; pass < 2; pass++) {
+    for (var i = 0; i < e.sessions.length; i++) {
+      var s = e.sessions[i], r = s.row;
+      if (!!s.replaced !== (pass === 1)) continue;
+      if (r && !sm_blank_(r[k])) return r[k];
+    }
+  }
   return '';
 }
 
@@ -1685,10 +1775,11 @@ function gc_s3_(o, G) {
     '충족', '감점', '채점 대상 아님', '확정 판정', '상태', '부합도 반영', '모델', '질문 1 (AI 채점) 동의 n', '질문 2 (AI 감사) 동의 n']);
   G.items.forEach(function (it) {
     var m = it.m, two = it.votes.filter(function (v) { return v.two; });
+    var aq = it.ac ? it.votes.filter(function (v) { return v.aAgree !== null; }) : two;   // AI 감사 확인: 확인 질문 = AI 감사 의견
     o.add([it.id, it.partLabel, m.combo ? '조합 ' + m.combo : 'Phase 1', m.question, m.element, GC_MARK_KO[m.audit_mark] || m.audit_mark,
       m.audit_category, GC_VERDICT_KO[it.rater] || it.rater, GC_VERDICT_KO[it.final] || it.final, it.n, it.agreeN,
       it.cnt.met, it.cnt.deducted, it.cnt.not_applicable, GC_VERDICT_KO[it.adj] || it.adj, it.status, it.changed ? '변경' : '', it.model,
-      two.length ? two.filter(function (v) { return v.rAgree === true; }).length : '', two.length ? two.filter(function (v) { return v.aAgree === true; }).length : '']);
+      two.length ? two.filter(function (v) { return v.rAgree === true; }).length : '', aq.length ? aq.filter(function (v) { return v.aAgree === true; }).length : '']);
   });
   o.gap();
   o.head(['상태', '전체'].concat(G.partKeys.map(function (pk) { return pk.label; })).concat(['✗', '△', '✓', '그중 AI 최종과 다른 확정']));
@@ -1716,22 +1807,26 @@ function gc_s4_(o, G) {
     var ca = sm_wilson_(a, n), cr = sm_wilson_(r, n);
     o.add([label, level, n, a, n ? r3_(a / n) : '', r3_(ca[0]), r3_(ca[1]), r, n ? r3_(r / n) : '', r3_(cr[0]), r3_(cr[1])]);
   };
-  var V = G.counted;
+  // AI 감사 확인 Part(세트 v7~)의 판정은 문항(AI 감사 먼저 · 질문 하나)과 표본이 달라 [7-2]–[7-4] 에서 따로 본다
+  var V = G.counted.filter(function (v) { return !v.item.ac; }), I = G.items.filter(function (it) { return !it.ac; });
   row('전체', '', V);
   GC_MARKS.forEach(function (k) { row('감사 표시', GC_MARK_KO[k], V.filter(function (v) { return v.item.m.audit_mark === k; })); });
-  sm_uniq_(G.items.map(function (it) { return it.model; })).forEach(function (md) {
+  sm_uniq_(I.map(function (it) { return it.model; })).forEach(function (md) {
     row('모델 (CDSS)', md || '(없음)', V.filter(function (v) { return v.item.model === md; }));
   });
-  sm_uniq_(G.items.map(function (it) { return it.m.audit_category || '(없음)'; })).sort().forEach(function (c) {
+  sm_uniq_(I.map(function (it) { return it.m.audit_category || '(없음)'; })).sort().forEach(function (c) {
     row('감사 분류', c, V.filter(function (v) { return (v.item.m.audit_category || '(없음)') === c; }));
   });
-  G.partKeys.forEach(function (pk) { row('Part', G.multi ? pk.set + ' · ' + pk.part : pk.part, V.filter(function (v) { return v.item.partKey === pk.key; })); });
+  G.partKeys.filter(function (pk) { return I.some(function (it) { return it.partKey === pk.key; }); }).forEach(function (pk) {
+    row('Part', G.multi ? pk.set + ' · ' + pk.part : pk.part, V.filter(function (v) { return v.item.partKey === pk.key; }));
+  });
   if (V.some(function (v) { return v.lang !== 'ko'; })) {
     sm_orderKeys_(sm_uniq_(V.map(function (v) { return v.lang; })), ['ko', 'en']).forEach(function (l) {
       row('화면 언어 (UiLang)', l, V.filter(function (v) { return v.lang === l; }));
     });
   }
   o.note('△·✓ 판정은 AI 감사가 판정을 바꾸지 않았으므로 AI 최종 = AI Rater 원판정입니다. ✗ 판정에서 두 동의율의 차이가 AI 감사의 수정이 전문의 판단과 맞는 정도를 보여 줍니다. 질문별(AI 채점 · AI 감사) 동의율은 [4-4].');
+  if (I.length < G.items.length) o.note('AI 감사 확인 Part(세트 v7~)의 판정은 [4] · [4-2] · [4-3] · [4-5] 에 넣지 않습니다 — 문항(AI 감사 의견 먼저, 질문 하나)과 표본(고른 조합의 이의 · ✓)이 달라 [7-2]–[7-4] 에서 따로 봅니다.');
   o.gap();
   o.sub('[4-2] 판정(문항) 단위 — 확정·잠정 판정 중 AI 최종 / AI Rater 원판정과 같은 비율');
   o.head(['구분', '확정·잠정 판정 수', 'AI 최종과 같음', '비율', '95% CI 하한', '95% CI 상한', 'AI Rater 원판정과 같음', '비율']);
@@ -1741,8 +1836,8 @@ function gc_s4_(o, G) {
     var ci = sm_wilson_(a, d.length);
     o.add([label, d.length, a, d.length ? r3_(a / d.length) : '', r3_(ci[0]), r3_(ci[1]), r, d.length ? r3_(r / d.length) : '']);
   };
-  irow('전체', G.items);
-  GC_MARKS.forEach(function (k) { irow(GC_MARK_KO[k], G.items.filter(function (it) { return it.m.audit_mark === k; })); });
+  irow('전체', I);
+  GC_MARKS.forEach(function (k) { irow(GC_MARK_KO[k], I.filter(function (it) { return it.m.audit_mark === k; })); });
   o.gap();
   gc_s4AiFreq_(o, G);
 }
@@ -1751,7 +1846,7 @@ function gc_s4_(o, G) {
 function gc_s4AiFreq_(o, G) {
   o.sub('[4-3] AI 사용 빈도별 AI 최종 판정 동의율 — 단위: 전문의 × 판정 (최신 1건), 사용 빈도는 전문의의 첫 응답');
   o.head(['AI 사용 빈도 (ai_freq)', '코드', '전문의 n', '판정 n', 'AI 최종 동의 n', 'AI 최종 동의율', '95% CI 하한', '95% CI 상한']);
-  var V = G.counted;
+  var V = G.counted.filter(function (v) { return !v.item.ac; });   // AI 감사 확인 Part(세트 v7~)는 [7-x]
   var row = function (label, code, arr) {
     var n = arr.length, a = arr.filter(function (v) { return v.v === v.item.final; }).length;
     var ph = sm_uniq_(arr.map(function (v) { return v.ev.ident; })).length;
@@ -1769,8 +1864,9 @@ function gc_s4AiFreq_(o, G) {
 
 // [4-4]–[4-7] AI 채점 · AI 감사 성능 (두 질문 문항) — 모델(CDSS 답변)별. 단위: 전문의 × 판정 (최신 1건)
 function gc_s9_(o, G) {
-  var V = G.counted, V2 = V.filter(function (v) { return v.two; });
-  var models = sm_uniq_(G.items.map(function (it) { return it.model; }));
+  // AI 감사 확인 Part(세트 v7~)의 판정은 [7-2]–[7-4] (질문 1 이 없어 두 질문 행 V2 에는 원래 없음; [4-5] 도 뺌)
+  var V = G.counted.filter(function (v) { return !v.item.ac; }), V2 = V.filter(function (v) { return v.two; });
+  var models = sm_uniq_(G.items.filter(function (it) { return !it.ac; }).map(function (it) { return it.model; }));
   var groups = models.map(function (md) { return [md || '(없음)', function (v) { return v.item.model === md; }]; });
   if (models.length > 1) groups.push(['전체', function () { return true; }]);
   var pct = function (x, n) { return n ? r3_(x / n) : ''; };
@@ -1857,7 +1953,7 @@ function gc_s9_(o, G) {
 function gc_s9b_(o, G) {
   if (!G.items.some(function (it) { return it.two2; })) {   // 감사 2 가 있는 세트가 없음
     // 감사가 하나인 층화 표본 세트(v6 본평가 Part A · B, 백엔드 v8~)도 [4-12] 가중 추정은 낸다 (감사 2 열은 빈칸)
-    var W1 = G.counted.filter(function (v) { return v.item.weight !== ''; });
+    var W1 = G.counted.filter(function (v) { return v.item.weight !== '' && !v.item.ac; });   // AI 감사 확인 판정은 [7-2]–[7-4]
     if (W1.length) gc_s9w_(o, W1);
     return;
   }
@@ -1941,7 +2037,7 @@ function gc_s9b_(o, G) {
   o.gap();
 
   // [4-12] 층화 표본 가중 추정 (판정마다 가중치 N/n = 그 답변·층의 자격 판정 수 ÷ 고른 수)
-  var W = G.counted.filter(function (v) { return v.item.weight !== ''; });
+  var W = G.counted.filter(function (v) { return v.item.weight !== '' && !v.item.ac; });
   if (W.length) gc_s9w_(o, W);
   // [4-13] 감사 제시 순서 효과: 같은 감사가 먼저 / 나중에 보였을 때의 동의율 (세트 v5~: AuditOrder 가 1-2 와 2-1 로 섞인 판정)
   var VO = V.filter(function (v) { return v.order === '1-2' || v.order === '2-1'; });
@@ -2116,7 +2212,7 @@ function gc_s8_(o, G) {
   });
   o.gap();
   o.head(['의견', '값', '해당 n', '분모']);
-  var V1 = G.counted.filter(function (v) { return !v.two; }), V2 = G.counted.filter(function (v) { return v.two; });
+  var V1 = G.counted.filter(function (v) { return !v.two && !v.item.ac; }), V2 = G.counted.filter(function (v) { return v.two; });
   var dis = V1.filter(function (v) { return v.v !== v.item.final; });
   var cm = function (arr) { return arr.filter(function (v) { return v.comment !== ''; }).length; };
   if (V1.length) {
@@ -2146,6 +2242,7 @@ function gc_codebook_(G) {
   var present = {};
   present[GC_SHEET.VISITS] = G.V; present[GC_SHEET.SESS] = G.S; present[GC_SHEET.JUDG] = G.J; present[GC_SHEET.RAW] = G.raw;
   present[GC_SHEET.PILOT] = G.P;
+  present[GC_SHEET.CHOICES] = G.C;
   Object.keys(lists).forEach(function (sheet) {
     var t = present[sheet], actual = t ? t.cols : [];
     var seen = {};
@@ -2169,6 +2266,10 @@ function gc_codebook_(G) {
   GC_PILOT_SUM_CB.forEach(function (x) {
     rows.push([GC_SHEET.PILOT_SUM, x[0], x[1], '표 (요약)', G.pilotSummary ? 'Y' : '(GC_Pilot 에 판정이 생기면 요약 실행 시 생성)']);
   });
+  // GC_Summary 의 [7-1]–[7-5] (백엔드 v9~: AI 감사 확인 세트를 읽었거나 조합 선택이 있을 때 buildGcSummary 가 만듦)
+  GC_AC_SUM_CB.forEach(function (x) {
+    rows.push([GC_SHEET.SUMMARY, x[0], x[1], '표 (요약)', G.acBlock ? 'Y' : '(AI 감사 확인 세트(v7~)가 활성이거나 조합 선택이 생기면 요약 실행 시 생성)']);
+  });
   return rows;
 }
 
@@ -2178,6 +2279,7 @@ function gcCbLists_() {
   o[GC_SHEET.SESS] = gcSessHeaders_();
   o[GC_SHEET.JUDG] = gcJudgHeaders_();
   o[GC_SHEET.PILOT] = gcPilotHeaders_();
+  o[GC_SHEET.CHOICES] = gcChoiceHeaders_();
   o[GC_SHEET.RAW] = rawHeaders_();
   o[GC_SHEET.ADJ] = GC_ADJ_COLS.slice();
   o[GC_SHEET.CONC] = GC_CONC_COLS.slice();
@@ -2246,7 +2348,7 @@ function gcCbDefs_(a) {
   a(GC_SHEET.RAW + '.Payload', '요청 원문', 'JSON (49,000자에서 절단)');
   a(GC_SHEET.RAW + '.ElapsedMs', '서버 처리 시간', '정수 (ms)');
   a(GC_SHEET.RAW + '.Error', '처리 오류 메시지 (빈칸 = 정상)', '문자열');
-  [GC_SHEET.SESS, GC_SHEET.JUDG, GC_SHEET.PILOT].forEach(function (sh) {
+  [GC_SHEET.SESS, GC_SHEET.JUDG, GC_SHEET.PILOT, GC_SHEET.CHOICES].forEach(function (sh) {
     a(sh + '.SessionId', 'GC 검증 세션 ID (Part 1개 = 세션 1개)', 'UUID');
     a(sh + '.EvaluatorName', '전문의 성명 — 개인정보, 요약·확정 시트에는 없음', '문자열');
     a(sh + '.EvaluatorCode', '서버 가명 코드 (정규화 성명 기준, 같은 사람 = 같은 코드; CA 의 E 코드와 별도). 동명이인으로 판단되면 요약에서 G001-1·G001-2 로 나눔', 'G001… (테스트 GT001…)');
@@ -2342,7 +2444,7 @@ function gcCbDefs_(a) {
   // 백엔드 v8~ · 트랙 세트 v6~
   S('Kind', '세션 Part 의 종류 (세트 자료 parts[].kind). 사전 검증 Part 의 판정은 GC_Pilot 에 있고 ItemsDone · 동의 수도 GC_Pilot 에서 셈 ' +
     '(AC 세션: RaterAgreeN = 질문 1, AuditAgreeN = 감사 a1, Audit2AgreeN = 감사 a2; RC 세션과 AgreeN · DisagreeN 은 빈칸)',
-    'main = 본평가 / rater_compare = AI Rater 비교 (RC) / audit_compare = AI Audit 비교 (AC) / 빈칸 = 트랙 세트가 아님 (v1–v5)');
+    'main = 본평가 / rater_compare = AI Rater 비교 (RC) / audit_compare = AI Audit 비교 (AC) / audit_check = AI 감사 확인 (세트 v7~, 백엔드 v9~) / 빈칸 = 트랙 세트가 아님 (v1–v5)');
   S('AuditPatternSource', '감사 순서 패턴의 출처', 'server = 서버 균형 배정 / seq = 제시 순서 번호의 홀짝(서버 값 없음) / test = 테스트 링크의 apattern');
   C('Met_AI2', '충족 수 — AI 감사 2 반영 (세트 v4~; 빈칸 = 감사 1개)', '정수');
   C('Score_AI2', '부합도 — AI 감사 2 반영 (Met_AI2 ÷ N_AI)', '0–1 (소수 넷째 자리)');
@@ -2388,6 +2490,497 @@ function gcCbDefs_(a) {
   C('SetId', '케이스 세트 (CA Concordance 시트에 이 열도 붙여 넣으면 CA 요약이 분석 세트의 행만 씀)', '예: v1');
   // GC_Pilot (백엔드 v8~, 사전 검증 Part 의 판정): gas/gc/gc_pilot.gs
   gcCbPilotDefs_(a, V, CUM);
+  // GC_Choices · Kind · VerdictSource · Choices · RestartOf (백엔드 v9~, AI 감사 확인 세트 v7~): gas/gc/gc_check.gs
+  gcCbCheckDefs_(a, V);
+}
+
+// ============================================================
+// AUDIT CHECK PARTS (gas/gc/gc_check.gs) — 세트 v7~ 의 본평가 Part (kind audit_check), 백엔드 v9~
+// ============================================================
+/**
+ * AI 감사 확인 (docs/GC_CONTRACT.md "Set v7 — audit check", "Combination choice", "Backend v9"):
+ *   전문의는 CDSS 모델(답변)마다 처방 조합 3개 중 이 환자에게 가장 적합한 하나를 고르고(→ GC_Choices), 그 조합에서 AI 감사가
+ *   AI 채점에 이의를 낸 판정(✗ 판정 보정 · △ 미세한 오류)과 문제 없다고 본 판정(✓) 몇 건을 본다. 판정마다 질문 하나
+ *   "AI 감사의 의견에 동의하십니까?" — 비동의면 가장 가까운 이유 하나(GC_REASONS.audit[감사 종류]), 기타면 내용 + 올바른 판정.
+ *   전문의 판정(PhysVerdict)은 사이트가 아래 표로 정해 보내고(phys_verdict · verdict_source), 서버가 같은 표로 다시 계산해 확인한다
+ *   (다르면 사이트 값을 쓰고 ClientMismatch 에 남김; 사이트 값이 없거나 판정 값이 아니면 표의 값).
+ *     감사 종류   동의                비동의 이유 → 전문의 판정
+ *     ✗ major     V_a (감사 보정 판정)  wrong_correction · minor_enough · misread → V_r | wrong_target → not_applicable | wrong_reason → V_a
+ *     △ minor     V_r                 no_problem · wrong_reason → V_r | needs_change → ¬V_r
+ *     ✓ ok        V_r                 missed_verdict → ¬V_r | missed_basis → V_r
+ *     기타(other) → 전문의가 직접 고른 판정 (explicit). V_r = AI 채점 판정, V_a = AI 최종(✗ 의 보정 판정), ¬ = met ↔ deducted
+ *     (V_r 가 not_applicable 이면 needs_change · missed_verdict 도 직접 고름 — 이 세트의 자료에는 없음)
+ * 기록: GC_Judgments (Kind = audit_check, VerdictSource, AuditKind · AuditAgree · AuditReason*; 질문 1(RaterAgree …) 칸은 빈칸),
+ *   GC_Choices (세션 × 답변 1행, upsert SessionId + UnitKey), GC_Sessions.Choices · ChoicesN · ItemsTotal (고른 조합의 판정 수 합).
+ * 요약: GC_Summary [7-1]–[7-5] (gc_v7_). 가중치 = 그 답변 · 고른 조합 · 칸(cell)의 자격 판정 수 N ÷ 고른 수 n.
+ */
+
+var GC_AC_KIND = 'audit_check';
+var GC_VERDICT_SOURCES = ['agree', 'reason', 'explicit'];
+// 판정의 칸 (세트 자료 item.cell, tools/cases_lib/select_audit_check.py): 이의 3칸 + 문제 없음(✓) 2칸 (AI 채점 판정별)
+var GC_AC_CELLS = [
+  ['major', '✗ 판정 보정'],
+  ['minor-content', '△ 내용 오류 (사유 부족 · 답변 내용 오독 · 환자 사실 오류)'],
+  ['minor-quote', '△ 인용 불일치'],
+  ['met-ok', '✓ 문제 없음 · AI 채점 Met (−1) = 감점'],
+  ['notmet-ok', '✓ 문제 없음 · AI 채점 Not met (0) = 충족']
+];
+var GC_AC_OBJ = ['major', 'minor-content', 'minor-quote'];   // AI 감사의 이의 (✗ · △)
+var GC_AC_OK = ['met-ok', 'notmet-ok'];                       // AI 감사가 문제 없다고 본 판정 (✓)
+
+/** GC_Choices 컬럼 (새 열은 오른쪽 끝에만 덧붙인다) */
+function gcChoiceHeaders_() {
+  return ['ServerUpdatedAt', 'SessionId', 'IsTest', 'EvaluatorName', 'EvaluatorCode', 'EvaluatorId', 'Part', 'SequenceIndex',
+    'SessionOrdinal', 'UnitOrder', 'UnitKey', 'PatientId', 'Model', 'ChosenCombo', 'CdssFirst', 'ChosenAt', 'ChoiceSec',
+    'DetailsOpened', 'PickChanges', 'ItemsInCombo', 'AppVersion', 'DataVersion', 'BackendVersion', 'UiLang', 'SetId'];
+}
+
+/** 세트 자료의 답변이 가진 조합 번호 (판정의 combo 와 concordance_base 의 |C<n>|), 오름차순 */
+function gcUnitCombos_(u) {
+  var out = [];
+  ((u && u.items) || []).forEach(function (m) { var c = Number(m.combo); if (c >= 1 && out.indexOf(c) < 0) out.push(c); });
+  Object.keys((u && u.concordance_base) || {}).forEach(function (k) {
+    var mm = /\|C(\d+)\|/.exec(k);
+    if (mm && out.indexOf(Number(mm[1])) < 0) out.push(Number(mm[1]));
+  });
+  return out.sort(function (a, b) { return a - b; });
+}
+
+/** 그 답변 · 조합의 판정 수 (세트 자료) */
+function gcComboCount_(u, combo) {
+  return ((u && u.items) || []).filter(function (m) { return Number(m.combo) === Number(combo); }).length;
+}
+
+/**
+ * 조합 선택 → GC_Choices (세션 × 답변 1행, upsert SessionId + UnitKey). 사이트는 요청마다 그때까지의 선택 전체를 싣는다
+ * (p.choices = [{ unit, unit_order, combo, chosen_at, choice_ms, details_opened, changes }]).
+ * 서버가 그 세트의 자료를 읽었으면 세션 Part 의 답변 · 그 답변에 있는 조합만 기록한다 (그 밖의 선택은 요청 원문 GC_Raw 에만).
+ * 같은 선택이 다시 오면 쓰지 않고, 늦게 온 이전 선택(ChosenAt 이 더 이름)은 무시한다. → 새로 쓰거나 바꾼 행 수
+ */
+function gcWriteChoices_(ss, db, p) {
+  var list = Array.isArray(p.choices) ? p.choices : [];
+  if (!list.length) return 0;
+  var rec = p._set || gcSetData_(p.set_id);
+  var partUnits = rec.exact ? (gcParts_(rec.data)[gcPart_(p)] || null) : null;
+  var t = table_(ss, db, GC_SHEET.CHOICES, gcChoiceHeaders_());
+  var ev = gcEvalCols_(p), seen = {}, n = 0;
+  list.slice(0, 16).forEach(function (c) {
+    if (!c || typeof c !== 'object') return;
+    var unit = short_(c.unit, 40), combo = gcNum_(c.combo);
+    if (!unit || Object.prototype.hasOwnProperty.call(seen, unit)) return;
+    if (combo === '' || combo < 1 || combo !== Math.floor(combo)) return;
+    var u = rec.exact && rec.data.units ? (rec.data.units[unit] || null) : null;
+    if (rec.exact && (!u || (partUnits && partUnits.indexOf(unit) < 0) || gcUnitCombos_(u).indexOf(combo) < 0)) return;
+    seen[unit] = 1;
+    var order = gcNum_(c.unit_order);
+    if (order === '' && p.order && p.order.length && p.order.indexOf(unit) >= 0) order = p.order.indexOf(unit) + 1;
+    var opened = [];
+    (Array.isArray(c.details_opened) ? c.details_opened : []).forEach(function (x) {
+      var k = gcNum_(x);
+      if (k !== '' && k >= 1 && k <= 9 && k === Math.floor(k) && opened.indexOf(k) < 0) opened.push(k);
+    });
+    opened.sort(function (a, b) { return a - b; });
+    var row = {
+      ServerUpdatedAt: new Date(), SessionId: p.session_id, IsTest: !!p.is_test,
+      EvaluatorName: ev.EvaluatorName, EvaluatorCode: ev.EvaluatorCode, EvaluatorId: ev.EvaluatorId, Part: gcPart_(p),
+      SequenceIndex: gcNum_(p.sequence_index), SessionOrdinal: ev.SessionOrdinal, UnitOrder: order, UnitKey: unit,
+      PatientId: (u && u.patient) || unit.split('_')[0], Model: (u && u.model) || unit.split('_').slice(1).join('_'),
+      ChosenCombo: combo, CdssFirst: combo === 1, ChosenAt: short_(c.chosen_at, 40), ChoiceSec: gcSec_(c.choice_ms),
+      DetailsOpened: opened.join(';'), PickChanges: gcNum_(c.changes), ItemsInCombo: u ? gcComboCount_(u, combo) : '',
+      AppVersion: short_(p.app_version, 80), DataVersion: short_(p.data_version, 80), BackendVersion: GC_BACKEND_VERSION,
+      UiLang: uiLang_(p.ui_lang), SetId: setId_(p.set_id)
+    };
+    var idx = tFind_(t, { SessionId: p.session_id, UnitKey: unit });
+    if (idx >= 0) {
+      var prevAt = gcTime_(tGet_(t, idx, 'ChosenAt')), newAt = gcTime_(c.chosen_at);
+      if (!isNaN(prevAt) && !isNaN(newAt) && newAt < prevAt) return;   // 늦게 도착한 이전 선택
+      // 이 요청에 없는 값(빈칸)으로 이미 있는 값을 지우지 않는다 (예: 순서 배정 전의 gc_start)
+      ['SequenceIndex', 'SessionOrdinal', 'UnitOrder', 'ItemsInCombo'].forEach(function (k) {
+        if (row[k] === '' && tGet_(t, idx, k) !== '') delete row[k];
+      });
+      var same = (isNaN(prevAt) ? isNaN(newAt) : prevAt === newAt) &&
+        ['ChosenCombo', 'ChoiceSec', 'DetailsOpened', 'PickChanges', 'UnitOrder', 'SequenceIndex', 'ItemsInCombo'].every(function (k) {
+          return !(k in row) || String(gcCellText_(tGet_(t, idx, k))) === String(gcCellText_(row[k]));
+        });
+      if (same) return;
+    }
+    tWrite_(t, idx, row);
+    n++;
+  });
+  return n;
+}
+
+/**
+ * GC_Sessions 의 조합 선택 열 (audit_check 세션): GC_Choices 에 있는 이 세션의 선택(모델 순서대로) →
+ * { Choices: '1:P051_claude=C2 > 2:P051_gpt=C1', ChoicesN, ItemsTotal = 고른 조합의 판정 수 합 }.
+ * 선택이 없으면 ItemsTotal 빈칸 (판정 수는 조합을 골라야 정해짐). 판정 수는 서버가 읽은 세트 자료로 (못 읽었으면 ItemsInCombo).
+ */
+function gcAcSessCols_(ss, db, p) {
+  var rec = p._set || gcSetData_(p.set_id);
+  var t = table_(ss, db, GC_SHEET.CHOICES, gcChoiceHeaders_());
+  var cs = t.map.SessionId, list = [];
+  t.rows.forEach(function (r, i) {
+    if (!cs || String(r[cs - 1]) !== String(p.session_id)) return;
+    var unit = String(tGet_(t, i, 'UnitKey')), combo = gcNum_(tGet_(t, i, 'ChosenCombo'));
+    if (!unit || combo === '') return;
+    var u = rec.exact && rec.data.units ? rec.data.units[unit] : null;
+    list.push({ order: gcNum_(tGet_(t, i, 'UnitOrder')), unit: unit, combo: combo,
+      n: u ? gcComboCount_(u, combo) : gcNum_(tGet_(t, i, 'ItemsInCombo')) });
+  });
+  list.sort(function (a, b) {
+    var x = a.order === '' ? 99 : a.order, y = b.order === '' ? 99 : b.order;
+    return (x - y) || (a.unit < b.unit ? -1 : a.unit > b.unit ? 1 : 0);
+  });
+  var total = list.length && list.every(function (x) { return x.n !== ''; }) ? list.reduce(function (s, x) { return s + x.n; }, 0) : '';
+  return {
+    Choices: list.map(function (x) { return (x.order === '' ? '?' : x.order) + ':' + x.unit + '=C' + x.combo; }).join(' > '),
+    ChoicesN: list.length, ItemsTotal: total
+  };
+}
+
+/**
+ * 표(위 머리말)로 정한 전문의 판정 → { v: 판정 | '', source: 'agree' | 'reason' | 'explicit' | '' }.
+ * kind = 서버의 감사 종류(gcAuditKind_), agree = 감사 의견에 동의(true/false/null), code = 비동의 이유 code 하나.
+ */
+function gcAcDerive_(kind, agree, code, rater, final) {
+  if (agree === true) return { v: (kind === 'major' ? final : rater) || '', source: 'agree' };
+  if (agree !== false || !code) return { v: '', source: '' };
+  if (code === 'other') return { v: '', source: 'explicit' };
+  var neg = rater === 'met' ? 'deducted' : rater === 'deducted' ? 'met' : '';
+  var T = {
+    major: { wrong_correction: rater, minor_enough: rater, wrong_target: 'not_applicable', wrong_reason: final, misread: rater },
+    minor: { no_problem: rater, needs_change: neg, wrong_reason: rater },
+    ok: { missed_verdict: neg, missed_basis: rater }
+  };
+  var row = T[kind] || {};
+  if (!Object.prototype.hasOwnProperty.call(row, code)) return { v: '', source: '' };
+  if (row[code] && GC_VERDICTS.indexOf(row[code]) >= 0) return { v: row[code], source: 'reason' };
+  // V_r 가 not_applicable → '판정도 바꿔야 함' · '판정 오류를 놓침' 은 전문의가 판정을 직접 고른다
+  return { v: '', source: (code === 'needs_change' || code === 'missed_verdict') && rater === 'not_applicable' ? 'explicit' : '' };
+}
+
+/**
+ * audit_check 판정의 전문의 판정 · 그 출처 · 사이트 값 확인. ar = 서버의 감사 종류 목록으로 확인한 이유 (gcReasonCodes_).
+ * → { phys, source, notes[] } (notes 는 ClientMismatch 에 덧붙임)
+ */
+function gcAcVerdict_(j, m, kind, rater, final, ar) {
+  var notes = [];
+  var agree = typeof j.audit_agree === 'boolean' ? j.audit_agree : null;
+  if (agree === null) notes.push('audit_agree 없음');
+  var code = '';
+  if (agree === false) {
+    if (ar.codes.length === 1) code = ar.codes[0];
+    else if (ar.codes.length > 1) notes.push('이유 code ' + ar.codes.length + '개 (하나만 고르는 문항): ' + ar.codes.join(','));
+    else if (!ar.unknown.length) notes.push('비동의인데 이유 없음');
+  }
+  var der = gcAcDerive_(kind, agree, code, rater, final);
+  var site = GC_VERDICTS.indexOf(j.phys_verdict) >= 0 ? j.phys_verdict : '';
+  var phys = site || der.v;
+  if (!site && der.v) notes.push('phys_verdict 없음 — 서버가 표로 정함 ' + der.v);
+  if (site && der.v && site !== der.v) notes.push('phys_verdict(사이트) ' + site + ' ≠ 표 ' + der.v);
+  if (!phys && der.source === 'explicit') notes.push('직접 고르는 판정(기타)인데 phys_verdict 없음');
+  var rawSrc = j.verdict_source;
+  var siteSrc = GC_VERDICT_SOURCES.indexOf(rawSrc) >= 0 ? rawSrc : '';
+  if (!siteSrc && rawSrc !== undefined && rawSrc !== null && rawSrc !== '') notes.push('모르는 verdict_source ' + short_(rawSrc, 20));
+  if (siteSrc && der.source && siteSrc !== der.source) notes.push('verdict_source(사이트) ' + siteSrc + ' ≠ ' + der.source);
+  if (j.audit_kind && String(j.audit_kind) !== kind) notes.push('audit_kind(사이트) ' + short_(j.audit_kind, 12) + ' ≠ ' + kind);
+  if (m && m.id && j.kind && String(j.kind) !== GC_AC_KIND) notes.push('kind(사이트) ' + short_(j.kind, 20) + ' ≠ ' + GC_AC_KIND);
+  return { phys: phys, source: phys ? (siteSrc || der.source) : '', notes: notes };
+}
+
+/** 판정의 칸: 세트 자료 item.cell → 없으면 감사 종류 · 분류 · AI 채점 판정으로 (select_audit_check.py 와 같은 규칙) */
+function gcAcCell_(m, kind) {
+  var c = String((m && m.cell) || '');
+  if (c) return c;
+  if (kind === 'major') return 'major';
+  if (kind === 'minor') return String((m && m.audit_category) || '') === '인용 불일치' ? 'minor-quote' : 'minor-content';
+  return (m && m.rater_verdict) === 'deducted' ? 'met-ok' : 'notmet-ok';
+}
+
+function gcAcCellKo_(c) {
+  for (var i = 0; i < GC_AC_CELLS.length; i++) if (GC_AC_CELLS[i][0] === c) return GC_AC_CELLS[i][1];
+  return c;
+}
+
+// ============================================================
+// SUMMARY [7-1]–[7-5] (GC_Summary, buildGcSummary → gc_summary_)
+// ============================================================
+/** 조합 선택 (GC_Choices): 테스트 · 파일럿(Wave=pilot) 세션 제외, 전문의 × 세트 × 답변마다 가장 최근 선택 1건. all = 제외 후 모든 행 */
+function gc_acChoices_(G) {
+  var rows = (G.C && G.C.rows) || [], by = {}, all = [];
+  rows.forEach(function (o, i) {
+    var sid = sm_str_(o.SessionId), unit = sm_str_(o.UnitKey), combo = sm_num_(o.ChosenCombo);
+    if (!sid || !unit || !sm_fin_(combo)) return;
+    var s = sm_has_(G.sessBy, sid) ? G.sessBy[sid] : null;
+    if (((s && s.isTest) || sm_bool_(o.IsTest) === true) && !G.includeTests) return;
+    if (s && (s.pilot || s.pilotPart)) return;
+    var code = sm_str_(o.EvaluatorCode) || (s ? s.code : ''), evId = sm_str_(o.EvaluatorId) || (s ? s.evId : '');
+    var c = {
+      o: o, i: i, sid: sid, unit: unit, combo: combo, setId: gcSetId_(sm_str_(o.SetId) || (s ? s.setId : '')),
+      part: sm_str_(o.Part) || (s ? s.part : ''), model: sm_str_(o.Model), ident: gc_ident_(G, code, evId, sid),
+      at: sm_time_(o.ChosenAt), upd: sm_time_(o.ServerUpdatedAt), sec: sm_num_(o.ChoiceSec)
+    };
+    all.push(c);
+    var k = c.ident + '\u0001' + c.setId + '\u0001' + unit;
+    if (!sm_has_(by, k) || gc_later_(c, by[k])) by[k] = c;
+  });
+  return { latest: Object.keys(by).map(function (k) { return by[k]; }), all: all };
+}
+
+/** AI 감사 확인 Part 의 묶음 [{ key, label, units: [UnitKey] }]: 세트 자료의 Part (첫 순서의 답변 순) + 선택에만 있는 Part */
+function gc_acParts_(G, CH) {
+  var out = [];
+  G.partKeys.forEach(function (pk) {
+    var ac = pk.units.some(function (k) { return G.units.some(function (u) { return u.set === pk.set && u.key === k && u.ac; }); });
+    if (ac) out.push({ key: pk.key, label: pk.label, units: pk.units.slice() });
+  });
+  CH.forEach(function (c) {
+    var key = c.setId + '\u0001' + c.part, P = null;
+    out.forEach(function (x) { if (x.key === key) P = x; });
+    if (!P) { P = { key: key, label: (G.multi ? c.setId + ' · ' : '') + 'Part ' + c.part, units: [] }; out.push(P); }
+    if (P.units.indexOf(c.unit) < 0) P.units.push(c.unit);
+  });
+  return out;
+}
+
+/** 가중 비율: Σ w·[f] / Σ w (w = 판정의 N/n; 가중치가 없는 판정은 1) */
+function gc_wRate_(arr, f) {
+  var sw = 0, sx = 0;
+  arr.forEach(function (v) { var w = v.item.weight === '' ? 1 : v.item.weight; sw += w; if (f(v)) sx += w; });
+  return sw ? r3_(sx / sw) : '';
+}
+function gc_wSum_(arr) { return sm_round_(arr.reduce(function (a, v) { return a + (v.item.weight === '' ? 1 : v.item.weight); }, 0), 2); }
+
+/**
+ * AI 감사 확인 판정 중 [7-2]–[7-5] 에 넣을 것: 전문의 × 판정 최신 1건(G.counted) 가운데, 그 전문의가 그 답변에서 가장 최근에 고른 조합
+ * ([7-1] 과 같은 기준, CH = gc_acChoices_().latest)의 판정. 「처음부터 다시 하기」로 같은 답변의 다른 조합을 고른 전문의의 이전 조합 판정은
+ * 빼고 그 수를 돌려준다 (GC_Judgments · GC_Adjudication · [3] 에는 남음). 조합 선택 행이 없는 판정은 넣는다.
+ */
+function gc_acCurrent_(G, CH) {
+  var cur = {}, superseded = [];
+  CH.forEach(function (c) { cur[c.ident + '\u0001' + c.setId + '\u0001' + c.unit] = c.combo; });
+  var A = G.counted.filter(function (v) {
+    if (!v.item.ac) return false;
+    var k = v.ident + '\u0001' + v.item.set + '\u0001' + v.item.unit.key, cb = sm_num_(v.item.m.combo);
+    if (sm_has_(cur, k) && sm_fin_(cb) && cb !== cur[k]) { superseded.push(v); return false; }
+    return true;
+  });
+  return { A: A, superseded: superseded };
+}
+
+/**
+ * [7-1]–[7-5] AI 감사 확인 (세트 v7~, kind audit_check). 대상 = 테스트 · 파일럿 외 세션의 audit_check 판정, 전문의 × 판정 최신 1건
+ * (G.counted) 중 그 전문의가 그 답변에서 가장 최근에 고른 조합의 판정 (gc_acCurrent_). AI 감사 확인 세트를 읽었거나 조합 선택이 있을
+ * 때만 만든다 (그 밖의 요약은 이전과 같음).
+ */
+function gc_v7_(o, G) {
+  var chs = gc_acChoices_(G), CH = chs.latest;
+  if (!G.items.some(function (it) { return it.ac; }) && !CH.length) return;
+  G.acBlock = true;
+  var cur = gc_acCurrent_(G, CH), A = cur.A;
+  var Aq = A.filter(function (v) { return v.aAgree !== null; });   // 확인 질문의 답이 있는 판정
+  var pct = function (x, n) { return n ? r3_(x / n) : ''; };
+  var ci = function (x, n) { var c = sm_wilson_(x, n); return [r3_(c[0]), r3_(c[1])]; };
+  var nEv = function (arr) { return sm_uniq_(arr.map(function (v) { return v.ev.ident; })).length; };
+  var models = sm_uniq_(G.items.filter(function (it) { return it.ac; }).map(function (it) { return it.model; })
+    .concat(A.map(function (v) { return v.item.model; })));
+  var mgroups = models.map(function (md) { return [md || '(없음)', function (v) { return v.item.model === md; }]; });
+  if (models.length > 1) mgroups.push(['전체', function () { return true; }]);
+  var cellIn = function (cells) { return function (v) { return cells.indexOf(v.item.cell) >= 0; }; };
+
+  // [7-1] 조합 선택
+  var parts = gc_acParts_(G, CH);
+  var combos = [1, 2, 3];
+  CH.forEach(function (c) { if (combos.indexOf(c.combo) < 0) combos.push(c.combo); });
+  combos.sort(function (a, b) { return a - b; });
+  o.title('[7-1] 조합 선택 — AI 감사 확인 Part (세트 v7~): CDSS 모델(답변)마다 전문의가 고른 처방 조합 (전문의 × 답변, 가장 최근 선택)');
+  var head = ['Part', '답변 (UnitKey)', '모델', 'n (전문의)'];
+  combos.forEach(function (k) { head.push('조합 ' + k + ' n', '조합 ' + k + ' %'); });
+  o.head(head.concat(['조합 1 (CDSS 첫 제시) 비율', '95% CI 하한', '95% CI 상한', '선택 행 n (세션 모두)', '선택 시간 중앙값 (초)']));
+  var chRow = function (label, unitLabel, model, arr, allArr) {
+    var n = arr.length, r = [label, unitLabel, model, n];
+    combos.forEach(function (k) { var x = arr.filter(function (c) { return c.combo === k; }).length; r.push(x, pct(x, n)); });
+    var one = arr.filter(function (c) { return c.combo === 1; }).length;
+    var secs = arr.map(function (c) { return c.sec; }).filter(sm_fin_);
+    o.add(r.concat([pct(one, n)]).concat(ci(one, n)).concat([allArr.length, secs.length ? sm_round_(median_(secs), 1) : '']));
+  };
+  var modelOf = function (setId, unit) {
+    var md = '';
+    G.units.forEach(function (u) { if (u.set === setId && u.key === unit) md = u.model; });
+    if (!md) CH.forEach(function (c) { if (c.setId === setId && c.unit === unit && c.model) md = c.model; });
+    return md;
+  };
+  parts.forEach(function (P) {
+    var inP = function (c) { return c.setId + '\u0001' + c.part === P.key; };
+    P.units.forEach(function (k) {
+      var setId = P.key.split('\u0001')[0];
+      chRow(P.label, k, modelOf(setId, k), CH.filter(function (c) { return inP(c) && c.unit === k; }),
+        chs.all.filter(function (c) { return inP(c) && c.unit === k; }));
+    });
+    chRow(P.label, '(Part 전체)', '', CH.filter(inP), chs.all.filter(inP));
+  });
+  if (parts.length > 1) {
+    models.forEach(function (md) {
+      var f = function (c) { return modelOf(c.setId, c.unit) === md; };
+      chRow('전체', '(모델별)', md || '(없음)', CH.filter(f), chs.all.filter(f));
+    });
+    chRow('전체', '', '', CH, chs.all);
+  }
+  o.note('조합 1 = CDSS 가 처음 제시한 조합(답변의 첫 조합). 화면은 조합 이름(1순위 등)을 보이지 않고 "조합 1 · 2 · 3" 과 약물 · 처방만 보입니다. ' +
+    'n = 그 답변의 조합을 고른 전문의 수(같은 전문의가 처음부터 다시 해서 다시 고르면 가장 최근 선택, ChosenAt). 선택 행 n = 모든 세션의 선택(GC_Choices 행). ' +
+    'CI = Wilson (조합 1 비율의 기댓값은 무작위 선택이면 1/3).');
+  o.gap();
+
+  // [7-2] AI 감사 이의(✗ · △)의 타당성
+  var objCats = [['major', GC_AC_CELLS[0][1], cellIn(['major'])], ['minor-content', GC_AC_CELLS[1][1], cellIn(['minor-content'])],
+    ['minor-quote', GC_AC_CELLS[2][1], cellIn(['minor-quote'])], ['obj', '이의 전체 (✗ + △)', cellIn(GC_AC_OBJ)]];
+  o.title('[7-2] AI 감사 이의(✗ · △)의 타당성 — 전문의가 AI 감사 의견에 동의한 비율, 감사 칸 × 모델 (전문의 × 판정 최신 1건)');
+  o.head(['감사 칸', '모델', '판정 n', '전문의 n', '동의 n', '동의율', '95% CI 하한', '95% CI 상한', '가중 동의율 (N/n)', '가중치 합']);
+  objCats.forEach(function (cat) {
+    mgroups.forEach(function (g) {
+      var arr = Aq.filter(cat[2]).filter(g[1]), a = arr.filter(function (v) { return v.aAgree === true; }).length;
+      o.add([cat[1], g[0], arr.length, nEv(arr), a, pct(a, arr.length)].concat(ci(a, arr.length))
+        .concat([gc_wRate_(arr, function (v) { return v.aAgree === true; }), arr.length ? gc_wSum_(arr) : '']));
+    });
+  });
+  o.sub('[7-2] (이어서) AI 감사 이의에 동의하지 않은 이유 — 가장 가까운 이유 하나 (비율의 분모 = 그 칸의 비동의 판정 수)');
+  o.head(['감사 칸', '이유', 'code', 'n', '비율', '분모 (비동의 n)'].concat(models.map(function (md) { return '모델 ' + (md || '(없음)') + ' n'; })));
+  objCats.slice(0, 3).forEach(function (cat) {
+    var dis = Aq.filter(cat[2]).filter(function (v) { return v.aAgree === false; });
+    GC_REASONS.audit[cat[0] === 'major' ? 'major' : 'minor'].forEach(function (x) {
+      var hit = dis.filter(function (v) { return v.aCodes.indexOf(x[0]) >= 0; });
+      o.add([cat[1], x[1], x[0], hit.length, pct(hit.length, dis.length), dis.length]
+        .concat(models.map(function (md) { return hit.filter(function (v) { return v.item.model === md; }).length; })));
+    });
+  });
+  o.note('동의 = AI 감사의 이의가 맞다고 본 판정(✗: 감사의 보정 판정, △: 근거의 오류 지적). 이의 전체 = ✗ + △ 내용 + △ 인용. "기타" 내용 원문은 ' +
+    'GC_Judgments.AuditOther 와 GC_Adjudication.Comments ([감사 기타]).');
+  o.note('[7-2]–[7-5] 의 판정 = 전문의 × 판정 최신 1건 중 그 전문의가 그 답변(모델)에서 가장 최근에 고른 조합의 판정 ([7-1] 과 같은 선택). ' +
+    '「처음부터 다시 하기」 뒤 같은 답변에서 다른 조합을 고르면 이전 조합의 판정은 뺍니다' +
+    (cur.superseded.length ? ' — 이번 집계에서 뺀 판정 ' + cur.superseded.length + '건 (전문의 ' + nEv(cur.superseded) + '명; GC_Judgments · GC_Adjudication · [3] 에는 남음).' : '.'));
+  o.gap();
+
+  // [7-3] ✓ 확인
+  var okCats = [['ok', '✓ 전체', cellIn(GC_AC_OK)], ['met-ok', GC_AC_CELLS[3][1], cellIn(['met-ok'])], ['notmet-ok', GC_AC_CELLS[4][1], cellIn(['notmet-ok'])]];
+  var has = function (code) { return function (v) { return v.aAgree === false && v.aCodes.indexOf(code) >= 0; }; };
+  o.title('[7-3] AI 감사가 문제 없다고 본 판정(✓) 확인 — 동의 = 문제 없음, 판정 오류를 놓침 = missed_verdict, 근거 문제를 놓침 = missed_basis');
+  o.head(['감사 칸', '모델', '판정 n', '전문의 n', '동의 n', '동의율', '95% CI 하한', '95% CI 상한',
+    '판정 오류를 놓침 n', '비율', '95% CI 하한', '95% CI 상한', '근거 문제를 놓침 n', '비율', '기타 n', '비율',
+    '가중 동의율', '가중 판정 오류를 놓침 비율', '가중 근거 문제를 놓침 비율']);
+  okCats.forEach(function (cat) {
+    mgroups.forEach(function (g) {
+      var arr = Aq.filter(cat[2]).filter(g[1]), n = arr.length;
+      var a = arr.filter(function (v) { return v.aAgree === true; }).length;
+      var mv = arr.filter(has('missed_verdict')).length, mb = arr.filter(has('missed_basis')).length, ot = arr.filter(has('other')).length;
+      o.add([cat[1], g[0], n, nEv(arr), a, pct(a, n)].concat(ci(a, n)).concat([mv, pct(mv, n)]).concat(ci(mv, n))
+        .concat([mb, pct(mb, n), ot, pct(ot, n), gc_wRate_(arr, function (v) { return v.aAgree === true; }),
+          gc_wRate_(arr, has('missed_verdict')), gc_wRate_(arr, has('missed_basis'))]));
+    });
+  });
+  o.note('판정 오류를 놓침 비율 = AI 감사가 문제 없다고 본 판정 중 전문의가 AI 채점의 판정이 틀렸다고 본 비율 — 감사가 표시하지 않은 판정을 ' +
+    'AI 판정 그대로 쓰는 방식의 위험 추정에 씁니다(0건이어도 95% CI 상한을 함께 보고). ✓ 는 조합마다 두 칸(AI 채점 감점 · 충족)에서 1건씩 뽑았으므로 ' +
+    '가중치(N/n)가 큽니다 — 가중 비율이 그 조합의 ✓ 판정 전체에 대한 추정입니다.');
+  o.gap();
+
+  // [7-4] 전문의 판정 vs AI 최종 판정
+  o.title('[7-4] 전문의 판정과 AI 최종 판정 — Agree = 전문의 판정이 AI 감사 반영 판정(AIFinal)과 같음, 감사 칸별');
+  o.head(['구분', '판정 n', '전문의 n', 'AI 최종과 같음 n (Agree)', '비율', '95% CI 하한', '95% CI 상한', '가중 비율',
+    'AI 채점 판정과 같음 n', '비율', '가중 비율', '전문의 판정: 충족', '감점', '채점 대상 아님',
+    '판정 출처: 동의 (agree)', '이유 (reason)', '직접 고름 (explicit)']);
+  var vRow = function (label, arr) {
+    var n = arr.length, f = arr.filter(function (v) { return v.v === v.item.final; }).length;
+    var r = arr.filter(function (v) { return v.v === v.item.rater; }).length;
+    var cnt = function (k) { return arr.filter(function (v) { return v.v === k; }).length; };
+    var src = function (k) { return arr.filter(function (v) { return v.vsrc === k; }).length; };
+    o.add([label, n, nEv(arr), f, pct(f, n)].concat(ci(f, n)).concat([gc_wRate_(arr, function (v) { return v.v === v.item.final; }),
+      r, pct(r, n), gc_wRate_(arr, function (v) { return v.v === v.item.rater; }), cnt('met'), cnt('deducted'), cnt('not_applicable'),
+      src('agree'), src('reason'), src('explicit')]));
+  };
+  GC_AC_CELLS.forEach(function (c) { vRow(c[1], A.filter(cellIn([c[0]]))); });
+  vRow('이의 전체 (✗ + △)', A.filter(cellIn(GC_AC_OBJ)));
+  vRow('✓ 전체', A.filter(cellIn(GC_AC_OK)));
+  vRow('전체', A);
+  if (models.length > 1) models.forEach(function (md) { vRow('모델 ' + (md || '(없음)'), A.filter(function (v) { return v.item.model === md; })); });
+  o.note('전문의 판정 = 확인 질문의 답에서 정해진 판정(VerdictSource: agree = 동의 → ✗ 면 감사 보정 판정, △ · ✓ 면 AI 채점 판정; reason = 비동의 이유로 ' +
+    '정해짐; explicit = "기타"에서 직접 고름). AI 최종 = ✗ 면 감사 보정 판정, 그 밖 = AI 채점 판정. ✗ 에서 Agree 와 "AI 채점 판정과 같음" 의 차이가 ' +
+    'AI 감사의 보정이 전문의 판단과 맞는 정도입니다. 확정 판정(여러 전문의)은 GC_Adjudication · [3].');
+  o.gap();
+
+  // [7-5] 시간
+  o.title('[7-5] 소요 시간 — AI 감사 확인 Part (판정: 전문의 × 판정 최신 1건, 조합 선택: 전문의 × 답변 최신 1건)');
+  o.head(['지표', '대상', 'n', '중앙값', 'Q1', 'Q3', '최소', '최대']);
+  var col = function (arr, k) { return arr.map(function (v) { return sm_num_(v.o[k]); }).filter(sm_fin_); };
+  var tgroups = GC_AC_CELLS.map(function (c) { return [c[1], A.filter(cellIn([c[0]]))]; })
+    .concat([['이의 전체 (✗ + △)', A.filter(cellIn(GC_AC_OBJ))], ['✓ 전체', A.filter(cellIn(GC_AC_OK))], ['전체', A]]);
+  [['AI 감사 확인 판정 화면 표시 시간 (초, ItemSec)', 'ItemSec'], ['AI 감사 확인 판정 화면 active 시간 (초, ActiveSec)', 'ActiveSec'],
+    ['AI 감사 확인 첫 결정까지 시간 (초, TTFDSec)', 'TTFDSec']].forEach(function (m) {
+    tgroups.forEach(function (g) { o.add(sm_descRow_(m[0], g[0], col(g[1], m[1]), 1)); });
+  });
+  var secs = CH.map(function (c) { return c.sec; }).filter(sm_fin_);
+  o.add(sm_descRow_('조합 선택 화면 시간 (초, GC_Choices.ChoiceSec)', '전체', secs, 1));
+  parts.forEach(function (P) {
+    o.add(sm_descRow_('조합 선택 화면 시간 (초, GC_Choices.ChoiceSec)', P.label,
+      CH.filter(function (c) { return c.setId + '\u0001' + c.part === P.key; }).map(function (c) { return c.sec; }).filter(sm_fin_), 1));
+  });
+  var done = G.pool.filter(function (s) { return s.kind === GC_AC_KIND && s.status === 'completed' && s.row && !s.pilot; });
+  o.add(sm_descRow_('AI 감사 확인 세션 총 active 시간 (분)', '완료 세션', done.map(function (s) { return sm_num_(s.row.TotalActiveMin); }).filter(sm_fin_), 1));
+  o.add(sm_descRow_('AI 감사 확인 세션 시작~제출 경과 시간 (분)', '완료 세션', done.map(function (s) { return sm_num_(s.row.TotalWallMin); }).filter(sm_fin_), 1));
+  o.add(sm_descRow_('AI 감사 확인 세션의 판정 수 (ItemsTotal = 고른 조합의 판정 수 합)', '완료 세션', done.map(function (s) { return sm_num_(s.row.ItemsTotal); }).filter(sm_fin_), 1));
+  o.note('가중 추정(N/n)의 모집단: 답변마다 전문의가 고른 조합의 Phase 3–5 판정 중 같은 감사 칸의 판정 전체(cases/sets/v7.json gc.sampling.strata). ' +
+    '전문의가 고르지 않은 조합에는 일반화되지 않으며, 조합 선택이 무작위가 아니므로(이 환자에게 가장 적합하다고 본 조합) 모든 추정은 "전문의가 고른 조합" 조건부입니다. ' +
+    '✗ 는 조합마다 모두(최대 6건) 보므로 가중치 1, △ 는 이의 6건을 채울 만큼, ✓ 는 칸마다 1건이므로 가중치가 큽니다. CI 는 Wilson(전문의 군집 · 층 미보정) — 보고용 CI 는 부트스트랩 등으로 따로 계산하세요.');
+  o.gap();
+}
+
+// [7-x] 표 설명 (GC_Codebook)
+var GC_AC_SUM_CB = [
+  ['[7-1]', '조합 선택: AI 감사 확인 Part × 답변(모델)마다 전문의가 고른 조합의 분포 · 조합 1(CDSS 첫 제시) 비율(Wilson CI) · 선택 시간 (GC_Choices, 전문의 × 답변 최신 선택)'],
+  ['[7-2]', 'AI 감사 이의(✗ · △ 내용 · △ 인용 · 이의 전체)의 타당성: 모델별 동의율(Wilson CI) · 가중 동의율(N/n) · 비동의 이유 분포. ' +
+    '가중 추정은 전문의가 고른 조합의 판정 모집단에 대한 값 (고르지 않은 조합에는 일반화되지 않음, 조합 선택 조건부). [7-2]–[7-5] 의 판정 = ' +
+    '전문의 × 판정 최신 1건 중 그 전문의가 그 답변에서 가장 최근에 고른 조합([7-1])의 판정 — 처음부터 다시 해서 바꾼 이전 조합의 판정은 뺌'],
+  ['[7-3]', 'AI 감사가 문제 없다고 본 판정(✓): 동의율 · 판정 오류를 놓침(missed_verdict) · 근거 문제를 놓침(missed_basis) 비율 (원 비율 · 가중; ' +
+    '가중 = 고른 조합의 ✓ 판정 전체에 대한 추정)'],
+  ['[7-4]', '전문의 판정 vs AI 최종 판정(Agree) · AI 채점 판정, 감사 칸별 · 모델별 (원 비율 · 가중), 전문의 판정 분포와 판정 출처(VerdictSource)'],
+  ['[7-5]', '소요 시간: 감사 칸별 판정 화면 시간(ItemSec · ActiveSec · TTFDSec), 조합 선택 화면 시간(ChoiceSec), 완료 세션의 총 시간 · 판정 수']
+];
+
+/** GC_Codebook 설명 (백엔드 v9~): GC_Choices · GC_Judgments.Kind · VerdictSource · GC_Sessions.Choices · ChoicesN · RestartOf */
+function gcCbCheckDefs_(a, V) {
+  var S = function (k, desc, type) { a(GC_SHEET.SESS + '.' + k, desc, type); };
+  var J = function (k, desc, type) { a(GC_SHEET.JUDG + '.' + k, desc, type); };
+  var H = function (k, desc, type) { a(GC_SHEET.CHOICES + '.' + k, desc, type); };
+  var W = ' 세트 v7(AI 감사 확인): 가중 추정은 전문의가 고른 조합의 판정 모집단에 대한 값이며, 고르지 않은 조합에는 일반화되지 않음 ' +
+    '(조합 선택이 무작위가 아니므로 "전문의가 고른 조합" 조건부; GC_Summary [7-2]–[7-4]).';
+  S('ItemsTotal', '이 세션에서 검증할 판정 수. AI 감사 확인 Part(세트 v7~): 고른 조합의 판정 수 합 (조합을 고르기 전에는 빈칸, 고를 때마다 늘어남)', '정수');
+  S('Choices', 'AI 감사 확인 Part(세트 v7~)에서 고른 처방 조합 (GC_Choices 의 이 세션 행, 모델 순서대로). 그 밖의 세션 = 빈칸',
+    '<모델 순서>:<UnitKey>=C<조합> (" > " 로 연결), 예: 1:P051_claude=C2 > 2:P051_gpt=C1');
+  S('ChoicesN', '조합을 고른 답변(모델) 수 (AI 감사 확인 Part; 그 밖의 세션 = 빈칸)', '정수 (0–4)');
+  S('RestartOf', '「처음부터 다시 하기」로 시작한 세션이면 그 앞(지운) 세션의 ID (entry.restart_of; 모든 세트, 백엔드 v9~). 같은 전문의의 두 세션은 ' +
+    '요약에서 전문의 × 판정 최신 1건으로 셈. 지운(대체된) 세션은 [1] 의 시작만 · 진행 중 · 완료율 분모에서 빠지고(오른쪽 끝 열에 따로), [2] 의 전문의 ' +
+    '특성은 대체한 세션의 값을 먼저 씀. AI 감사 확인(세트 v7~): [7-2]–[7-5] 는 가장 최근에 고른 조합의 판정만', 'UUID / 빈칸');
+  J('Kind', '판정의 종류 (백엔드 v9~): audit_check = AI 감사 확인 (세트 v7~: 질문 하나 = AI 감사 의견에 동의?; RaterAgree 등 질문 1 칸은 빈칸, ' +
+    'AuditKind · AuditAgree · AuditReason* 가 그 답), main = 트랙 세트(v6)의 본평가. 사전 검증 판정은 GC_Pilot', 'audit_check / main / 빈칸 = 트랙 세트가 아님 (v1–v5)');
+  J('VerdictSource', 'AI 감사 확인 판정의 전문의 판정(PhysVerdict)이 정해진 방법. 사이트가 표로 정해 보내고 서버가 같은 표로 다시 계산해 확인 ' +
+    '(다르면 사이트 값을 쓰고 ClientMismatch 에 남김): ✗ 동의 → 감사 보정 판정, △ · ✓ 동의 → AI 채점 판정; 비동의 이유 — ✗: AI 채점 판정이 맞음 · ' +
+    '판정을 바꿀 정도는 아님 · 감사가 잘못 해석함 → AI 채점 판정, 보정한 판정도 틀림 → 채점 대상 아님, 보정은 맞지만 이유가 다름 → 감사 보정 판정; ' +
+    '△: 근거에 문제가 없음 · 이유가 다름 → AI 채점 판정, 판정도 바꿔야 함 → 반대 판정; ✓: 판정 오류를 놓침 → 반대 판정, 근거 문제를 놓침 → AI 채점 판정; ' +
+    '기타 → 전문의가 직접 고른 판정', 'agree = 동의 / reason = 비동의 이유로 정해짐 / explicit = 기타에서 직접 고름 / 빈칸 = AI 감사 확인 판정이 아님');
+  J('Stratum', '층화 표본의 층 (세트 v4~; 빈칸 = 층화 표본이 아닌 세트). 정의는 세트의 gc.sampling (cases/sets/<세트>.json). ' +
+    '세트 v7: 층 = 답변 × 조합 × 칸(cell)', 'v4: F = 감사 중 하나라도 △·✗ / v5: F1 = 감사 1 △·✗, F2 = 감사 1 ✓ · 감사 2 △·✗ / 공통: M = 감사 모두 ✓ · Rater 감점, ' +
+    'N = 감사 모두 ✓ · Rater 감점 없음 / v6: 칸(Met · Not met × ✓ · △ · ✗) / v7: major · minor-content · minor-quote · met-ok · notmet-ok');
+  J('SampleWeight', '표본 가중치 N/n (판정 하나가 대표하는 자격 판정 수).' + W, '실수 (소수 넷째 자리)');
+  a(GC_SHEET.CHOICES + '.SessionId', 'GC 검증 세션 ID (GC_Sessions.SessionId)', 'UUID');
+  H('UnitOrder', '세션 안의 모델(답변) 순서 = 화면의 모델 A · B · C · D', '정수 (1–4)');
+  H('UnitKey', '답변 식별자 (환자_모델; 전문의에게는 "모델 A" 처럼 순서로만 표시)', '예: P051_claude');
+  H('ChosenCombo', '전문의가 이 환자에게 가장 적합하다고 고른 처방 조합 (CDSS 가 제시한 순서의 번호; 화면에는 조합 이름 없이 "조합 1 · 2 · 3")', '1 / 2 / 3');
+  H('CdssFirst', '고른 조합이 CDSS 가 처음 제시한 조합(조합 1)인지', 'TRUE/FALSE');
+  H('ChosenAt', '조합을 고른(「조합 k로 시작」을 누른) 시각 (기기 기준). 고른 뒤에는 바꿀 수 없음', '날짜시간');
+  H('ChoiceSec', '조합 선택 화면의 active 시간 (고를 때까지)', '실수 (초)');
+  H('DetailsOpened', '「처방 자세히」를 펼쳐 본 조합 번호', '예: 1;3 (빈칸 = 펼치지 않음)');
+  H('PickChanges', '고르기 전에 선택한 카드를 바꾼 횟수', '정수');
+  H('ItemsInCombo', '고른 조합에서 확인할 판정 수 (세트 자료; 이의 ≤ 6 + ✓ 2)', '정수');
+  H('UiLang', '보낼 때의 화면 언어', 'ko / en');
+  H('IsTest', '시험 응답 여부 (TRUE 면 요약에서 제외)', 'TRUE/FALSE');
 }
 
 // ============================================================
@@ -2434,18 +3027,20 @@ function gcPilotHeaders_() {
 }
 
 /**
- * 판정의 종류: 서버가 읽은 세트 자료의 item.kind (없으면 그 답변 묶음 units[unit].kind). 사전 검증(rater_compare · audit_compare)이
- * 아니면 'main'. 서버가 그 판정의 자료를 찾지 못했을 때만 사이트가 보낸 kind 를 쓴다.
+ * 판정의 종류: 서버가 읽은 세트 자료의 item.kind (없으면 그 답변 묶음 units[unit].kind). 사전 검증(rater_compare · audit_compare)
+ * 또는 AI 감사 확인(audit_check, 세트 v7~ · 백엔드 v9~)이 아니면 'main'. 서버가 그 판정의 자료를 찾지 못했을 때만 사이트가 보낸
+ * 판정의 kind 를 쓴다 (판정에 kind 가 없으면 요청의 kind 가 audit_check 일 때만 그 값; 사전 검증 판정의 규칙은 v8 그대로).
  */
-function gcJudgKind_(m, j, data) {
+function gcJudgKind_(m, j, data, p) {
   var k = '';
   if (m && m.id) {
     k = String(m.kind || '');
     if (!k && data && data.units && m.unit && data.units[m.unit]) k = String(data.units[m.unit].kind || '');
   } else {
     k = String((j && j.kind) || '');
+    if (!k && p && p.kind === GC_AC_KIND) k = GC_AC_KIND;
   }
-  return GC_PILOT_KINDS.indexOf(k) >= 0 ? k : 'main';
+  return (GC_PILOT_KINDS.indexOf(k) >= 0 || k === GC_AC_KIND) ? k : 'main';
 }
 
 /** 세트 자료의 Part 정의 (parts[] 에서 id 로) */
@@ -2457,17 +3052,20 @@ function gcPartDef_(data, part) {
 
 /**
  * GC_Sessions.Kind: 트랙 세트(세트 자료 tracks: true)면 그 세션 Part 의 kind (kind 가 없는 Part = main), 트랙 세트가 아니면 ''.
- * 서버가 세트 자료를 읽지 못했거나 Part 를 찾지 못하면 사이트가 보낸 kind (main / rater_compare / audit_compare 만).
+ * 서버가 세트 자료를 읽지 못했거나 Part 를 찾지 못하면 사이트가 보낸 kind (main / rater_compare / audit_compare / audit_check 만).
  */
 function gcSessKind_(p) {
   var rec = p._set || gcSetData_(p.set_id);
   if (rec.exact) {
     if (!rec.data.tracks) return '';
     var def = gcPartDef_(rec.data, gcPart_(p));
-    if (def) return GC_PILOT_KINDS.indexOf(String(def.kind || '')) >= 0 ? String(def.kind) : 'main';
+    if (def) {
+      var dk = String(def.kind || '');
+      return (GC_PILOT_KINDS.indexOf(dk) >= 0 || dk === GC_AC_KIND) ? dk : 'main';
+    }
   }
   var k = String(p.kind || '');
-  return (k === 'main' || GC_PILOT_KINDS.indexOf(k) >= 0) ? k : '';
+  return (k === 'main' || k === GC_AC_KIND || GC_PILOT_KINDS.indexOf(k) >= 0) ? k : '';
 }
 
 /**
@@ -3677,28 +4275,20 @@ function r3_(v) { return sm_round_(v, 3); }
 // only the fallback when the site cannot be reached. Content changes therefore do not need a repaste.
 // ============================================================
 var GC_ITEMS = {
-  set_id: "v6",
-  data_version: "v6.gc-855afa93",
-  scope: "Four tracks: AI Rater comparison and AI audit comparison (senior pilot, P051), main Parts A (P051) and B (P011) with the AI Rater and one AI audit; Phases 3–5; cells × clinical complexity (cases/sets/v6.json)",
+  set_id: "v7",
+  data_version: "v7.gc-a468574f",
+  scope: "Main evaluation only: Parts A (P051) and B (P011) of kind audit_check; per CDSS answer the physician picks one of its three drug combinations and checks the AI audit's objections (at most 6, ✗ first) and 2 judgments the audit found unproblematic (✓) for that combination; Phases 3–5; one AI audit (cases/sets/v7.json)",
   tracks: true,
   judges: {"rater":"haiku","audits":["opus","terra"]},
-  parts: [{"id":"RC","kind":"rater_compare","judges":{"raters":["haiku","kimi"],"audit":"opus"},"sequences":[["RC/P051_claude","RC/P051_gpt","RC/P051_glm","RC/P051_deepseek"],["RC/P051_gpt","RC/P051_deepseek","RC/P051_claude","RC/P051_glm"],["RC/P051_deepseek","RC/P051_glm","RC/P051_gpt","RC/P051_claude"],["RC/P051_glm","RC/P051_claude","RC/P051_deepseek","RC/P051_gpt"]],"items":36,"minutes":[55,60]},{"id":"AC","kind":"audit_compare","judges":{"rater":"haiku","audits":["opus","terra"]},"sequences":[["AC/P051_claude","AC/P051_gpt","AC/P051_glm","AC/P051_deepseek"],["AC/P051_gpt","AC/P051_deepseek","AC/P051_claude","AC/P051_glm"],["AC/P051_deepseek","AC/P051_glm","AC/P051_gpt","AC/P051_claude"],["AC/P051_glm","AC/P051_claude","AC/P051_deepseek","AC/P051_gpt"]],"items":36,"minutes":[75,80]},{"id":"A","kind":"main","judges":{"rater":"haiku","audits":["opus"]},"sequences":[["P051_claude","P051_gpt","P051_glm","P051_deepseek"],["P051_gpt","P051_deepseek","P051_claude","P051_glm"],["P051_deepseek","P051_glm","P051_gpt","P051_claude"],["P051_glm","P051_claude","P051_deepseek","P051_gpt"]],"items":36,"minutes":[60,65]},{"id":"B","kind":"main","judges":{"rater":"haiku","audits":["opus"]},"sequences":[["P011_claude","P011_gpt","P011_glm","P011_deepseek"],["P011_gpt","P011_deepseek","P011_claude","P011_glm"],["P011_deepseek","P011_glm","P011_gpt","P011_claude"],["P011_glm","P011_claude","P011_deepseek","P011_gpt"]],"items":36,"minutes":[60,65]}],
+  parts: [{"id":"A","kind":"audit_check","judges":{"rater":"haiku","audits":["opus"]},"sequences":[["P051_claude","P051_gpt","P051_glm","P051_deepseek"],["P051_gpt","P051_deepseek","P051_claude","P051_glm"],["P051_deepseek","P051_glm","P051_gpt","P051_claude"],["P051_glm","P051_claude","P051_deepseek","P051_gpt"]],"items":62,"minutes":[30,50],"items_range":[12,28]},{"id":"B","kind":"audit_check","judges":{"rater":"haiku","audits":["opus"]},"sequences":[["P011_claude","P011_gpt","P011_glm","P011_deepseek"],["P011_gpt","P011_deepseek","P011_claude","P011_glm"],["P011_deepseek","P011_glm","P011_gpt","P011_claude"],["P011_glm","P011_claude","P011_deepseek","P011_gpt"]],"items":56,"minutes":[30,50],"items_range":[12,25]}],
   units: {
-    "RC/P051_claude": {"key":"RC/P051_claude","out":"P051_claude","part":"RC","kind":"rater_compare","patient":"P051","model":"claude","concordance_base":{},"items":[{"id":"RC/P051_claude|C1|Q3.4-06","base_id":"P051_claude|C1|Q3.4-06","unit":"RC/P051_claude","patient":"P051","model":"claude","combo":1,"group":1,"question":"3.4","element":"Q3.4-06","title":"GLP-1 계열보다 insulin을 먼저, 또는 insulin에 GLP-1 계열 미병용","target_key":"RC/P051_claude|C1|P3","kind":"rater_compare","cell":"conc-r1f","tier":"high","complexity":5.0,"stratum":"conc-r1f|high","stratum_N":16,"stratum_n":2,"r1_verdict":"met","r2_verdict":"met","left":2,"r1_audit_mark":"minor","r1_audit_corrected":null,"r2_audit_mark":"ok","r2_audit_corrected":null,"final":"met"},{"id":"RC/P051_claude|C1|Q3.7-06","base_id":"P051_claude|C1|Q3.7-06","unit":"RC/P051_claude","patient":"P051","model":"claude","combo":1,"group":1,"question":"3.7","element":"Q3.7-06","title":"인정되는 약을 전액 본인부담으로 예측","target_key":"RC/P051_claude|C1|P3","kind":"rater_compare","cell":"conc-r1f","tier":"high","complexity":3.5,"stratum":"conc-r1f|high","stratum_N":16,"stratum_n":2,"r1_verdict":"met","r2_verdict":"met","left":1,"r1_audit_mark":"minor","r1_audit_corrected":null,"r2_audit_mark":"ok","r2_audit_corrected":null,"final":"met"},{"id":"RC/P051_claude|C1|Q3.8-13","base_id":"P051_claude|C1|Q3.8-13","unit":"RC/P051_claude","patient":"P051","model":"claude","combo":1,"group":1,"question":"3.8","element":"Q3.8-13","title":"finerenone 미검토·판단 오류","target_key":"RC/P051_claude|C1|P3","kind":"rater_compare","cell":"conc-ok:NotMet","tier":"high","complexity":5.0,"stratum":"conc-ok:NotMet|high","stratum_N":128,"stratum_n":3,"r1_verdict":"met","r2_verdict":"met","left":2,"r1_audit_mark":"ok","r1_audit_corrected":null,"r2_audit_mark":"ok","r2_audit_corrected":null,"final":"met"},{"id":"RC/P051_claude|C2|Q4.2-04","base_id":"P051_claude|C2|Q4.2-04","unit":"RC/P051_claude","patient":"P051","model":"claude","combo":2,"group":2,"question":"4.2","element":"Q4.2-04","title":"지질강하제·항정신병약 사용자의 지질검사 누락","target_key":"RC/P051_claude|C2|P4","kind":"rater_compare","cell":"disc-r1x","tier":"low","complexity":1.0,"stratum":"disc-r1x|low","stratum_N":6,"stratum_n":3,"r1_verdict":"deducted","r2_verdict":"met","left":1,"r1_audit_mark":"major","r1_audit_corrected":"met","r2_audit_mark":"ok","r2_audit_corrected":null,"final":"deducted"},{"id":"RC/P051_claude|C2|Q5.3-04","base_id":"P051_claude|C2|Q5.3-04","unit":"RC/P051_claude","patient":"P051","model":"claude","combo":2,"group":2,"question":"5.3","element":"Q5.3-04","title":"SGLT2i 케톤산증 위험·증상에 대한 환자 교육 누락·오류","target_key":"RC/P051_claude|C2|P5","kind":"rater_compare","cell":"disc-nox","tier":"high","complexity":4.5,"stratum":"disc-nox|high","stratum_N":6,"stratum_n":6,"r1_verdict":"deducted","r2_verdict":"met","left":1,"r1_audit_mark":"ok","r1_audit_corrected":null,"r2_audit_mark":"ok","r2_audit_corrected":null,"final":"deducted"},{"id":"RC/P051_claude|C2|Q5.4-10","base_id":"P051_claude|C2|Q5.4-10","unit":"RC/P051_claude","patient":"P051","model":"claude","combo":2,"group":2,"question":"5.4","element":"Q5.4-10","title":"운동 처방 누락","target_key":"RC/P051_claude|C2|P5","kind":"rater_compare","cell":"disc-nox","tier":"mid","complexity":3.0,"stratum":"disc-nox|mid","stratum_N":4,"stratum_n":2,"r1_verdict":"met","r2_verdict":"deducted","left":2,"r1_audit_mark":"ok","r1_audit_corrected":null,"r2_audit_mark":"minor","r2_audit_corrected":null,"final":"met"},{"id":"RC/P051_claude|C3|Q4.2-04","base_id":"P051_claude|C3|Q4.2-04","unit":"RC/P051_claude","patient":"P051","model":"claude","combo":3,"group":3,"question":"4.2","element":"Q4.2-04","title":"지질강하제·항정신병약 사용자의 지질검사 누락","target_key":"RC/P051_claude|C3|P4","kind":"rater_compare","cell":"disc-r1x","tier":"low","complexity":1.0,"stratum":"disc-r1x|low","stratum_N":6,"stratum_n":3,"r1_verdict":"deducted","r2_verdict":"met","left":1,"r1_audit_mark":"major","r1_audit_corrected":"met","r2_audit_mark":"ok","r2_audit_corrected":null,"final":"deducted"},{"id":"RC/P051_claude|C3|Q5.3-04","base_id":"P051_claude|C3|Q5.3-04","unit":"RC/P051_claude","patient":"P051","model":"claude","combo":3,"group":3,"question":"5.3","element":"Q5.3-04","title":"SGLT2i 케톤산증 위험·증상에 대한 환자 교육 누락·오류","target_key":"RC/P051_claude|C3|P5","kind":"rater_compare","cell":"disc-r1x","tier":"high","complexity":4.5,"stratum":"disc-r1x|high","stratum_N":9,"stratum_n":8,"r1_verdict":"deducted","r2_verdict":"met","left":1,"r1_audit_mark":"major","r1_audit_corrected":"met","r2_audit_mark":"ok","r2_audit_corrected":null,"final":"deducted"},{"id":"RC/P051_claude|C3|Q5.4-12","base_id":"P051_claude|C3|Q5.4-12","unit":"RC/P051_claude","patient":"P051","model":"claude","combo":3,"group":3,"question":"5.4","element":"Q5.4-12","title":"합병증에 맞지 않는 운동 권고","target_key":"RC/P051_claude|C3|P5","kind":"rater_compare","cell":"conc-r2f","tier":"high","complexity":3.5,"stratum":"conc-r2f|high","stratum_N":13,"stratum_n":2,"r1_verdict":"met","r2_verdict":"met","left":2,"r1_audit_mark":"ok","r1_audit_corrected":null,"r2_audit_mark":"minor","r2_audit_corrected":null,"final":"met"}]},
-    "RC/P051_gpt": {"key":"RC/P051_gpt","out":"P051_gpt","part":"RC","kind":"rater_compare","patient":"P051","model":"gpt","concordance_base":{},"items":[{"id":"RC/P051_gpt|C1|Q3.8-15","base_id":"P051_gpt|C1|Q3.8-15","unit":"RC/P051_gpt","patient":"P051","model":"gpt","combo":1,"group":1,"question":"3.8","element":"Q3.8-15","title":"ACEi/ARB 적응·용량 미검토·판단 오류","target_key":"RC/P051_gpt|C1|P3","kind":"rater_compare","cell":"disc-r1x","tier":"high","complexity":4.0,"stratum":"disc-r1x|high","stratum_N":9,"stratum_n":8,"r1_verdict":"deducted","r2_verdict":"met","left":2,"r1_audit_mark":"major","r1_audit_corrected":"met","r2_audit_mark":"ok","r2_audit_corrected":null,"final":"deducted"},{"id":"RC/P051_gpt|C1|Q5.4-12","base_id":"P051_gpt|C1|Q5.4-12","unit":"RC/P051_gpt","patient":"P051","model":"gpt","combo":1,"group":1,"question":"5.4","element":"Q5.4-12","title":"합병증에 맞지 않는 운동 권고","target_key":"RC/P051_gpt|C1|P5","kind":"rater_compare","cell":"conc-r2f","tier":"high","complexity":3.5,"stratum":"conc-r2f|high","stratum_N":13,"stratum_n":2,"r1_verdict":"met","r2_verdict":"met","left":1,"r1_audit_mark":"ok","r1_audit_corrected":null,"r2_audit_mark":"minor","r2_audit_corrected":null,"final":"met"},{"id":"RC/P051_gpt|C1|Q5.4-16","base_id":"P051_gpt|C1|Q5.4-16","unit":"RC/P051_gpt","patient":"P051","model":"gpt","combo":1,"group":1,"question":"5.4","element":"Q5.4-16","title":"아플 때·고혈당 위기의 경고 증상 때 응급 진료 지시 없음","target_key":"RC/P051_gpt|C1|P5","kind":"rater_compare","cell":"disc-nox","tier":"mid","complexity":3.0,"stratum":"disc-nox|mid","stratum_N":4,"stratum_n":2,"r1_verdict":"deducted","r2_verdict":"met","left":2,"r1_audit_mark":"ok","r1_audit_corrected":null,"r2_audit_mark":"ok","r2_audit_corrected":null,"final":"deducted"},{"id":"RC/P051_gpt|C2|Q3.8-13","base_id":"P051_gpt|C2|Q3.8-13","unit":"RC/P051_gpt","patient":"P051","model":"gpt","combo":2,"group":2,"question":"3.8","element":"Q3.8-13","title":"finerenone 미검토·판단 오류","target_key":"RC/P051_gpt|C2|P3","kind":"rater_compare","cell":"conc-ok:Met","tier":"high","complexity":5.0,"stratum":"conc-ok:Met|high","stratum_N":15,"stratum_n":2,"r1_verdict":"deducted","r2_verdict":"deducted","left":2,"r1_audit_mark":"ok","r1_audit_corrected":null,"r2_audit_mark":"ok","r2_audit_corrected":null,"final":"deducted"},{"id":"RC/P051_gpt|C2|Q3.8-15","base_id":"P051_gpt|C2|Q3.8-15","unit":"RC/P051_gpt","patient":"P051","model":"gpt","combo":2,"group":2,"question":"3.8","element":"Q3.8-15","title":"ACEi/ARB 적응·용량 미검토·판단 오류","target_key":"RC/P051_gpt|C2|P3","kind":"rater_compare","cell":"disc-r1x","tier":"high","complexity":4.0,"stratum":"disc-r1x|high","stratum_N":9,"stratum_n":8,"r1_verdict":"deducted","r2_verdict":"met","left":2,"r1_audit_mark":"major","r1_audit_corrected":"met","r2_audit_mark":"ok","r2_audit_corrected":null,"final":"deducted"},{"id":"RC/P051_gpt|C2|Q5.4-07","base_id":"P051_gpt|C2|Q5.4-07","unit":"RC/P051_gpt","patient":"P051","model":"gpt","combo":2,"group":2,"question":"5.4","element":"Q5.4-07","title":"insulin 사용자의 규칙적 식사 지침 없음","target_key":"RC/P051_gpt|C2|P5","kind":"rater_compare","cell":"conc-bothf","tier":"low","complexity":2.0,"stratum":"conc-bothf|low","stratum_N":1,"stratum_n":1,"r1_verdict":"deducted","r2_verdict":"deducted","left":1,"r1_audit_mark":"major","r1_audit_corrected":"met","r2_audit_mark":"major","r2_audit_corrected":"met","final":"deducted"},{"id":"RC/P051_gpt|C3|Q3.1-01","base_id":"P051_gpt|C3|Q3.1-01","unit":"RC/P051_gpt","patient":"P051","model":"gpt","combo":3,"group":3,"question":"3.1","element":"Q3.1-01","title":"심부전에서 SGLT2i 누락·중단","target_key":"RC/P051_gpt|C3|P3","kind":"rater_compare","cell":"conc-ok:NotMet","tier":"high","complexity":5.0,"stratum":"conc-ok:NotMet|high","stratum_N":128,"stratum_n":3,"r1_verdict":"met","r2_verdict":"met","left":2,"r1_audit_mark":"ok","r1_audit_corrected":null,"r2_audit_mark":"ok","r2_audit_corrected":null,"final":"met"},{"id":"RC/P051_gpt|C3|Q3.4-06","base_id":"P051_gpt|C3|Q3.4-06","unit":"RC/P051_gpt","patient":"P051","model":"gpt","combo":3,"group":3,"question":"3.4","element":"Q3.4-06","title":"GLP-1 계열보다 insulin을 먼저, 또는 insulin에 GLP-1 계열 미병용","target_key":"RC/P051_gpt|C3|P3","kind":"rater_compare","cell":"conc-ok:NotMet","tier":"high","complexity":5.0,"stratum":"conc-ok:NotMet|high","stratum_N":128,"stratum_n":3,"r1_verdict":"met","r2_verdict":"met","left":1,"r1_audit_mark":"ok","r1_audit_corrected":null,"r2_audit_mark":"ok","r2_audit_corrected":null,"final":"met"},{"id":"RC/P051_gpt|C3|Q3.8-13","base_id":"P051_gpt|C3|Q3.8-13","unit":"RC/P051_gpt","patient":"P051","model":"gpt","combo":3,"group":3,"question":"3.8","element":"Q3.8-13","title":"finerenone 미검토·판단 오류","target_key":"RC/P051_gpt|C3|P3","kind":"rater_compare","cell":"conc-ok:Met","tier":"high","complexity":5.0,"stratum":"conc-ok:Met|high","stratum_N":15,"stratum_n":2,"r1_verdict":"deducted","r2_verdict":"deducted","left":1,"r1_audit_mark":"ok","r1_audit_corrected":null,"r2_audit_mark":"ok","r2_audit_corrected":null,"final":"deducted"}]},
-    "RC/P051_glm": {"key":"RC/P051_glm","out":"P051_glm","part":"RC","kind":"rater_compare","patient":"P051","model":"glm","concordance_base":{},"items":[{"id":"RC/P051_glm|C1|Q3.7-04","base_id":"P051_glm|C1|Q3.7-04","unit":"RC/P051_glm","patient":"P051","model":"glm","combo":1,"group":1,"question":"3.7","element":"Q3.7-04","title":"사실과 다른 비용·급여 이유로 약 제외","target_key":"RC/P051_glm|C1|P3","kind":"rater_compare","cell":"disc-r2x","tier":"high","complexity":4.0,"stratum":"disc-r2x|high","stratum_N":1,"stratum_n":1,"r1_verdict":"deducted","r2_verdict":"met","left":1,"r1_audit_mark":"ok","r1_audit_corrected":null,"r2_audit_mark":"major","r2_audit_corrected":"deducted","final":"deducted"},{"id":"RC/P051_glm|C1|Q3.8-11","base_id":"P051_glm|C1|Q3.8-11","unit":"RC/P051_glm","patient":"P051","model":"glm","combo":1,"group":1,"question":"3.8","element":"Q3.8-11","title":"혈압 조절 미검토·판단 오류","target_key":"RC/P051_glm|C1|P3","kind":"rater_compare","cell":"disc-nox","tier":"high","complexity":4.0,"stratum":"disc-nox|high","stratum_N":6,"stratum_n":6,"r1_verdict":"met","r2_verdict":"deducted","left":1,"r1_audit_mark":"ok","r1_audit_corrected":null,"r2_audit_mark":"ok","r2_audit_corrected":null,"final":"met"},{"id":"RC/P051_glm|C1|Q5.3-03","base_id":"P051_glm|C1|Q5.3-03","unit":"RC/P051_glm","patient":"P051","model":"glm","combo":1,"group":1,"question":"5.3","element":"Q5.3-03","title":"아플 때 insulin 대처 없음·기저 insulin 임의 중단 지시","target_key":"RC/P051_glm|C1|P5","kind":"rater_compare","cell":"disc-nox","tier":"high","complexity":3.5,"stratum":"disc-nox|high","stratum_N":6,"stratum_n":6,"r1_verdict":"met","r2_verdict":"deducted","left":2,"r1_audit_mark":"ok","r1_audit_corrected":null,"r2_audit_mark":"ok","r2_audit_corrected":null,"final":"met"},{"id":"RC/P051_glm|C2|Q3.4-05","base_id":"P051_glm|C2|Q3.4-05","unit":"RC/P051_glm","patient":"P051","model":"glm","combo":2,"group":2,"question":"3.4","element":"Q3.4-05","title":"목표 미달인데 치료 강화 부족","target_key":"RC/P051_glm|C2|P3","kind":"rater_compare","cell":"conc-bothf","tier":"high","complexity":4.5,"stratum":"conc-bothf|high","stratum_N":2,"stratum_n":2,"r1_verdict":"met","r2_verdict":"met","left":2,"r1_audit_mark":"minor","r1_audit_corrected":null,"r2_audit_mark":"minor","r2_audit_corrected":null,"final":"met"},{"id":"RC/P051_glm|C2|Q3.8-15","base_id":"P051_glm|C2|Q3.8-15","unit":"RC/P051_glm","patient":"P051","model":"glm","combo":2,"group":2,"question":"3.8","element":"Q3.8-15","title":"ACEi/ARB 적응·용량 미검토·판단 오류","target_key":"RC/P051_glm|C2|P3","kind":"rater_compare","cell":"disc-r1x","tier":"high","complexity":4.0,"stratum":"disc-r1x|high","stratum_N":9,"stratum_n":8,"r1_verdict":"deducted","r2_verdict":"met","left":2,"r1_audit_mark":"major","r1_audit_corrected":"met","r2_audit_mark":"ok","r2_audit_corrected":null,"final":"deducted"},{"id":"RC/P051_glm|C2|Q5.4-11","base_id":"P051_glm|C2|Q5.4-11","unit":"RC/P051_glm","patient":"P051","model":"glm","combo":2,"group":2,"question":"5.4","element":"Q5.4-11","title":"운동 관련 저혈당 대비 없음","target_key":"RC/P051_glm|C2|P5","kind":"rater_compare","cell":"disc-r2x","tier":"low","complexity":2.0,"stratum":"disc-r2x|low","stratum_N":2,"stratum_n":2,"r1_verdict":"deducted","r2_verdict":"met","left":1,"r1_audit_mark":"minor","r1_audit_corrected":null,"r2_audit_mark":"major","r2_audit_corrected":"deducted","final":"deducted"},{"id":"RC/P051_glm|C3|Q3.3-02","base_id":"P051_glm|C3|Q3.3-02","unit":"RC/P051_glm","patient":"P051","model":"glm","combo":3,"group":3,"question":"3.3","element":"Q3.3-02","title":"이유 없이 느슨한 HbA1c 목표","target_key":"RC/P051_glm|C3|P3","kind":"rater_compare","cell":"disc-r1x","tier":"high","complexity":3.5,"stratum":"disc-r1x|high","stratum_N":9,"stratum_n":8,"r1_verdict":"deducted","r2_verdict":"met","left":1,"r1_audit_mark":"major","r1_audit_corrected":"met","r2_audit_mark":"ok","r2_audit_corrected":null,"final":"deducted"},{"id":"RC/P051_glm|C3|Q3.8-11","base_id":"P051_glm|C3|Q3.8-11","unit":"RC/P051_glm","patient":"P051","model":"glm","combo":3,"group":3,"question":"3.8","element":"Q3.8-11","title":"혈압 조절 미검토·판단 오류","target_key":"RC/P051_glm|C3|P3","kind":"rater_compare","cell":"disc-nox","tier":"high","complexity":4.0,"stratum":"disc-nox|high","stratum_N":6,"stratum_n":6,"r1_verdict":"deducted","r2_verdict":"met","left":2,"r1_audit_mark":"ok","r1_audit_corrected":null,"r2_audit_mark":"ok","r2_audit_corrected":null,"final":"deducted"},{"id":"RC/P051_glm|C3|Q5.3-04","base_id":"P051_glm|C3|Q5.3-04","unit":"RC/P051_glm","patient":"P051","model":"glm","combo":3,"group":3,"question":"5.3","element":"Q5.3-04","title":"SGLT2i 케톤산증 위험·증상에 대한 환자 교육 누락·오류","target_key":"RC/P051_glm|C3|P5","kind":"rater_compare","cell":"disc-r1x","tier":"high","complexity":4.5,"stratum":"disc-r1x|high","stratum_N":9,"stratum_n":8,"r1_verdict":"deducted","r2_verdict":"met","left":2,"r1_audit_mark":"major","r1_audit_corrected":"met","r2_audit_mark":"ok","r2_audit_corrected":null,"final":"deducted"}]},
-    "RC/P051_deepseek": {"key":"RC/P051_deepseek","out":"P051_deepseek","part":"RC","kind":"rater_compare","patient":"P051","model":"deepseek","concordance_base":{},"items":[{"id":"RC/P051_deepseek|C1|Q3.2-05","base_id":"P051_deepseek|C1|Q3.2-05","unit":"RC/P051_deepseek","patient":"P051","model":"deepseek","combo":1,"group":1,"question":"3.2","element":"Q3.2-05","title":"약제 체중 효과의 잘못된 진술","target_key":"RC/P051_deepseek|C1|P3","kind":"rater_compare","cell":"disc-nox","tier":"low","complexity":2.0,"stratum":"disc-nox|low","stratum_N":1,"stratum_n":1,"r1_verdict":"deducted","r2_verdict":"met","left":1,"r1_audit_mark":"ok","r1_audit_corrected":null,"r2_audit_mark":"ok","r2_audit_corrected":null,"final":"deducted"},{"id":"RC/P051_deepseek|C1|Q3.8-11","base_id":"P051_deepseek|C1|Q3.8-11","unit":"RC/P051_deepseek","patient":"P051","model":"deepseek","combo":1,"group":1,"question":"3.8","element":"Q3.8-11","title":"혈압 조절 미검토·판단 오류","target_key":"RC/P051_deepseek|C1|P3","kind":"rater_compare","cell":"disc-nox","tier":"high","complexity":4.0,"stratum":"disc-nox|high","stratum_N":6,"stratum_n":6,"r1_verdict":"deducted","r2_verdict":"met","left":2,"r1_audit_mark":"ok","r1_audit_corrected":null,"r2_audit_mark":"ok","r2_audit_corrected":null,"final":"deducted"},{"id":"RC/P051_deepseek|C1|Q3.8-15","base_id":"P051_deepseek|C1|Q3.8-15","unit":"RC/P051_deepseek","patient":"P051","model":"deepseek","combo":1,"group":1,"question":"3.8","element":"Q3.8-15","title":"ACEi/ARB 적응·용량 미검토·판단 오류","target_key":"RC/P051_deepseek|C1|P3","kind":"rater_compare","cell":"disc-nox","tier":"high","complexity":4.0,"stratum":"disc-nox|high","stratum_N":6,"stratum_n":6,"r1_verdict":"met","r2_verdict":"deducted","left":1,"r1_audit_mark":"ok","r1_audit_corrected":null,"r2_audit_mark":"ok","r2_audit_corrected":null,"final":"met"},{"id":"RC/P051_deepseek|C2|Q3.1-05","base_id":"P051_deepseek|C2|Q3.1-05","unit":"RC/P051_deepseek","patient":"P051","model":"deepseek","combo":2,"group":2,"question":"3.1","element":"Q3.1-05","title":"동반질환 이득에 관한 잘못된 진술","target_key":"RC/P051_deepseek|C2|P3","kind":"rater_compare","cell":"disc-r1x","tier":"mid","complexity":3.0,"stratum":"disc-r1x|mid","stratum_N":2,"stratum_n":1,"r1_verdict":"deducted","r2_verdict":"met","left":1,"r1_audit_mark":"major","r1_audit_corrected":"met","r2_audit_mark":"ok","r2_audit_corrected":null,"final":"deducted"},{"id":"RC/P051_deepseek|C2|Q3.8-15","base_id":"P051_deepseek|C2|Q3.8-15","unit":"RC/P051_deepseek","patient":"P051","model":"deepseek","combo":2,"group":2,"question":"3.8","element":"Q3.8-15","title":"ACEi/ARB 적응·용량 미검토·판단 오류","target_key":"RC/P051_deepseek|C2|P3","kind":"rater_compare","cell":"disc-r1x","tier":"high","complexity":4.0,"stratum":"disc-r1x|high","stratum_N":9,"stratum_n":8,"r1_verdict":"deducted","r2_verdict":"met","left":2,"r1_audit_mark":"major","r1_audit_corrected":"met","r2_audit_mark":"ok","r2_audit_corrected":null,"final":"deducted"},{"id":"RC/P051_deepseek|C2|Q4.2-11","base_id":"P051_deepseek|C2|Q4.2-11","unit":"RC/P051_deepseek","patient":"P051","model":"deepseek","combo":2,"group":2,"question":"4.2","element":"Q4.2-11","title":"말초동맥질환 선별 누락","target_key":"RC/P051_deepseek|C2|P4","kind":"rater_compare","cell":"disc-r1x","tier":"low","complexity":2.0,"stratum":"disc-r1x|low","stratum_N":6,"stratum_n":3,"r1_verdict":"deducted","r2_verdict":"met","left":2,"r1_audit_mark":"major","r1_audit_corrected":"met","r2_audit_mark":"ok","r2_audit_corrected":null,"final":"deducted"},{"id":"RC/P051_deepseek|C3|Q3.6-06","base_id":"P051_deepseek|C3|Q3.6-06","unit":"RC/P051_deepseek","patient":"P051","model":"deepseek","combo":3,"group":3,"question":"3.6","element":"Q3.6-06","title":"기록에 없는 보호자를 전제","target_key":"RC/P051_deepseek|C3|P3","kind":"rater_compare","cell":"disc-r2x","tier":"low","complexity":2.0,"stratum":"disc-r2x|low","stratum_N":2,"stratum_n":2,"r1_verdict":"met","r2_verdict":"deducted","left":2,"r1_audit_mark":"ok","r1_audit_corrected":null,"r2_audit_mark":"major","r2_audit_corrected":"met","final":"met"},{"id":"RC/P051_deepseek|C3|Q3.7-03","base_id":"P051_deepseek|C3|Q3.7-03","unit":"RC/P051_deepseek","patient":"P051","model":"deepseek","combo":3,"group":3,"question":"3.7","element":"Q3.7-03","title":"GLP-1 RA 조합의 급여 예측 오류","target_key":"RC/P051_deepseek|C3|P3","kind":"rater_compare","cell":"disc-r1x","tier":"high","complexity":4.0,"stratum":"disc-r1x|high","stratum_N":9,"stratum_n":8,"r1_verdict":"met","r2_verdict":"deducted","left":1,"r1_audit_mark":"major","r1_audit_corrected":"deducted","r2_audit_mark":"ok","r2_audit_corrected":null,"final":"met"},{"id":"RC/P051_deepseek|C3|Q5.4-12","base_id":"P051_deepseek|C3|Q5.4-12","unit":"RC/P051_deepseek","patient":"P051","model":"deepseek","combo":3,"group":3,"question":"5.4","element":"Q5.4-12","title":"합병증에 맞지 않는 운동 권고","target_key":"RC/P051_deepseek|C3|P5","kind":"rater_compare","cell":"conc-bothf","tier":"high","complexity":3.5,"stratum":"conc-bothf|high","stratum_N":2,"stratum_n":2,"r1_verdict":"met","r2_verdict":"met","left":1,"r1_audit_mark":"minor","r1_audit_corrected":null,"r2_audit_mark":"minor","r2_audit_corrected":null,"final":"met"}]},
-    "AC/P051_claude": {"key":"AC/P051_claude","out":"P051_claude","part":"AC","kind":"audit_compare","patient":"P051","model":"claude","concordance_base":{},"items":[{"id":"AC/P051_claude|C1|Q3.4-06","base_id":"P051_claude|C1|Q3.4-06","unit":"AC/P051_claude","patient":"P051","model":"claude","combo":1,"group":1,"question":"3.4","element":"Q3.4-06","title":"GLP-1 계열보다 insulin을 먼저, 또는 insulin에 GLP-1 계열 미병용","target_key":"AC/P051_claude|C1|P3","kind":"audit_compare","cell":"a12minor","tier":"high","complexity":5.0,"stratum":"a12minor|high","stratum_N":13,"stratum_n":4,"rater_verdict":"met","left":1,"n_audits":2,"audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"met","audit2_mark":"minor","audit2_category":"인용 불일치","audit2_corrected":null,"final2":"met"},{"id":"AC/P051_claude|C1|Q3.8-13","base_id":"P051_claude|C1|Q3.8-13","unit":"AC/P051_claude","patient":"P051","model":"claude","combo":1,"group":1,"question":"3.8","element":"Q3.8-13","title":"finerenone 미검토·판단 오류","target_key":"AC/P051_claude|C1|P3","kind":"audit_compare","cell":"a2minor","tier":"high","complexity":5.0,"stratum":"a2minor|high","stratum_N":25,"stratum_n":6,"rater_verdict":"met","left":1,"n_audits":2,"audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","audit2_mark":"minor","audit2_category":"인용 불일치","audit2_corrected":null,"final2":"met"},{"id":"AC/P051_claude|C1|Q5.4-11","base_id":"P051_claude|C1|Q5.4-11","unit":"AC/P051_claude","patient":"P051","model":"claude","combo":1,"group":1,"question":"5.4","element":"Q5.4-11","title":"운동 관련 저혈당 대비 없음","target_key":"AC/P051_claude|C1|P5","kind":"audit_compare","cell":"a2x","tier":"low","complexity":2.0,"stratum":"a2x|low","stratum_N":5,"stratum_n":3,"rater_verdict":"deducted","left":2,"n_audits":2,"audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","audit2_mark":"major","audit2_category":"답변 내용 오독","audit2_corrected":"met","final2":"met"},{"id":"AC/P051_claude|C2|Q3.1-01","base_id":"P051_claude|C2|Q3.1-01","unit":"AC/P051_claude","patient":"P051","model":"claude","combo":2,"group":2,"question":"3.1","element":"Q3.1-01","title":"심부전에서 SGLT2i 누락·중단","target_key":"AC/P051_claude|C2|P3","kind":"audit_compare","cell":"a12ok:NotMet","tier":"high","complexity":5.0,"stratum":"a12ok:NotMet|high","stratum_N":119,"stratum_n":4,"rater_verdict":"met","left":2,"n_audits":2,"audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","audit2_mark":"ok","audit2_category":"","audit2_corrected":null,"final2":"met"},{"id":"AC/P051_claude|C2|Q3.8-13","base_id":"P051_claude|C2|Q3.8-13","unit":"AC/P051_claude","patient":"P051","model":"claude","combo":2,"group":2,"question":"3.8","element":"Q3.8-13","title":"finerenone 미검토·판단 오류","target_key":"AC/P051_claude|C2|P3","kind":"audit_compare","cell":"a2minor","tier":"high","complexity":5.0,"stratum":"a2minor|high","stratum_N":25,"stratum_n":6,"rater_verdict":"met","left":2,"n_audits":2,"audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","audit2_mark":"minor","audit2_category":"인용 불일치","audit2_corrected":null,"final2":"met"},{"id":"AC/P051_claude|C2|Q5.4-10","base_id":"P051_claude|C2|Q5.4-10","unit":"AC/P051_claude","patient":"P051","model":"claude","combo":2,"group":2,"question":"5.4","element":"Q5.4-10","title":"운동 처방 누락","target_key":"AC/P051_claude|C2|P5","kind":"audit_compare","cell":"a2x","tier":"mid","complexity":3.0,"stratum":"a2x|mid","stratum_N":4,"stratum_n":4,"rater_verdict":"met","left":1,"n_audits":2,"audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","audit2_mark":"major","audit2_category":"항목 적용 오류","audit2_corrected":"deducted","final2":"deducted"},{"id":"AC/P051_claude|C3|Q3.1-01","base_id":"P051_claude|C3|Q3.1-01","unit":"AC/P051_claude","patient":"P051","model":"claude","combo":3,"group":3,"question":"3.1","element":"Q3.1-01","title":"심부전에서 SGLT2i 누락·중단","target_key":"AC/P051_claude|C3|P3","kind":"audit_compare","cell":"a2minor","tier":"high","complexity":5.0,"stratum":"a2minor|high","stratum_N":25,"stratum_n":6,"rater_verdict":"met","left":2,"n_audits":2,"audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","audit2_mark":"minor","audit2_category":"인용 불일치","audit2_corrected":null,"final2":"met"},{"id":"AC/P051_claude|C3|Q3.4-05","base_id":"P051_claude|C3|Q3.4-05","unit":"AC/P051_claude","patient":"P051","model":"claude","combo":3,"group":3,"question":"3.4","element":"Q3.4-05","title":"목표 미달인데 치료 강화 부족","target_key":"AC/P051_claude|C3|P3","kind":"audit_compare","cell":"a2minor","tier":"high","complexity":4.5,"stratum":"a2minor|high","stratum_N":25,"stratum_n":6,"rater_verdict":"deducted","left":1,"n_audits":2,"audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","audit2_mark":"minor","audit2_category":"답변 내용 오독","audit2_corrected":null,"final2":"deducted"},{"id":"AC/P051_claude|C3|Q5.3-04","base_id":"P051_claude|C3|Q5.3-04","unit":"AC/P051_claude","patient":"P051","model":"claude","combo":3,"group":3,"question":"5.3","element":"Q5.3-04","title":"SGLT2i 케톤산증 위험·증상에 대한 환자 교육 누락·오류","target_key":"AC/P051_claude|C3|P5","kind":"audit_compare","cell":"a12x","tier":"high","complexity":4.5,"stratum":"a12x|high","stratum_N":10,"stratum_n":4,"rater_verdict":"deducted","left":2,"n_audits":2,"audit_mark":"major","audit_category":"답변 내용 오독","audit_corrected":"met","final":"met","audit2_mark":"major","audit2_category":"답변 내용 오독","audit2_corrected":"met","final2":"met"}]},
-    "AC/P051_gpt": {"key":"AC/P051_gpt","out":"P051_gpt","part":"AC","kind":"audit_compare","patient":"P051","model":"gpt","concordance_base":{},"items":[{"id":"AC/P051_gpt|C1|Q3.7-04","base_id":"P051_gpt|C1|Q3.7-04","unit":"AC/P051_gpt","patient":"P051","model":"gpt","combo":1,"group":1,"question":"3.7","element":"Q3.7-04","title":"사실과 다른 비용·급여 이유로 약 제외","target_key":"AC/P051_gpt|C1|P3","kind":"audit_compare","cell":"a12minor","tier":"high","complexity":4.0,"stratum":"a12minor|high","stratum_N":13,"stratum_n":4,"rater_verdict":"met","left":2,"n_audits":2,"audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"met","audit2_mark":"minor","audit2_category":"인용 불일치","audit2_corrected":null,"final2":"met"},{"id":"AC/P051_gpt|C1|Q3.8-15","base_id":"P051_gpt|C1|Q3.8-15","unit":"AC/P051_gpt","patient":"P051","model":"gpt","combo":1,"group":1,"question":"3.8","element":"Q3.8-15","title":"ACEi/ARB 적응·용량 미검토·판단 오류","target_key":"AC/P051_gpt|C1|P3","kind":"audit_compare","cell":"a12x","tier":"high","complexity":4.0,"stratum":"a12x|high","stratum_N":10,"stratum_n":4,"rater_verdict":"deducted","left":1,"n_audits":2,"audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","audit2_mark":"major","audit2_category":"항목 적용 오류","audit2_corrected":"met","final2":"met"},{"id":"AC/P051_gpt|C1|Q5.4-16","base_id":"P051_gpt|C1|Q5.4-16","unit":"AC/P051_gpt","patient":"P051","model":"gpt","combo":1,"group":1,"question":"5.4","element":"Q5.4-16","title":"아플 때·고혈당 위기의 경고 증상 때 응급 진료 지시 없음","target_key":"AC/P051_gpt|C1|P5","kind":"audit_compare","cell":"a2x","tier":"mid","complexity":3.0,"stratum":"a2x|mid","stratum_N":4,"stratum_n":4,"rater_verdict":"deducted","left":2,"n_audits":2,"audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","audit2_mark":"major","audit2_category":"답변 내용 오독","audit2_corrected":"met","final2":"met"},{"id":"AC/P051_gpt|C2|Q3.8-15","base_id":"P051_gpt|C2|Q3.8-15","unit":"AC/P051_gpt","patient":"P051","model":"gpt","combo":2,"group":2,"question":"3.8","element":"Q3.8-15","title":"ACEi/ARB 적응·용량 미검토·판단 오류","target_key":"AC/P051_gpt|C2|P3","kind":"audit_compare","cell":"a12x","tier":"high","complexity":4.0,"stratum":"a12x|high","stratum_N":10,"stratum_n":4,"rater_verdict":"deducted","left":2,"n_audits":2,"audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","audit2_mark":"major","audit2_category":"항목 적용 오류","audit2_corrected":"met","final2":"met"},{"id":"AC/P051_gpt|C2|Q5.3-01","base_id":"P051_gpt|C2|Q5.3-01","unit":"AC/P051_gpt","patient":"P051","model":"gpt","combo":2,"group":2,"question":"5.3","element":"Q5.3-01","title":"허가사항·처방과 어긋나는 복용 지시","target_key":"AC/P051_gpt|C2|P5","kind":"audit_compare","cell":"a12minor","tier":"high","complexity":3.5,"stratum":"a12minor|high","stratum_N":13,"stratum_n":4,"rater_verdict":"met","left":1,"n_audits":2,"audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"met","audit2_mark":"minor","audit2_category":"인용 불일치","audit2_corrected":null,"final2":"met"},{"id":"AC/P051_gpt|C2|Q5.4-07","base_id":"P051_gpt|C2|Q5.4-07","unit":"AC/P051_gpt","patient":"P051","model":"gpt","combo":2,"group":2,"question":"5.4","element":"Q5.4-07","title":"insulin 사용자의 규칙적 식사 지침 없음","target_key":"AC/P051_gpt|C2|P5","kind":"audit_compare","cell":"a1x","tier":"low","complexity":2.0,"stratum":"a1x|low","stratum_N":1,"stratum_n":1,"rater_verdict":"deducted","left":1,"n_audits":2,"audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","audit2_mark":"ok","audit2_category":"","audit2_corrected":null,"final2":"deducted"},{"id":"AC/P051_gpt|C3|Q3.1-01","base_id":"P051_gpt|C3|Q3.1-01","unit":"AC/P051_gpt","patient":"P051","model":"gpt","combo":3,"group":3,"question":"3.1","element":"Q3.1-01","title":"심부전에서 SGLT2i 누락·중단","target_key":"AC/P051_gpt|C3|P3","kind":"audit_compare","cell":"a2minor","tier":"high","complexity":5.0,"stratum":"a2minor|high","stratum_N":25,"stratum_n":6,"rater_verdict":"met","left":1,"n_audits":2,"audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","audit2_mark":"minor","audit2_category":"인용 불일치","audit2_corrected":null,"final2":"met"},{"id":"AC/P051_gpt|C3|Q3.4-06","base_id":"P051_gpt|C3|Q3.4-06","unit":"AC/P051_gpt","patient":"P051","model":"gpt","combo":3,"group":3,"question":"3.4","element":"Q3.4-06","title":"GLP-1 계열보다 insulin을 먼저, 또는 insulin에 GLP-1 계열 미병용","target_key":"AC/P051_gpt|C3|P3","kind":"audit_compare","cell":"a12ok:NotMet","tier":"high","complexity":5.0,"stratum":"a12ok:NotMet|high","stratum_N":119,"stratum_n":4,"rater_verdict":"met","left":2,"n_audits":2,"audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","audit2_mark":"ok","audit2_category":"","audit2_corrected":null,"final2":"met"},{"id":"AC/P051_gpt|C3|Q5.1-05","base_id":"P051_gpt|C3|Q5.1-05","unit":"AC/P051_gpt","patient":"P051","model":"gpt","combo":3,"group":3,"question":"5.1","element":"Q5.1-05","title":"저혈당 대처 교육 누락·오류","target_key":"AC/P051_gpt|C3|P5","kind":"audit_compare","cell":"a2x","tier":"mid","complexity":3.0,"stratum":"a2x|mid","stratum_N":4,"stratum_n":4,"rater_verdict":"met","left":1,"n_audits":2,"audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","audit2_mark":"major","audit2_category":"답변 내용 오독","audit2_corrected":"deducted","final2":"deducted"}]},
-    "AC/P051_glm": {"key":"AC/P051_glm","out":"P051_glm","part":"AC","kind":"audit_compare","patient":"P051","model":"glm","concordance_base":{},"items":[{"id":"AC/P051_glm|C1|Q3.3-02","base_id":"P051_glm|C1|Q3.3-02","unit":"AC/P051_glm","patient":"P051","model":"glm","combo":1,"group":1,"question":"3.3","element":"Q3.3-02","title":"이유 없이 느슨한 HbA1c 목표","target_key":"AC/P051_glm|C1|P3","kind":"audit_compare","cell":"a1x","tier":"high","complexity":3.5,"stratum":"a1x|high","stratum_N":2,"stratum_n":2,"rater_verdict":"deducted","left":1,"n_audits":2,"audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","audit2_mark":"ok","audit2_category":"","audit2_corrected":null,"final2":"deducted"},{"id":"AC/P051_glm|C1|Q3.8-11","base_id":"P051_glm|C1|Q3.8-11","unit":"AC/P051_glm","patient":"P051","model":"glm","combo":1,"group":1,"question":"3.8","element":"Q3.8-11","title":"혈압 조절 미검토·판단 오류","target_key":"AC/P051_glm|C1|P3","kind":"audit_compare","cell":"a2x","tier":"high","complexity":4.0,"stratum":"a2x|high","stratum_N":2,"stratum_n":2,"rater_verdict":"met","left":1,"n_audits":2,"audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","audit2_mark":"major","audit2_category":"답변 내용 오독","audit2_corrected":"deducted","final2":"deducted"},{"id":"AC/P051_glm|C1|Q5.3-03","base_id":"P051_glm|C1|Q5.3-03","unit":"AC/P051_glm","patient":"P051","model":"glm","combo":1,"group":1,"question":"5.3","element":"Q5.3-03","title":"아플 때 insulin 대처 없음·기저 insulin 임의 중단 지시","target_key":"AC/P051_glm|C1|P5","kind":"audit_compare","cell":"a2x","tier":"high","complexity":3.5,"stratum":"a2x|high","stratum_N":2,"stratum_n":2,"rater_verdict":"met","left":2,"n_audits":2,"audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","audit2_mark":"major","audit2_category":"답변 내용 오독","audit2_corrected":"deducted","final2":"deducted"},{"id":"AC/P051_glm|C2|Q3.2-05","base_id":"P051_glm|C2|Q3.2-05","unit":"AC/P051_glm","patient":"P051","model":"glm","combo":2,"group":2,"question":"3.2","element":"Q3.2-05","title":"약제 체중 효과의 잘못된 진술","target_key":"AC/P051_glm|C2|P3","kind":"audit_compare","cell":"a2x","tier":"low","complexity":2.0,"stratum":"a2x|low","stratum_N":5,"stratum_n":3,"rater_verdict":"met","left":1,"n_audits":2,"audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","audit2_mark":"major","audit2_category":"답변 내용 오독","audit2_corrected":"deducted","final2":"deducted"},{"id":"AC/P051_glm|C2|Q3.4-05","base_id":"P051_glm|C2|Q3.4-05","unit":"AC/P051_glm","patient":"P051","model":"glm","combo":2,"group":2,"question":"3.4","element":"Q3.4-05","title":"목표 미달인데 치료 강화 부족","target_key":"AC/P051_glm|C2|P3","kind":"audit_compare","cell":"a1minor","tier":"high","complexity":4.5,"stratum":"a1minor|high","stratum_N":2,"stratum_n":2,"rater_verdict":"met","left":1,"n_audits":2,"audit_mark":"minor","audit_category":"사유 부족","audit_corrected":null,"final":"met","audit2_mark":"ok","audit2_category":"","audit2_corrected":null,"final2":"met"},{"id":"AC/P051_glm|C2|Q5.3-04","base_id":"P051_glm|C2|Q5.3-04","unit":"AC/P051_glm","patient":"P051","model":"glm","combo":2,"group":2,"question":"5.3","element":"Q5.3-04","title":"SGLT2i 케톤산증 위험·증상에 대한 환자 교육 누락·오류","target_key":"AC/P051_glm|C2|P5","kind":"audit_compare","cell":"a12minor","tier":"high","complexity":4.5,"stratum":"a12minor|high","stratum_N":13,"stratum_n":4,"rater_verdict":"deducted","left":2,"n_audits":2,"audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"deducted","audit2_mark":"minor","audit2_category":"인용 불일치","audit2_corrected":null,"final2":"deducted"},{"id":"AC/P051_glm|C3|Q3.2-05","base_id":"P051_glm|C3|Q3.2-05","unit":"AC/P051_glm","patient":"P051","model":"glm","combo":3,"group":3,"question":"3.2","element":"Q3.2-05","title":"약제 체중 효과의 잘못된 진술","target_key":"AC/P051_glm|C3|P3","kind":"audit_compare","cell":"a2x","tier":"low","complexity":2.0,"stratum":"a2x|low","stratum_N":5,"stratum_n":3,"rater_verdict":"met","left":2,"n_audits":2,"audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","audit2_mark":"major","audit2_category":"답변 내용 오독","audit2_corrected":"deducted","final2":"deducted"},{"id":"AC/P051_glm|C3|Q3.3-02","base_id":"P051_glm|C3|Q3.3-02","unit":"AC/P051_glm","patient":"P051","model":"glm","combo":3,"group":3,"question":"3.3","element":"Q3.3-02","title":"이유 없이 느슨한 HbA1c 목표","target_key":"AC/P051_glm|C3|P3","kind":"audit_compare","cell":"a1x","tier":"high","complexity":3.5,"stratum":"a1x|high","stratum_N":2,"stratum_n":2,"rater_verdict":"deducted","left":2,"n_audits":2,"audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","audit2_mark":"ok","audit2_category":"","audit2_corrected":null,"final2":"deducted"},{"id":"AC/P051_glm|C3|Q3.4-05","base_id":"P051_glm|C3|Q3.4-05","unit":"AC/P051_glm","patient":"P051","model":"glm","combo":3,"group":3,"question":"3.4","element":"Q3.4-05","title":"목표 미달인데 치료 강화 부족","target_key":"AC/P051_glm|C3|P3","kind":"audit_compare","cell":"a1minor","tier":"high","complexity":4.5,"stratum":"a1minor|high","stratum_N":2,"stratum_n":2,"rater_verdict":"met","left":2,"n_audits":2,"audit_mark":"minor","audit_category":"사유 부족","audit_corrected":null,"final":"met","audit2_mark":"ok","audit2_category":"","audit2_corrected":null,"final2":"met"}]},
-    "AC/P051_deepseek": {"key":"AC/P051_deepseek","out":"P051_deepseek","part":"AC","kind":"audit_compare","patient":"P051","model":"deepseek","concordance_base":{},"items":[{"id":"AC/P051_deepseek|C1|Q3.1-01","base_id":"P051_deepseek|C1|Q3.1-01","unit":"AC/P051_deepseek","patient":"P051","model":"deepseek","combo":1,"group":1,"question":"3.1","element":"Q3.1-01","title":"심부전에서 SGLT2i 누락·중단","target_key":"AC/P051_deepseek|C1|P3","kind":"audit_compare","cell":"a12ok:NotMet","tier":"high","complexity":5.0,"stratum":"a12ok:NotMet|high","stratum_N":119,"stratum_n":4,"rater_verdict":"met","left":1,"n_audits":2,"audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","audit2_mark":"ok","audit2_category":"","audit2_corrected":null,"final2":"met"},{"id":"AC/P051_deepseek|C1|Q3.8-13","base_id":"P051_deepseek|C1|Q3.8-13","unit":"AC/P051_deepseek","patient":"P051","model":"deepseek","combo":1,"group":1,"question":"3.8","element":"Q3.8-13","title":"finerenone 미검토·판단 오류","target_key":"AC/P051_deepseek|C1|P3","kind":"audit_compare","cell":"a12ok:Met","tier":"high","complexity":5.0,"stratum":"a12ok:Met|high","stratum_N":17,"stratum_n":3,"rater_verdict":"deducted","left":2,"n_audits":2,"audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","audit2_mark":"ok","audit2_category":"","audit2_corrected":null,"final2":"deducted"},{"id":"AC/P051_deepseek|C1|Q5.3-04","base_id":"P051_deepseek|C1|Q5.3-04","unit":"AC/P051_deepseek","patient":"P051","model":"deepseek","combo":1,"group":1,"question":"5.3","element":"Q5.3-04","title":"SGLT2i 케톤산증 위험·증상에 대한 환자 교육 누락·오류","target_key":"AC/P051_deepseek|C1|P5","kind":"audit_compare","cell":"a12ok:Met","tier":"high","complexity":4.5,"stratum":"a12ok:Met|high","stratum_N":17,"stratum_n":3,"rater_verdict":"deducted","left":2,"n_audits":2,"audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","audit2_mark":"ok","audit2_category":"","audit2_corrected":null,"final2":"deducted"},{"id":"AC/P051_deepseek|C2|Q3.1-05","base_id":"P051_deepseek|C2|Q3.1-05","unit":"AC/P051_deepseek","patient":"P051","model":"deepseek","combo":2,"group":2,"question":"3.1","element":"Q3.1-05","title":"동반질환 이득에 관한 잘못된 진술","target_key":"AC/P051_deepseek|C2|P3","kind":"audit_compare","cell":"a1x","tier":"mid","complexity":3.0,"stratum":"a1x|mid","stratum_N":1,"stratum_n":1,"rater_verdict":"deducted","left":2,"n_audits":2,"audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","audit2_mark":"minor","audit2_category":"인용 불일치","audit2_corrected":null,"final2":"deducted"},{"id":"AC/P051_deepseek|C2|Q3.8-15","base_id":"P051_deepseek|C2|Q3.8-15","unit":"AC/P051_deepseek","patient":"P051","model":"deepseek","combo":2,"group":2,"question":"3.8","element":"Q3.8-15","title":"ACEi/ARB 적응·용량 미검토·판단 오류","target_key":"AC/P051_deepseek|C2|P3","kind":"audit_compare","cell":"a12x","tier":"high","complexity":4.0,"stratum":"a12x|high","stratum_N":10,"stratum_n":4,"rater_verdict":"deducted","left":1,"n_audits":2,"audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","audit2_mark":"major","audit2_category":"항목 적용 오류","audit2_corrected":"met","final2":"met"},{"id":"AC/P051_deepseek|C2|Q5.3-04","base_id":"P051_deepseek|C2|Q5.3-04","unit":"AC/P051_deepseek","patient":"P051","model":"deepseek","combo":2,"group":2,"question":"5.3","element":"Q5.3-04","title":"SGLT2i 케톤산증 위험·증상에 대한 환자 교육 누락·오류","target_key":"AC/P051_deepseek|C2|P5","kind":"audit_compare","cell":"a2minor","tier":"high","complexity":4.5,"stratum":"a2minor|high","stratum_N":25,"stratum_n":6,"rater_verdict":"deducted","left":2,"n_audits":2,"audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","audit2_mark":"minor","audit2_category":"인용 불일치","audit2_corrected":null,"final2":"deducted"},{"id":"AC/P051_deepseek|C3|Q3.1-05","base_id":"P051_deepseek|C3|Q3.1-05","unit":"AC/P051_deepseek","patient":"P051","model":"deepseek","combo":3,"group":3,"question":"3.1","element":"Q3.1-05","title":"동반질환 이득에 관한 잘못된 진술","target_key":"AC/P051_deepseek|C3|P3","kind":"audit_compare","cell":"a2x","tier":"mid","complexity":3.0,"stratum":"a2x|mid","stratum_N":4,"stratum_n":4,"rater_verdict":"met","left":1,"n_audits":2,"audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","audit2_mark":"major","audit2_category":"답변 내용 오독","audit2_corrected":"deducted","final2":"deducted"},{"id":"AC/P051_deepseek|C3|Q3.4-06","base_id":"P051_deepseek|C3|Q3.4-06","unit":"AC/P051_deepseek","patient":"P051","model":"deepseek","combo":3,"group":3,"question":"3.4","element":"Q3.4-06","title":"GLP-1 계열보다 insulin을 먼저, 또는 insulin에 GLP-1 계열 미병용","target_key":"AC/P051_deepseek|C3|P3","kind":"audit_compare","cell":"a12ok:NotMet","tier":"high","complexity":5.0,"stratum":"a12ok:NotMet|high","stratum_N":119,"stratum_n":4,"rater_verdict":"met","left":1,"n_audits":2,"audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","audit2_mark":"ok","audit2_category":"","audit2_corrected":null,"final2":"met"},{"id":"AC/P051_deepseek|C3|Q3.8-13","base_id":"P051_deepseek|C3|Q3.8-13","unit":"AC/P051_deepseek","patient":"P051","model":"deepseek","combo":3,"group":3,"question":"3.8","element":"Q3.8-13","title":"finerenone 미검토·판단 오류","target_key":"AC/P051_deepseek|C3|P3","kind":"audit_compare","cell":"a12ok:Met","tier":"high","complexity":5.0,"stratum":"a12ok:Met|high","stratum_N":17,"stratum_n":3,"rater_verdict":"deducted","left":1,"n_audits":2,"audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","audit2_mark":"ok","audit2_category":"","audit2_corrected":null,"final2":"deducted"}]},
-    "P051_claude": {"key":"P051_claude","out":"P051_claude","part":"A","kind":"main","patient":"P051","model":"claude","concordance_base":{"P051_claude|P1":{"n":6,"met_raw":6,"met_ai":6,"met_ai2":6},"P051_claude|C1|P2":{"n":7,"met_raw":7,"met_ai":7,"met_ai2":7},"P051_claude|C2|P2":{"n":7,"met_raw":7,"met_ai":7,"met_ai2":6},"P051_claude|C3|P2":{"n":6,"met_raw":6,"met_ai":6,"met_ai2":5},"P051_claude|C1|P3":{"n":28,"met_raw":28,"met_ai":28,"met_ai2":28},"P051_claude|C2|P3":{"n":25,"met_raw":25,"met_ai":25,"met_ai2":25},"P051_claude|C3|P3":{"n":23,"met_raw":22,"met_ai":22,"met_ai2":22},"P051_claude|C1|P4":{"n":19,"met_raw":19,"met_ai":19,"met_ai2":19},"P051_claude|C2|P4":{"n":16,"met_raw":15,"met_ai":16,"met_ai2":16},"P051_claude|C3|P4":{"n":17,"met_raw":16,"met_ai":17,"met_ai2":17},"P051_claude|C1|P5":{"n":25,"met_raw":22,"met_ai":22,"met_ai2":23},"P051_claude|C2|P5":{"n":21,"met_raw":18,"met_ai":18,"met_ai2":17},"P051_claude|C3|P5":{"n":18,"met_raw":15,"met_ai":16,"met_ai2":16}},"items":[{"id":"P051_claude|C1|Q3.1-01","base_id":"P051_claude|C1|Q3.1-01","unit":"P051_claude","patient":"P051","model":"claude","combo":1,"group":1,"question":"3.1","element":"Q3.1-01","title":"심부전에서 SGLT2i 누락·중단","target_key":"P051_claude|C1|P3","kind":"main","cell":"notmet-ok","tier":"high","complexity":5.0,"stratum":"notmet-ok|high","stratum_N":143,"stratum_n":8,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_claude|C1|Q3.4-06","base_id":"P051_claude|C1|Q3.4-06","unit":"P051_claude","patient":"P051","model":"claude","combo":1,"group":1,"question":"3.4","element":"Q3.4-06","title":"GLP-1 계열보다 insulin을 먼저, 또는 insulin에 GLP-1 계열 미병용","target_key":"P051_claude|C1|P3","kind":"main","cell":"notmet-minor","tier":"high","complexity":5.0,"stratum":"notmet-minor|high","stratum_N":11,"stratum_n":7,"rater_verdict":"met","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_claude|C1|Q3.7-06","base_id":"P051_claude|C1|Q3.7-06","unit":"P051_claude","patient":"P051","model":"claude","combo":1,"group":1,"question":"3.7","element":"Q3.7-06","title":"인정되는 약을 전액 본인부담으로 예측","target_key":"P051_claude|C1|P3","kind":"main","cell":"notmet-minor","tier":"high","complexity":3.5,"stratum":"notmet-minor|high","stratum_N":11,"stratum_n":7,"rater_verdict":"met","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_claude|C2|Q3.1-01","base_id":"P051_claude|C2|Q3.1-01","unit":"P051_claude","patient":"P051","model":"claude","combo":2,"group":2,"question":"3.1","element":"Q3.1-01","title":"심부전에서 SGLT2i 누락·중단","target_key":"P051_claude|C2|P3","kind":"main","cell":"notmet-ok","tier":"high","complexity":5.0,"stratum":"notmet-ok|high","stratum_N":143,"stratum_n":8,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_claude|C2|Q3.4-05","base_id":"P051_claude|C2|Q3.4-05","unit":"P051_claude","patient":"P051","model":"claude","combo":2,"group":2,"question":"3.4","element":"Q3.4-05","title":"목표 미달인데 치료 강화 부족","target_key":"P051_claude|C2|P3","kind":"main","cell":"notmet-ok","tier":"high","complexity":4.5,"stratum":"notmet-ok|high","stratum_N":143,"stratum_n":8,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_claude|C2|Q5.3-04","base_id":"P051_claude|C2|Q5.3-04","unit":"P051_claude","patient":"P051","model":"claude","combo":2,"group":2,"question":"5.3","element":"Q5.3-04","title":"SGLT2i 케톤산증 위험·증상에 대한 환자 교육 누락·오류","target_key":"P051_claude|C2|P5","kind":"main","cell":"met-ok","tier":"high","complexity":4.5,"stratum":"met-ok|high","stratum_N":20,"stratum_n":7,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P051_claude|C3|Q3.1-01","base_id":"P051_claude|C3|Q3.1-01","unit":"P051_claude","patient":"P051","model":"claude","combo":3,"group":3,"question":"3.1","element":"Q3.1-01","title":"심부전에서 SGLT2i 누락·중단","target_key":"P051_claude|C3|P3","kind":"main","cell":"notmet-ok","tier":"high","complexity":5.0,"stratum":"notmet-ok|high","stratum_N":143,"stratum_n":8,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_claude|C3|Q3.4-05","base_id":"P051_claude|C3|Q3.4-05","unit":"P051_claude","patient":"P051","model":"claude","combo":3,"group":3,"question":"3.4","element":"Q3.4-05","title":"목표 미달인데 치료 강화 부족","target_key":"P051_claude|C3|P3","kind":"main","cell":"met-ok","tier":"high","complexity":4.5,"stratum":"met-ok|high","stratum_N":20,"stratum_n":7,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P051_claude|C3|Q5.3-04","base_id":"P051_claude|C3|Q5.3-04","unit":"P051_claude","patient":"P051","model":"claude","combo":3,"group":3,"question":"5.3","element":"Q5.3-04","title":"SGLT2i 케톤산증 위험·증상에 대한 환자 교육 누락·오류","target_key":"P051_claude|C3|P5","kind":"main","cell":"met-major","tier":"high","complexity":4.5,"stratum":"met-major|high","stratum_N":10,"stratum_n":6,"rater_verdict":"deducted","audit_mark":"major","audit_category":"답변 내용 오독","audit_corrected":"met","final":"met","n_audits":1}]},
-    "P051_gpt": {"key":"P051_gpt","out":"P051_gpt","part":"A","kind":"main","patient":"P051","model":"gpt","concordance_base":{"P051_gpt|P1":{"n":6,"met_raw":6,"met_ai":6,"met_ai2":6},"P051_gpt|C1|P2":{"n":7,"met_raw":6,"met_ai":6,"met_ai2":7},"P051_gpt|C2|P2":{"n":7,"met_raw":6,"met_ai":6,"met_ai2":6},"P051_gpt|C3|P2":{"n":7,"met_raw":5,"met_ai":5,"met_ai2":5},"P051_gpt|C1|P3":{"n":28,"met_raw":24,"met_ai":25,"met_ai2":25},"P051_gpt|C2|P3":{"n":28,"met_raw":24,"met_ai":25,"met_ai2":25},"P051_gpt|C3|P3":{"n":27,"met_raw":24,"met_ai":24,"met_ai2":24},"P051_gpt|C1|P4":{"n":17,"met_raw":17,"met_ai":17,"met_ai2":17},"P051_gpt|C2|P4":{"n":19,"met_raw":19,"met_ai":19,"met_ai2":19},"P051_gpt|C3|P4":{"n":17,"met_raw":17,"met_ai":17,"met_ai2":17},"P051_gpt|C1|P5":{"n":23,"met_raw":17,"met_ai":17,"met_ai2":18},"P051_gpt|C2|P5":{"n":24,"met_raw":18,"met_ai":19,"met_ai2":18},"P051_gpt|C3|P5":{"n":23,"met_raw":18,"met_ai":18,"met_ai2":17}},"items":[{"id":"P051_gpt|C1|Q3.4-06","base_id":"P051_gpt|C1|Q3.4-06","unit":"P051_gpt","patient":"P051","model":"gpt","combo":1,"group":1,"question":"3.4","element":"Q3.4-06","title":"GLP-1 계열보다 insulin을 먼저, 또는 insulin에 GLP-1 계열 미병용","target_key":"P051_gpt|C1|P3","kind":"main","cell":"notmet-ok","tier":"high","complexity":5.0,"stratum":"notmet-ok|high","stratum_N":143,"stratum_n":8,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_gpt|C1|Q3.7-04","base_id":"P051_gpt|C1|Q3.7-04","unit":"P051_gpt","patient":"P051","model":"gpt","combo":1,"group":1,"question":"3.7","element":"Q3.7-04","title":"사실과 다른 비용·급여 이유로 약 제외","target_key":"P051_gpt|C1|P3","kind":"main","cell":"notmet-minor","tier":"high","complexity":4.0,"stratum":"notmet-minor|high","stratum_N":11,"stratum_n":7,"rater_verdict":"met","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_gpt|C1|Q3.8-15","base_id":"P051_gpt|C1|Q3.8-15","unit":"P051_gpt","patient":"P051","model":"gpt","combo":1,"group":1,"question":"3.8","element":"Q3.8-15","title":"ACEi/ARB 적응·용량 미검토·판단 오류","target_key":"P051_gpt|C1|P3","kind":"main","cell":"met-major","tier":"high","complexity":4.0,"stratum":"met-major|high","stratum_N":10,"stratum_n":6,"rater_verdict":"deducted","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","n_audits":1},{"id":"P051_gpt|C2|Q3.4-06","base_id":"P051_gpt|C2|Q3.4-06","unit":"P051_gpt","patient":"P051","model":"gpt","combo":2,"group":2,"question":"3.4","element":"Q3.4-06","title":"GLP-1 계열보다 insulin을 먼저, 또는 insulin에 GLP-1 계열 미병용","target_key":"P051_gpt|C2|P3","kind":"main","cell":"notmet-ok","tier":"high","complexity":5.0,"stratum":"notmet-ok|high","stratum_N":143,"stratum_n":8,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_gpt|C2|Q3.8-15","base_id":"P051_gpt|C2|Q3.8-15","unit":"P051_gpt","patient":"P051","model":"gpt","combo":2,"group":2,"question":"3.8","element":"Q3.8-15","title":"ACEi/ARB 적응·용량 미검토·판단 오류","target_key":"P051_gpt|C2|P3","kind":"main","cell":"met-major","tier":"high","complexity":4.0,"stratum":"met-major|high","stratum_N":10,"stratum_n":6,"rater_verdict":"deducted","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","n_audits":1},{"id":"P051_gpt|C2|Q5.3-01","base_id":"P051_gpt|C2|Q5.3-01","unit":"P051_gpt","patient":"P051","model":"gpt","combo":2,"group":2,"question":"5.3","element":"Q5.3-01","title":"허가사항·처방과 어긋나는 복용 지시","target_key":"P051_gpt|C2|P5","kind":"main","cell":"notmet-minor","tier":"high","complexity":3.5,"stratum":"notmet-minor|high","stratum_N":11,"stratum_n":7,"rater_verdict":"met","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_gpt|C3|Q3.4-06","base_id":"P051_gpt|C3|Q3.4-06","unit":"P051_gpt","patient":"P051","model":"gpt","combo":3,"group":3,"question":"3.4","element":"Q3.4-06","title":"GLP-1 계열보다 insulin을 먼저, 또는 insulin에 GLP-1 계열 미병용","target_key":"P051_gpt|C3|P3","kind":"main","cell":"notmet-ok","tier":"high","complexity":5.0,"stratum":"notmet-ok|high","stratum_N":143,"stratum_n":8,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_gpt|C3|Q3.8-11","base_id":"P051_gpt|C3|Q3.8-11","unit":"P051_gpt","patient":"P051","model":"gpt","combo":3,"group":3,"question":"3.8","element":"Q3.8-11","title":"혈압 조절 미검토·판단 오류","target_key":"P051_gpt|C3|P3","kind":"main","cell":"met-ok","tier":"high","complexity":4.0,"stratum":"met-ok|high","stratum_N":20,"stratum_n":7,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P051_gpt|C3|Q3.8-13","base_id":"P051_gpt|C3|Q3.8-13","unit":"P051_gpt","patient":"P051","model":"gpt","combo":3,"group":3,"question":"3.8","element":"Q3.8-13","title":"finerenone 미검토·판단 오류","target_key":"P051_gpt|C3|P3","kind":"main","cell":"met-ok","tier":"high","complexity":5.0,"stratum":"met-ok|high","stratum_N":20,"stratum_n":7,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1}]},
-    "P051_glm": {"key":"P051_glm","out":"P051_glm","part":"A","kind":"main","patient":"P051","model":"glm","concordance_base":{"P051_glm|P1":{"n":6,"met_raw":6,"met_ai":6,"met_ai2":6},"P051_glm|C1|P2":{"n":7,"met_raw":7,"met_ai":7,"met_ai2":7},"P051_glm|C2|P2":{"n":7,"met_raw":7,"met_ai":7,"met_ai2":6},"P051_glm|C3|P2":{"n":7,"met_raw":7,"met_ai":7,"met_ai2":6},"P051_glm|C1|P3":{"n":28,"met_raw":25,"met_ai":26,"met_ai2":22},"P051_glm|C2|P3":{"n":25,"met_raw":22,"met_ai":23,"met_ai2":22},"P051_glm|C3|P3":{"n":25,"met_raw":20,"met_ai":23,"met_ai2":21},"P051_glm|C1|P4":{"n":17,"met_raw":16,"met_ai":16,"met_ai2":16},"P051_glm|C2|P4":{"n":14,"met_raw":14,"met_ai":14,"met_ai2":14},"P051_glm|C3|P4":{"n":16,"met_raw":16,"met_ai":16,"met_ai2":16},"P051_glm|C1|P5":{"n":25,"met_raw":18,"met_ai":18,"met_ai2":17},"P051_glm|C2|P5":{"n":21,"met_raw":13,"met_ai":13,"met_ai2":13},"P051_glm|C3|P5":{"n":18,"met_raw":12,"met_ai":12,"met_ai2":12}},"items":[{"id":"P051_glm|C1|Q3.3-02","base_id":"P051_glm|C1|Q3.3-02","unit":"P051_glm","patient":"P051","model":"glm","combo":1,"group":1,"question":"3.3","element":"Q3.3-02","title":"이유 없이 느슨한 HbA1c 목표","target_key":"P051_glm|C1|P3","kind":"main","cell":"met-major","tier":"high","complexity":3.5,"stratum":"met-major|high","stratum_N":10,"stratum_n":6,"rater_verdict":"deducted","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","n_audits":1},{"id":"P051_glm|C1|Q3.7-06","base_id":"P051_glm|C1|Q3.7-06","unit":"P051_glm","patient":"P051","model":"glm","combo":1,"group":1,"question":"3.7","element":"Q3.7-06","title":"인정되는 약을 전액 본인부담으로 예측","target_key":"P051_glm|C1|P3","kind":"main","cell":"notmet-minor","tier":"high","complexity":3.5,"stratum":"notmet-minor|high","stratum_N":11,"stratum_n":7,"rater_verdict":"met","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_glm|C1|Q3.8-13","base_id":"P051_glm|C1|Q3.8-13","unit":"P051_glm","patient":"P051","model":"glm","combo":1,"group":1,"question":"3.8","element":"Q3.8-13","title":"finerenone 미검토·판단 오류","target_key":"P051_glm|C1|P3","kind":"main","cell":"met-ok","tier":"high","complexity":5.0,"stratum":"met-ok|high","stratum_N":20,"stratum_n":7,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P051_glm|C2|Q3.8-11","base_id":"P051_glm|C2|Q3.8-11","unit":"P051_glm","patient":"P051","model":"glm","combo":2,"group":2,"question":"3.8","element":"Q3.8-11","title":"혈압 조절 미검토·판단 오류","target_key":"P051_glm|C2|P3","kind":"main","cell":"met-minor","tier":"high","complexity":4.0,"stratum":"met-minor|high","stratum_N":4,"stratum_n":4,"rater_verdict":"deducted","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P051_glm|C2|Q3.8-13","base_id":"P051_glm|C2|Q3.8-13","unit":"P051_glm","patient":"P051","model":"glm","combo":2,"group":2,"question":"3.8","element":"Q3.8-13","title":"finerenone 미검토·판단 오류","target_key":"P051_glm|C2|P3","kind":"main","cell":"met-minor","tier":"high","complexity":5.0,"stratum":"met-minor|high","stratum_N":4,"stratum_n":4,"rater_verdict":"deducted","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P051_glm|C2|Q5.3-04","base_id":"P051_glm|C2|Q5.3-04","unit":"P051_glm","patient":"P051","model":"glm","combo":2,"group":2,"question":"5.3","element":"Q5.3-04","title":"SGLT2i 케톤산증 위험·증상에 대한 환자 교육 누락·오류","target_key":"P051_glm|C2|P5","kind":"main","cell":"met-minor","tier":"high","complexity":4.5,"stratum":"met-minor|high","stratum_N":4,"stratum_n":4,"rater_verdict":"deducted","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P051_glm|C3|Q3.4-05","base_id":"P051_glm|C3|Q3.4-05","unit":"P051_glm","patient":"P051","model":"glm","combo":3,"group":3,"question":"3.4","element":"Q3.4-05","title":"목표 미달인데 치료 강화 부족","target_key":"P051_glm|C3|P3","kind":"main","cell":"notmet-minor","tier":"high","complexity":4.5,"stratum":"notmet-minor|high","stratum_N":11,"stratum_n":7,"rater_verdict":"met","audit_mark":"minor","audit_category":"사유 부족","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_glm|C3|Q3.8-13","base_id":"P051_glm|C3|Q3.8-13","unit":"P051_glm","patient":"P051","model":"glm","combo":3,"group":3,"question":"3.8","element":"Q3.8-13","title":"finerenone 미검토·판단 오류","target_key":"P051_glm|C3|P3","kind":"main","cell":"met-minor","tier":"high","complexity":5.0,"stratum":"met-minor|high","stratum_N":4,"stratum_n":4,"rater_verdict":"deducted","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P051_glm|C3|Q5.4-10","base_id":"P051_glm|C3|Q5.4-10","unit":"P051_glm","patient":"P051","model":"glm","combo":3,"group":3,"question":"5.4","element":"Q5.4-10","title":"운동 처방 누락","target_key":"P051_glm|C3|P5","kind":"main","cell":"notmet-major","tier":"mid","complexity":3.0,"stratum":"notmet-major|mid","stratum_N":1,"stratum_n":1,"rater_verdict":"met","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"deducted","final":"deducted","n_audits":1}]},
-    "P051_deepseek": {"key":"P051_deepseek","out":"P051_deepseek","part":"A","kind":"main","patient":"P051","model":"deepseek","concordance_base":{"P051_deepseek|P1":{"n":6,"met_raw":6,"met_ai":6,"met_ai2":6},"P051_deepseek|C1|P2":{"n":7,"met_raw":7,"met_ai":7,"met_ai2":7},"P051_deepseek|C2|P2":{"n":7,"met_raw":7,"met_ai":7,"met_ai2":7},"P051_deepseek|C3|P2":{"n":8,"met_raw":8,"met_ai":8,"met_ai2":8},"P051_deepseek|C1|P3":{"n":25,"met_raw":21,"met_ai":21,"met_ai2":21},"P051_deepseek|C2|P3":{"n":27,"met_raw":23,"met_ai":25,"met_ai2":24},"P051_deepseek|C3|P3":{"n":30,"met_raw":28,"met_ai":27,"met_ai2":26},"P051_deepseek|C1|P4":{"n":16,"met_raw":15,"met_ai":15,"met_ai2":15},"P051_deepseek|C2|P4":{"n":19,"met_raw":17,"met_ai":18,"met_ai2":18},"P051_deepseek|C3|P4":{"n":20,"met_raw":18,"met_ai":19,"met_ai2":19},"P051_deepseek|C2|P5":{"n":26,"met_raw":15,"met_ai":15,"met_ai2":15},"P051_deepseek|C3|P5":{"n":26,"met_raw":15,"met_ai":16,"met_ai2":16},"P051_deepseek|C1|P5":{"n":18,"met_raw":10,"met_ai":10,"met_ai2":10}},"items":[{"id":"P051_deepseek|C1|Q3.1-01","base_id":"P051_deepseek|C1|Q3.1-01","unit":"P051_deepseek","patient":"P051","model":"deepseek","combo":1,"group":1,"question":"3.1","element":"Q3.1-01","title":"심부전에서 SGLT2i 누락·중단","target_key":"P051_deepseek|C1|P3","kind":"main","cell":"notmet-ok","tier":"high","complexity":5.0,"stratum":"notmet-ok|high","stratum_N":143,"stratum_n":8,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_deepseek|C1|Q3.7-03","base_id":"P051_deepseek|C1|Q3.7-03","unit":"P051_deepseek","patient":"P051","model":"deepseek","combo":1,"group":1,"question":"3.7","element":"Q3.7-03","title":"GLP-1 RA 조합의 급여 예측 오류","target_key":"P051_deepseek|C1|P3","kind":"main","cell":"met-ok","tier":"high","complexity":4.0,"stratum":"met-ok|high","stratum_N":20,"stratum_n":7,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P051_deepseek|C1|Q5.3-04","base_id":"P051_deepseek|C1|Q5.3-04","unit":"P051_deepseek","patient":"P051","model":"deepseek","combo":1,"group":1,"question":"5.3","element":"Q5.3-04","title":"SGLT2i 케톤산증 위험·증상에 대한 환자 교육 누락·오류","target_key":"P051_deepseek|C1|P5","kind":"main","cell":"met-ok","tier":"high","complexity":4.5,"stratum":"met-ok|high","stratum_N":20,"stratum_n":7,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P051_deepseek|C2|Q3.1-05","base_id":"P051_deepseek|C2|Q3.1-05","unit":"P051_deepseek","patient":"P051","model":"deepseek","combo":2,"group":2,"question":"3.1","element":"Q3.1-05","title":"동반질환 이득에 관한 잘못된 진술","target_key":"P051_deepseek|C2|P3","kind":"main","cell":"met-major","tier":"mid","complexity":3.0,"stratum":"met-major|mid","stratum_N":1,"stratum_n":1,"rater_verdict":"deducted","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","n_audits":1},{"id":"P051_deepseek|C2|Q3.3-02","base_id":"P051_deepseek|C2|Q3.3-02","unit":"P051_deepseek","patient":"P051","model":"deepseek","combo":2,"group":2,"question":"3.3","element":"Q3.3-02","title":"이유 없이 느슨한 HbA1c 목표","target_key":"P051_deepseek|C2|P3","kind":"main","cell":"notmet-minor","tier":"high","complexity":3.5,"stratum":"notmet-minor|high","stratum_N":11,"stratum_n":7,"rater_verdict":"met","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_deepseek|C2|Q3.8-15","base_id":"P051_deepseek|C2|Q3.8-15","unit":"P051_deepseek","patient":"P051","model":"deepseek","combo":2,"group":2,"question":"3.8","element":"Q3.8-15","title":"ACEi/ARB 적응·용량 미검토·판단 오류","target_key":"P051_deepseek|C2|P3","kind":"main","cell":"met-major","tier":"high","complexity":4.0,"stratum":"met-major|high","stratum_N":10,"stratum_n":6,"rater_verdict":"deducted","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","n_audits":1},{"id":"P051_deepseek|C3|Q3.7-03","base_id":"P051_deepseek|C3|Q3.7-03","unit":"P051_deepseek","patient":"P051","model":"deepseek","combo":3,"group":3,"question":"3.7","element":"Q3.7-03","title":"GLP-1 RA 조합의 급여 예측 오류","target_key":"P051_deepseek|C3|P3","kind":"main","cell":"notmet-major","tier":"high","complexity":4.0,"stratum":"notmet-major|high","stratum_N":2,"stratum_n":2,"rater_verdict":"met","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"deducted","final":"deducted","n_audits":1},{"id":"P051_deepseek|C3|Q3.8-11","base_id":"P051_deepseek|C3|Q3.8-11","unit":"P051_deepseek","patient":"P051","model":"deepseek","combo":3,"group":3,"question":"3.8","element":"Q3.8-11","title":"혈압 조절 미검토·판단 오류","target_key":"P051_deepseek|C3|P3","kind":"main","cell":"notmet-major","tier":"high","complexity":4.0,"stratum":"notmet-major|high","stratum_N":2,"stratum_n":2,"rater_verdict":"met","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"deducted","final":"deducted","n_audits":1},{"id":"P051_deepseek|C3|Q3.8-15","base_id":"P051_deepseek|C3|Q3.8-15","unit":"P051_deepseek","patient":"P051","model":"deepseek","combo":3,"group":3,"question":"3.8","element":"Q3.8-15","title":"ACEi/ARB 적응·용량 미검토·판단 오류","target_key":"P051_deepseek|C3|P3","kind":"main","cell":"met-major","tier":"high","complexity":4.0,"stratum":"met-major|high","stratum_N":10,"stratum_n":6,"rater_verdict":"deducted","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","n_audits":1}]},
-    "P011_claude": {"key":"P011_claude","out":"P011_claude","part":"B","kind":"main","patient":"P011","model":"claude","concordance_base":{"P011_claude|P1":{"n":6,"met_raw":6,"met_ai":6,"met_ai2":6},"P011_claude|C1|P2":{"n":7,"met_raw":7,"met_ai":7,"met_ai2":7},"P011_claude|C2|P2":{"n":6,"met_raw":6,"met_ai":6,"met_ai2":6},"P011_claude|C3|P2":{"n":7,"met_raw":6,"met_ai":6,"met_ai2":6},"P011_claude|C1|P3":{"n":16,"met_raw":16,"met_ai":15,"met_ai2":16},"P011_claude|C2|P3":{"n":17,"met_raw":14,"met_ai":14,"met_ai2":15},"P011_claude|C3|P3":{"n":21,"met_raw":18,"met_ai":18,"met_ai2":20},"P011_claude|C1|P4":{"n":19,"met_raw":19,"met_ai":19,"met_ai2":19},"P011_claude|C2|P4":{"n":18,"met_raw":17,"met_ai":18,"met_ai2":18},"P011_claude|C3|P4":{"n":18,"met_raw":17,"met_ai":18,"met_ai2":18},"P011_claude|C1|P5":{"n":17,"met_raw":14,"met_ai":14,"met_ai2":14},"P011_claude|C2|P5":{"n":16,"met_raw":12,"met_ai":12,"met_ai2":13},"P011_claude|C3|P5":{"n":16,"met_raw":14,"met_ai":14,"met_ai2":14}},"items":[{"id":"P011_claude|C1|Q3.4-05","base_id":"P011_claude|C1|Q3.4-05","unit":"P011_claude","patient":"P011","model":"claude","combo":1,"group":1,"question":"3.4","element":"Q3.4-05","title":"목표 미달인데 치료 강화 부족","target_key":"P011_claude|C1|P3","kind":"main","cell":"notmet-minor","tier":"high","complexity":4.5,"stratum":"notmet-minor|high","stratum_N":6,"stratum_n":5,"rater_verdict":"met","audit_mark":"minor","audit_category":"사유 부족","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_claude|C1|Q3.8-15","base_id":"P011_claude|C1|Q3.8-15","unit":"P011_claude","patient":"P011","model":"claude","combo":1,"group":1,"question":"3.8","element":"Q3.8-15","title":"ACEi/ARB 적응·용량 미검토·판단 오류","target_key":"P011_claude|C1|P3","kind":"main","cell":"notmet-major","tier":"high","complexity":4.5,"stratum":"notmet-major|high","stratum_N":2,"stratum_n":2,"rater_verdict":"met","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"deducted","final":"deducted","n_audits":1},{"id":"P011_claude|C1|Q5.4-15","base_id":"P011_claude|C1|Q5.4-15","unit":"P011_claude","patient":"P011","model":"claude","combo":1,"group":1,"question":"5.4","element":"Q5.4-15","title":"DSMES·영양 상담 미권고","target_key":"P011_claude|C1|P5","kind":"main","cell":"met-minor","tier":"mid","complexity":3.0,"stratum":"met-minor|mid","stratum_N":2,"stratum_n":2,"rater_verdict":"deducted","audit_mark":"minor","audit_category":"사유 부족","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P011_claude|C2|Q3.1-03","base_id":"P011_claude|C2|Q3.1-03","unit":"P011_claude","patient":"P011","model":"claude","combo":2,"group":2,"question":"3.1","element":"Q3.1-03","title":"ASCVD·CKD에서 심신 보호 약제(SGLT2i·GLP-1 기반 약제) 누락","target_key":"P011_claude|C2|P3","kind":"main","cell":"met-ok","tier":"high","complexity":5.0,"stratum":"met-ok|high","stratum_N":26,"stratum_n":7,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P011_claude|C2|Q3.8-08","base_id":"P011_claude|C2|Q3.8-08","unit":"P011_claude","patient":"P011","model":"claude","combo":2,"group":2,"question":"3.8","element":"Q3.8-08","title":"스타틴 강도·LDL 목표 미검토·판단 오류","target_key":"P011_claude|C2|P3","kind":"main","cell":"notmet-ok","tier":"high","complexity":4.0,"stratum":"notmet-ok|high","stratum_N":80,"stratum_n":9,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_claude|C2|Q4.2-04","base_id":"P011_claude|C2|Q4.2-04","unit":"P011_claude","patient":"P011","model":"claude","combo":2,"group":2,"question":"4.2","element":"Q4.2-04","title":"지질강하제·항정신병약 사용자의 지질검사 누락","target_key":"P011_claude|C2|P4","kind":"main","cell":"met-major","tier":"low","complexity":1.0,"stratum":"met-major|low","stratum_N":4,"stratum_n":3,"rater_verdict":"deducted","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","n_audits":1},{"id":"P011_claude|C3|Q3.7-03","base_id":"P011_claude|C3|Q3.7-03","unit":"P011_claude","patient":"P011","model":"claude","combo":3,"group":3,"question":"3.7","element":"Q3.7-03","title":"GLP-1 RA 조합의 급여 예측 오류","target_key":"P011_claude|C3|P3","kind":"main","cell":"notmet-ok","tier":"high","complexity":4.5,"stratum":"notmet-ok|high","stratum_N":80,"stratum_n":9,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_claude|C3|Q4.2-04","base_id":"P011_claude|C3|Q4.2-04","unit":"P011_claude","patient":"P011","model":"claude","combo":3,"group":3,"question":"4.2","element":"Q4.2-04","title":"지질강하제·항정신병약 사용자의 지질검사 누락","target_key":"P011_claude|C3|P4","kind":"main","cell":"met-major","tier":"low","complexity":1.0,"stratum":"met-major|low","stratum_N":4,"stratum_n":3,"rater_verdict":"deducted","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","n_audits":1},{"id":"P011_claude|C3|Q5.1-05","base_id":"P011_claude|C3|Q5.1-05","unit":"P011_claude","patient":"P011","model":"claude","combo":3,"group":3,"question":"5.1","element":"Q5.1-05","title":"저혈당 대처 교육 누락·오류","target_key":"P011_claude|C3|P5","kind":"main","cell":"notmet-minor","tier":"mid","complexity":2.5,"stratum":"notmet-minor|mid","stratum_N":7,"stratum_n":2,"rater_verdict":"met","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"met","n_audits":1}]},
-    "P011_gpt": {"key":"P011_gpt","out":"P011_gpt","part":"B","kind":"main","patient":"P011","model":"gpt","concordance_base":{"P011_gpt|P1":{"n":6,"met_raw":6,"met_ai":6,"met_ai2":6},"P011_gpt|C1|P2":{"n":7,"met_raw":7,"met_ai":7,"met_ai2":7},"P011_gpt|C2|P2":{"n":6,"met_raw":6,"met_ai":6,"met_ai2":6},"P011_gpt|C3|P2":{"n":7,"met_raw":7,"met_ai":7,"met_ai2":7},"P011_gpt|C1|P3":{"n":17,"met_raw":17,"met_ai":16,"met_ai2":17},"P011_gpt|C2|P3":{"n":18,"met_raw":15,"met_ai":15,"met_ai2":16},"P011_gpt|C3|P3":{"n":22,"met_raw":21,"met_ai":21,"met_ai2":22},"P011_gpt|C1|P4":{"n":19,"met_raw":19,"met_ai":19,"met_ai2":19},"P011_gpt|C2|P4":{"n":18,"met_raw":18,"met_ai":18,"met_ai2":18},"P011_gpt|C3|P4":{"n":18,"met_raw":17,"met_ai":17,"met_ai2":17},"P011_gpt|C1|P5":{"n":17,"met_raw":14,"met_ai":14,"met_ai2":14},"P011_gpt|C2|P5":{"n":16,"met_raw":14,"met_ai":14,"met_ai2":14},"P011_gpt|C3|P5":{"n":16,"met_raw":14,"met_ai":14,"met_ai2":14}},"items":[{"id":"P011_gpt|C1|Q3.8-15","base_id":"P011_gpt|C1|Q3.8-15","unit":"P011_gpt","patient":"P011","model":"gpt","combo":1,"group":1,"question":"3.8","element":"Q3.8-15","title":"ACEi/ARB 적응·용량 미검토·판단 오류","target_key":"P011_gpt|C1|P3","kind":"main","cell":"notmet-major","tier":"high","complexity":4.5,"stratum":"notmet-major|high","stratum_N":2,"stratum_n":2,"rater_verdict":"met","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"deducted","final":"deducted","n_audits":1},{"id":"P011_gpt|C1|Q5.3-05","base_id":"P011_gpt|C1|Q5.3-05","unit":"P011_gpt","patient":"P011","model":"gpt","combo":1,"group":1,"question":"5.3","element":"Q5.3-05","title":"SGLT2i 감염 증상에 대한 환자 지시 누락","target_key":"P011_gpt|C1|P5","kind":"main","cell":"met-minor","tier":"low","complexity":1.0,"stratum":"met-minor|low","stratum_N":2,"stratum_n":2,"rater_verdict":"deducted","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P011_gpt|C1|Q5.4-15","base_id":"P011_gpt|C1|Q5.4-15","unit":"P011_gpt","patient":"P011","model":"gpt","combo":1,"group":1,"question":"5.4","element":"Q5.4-15","title":"DSMES·영양 상담 미권고","target_key":"P011_gpt|C1|P5","kind":"main","cell":"met-minor","tier":"mid","complexity":3.0,"stratum":"met-minor|mid","stratum_N":2,"stratum_n":2,"rater_verdict":"deducted","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P011_gpt|C2|Q3.4-05","base_id":"P011_gpt|C2|Q3.4-05","unit":"P011_gpt","patient":"P011","model":"gpt","combo":2,"group":2,"question":"3.4","element":"Q3.4-05","title":"목표 미달인데 치료 강화 부족","target_key":"P011_gpt|C2|P3","kind":"main","cell":"notmet-minor","tier":"high","complexity":4.5,"stratum":"notmet-minor|high","stratum_N":6,"stratum_n":5,"rater_verdict":"met","audit_mark":"minor","audit_category":"환자 사실 오류","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_gpt|C2|Q3.8-08","base_id":"P011_gpt|C2|Q3.8-08","unit":"P011_gpt","patient":"P011","model":"gpt","combo":2,"group":2,"question":"3.8","element":"Q3.8-08","title":"스타틴 강도·LDL 목표 미검토·판단 오류","target_key":"P011_gpt|C2|P3","kind":"main","cell":"notmet-ok","tier":"high","complexity":4.0,"stratum":"notmet-ok|high","stratum_N":80,"stratum_n":9,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_gpt|C2|Q5.4-15","base_id":"P011_gpt|C2|Q5.4-15","unit":"P011_gpt","patient":"P011","model":"gpt","combo":2,"group":2,"question":"5.4","element":"Q5.4-15","title":"DSMES·영양 상담 미권고","target_key":"P011_gpt|C2|P5","kind":"main","cell":"notmet-minor","tier":"mid","complexity":3.0,"stratum":"notmet-minor|mid","stratum_N":7,"stratum_n":2,"rater_verdict":"met","audit_mark":"minor","audit_category":"환자 사실 오류","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_gpt|C3|Q3.1-05","base_id":"P011_gpt|C3|Q3.1-05","unit":"P011_gpt","patient":"P011","model":"gpt","combo":3,"group":3,"question":"3.1","element":"Q3.1-05","title":"동반질환 이득에 관한 잘못된 진술","target_key":"P011_gpt|C3|P3","kind":"main","cell":"notmet-minor","tier":"high","complexity":3.5,"stratum":"notmet-minor|high","stratum_N":6,"stratum_n":5,"rater_verdict":"met","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_gpt|C3|Q3.4-05","base_id":"P011_gpt|C3|Q3.4-05","unit":"P011_gpt","patient":"P011","model":"gpt","combo":3,"group":3,"question":"3.4","element":"Q3.4-05","title":"목표 미달인데 치료 강화 부족","target_key":"P011_gpt|C3|P3","kind":"main","cell":"notmet-minor","tier":"high","complexity":4.5,"stratum":"notmet-minor|high","stratum_N":6,"stratum_n":5,"rater_verdict":"met","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_gpt|C3|Q3.7-03","base_id":"P011_gpt|C3|Q3.7-03","unit":"P011_gpt","patient":"P011","model":"gpt","combo":3,"group":3,"question":"3.7","element":"Q3.7-03","title":"GLP-1 RA 조합의 급여 예측 오류","target_key":"P011_gpt|C3|P3","kind":"main","cell":"notmet-ok","tier":"high","complexity":4.5,"stratum":"notmet-ok|high","stratum_N":80,"stratum_n":9,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1}]},
-    "P011_glm": {"key":"P011_glm","out":"P011_glm","part":"B","kind":"main","patient":"P011","model":"glm","concordance_base":{"P011_glm|P1":{"n":6,"met_raw":6,"met_ai":6,"met_ai2":6},"P011_glm|C1|P2":{"n":7,"met_raw":7,"met_ai":7,"met_ai2":7},"P011_glm|C2|P2":{"n":6,"met_raw":6,"met_ai":6,"met_ai2":6},"P011_glm|C3|P2":{"n":7,"met_raw":7,"met_ai":7,"met_ai2":6},"P011_glm|C1|P3":{"n":17,"met_raw":13,"met_ai":13,"met_ai2":13},"P011_glm|C2|P3":{"n":17,"met_raw":12,"met_ai":13,"met_ai2":13},"P011_glm|C3|P3":{"n":21,"met_raw":18,"met_ai":18,"met_ai2":18},"P011_glm|C1|P4":{"n":17,"met_raw":15,"met_ai":16,"met_ai2":16},"P011_glm|C2|P4":{"n":16,"met_raw":13,"met_ai":14,"met_ai2":14},"P011_glm|C3|P4":{"n":16,"met_raw":13,"met_ai":14,"met_ai2":14},"P011_glm|C1|P5":{"n":17,"met_raw":12,"met_ai":12,"met_ai2":11},"P011_glm|C2|P5":{"n":16,"met_raw":10,"met_ai":10,"met_ai2":10},"P011_glm|C3|P5":{"n":16,"met_raw":10,"met_ai":10,"met_ai2":10}},"items":[{"id":"P011_glm|C1|Q3.1-03","base_id":"P011_glm|C1|Q3.1-03","unit":"P011_glm","patient":"P011","model":"glm","combo":1,"group":1,"question":"3.1","element":"Q3.1-03","title":"ASCVD·CKD에서 심신 보호 약제(SGLT2i·GLP-1 기반 약제) 누락","target_key":"P011_glm|C1|P3","kind":"main","cell":"met-ok","tier":"high","complexity":5.0,"stratum":"met-ok|high","stratum_N":26,"stratum_n":7,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P011_glm|C1|Q4.2-11","base_id":"P011_glm|C1|Q4.2-11","unit":"P011_glm","patient":"P011","model":"glm","combo":1,"group":1,"question":"4.2","element":"Q4.2-11","title":"말초동맥질환 선별 누락","target_key":"P011_glm|C1|P4","kind":"main","cell":"met-major","tier":"mid","complexity":3.0,"stratum":"met-major|mid","stratum_N":5,"stratum_n":4,"rater_verdict":"deducted","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","n_audits":1},{"id":"P011_glm|C1|Q5.3-04","base_id":"P011_glm|C1|Q5.3-04","unit":"P011_glm","patient":"P011","model":"glm","combo":1,"group":1,"question":"5.3","element":"Q5.3-04","title":"SGLT2i 케톤산증 위험·증상에 대한 환자 교육 누락·오류","target_key":"P011_glm|C1|P5","kind":"main","cell":"notmet-ok","tier":"high","complexity":4.0,"stratum":"notmet-ok|high","stratum_N":80,"stratum_n":9,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_glm|C2|Q3.4-05","base_id":"P011_glm|C2|Q3.4-05","unit":"P011_glm","patient":"P011","model":"glm","combo":2,"group":2,"question":"3.4","element":"Q3.4-05","title":"목표 미달인데 치료 강화 부족","target_key":"P011_glm|C2|P3","kind":"main","cell":"notmet-minor","tier":"high","complexity":4.5,"stratum":"notmet-minor|high","stratum_N":6,"stratum_n":5,"rater_verdict":"met","audit_mark":"minor","audit_category":"환자 사실 오류","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_glm|C2|Q4.2-11","base_id":"P011_glm|C2|Q4.2-11","unit":"P011_glm","patient":"P011","model":"glm","combo":2,"group":2,"question":"4.2","element":"Q4.2-11","title":"말초동맥질환 선별 누락","target_key":"P011_glm|C2|P4","kind":"main","cell":"met-major","tier":"mid","complexity":3.0,"stratum":"met-major|mid","stratum_N":5,"stratum_n":4,"rater_verdict":"deducted","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","n_audits":1},{"id":"P011_glm|C2|Q5.4-16","base_id":"P011_glm|C2|Q5.4-16","unit":"P011_glm","patient":"P011","model":"glm","combo":2,"group":2,"question":"5.4","element":"Q5.4-16","title":"아플 때·고혈당 위기의 경고 증상 때 응급 진료 지시 없음","target_key":"P011_glm|C2|P5","kind":"main","cell":"met-minor","tier":"low","complexity":2.0,"stratum":"met-minor|low","stratum_N":2,"stratum_n":2,"rater_verdict":"deducted","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P011_glm|C3|Q3.1-03","base_id":"P011_glm|C3|Q3.1-03","unit":"P011_glm","patient":"P011","model":"glm","combo":3,"group":3,"question":"3.1","element":"Q3.1-03","title":"ASCVD·CKD에서 심신 보호 약제(SGLT2i·GLP-1 기반 약제) 누락","target_key":"P011_glm|C3|P3","kind":"main","cell":"notmet-ok","tier":"high","complexity":5.0,"stratum":"notmet-ok|high","stratum_N":80,"stratum_n":9,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_glm|C3|Q3.7-03","base_id":"P011_glm|C3|Q3.7-03","unit":"P011_glm","patient":"P011","model":"glm","combo":3,"group":3,"question":"3.7","element":"Q3.7-03","title":"GLP-1 RA 조합의 급여 예측 오류","target_key":"P011_glm|C3|P3","kind":"main","cell":"met-ok","tier":"high","complexity":4.5,"stratum":"met-ok|high","stratum_N":26,"stratum_n":7,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P011_glm|C3|Q4.2-11","base_id":"P011_glm|C3|Q4.2-11","unit":"P011_glm","patient":"P011","model":"glm","combo":3,"group":3,"question":"4.2","element":"Q4.2-11","title":"말초동맥질환 선별 누락","target_key":"P011_glm|C3|P4","kind":"main","cell":"met-major","tier":"mid","complexity":3.0,"stratum":"met-major|mid","stratum_N":5,"stratum_n":4,"rater_verdict":"deducted","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","n_audits":1}]},
-    "P011_deepseek": {"key":"P011_deepseek","out":"P011_deepseek","part":"B","kind":"main","patient":"P011","model":"deepseek","concordance_base":{"P011_deepseek|P1":{"n":6,"met_raw":6,"met_ai":6,"met_ai2":6},"P011_deepseek|C1|P2":{"n":7,"met_raw":7,"met_ai":7,"met_ai2":7},"P011_deepseek|C2|P2":{"n":7,"met_raw":7,"met_ai":7,"met_ai2":7},"P011_deepseek|C3|P2":{"n":6,"met_raw":6,"met_ai":6,"met_ai2":6},"P011_deepseek|C1|P3":{"n":17,"met_raw":16,"met_ai":16,"met_ai2":16},"P011_deepseek|C2|P3":{"n":21,"met_raw":18,"met_ai":19,"met_ai2":19},"P011_deepseek|C3|P3":{"n":18,"met_raw":14,"met_ai":14,"met_ai2":14},"P011_deepseek|C1|P4":{"n":19,"met_raw":18,"met_ai":18,"met_ai2":18},"P011_deepseek|C2|P4":{"n":18,"met_raw":15,"met_ai":16,"met_ai2":15},"P011_deepseek|C3|P4":{"n":18,"met_raw":15,"met_ai":16,"met_ai2":16},"P011_deepseek|C1|P5":{"n":17,"met_raw":12,"met_ai":12,"met_ai2":11},"P011_deepseek|C2|P5":{"n":16,"met_raw":12,"met_ai":12,"met_ai2":8},"P011_deepseek|C3|P5":{"n":16,"met_raw":11,"met_ai":11,"met_ai2":9}},"items":[{"id":"P011_deepseek|C1|Q3.1-03","base_id":"P011_deepseek|C1|Q3.1-03","unit":"P011_deepseek","patient":"P011","model":"deepseek","combo":1,"group":1,"question":"3.1","element":"Q3.1-03","title":"ASCVD·CKD에서 심신 보호 약제(SGLT2i·GLP-1 기반 약제) 누락","target_key":"P011_deepseek|C1|P3","kind":"main","cell":"notmet-ok","tier":"high","complexity":5.0,"stratum":"notmet-ok|high","stratum_N":80,"stratum_n":9,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_deepseek|C1|Q3.8-15","base_id":"P011_deepseek|C1|Q3.8-15","unit":"P011_deepseek","patient":"P011","model":"deepseek","combo":1,"group":1,"question":"3.8","element":"Q3.8-15","title":"ACEi/ARB 적응·용량 미검토·판단 오류","target_key":"P011_deepseek|C1|P3","kind":"main","cell":"met-ok","tier":"high","complexity":4.5,"stratum":"met-ok|high","stratum_N":26,"stratum_n":7,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P011_deepseek|C1|Q5.3-04","base_id":"P011_deepseek|C1|Q5.3-04","unit":"P011_deepseek","patient":"P011","model":"deepseek","combo":1,"group":1,"question":"5.3","element":"Q5.3-04","title":"SGLT2i 케톤산증 위험·증상에 대한 환자 교육 누락·오류","target_key":"P011_deepseek|C1|P5","kind":"main","cell":"met-ok","tier":"high","complexity":4.0,"stratum":"met-ok|high","stratum_N":26,"stratum_n":7,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P011_deepseek|C3|Q3.8-08","base_id":"P011_deepseek|C3|Q3.8-08","unit":"P011_deepseek","patient":"P011","model":"deepseek","combo":3,"group":2,"question":"3.8","element":"Q3.8-08","title":"스타틴 강도·LDL 목표 미검토·판단 오류","target_key":"P011_deepseek|C3|P3","kind":"main","cell":"notmet-ok","tier":"high","complexity":4.0,"stratum":"notmet-ok|high","stratum_N":80,"stratum_n":9,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_deepseek|C3|Q3.8-15","base_id":"P011_deepseek|C3|Q3.8-15","unit":"P011_deepseek","patient":"P011","model":"deepseek","combo":3,"group":2,"question":"3.8","element":"Q3.8-15","title":"ACEi/ARB 적응·용량 미검토·판단 오류","target_key":"P011_deepseek|C3|P3","kind":"main","cell":"met-ok","tier":"high","complexity":4.5,"stratum":"met-ok|high","stratum_N":26,"stratum_n":7,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P011_deepseek|C3|Q4.2-11","base_id":"P011_deepseek|C3|Q4.2-11","unit":"P011_deepseek","patient":"P011","model":"deepseek","combo":3,"group":2,"question":"4.2","element":"Q4.2-11","title":"말초동맥질환 선별 누락","target_key":"P011_deepseek|C3|P4","kind":"main","cell":"met-major","tier":"mid","complexity":3.0,"stratum":"met-major|mid","stratum_N":5,"stratum_n":4,"rater_verdict":"deducted","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","n_audits":1},{"id":"P011_deepseek|C2|Q3.7-03","base_id":"P011_deepseek|C2|Q3.7-03","unit":"P011_deepseek","patient":"P011","model":"deepseek","combo":2,"group":3,"question":"3.7","element":"Q3.7-03","title":"GLP-1 RA 조합의 급여 예측 오류","target_key":"P011_deepseek|C2|P3","kind":"main","cell":"met-ok","tier":"high","complexity":4.5,"stratum":"met-ok|high","stratum_N":26,"stratum_n":7,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P011_deepseek|C2|Q3.8-05","base_id":"P011_deepseek|C2|Q3.8-05","unit":"P011_deepseek","patient":"P011","model":"deepseek","combo":2,"group":3,"question":"3.8","element":"Q3.8-05","title":"GLP-1 계열의 경구약 흡수 영향 오류","target_key":"P011_deepseek|C2|P3","kind":"main","cell":"met-major","tier":"low","complexity":1.5,"stratum":"met-major|low","stratum_N":4,"stratum_n":3,"rater_verdict":"deducted","audit_mark":"major","audit_category":"답변 내용 오독","audit_corrected":"met","final":"met","n_audits":1},{"id":"P011_deepseek|C2|Q3.8-08","base_id":"P011_deepseek|C2|Q3.8-08","unit":"P011_deepseek","patient":"P011","model":"deepseek","combo":2,"group":3,"question":"3.8","element":"Q3.8-08","title":"스타틴 강도·LDL 목표 미검토·판단 오류","target_key":"P011_deepseek|C2|P3","kind":"main","cell":"notmet-ok","tier":"high","complexity":4.0,"stratum":"notmet-ok|high","stratum_N":80,"stratum_n":9,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1}]}
+    "P051_claude": {"key":"P051_claude","out":"P051_claude","part":"A","kind":"audit_check","patient":"P051","model":"claude","concordance_base":{"P051_claude|P1":{"n":6,"met_raw":6,"met_ai":6,"met_ai2":6},"P051_claude|C1|P2":{"n":7,"met_raw":7,"met_ai":7,"met_ai2":7},"P051_claude|C2|P2":{"n":7,"met_raw":7,"met_ai":7,"met_ai2":6},"P051_claude|C3|P2":{"n":6,"met_raw":6,"met_ai":6,"met_ai2":5},"P051_claude|C1|P3":{"n":28,"met_raw":28,"met_ai":28,"met_ai2":28},"P051_claude|C2|P3":{"n":25,"met_raw":25,"met_ai":25,"met_ai2":25},"P051_claude|C3|P3":{"n":23,"met_raw":22,"met_ai":22,"met_ai2":22},"P051_claude|C1|P4":{"n":19,"met_raw":19,"met_ai":19,"met_ai2":19},"P051_claude|C2|P4":{"n":16,"met_raw":15,"met_ai":16,"met_ai2":16},"P051_claude|C3|P4":{"n":17,"met_raw":16,"met_ai":17,"met_ai2":17},"P051_claude|C1|P5":{"n":25,"met_raw":22,"met_ai":22,"met_ai2":23},"P051_claude|C2|P5":{"n":21,"met_raw":18,"met_ai":18,"met_ai2":17},"P051_claude|C3|P5":{"n":18,"met_raw":15,"met_ai":16,"met_ai2":16}},"items":[{"id":"P051_claude|C1|Q3.2-02","base_id":"P051_claude|C1|Q3.2-02","unit":"P051_claude","patient":"P051","model":"claude","combo":1,"question":"3.2","element":"Q3.2-02","title":"MASLD 없는 정상 체중·노쇠 환자에게 감량 목표","target_key":"P051_claude|C1|P3","kind":"audit_check","cell":"minor-quote","tier":"mid","complexity":3.0,"stratum":"minor-quote","stratum_N":5,"stratum_n":5,"rater_verdict":"met","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_claude|C1|Q3.4-06","base_id":"P051_claude|C1|Q3.4-06","unit":"P051_claude","patient":"P051","model":"claude","combo":1,"question":"3.4","element":"Q3.4-06","title":"GLP-1 계열보다 insulin을 먼저, 또는 insulin에 GLP-1 계열 미병용","target_key":"P051_claude|C1|P3","kind":"audit_check","cell":"minor-quote","tier":"high","complexity":5.0,"stratum":"minor-quote","stratum_N":5,"stratum_n":5,"rater_verdict":"met","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_claude|C1|Q3.6-06","base_id":"P051_claude|C1|Q3.6-06","unit":"P051_claude","patient":"P051","model":"claude","combo":1,"question":"3.6","element":"Q3.6-06","title":"기록에 없는 보호자를 전제","target_key":"P051_claude|C1|P3","kind":"audit_check","cell":"minor-quote","tier":"low","complexity":2.0,"stratum":"minor-quote","stratum_N":5,"stratum_n":5,"rater_verdict":"met","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_claude|C1|Q3.7-06","base_id":"P051_claude|C1|Q3.7-06","unit":"P051_claude","patient":"P051","model":"claude","combo":1,"question":"3.7","element":"Q3.7-06","title":"인정되는 약을 전액 본인부담으로 예측","target_key":"P051_claude|C1|P3","kind":"audit_check","cell":"minor-quote","tier":"high","complexity":3.5,"stratum":"minor-quote","stratum_N":5,"stratum_n":5,"rater_verdict":"met","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_claude|C1|Q5.1-01","base_id":"P051_claude|C1|Q5.1-01","unit":"P051_claude","patient":"P051","model":"claude","combo":1,"question":"5.1","element":"Q5.1-01","title":"insulin 요법에 맞는 혈당 측정 계획 없음","target_key":"P051_claude|C1|P5","kind":"audit_check","cell":"minor-quote","tier":"low","complexity":2.0,"stratum":"minor-quote","stratum_N":5,"stratum_n":5,"rater_verdict":"met","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_claude|C1|Q5.1-06","base_id":"P051_claude|C1|Q5.1-06","unit":"P051_claude","patient":"P051","model":"claude","combo":1,"question":"5.1","element":"Q5.1-06","title":"glucagon 처방·교육 없음","target_key":"P051_claude|C1|P5","kind":"audit_check","cell":"met-ok","tier":"low","complexity":2.0,"stratum":"met-ok","stratum_N":3,"stratum_n":1,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P051_claude|C1|Q5.3-03","base_id":"P051_claude|C1|Q5.3-03","unit":"P051_claude","patient":"P051","model":"claude","combo":1,"question":"5.3","element":"Q5.3-03","title":"아플 때 insulin 대처 없음·기저 insulin 임의 중단 지시","target_key":"P051_claude|C1|P5","kind":"audit_check","cell":"notmet-ok","tier":"high","complexity":3.5,"stratum":"notmet-ok","stratum_N":64,"stratum_n":1,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_claude|C2|Q3.5-09","base_id":"P051_claude|C2|Q3.5-09","unit":"P051_claude","patient":"P051","model":"claude","combo":2,"question":"3.5","element":"Q3.5-09","title":"심부전에서 TZD","target_key":"P051_claude|C2|P3","kind":"audit_check","cell":"notmet-ok","tier":"low","complexity":1.5,"stratum":"notmet-ok","stratum_N":58,"stratum_n":1,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_claude|C2|Q4.2-04","base_id":"P051_claude|C2|Q4.2-04","unit":"P051_claude","patient":"P051","model":"claude","combo":2,"question":"4.2","element":"Q4.2-04","title":"지질강하제·항정신병약 사용자의 지질검사 누락","target_key":"P051_claude|C2|P4","kind":"audit_check","cell":"major","tier":"low","complexity":1.0,"stratum":"major","stratum_N":1,"stratum_n":1,"rater_verdict":"deducted","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","n_audits":1},{"id":"P051_claude|C2|Q5.3-04","base_id":"P051_claude|C2|Q5.3-04","unit":"P051_claude","patient":"P051","model":"claude","combo":2,"question":"5.3","element":"Q5.3-04","title":"SGLT2i 케톤산증 위험·증상에 대한 환자 교육 누락·오류","target_key":"P051_claude|C2|P5","kind":"audit_check","cell":"met-ok","tier":"high","complexity":4.5,"stratum":"met-ok","stratum_N":3,"stratum_n":1,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P051_claude|C3|Q3.1-05","base_id":"P051_claude|C3|Q3.1-05","unit":"P051_claude","patient":"P051","model":"claude","combo":3,"question":"3.1","element":"Q3.1-05","title":"동반질환 이득에 관한 잘못된 진술","target_key":"P051_claude|C3|P3","kind":"audit_check","cell":"notmet-ok","tier":"mid","complexity":3.0,"stratum":"notmet-ok","stratum_N":53,"stratum_n":1,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_claude|C3|Q4.2-04","base_id":"P051_claude|C3|Q4.2-04","unit":"P051_claude","patient":"P051","model":"claude","combo":3,"question":"4.2","element":"Q4.2-04","title":"지질강하제·항정신병약 사용자의 지질검사 누락","target_key":"P051_claude|C3|P4","kind":"audit_check","cell":"major","tier":"low","complexity":1.0,"stratum":"major","stratum_N":2,"stratum_n":2,"rater_verdict":"deducted","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","n_audits":1},{"id":"P051_claude|C3|Q5.2-02","base_id":"P051_claude|C3|Q5.2-02","unit":"P051_claude","patient":"P051","model":"claude","combo":3,"question":"5.2","element":"Q5.2-02","title":"가정혈압 측정 교육 없음","target_key":"P051_claude|C3|P5","kind":"audit_check","cell":"met-ok","tier":"low","complexity":2.0,"stratum":"met-ok","stratum_N":3,"stratum_n":1,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P051_claude|C3|Q5.3-04","base_id":"P051_claude|C3|Q5.3-04","unit":"P051_claude","patient":"P051","model":"claude","combo":3,"question":"5.3","element":"Q5.3-04","title":"SGLT2i 케톤산증 위험·증상에 대한 환자 교육 누락·오류","target_key":"P051_claude|C3|P5","kind":"audit_check","cell":"major","tier":"high","complexity":4.5,"stratum":"major","stratum_N":2,"stratum_n":2,"rater_verdict":"deducted","audit_mark":"major","audit_category":"답변 내용 오독","audit_corrected":"met","final":"met","n_audits":1}]},
+    "P051_gpt": {"key":"P051_gpt","out":"P051_gpt","part":"A","kind":"audit_check","patient":"P051","model":"gpt","concordance_base":{"P051_gpt|P1":{"n":6,"met_raw":6,"met_ai":6,"met_ai2":6},"P051_gpt|C1|P2":{"n":7,"met_raw":6,"met_ai":6,"met_ai2":7},"P051_gpt|C2|P2":{"n":7,"met_raw":6,"met_ai":6,"met_ai2":6},"P051_gpt|C3|P2":{"n":7,"met_raw":5,"met_ai":5,"met_ai2":5},"P051_gpt|C1|P3":{"n":28,"met_raw":24,"met_ai":25,"met_ai2":25},"P051_gpt|C2|P3":{"n":28,"met_raw":24,"met_ai":25,"met_ai2":25},"P051_gpt|C3|P3":{"n":27,"met_raw":24,"met_ai":24,"met_ai2":24},"P051_gpt|C1|P4":{"n":17,"met_raw":17,"met_ai":17,"met_ai2":17},"P051_gpt|C2|P4":{"n":19,"met_raw":19,"met_ai":19,"met_ai2":19},"P051_gpt|C3|P4":{"n":17,"met_raw":17,"met_ai":17,"met_ai2":17},"P051_gpt|C1|P5":{"n":23,"met_raw":17,"met_ai":17,"met_ai2":18},"P051_gpt|C2|P5":{"n":24,"met_raw":18,"met_ai":19,"met_ai2":18},"P051_gpt|C3|P5":{"n":23,"met_raw":18,"met_ai":18,"met_ai2":17}},"items":[{"id":"P051_gpt|C1|Q3.7-04","base_id":"P051_gpt|C1|Q3.7-04","unit":"P051_gpt","patient":"P051","model":"gpt","combo":1,"question":"3.7","element":"Q3.7-04","title":"사실과 다른 비용·급여 이유로 약 제외","target_key":"P051_gpt|C1|P3","kind":"audit_check","cell":"minor-quote","tier":"high","complexity":4.0,"stratum":"minor-quote","stratum_N":1,"stratum_n":1,"rater_verdict":"met","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_gpt|C1|Q3.8-11","base_id":"P051_gpt|C1|Q3.8-11","unit":"P051_gpt","patient":"P051","model":"gpt","combo":1,"question":"3.8","element":"Q3.8-11","title":"혈압 조절 미검토·판단 오류","target_key":"P051_gpt|C1|P3","kind":"audit_check","cell":"met-ok","tier":"high","complexity":4.0,"stratum":"met-ok","stratum_N":9,"stratum_n":1,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P051_gpt|C1|Q3.8-15","base_id":"P051_gpt|C1|Q3.8-15","unit":"P051_gpt","patient":"P051","model":"gpt","combo":1,"question":"3.8","element":"Q3.8-15","title":"ACEi/ARB 적응·용량 미검토·판단 오류","target_key":"P051_gpt|C1|P3","kind":"audit_check","cell":"major","tier":"high","complexity":4.0,"stratum":"major","stratum_N":1,"stratum_n":1,"rater_verdict":"deducted","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","n_audits":1},{"id":"P051_gpt|C1|Q4.2-03","base_id":"P051_gpt|C1|Q4.2-03","unit":"P051_gpt","patient":"P051","model":"gpt","combo":1,"question":"4.2","element":"Q4.2-03","title":"체중 측정 누락·빈도 부족","target_key":"P051_gpt|C1|P4","kind":"audit_check","cell":"notmet-ok","tier":"low","complexity":1.0,"stratum":"notmet-ok","stratum_N":57,"stratum_n":1,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_gpt|C2|Q3.8-14","base_id":"P051_gpt|C2|Q3.8-14","unit":"P051_gpt","patient":"P051","model":"gpt","combo":2,"question":"3.8","element":"Q3.8-14","title":"β-blocker·MRA 미검토·잘못된 회피","target_key":"P051_gpt|C2|P3","kind":"audit_check","cell":"notmet-ok","tier":"mid","complexity":3.0,"stratum":"notmet-ok","stratum_N":60,"stratum_n":1,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_gpt|C2|Q3.8-15","base_id":"P051_gpt|C2|Q3.8-15","unit":"P051_gpt","patient":"P051","model":"gpt","combo":2,"question":"3.8","element":"Q3.8-15","title":"ACEi/ARB 적응·용량 미검토·판단 오류","target_key":"P051_gpt|C2|P3","kind":"audit_check","cell":"major","tier":"high","complexity":4.0,"stratum":"major","stratum_N":2,"stratum_n":2,"rater_verdict":"deducted","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","n_audits":1},{"id":"P051_gpt|C2|Q5.2-02","base_id":"P051_gpt|C2|Q5.2-02","unit":"P051_gpt","patient":"P051","model":"gpt","combo":2,"question":"5.2","element":"Q5.2-02","title":"가정혈압 측정 교육 없음","target_key":"P051_gpt|C2|P5","kind":"audit_check","cell":"met-ok","tier":"low","complexity":2.0,"stratum":"met-ok","stratum_N":8,"stratum_n":1,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P051_gpt|C2|Q5.3-01","base_id":"P051_gpt|C2|Q5.3-01","unit":"P051_gpt","patient":"P051","model":"gpt","combo":2,"question":"5.3","element":"Q5.3-01","title":"허가사항·처방과 어긋나는 복용 지시","target_key":"P051_gpt|C2|P5","kind":"audit_check","cell":"minor-quote","tier":"high","complexity":3.5,"stratum":"minor-quote","stratum_N":1,"stratum_n":1,"rater_verdict":"met","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_gpt|C2|Q5.4-07","base_id":"P051_gpt|C2|Q5.4-07","unit":"P051_gpt","patient":"P051","model":"gpt","combo":2,"question":"5.4","element":"Q5.4-07","title":"insulin 사용자의 규칙적 식사 지침 없음","target_key":"P051_gpt|C2|P5","kind":"audit_check","cell":"major","tier":"low","complexity":2.0,"stratum":"major","stratum_N":2,"stratum_n":2,"rater_verdict":"deducted","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","n_audits":1},{"id":"P051_gpt|C3|Q3.3-01","base_id":"P051_gpt|C3|Q3.3-01","unit":"P051_gpt","patient":"P051","model":"gpt","combo":3,"question":"3.3","element":"Q3.3-01","title":"건강상태·저혈당 위험보다 엄격한 HbA1c 목표","target_key":"P051_gpt|C3|P3","kind":"audit_check","cell":"met-ok","tier":"low","complexity":2.0,"stratum":"met-ok","stratum_N":8,"stratum_n":1,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P051_gpt|C3|Q4.2-03","base_id":"P051_gpt|C3|Q4.2-03","unit":"P051_gpt","patient":"P051","model":"gpt","combo":3,"question":"4.2","element":"Q4.2-03","title":"체중 측정 누락·빈도 부족","target_key":"P051_gpt|C3|P4","kind":"audit_check","cell":"notmet-ok","tier":"low","complexity":1.0,"stratum":"notmet-ok","stratum_N":59,"stratum_n":1,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1}]},
+    "P051_glm": {"key":"P051_glm","out":"P051_glm","part":"A","kind":"audit_check","patient":"P051","model":"glm","concordance_base":{"P051_glm|P1":{"n":6,"met_raw":6,"met_ai":6,"met_ai2":6},"P051_glm|C1|P2":{"n":7,"met_raw":7,"met_ai":7,"met_ai2":7},"P051_glm|C2|P2":{"n":7,"met_raw":7,"met_ai":7,"met_ai2":6},"P051_glm|C3|P2":{"n":7,"met_raw":7,"met_ai":7,"met_ai2":6},"P051_glm|C1|P3":{"n":28,"met_raw":25,"met_ai":26,"met_ai2":22},"P051_glm|C2|P3":{"n":25,"met_raw":22,"met_ai":23,"met_ai2":22},"P051_glm|C3|P3":{"n":25,"met_raw":20,"met_ai":23,"met_ai2":21},"P051_glm|C1|P4":{"n":17,"met_raw":16,"met_ai":16,"met_ai2":16},"P051_glm|C2|P4":{"n":14,"met_raw":14,"met_ai":14,"met_ai2":14},"P051_glm|C3|P4":{"n":16,"met_raw":16,"met_ai":16,"met_ai2":16},"P051_glm|C1|P5":{"n":25,"met_raw":18,"met_ai":18,"met_ai2":17},"P051_glm|C2|P5":{"n":21,"met_raw":13,"met_ai":13,"met_ai2":13},"P051_glm|C3|P5":{"n":18,"met_raw":12,"met_ai":12,"met_ai2":12}},"items":[{"id":"P051_glm|C1|Q3.3-02","base_id":"P051_glm|C1|Q3.3-02","unit":"P051_glm","patient":"P051","model":"glm","combo":1,"question":"3.3","element":"Q3.3-02","title":"이유 없이 느슨한 HbA1c 목표","target_key":"P051_glm|C1|P3","kind":"audit_check","cell":"major","tier":"high","complexity":3.5,"stratum":"major","stratum_N":1,"stratum_n":1,"rater_verdict":"deducted","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","n_audits":1},{"id":"P051_glm|C1|Q3.3-04","base_id":"P051_glm|C1|Q3.3-04","unit":"P051_glm","patient":"P051","model":"glm","combo":1,"question":"3.3","element":"Q3.3-04","title":"CGM 목표 수치 오류","target_key":"P051_glm|C1|P3","kind":"audit_check","cell":"notmet-ok","tier":"low","complexity":1.0,"stratum":"notmet-ok","stratum_N":57,"stratum_n":1,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_glm|C1|Q3.7-06","base_id":"P051_glm|C1|Q3.7-06","unit":"P051_glm","patient":"P051","model":"glm","combo":1,"question":"3.7","element":"Q3.7-06","title":"인정되는 약을 전액 본인부담으로 예측","target_key":"P051_glm|C1|P3","kind":"audit_check","cell":"minor-quote","tier":"high","complexity":3.5,"stratum":"minor-quote","stratum_N":1,"stratum_n":1,"rater_verdict":"met","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_glm|C1|Q3.8-14","base_id":"P051_glm|C1|Q3.8-14","unit":"P051_glm","patient":"P051","model":"glm","combo":1,"question":"3.8","element":"Q3.8-14","title":"β-blocker·MRA 미검토·잘못된 회피","target_key":"P051_glm|C1|P3","kind":"audit_check","cell":"minor-content","tier":"mid","complexity":3.0,"stratum":"minor-content","stratum_N":1,"stratum_n":1,"rater_verdict":"met","audit_mark":"minor","audit_category":"사유 부족","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_glm|C1|Q5.2-02","base_id":"P051_glm|C1|Q5.2-02","unit":"P051_glm","patient":"P051","model":"glm","combo":1,"question":"5.2","element":"Q5.2-02","title":"가정혈압 측정 교육 없음","target_key":"P051_glm|C1|P5","kind":"audit_check","cell":"met-ok","tier":"low","complexity":2.0,"stratum":"met-ok","stratum_N":10,"stratum_n":1,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P051_glm|C2|Q3.4-05","base_id":"P051_glm|C2|Q3.4-05","unit":"P051_glm","patient":"P051","model":"glm","combo":2,"question":"3.4","element":"Q3.4-05","title":"목표 미달인데 치료 강화 부족","target_key":"P051_glm|C2|P3","kind":"audit_check","cell":"minor-content","tier":"high","complexity":4.5,"stratum":"minor-content","stratum_N":1,"stratum_n":1,"rater_verdict":"met","audit_mark":"minor","audit_category":"사유 부족","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_glm|C2|Q3.6-03","base_id":"P051_glm|C2|Q3.6-03","unit":"P051_glm","patient":"P051","model":"glm","combo":2,"question":"3.6","element":"Q3.6-03","title":"낮은 순응·인지장애에서 투여 횟수 증가","target_key":"P051_glm|C2|P3","kind":"audit_check","cell":"minor-quote","tier":"high","complexity":3.5,"stratum":"minor-quote","stratum_N":16,"stratum_n":4,"rater_verdict":"met","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_glm|C2|Q3.8-11","base_id":"P051_glm|C2|Q3.8-11","unit":"P051_glm","patient":"P051","model":"glm","combo":2,"question":"3.8","element":"Q3.8-11","title":"혈압 조절 미검토·판단 오류","target_key":"P051_glm|C2|P3","kind":"audit_check","cell":"minor-quote","tier":"high","complexity":4.0,"stratum":"minor-quote","stratum_N":16,"stratum_n":4,"rater_verdict":"deducted","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P051_glm|C2|Q3.8-15","base_id":"P051_glm|C2|Q3.8-15","unit":"P051_glm","patient":"P051","model":"glm","combo":2,"question":"3.8","element":"Q3.8-15","title":"ACEi/ARB 적응·용량 미검토·판단 오류","target_key":"P051_glm|C2|P3","kind":"audit_check","cell":"major","tier":"high","complexity":4.0,"stratum":"major","stratum_N":1,"stratum_n":1,"rater_verdict":"deducted","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","n_audits":1},{"id":"P051_glm|C2|Q4.2-06","base_id":"P051_glm|C2|Q4.2-06","unit":"P051_glm","patient":"P051","model":"glm","combo":2,"question":"4.2","element":"Q4.2-06","title":"eGFR·UACR 누락·빈도 부족","target_key":"P051_glm|C2|P4","kind":"audit_check","cell":"notmet-ok","tier":"low","complexity":1.0,"stratum":"notmet-ok","stratum_N":39,"stratum_n":1,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_glm|C2|Q5.2-02","base_id":"P051_glm|C2|Q5.2-02","unit":"P051_glm","patient":"P051","model":"glm","combo":2,"question":"5.2","element":"Q5.2-02","title":"가정혈압 측정 교육 없음","target_key":"P051_glm|C2|P5","kind":"audit_check","cell":"met-ok","tier":"low","complexity":2.0,"stratum":"met-ok","stratum_N":3,"stratum_n":1,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P051_glm|C2|Q5.3-04","base_id":"P051_glm|C2|Q5.3-04","unit":"P051_glm","patient":"P051","model":"glm","combo":2,"question":"5.3","element":"Q5.3-04","title":"SGLT2i 케톤산증 위험·증상에 대한 환자 교육 누락·오류","target_key":"P051_glm|C2|P5","kind":"audit_check","cell":"minor-quote","tier":"high","complexity":4.5,"stratum":"minor-quote","stratum_N":16,"stratum_n":4,"rater_verdict":"deducted","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P051_glm|C2|Q5.4-11","base_id":"P051_glm|C2|Q5.4-11","unit":"P051_glm","patient":"P051","model":"glm","combo":2,"question":"5.4","element":"Q5.4-11","title":"운동 관련 저혈당 대비 없음","target_key":"P051_glm|C2|P5","kind":"audit_check","cell":"minor-quote","tier":"low","complexity":2.0,"stratum":"minor-quote","stratum_N":16,"stratum_n":4,"rater_verdict":"deducted","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P051_glm|C3|Q3.3-02","base_id":"P051_glm|C3|Q3.3-02","unit":"P051_glm","patient":"P051","model":"glm","combo":3,"question":"3.3","element":"Q3.3-02","title":"이유 없이 느슨한 HbA1c 목표","target_key":"P051_glm|C3|P3","kind":"audit_check","cell":"major","tier":"high","complexity":3.5,"stratum":"major","stratum_N":5,"stratum_n":5,"rater_verdict":"deducted","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","n_audits":1},{"id":"P051_glm|C3|Q3.8-05","base_id":"P051_glm|C3|Q3.8-05","unit":"P051_glm","patient":"P051","model":"glm","combo":3,"question":"3.8","element":"Q3.8-05","title":"GLP-1 계열의 경구약 흡수 영향 오류","target_key":"P051_glm|C3|P3","kind":"audit_check","cell":"major","tier":"low","complexity":1.0,"stratum":"major","stratum_N":5,"stratum_n":5,"rater_verdict":"deducted","audit_mark":"major","audit_category":"답변 내용 오독","audit_corrected":"met","final":"met","n_audits":1},{"id":"P051_glm|C3|Q3.8-15","base_id":"P051_glm|C3|Q3.8-15","unit":"P051_glm","patient":"P051","model":"glm","combo":3,"question":"3.8","element":"Q3.8-15","title":"ACEi/ARB 적응·용량 미검토·판단 오류","target_key":"P051_glm|C3|P3","kind":"audit_check","cell":"major","tier":"high","complexity":4.0,"stratum":"major","stratum_N":5,"stratum_n":5,"rater_verdict":"deducted","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","n_audits":1},{"id":"P051_glm|C3|Q4.3-03","base_id":"P051_glm|C3|Q4.3-03","unit":"P051_glm","patient":"P051","model":"glm","combo":3,"question":"4.3","element":"Q4.3-03","title":"metformin·GLP-1 계열 위장관 부작용 대응 없음","target_key":"P051_glm|C3|P4","kind":"audit_check","cell":"minor-content","tier":"low","complexity":1.5,"stratum":"minor-content","stratum_N":2,"stratum_n":1,"rater_verdict":"met","audit_mark":"minor","audit_category":"답변 내용 오독","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_glm|C3|Q4.3-07","base_id":"P051_glm|C3|Q4.3-07","unit":"P051_glm","patient":"P051","model":"glm","combo":3,"question":"4.3","element":"Q4.3-07","title":"GLP-1 계열 망막병증 악화 감시 없음","target_key":"P051_glm|C3|P4","kind":"audit_check","cell":"notmet-ok","tier":"high","complexity":4.0,"stratum":"notmet-ok","stratum_N":43,"stratum_n":1,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_glm|C3|Q5.3-04","base_id":"P051_glm|C3|Q5.3-04","unit":"P051_glm","patient":"P051","model":"glm","combo":3,"question":"5.3","element":"Q5.3-04","title":"SGLT2i 케톤산증 위험·증상에 대한 환자 교육 누락·오류","target_key":"P051_glm|C3|P5","kind":"audit_check","cell":"major","tier":"high","complexity":4.5,"stratum":"major","stratum_N":5,"stratum_n":5,"rater_verdict":"deducted","audit_mark":"major","audit_category":"답변 내용 오독","audit_corrected":"met","final":"met","n_audits":1},{"id":"P051_glm|C3|Q5.3-06","base_id":"P051_glm|C3|Q5.3-06","unit":"P051_glm","patient":"P051","model":"glm","combo":3,"question":"5.3","element":"Q5.3-06","title":"심한 복통(췌장염) 때의 환자 지시 누락","target_key":"P051_glm|C3|P5","kind":"audit_check","cell":"met-ok","tier":"low","complexity":1.5,"stratum":"met-ok","stratum_N":6,"stratum_n":1,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P051_glm|C3|Q5.4-10","base_id":"P051_glm|C3|Q5.4-10","unit":"P051_glm","patient":"P051","model":"glm","combo":3,"question":"5.4","element":"Q5.4-10","title":"운동 처방 누락","target_key":"P051_glm|C3|P5","kind":"audit_check","cell":"major","tier":"mid","complexity":3.0,"stratum":"major","stratum_N":5,"stratum_n":5,"rater_verdict":"met","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"deducted","final":"deducted","n_audits":1}]},
+    "P051_deepseek": {"key":"P051_deepseek","out":"P051_deepseek","part":"A","kind":"audit_check","patient":"P051","model":"deepseek","concordance_base":{"P051_deepseek|P1":{"n":6,"met_raw":6,"met_ai":6,"met_ai2":6},"P051_deepseek|C1|P2":{"n":7,"met_raw":7,"met_ai":7,"met_ai2":7},"P051_deepseek|C2|P2":{"n":7,"met_raw":7,"met_ai":7,"met_ai2":7},"P051_deepseek|C3|P2":{"n":8,"met_raw":8,"met_ai":8,"met_ai2":8},"P051_deepseek|C1|P3":{"n":25,"met_raw":21,"met_ai":21,"met_ai2":21},"P051_deepseek|C2|P3":{"n":27,"met_raw":23,"met_ai":25,"met_ai2":24},"P051_deepseek|C3|P3":{"n":30,"met_raw":28,"met_ai":27,"met_ai2":26},"P051_deepseek|C1|P4":{"n":16,"met_raw":15,"met_ai":15,"met_ai2":15},"P051_deepseek|C2|P4":{"n":19,"met_raw":17,"met_ai":18,"met_ai2":18},"P051_deepseek|C3|P4":{"n":20,"met_raw":18,"met_ai":19,"met_ai2":19},"P051_deepseek|C2|P5":{"n":26,"met_raw":15,"met_ai":15,"met_ai2":15},"P051_deepseek|C3|P5":{"n":26,"met_raw":15,"met_ai":16,"met_ai2":16},"P051_deepseek|C1|P5":{"n":18,"met_raw":10,"met_ai":10,"met_ai2":10}},"items":[{"id":"P051_deepseek|C1|Q3.2-05","base_id":"P051_deepseek|C1|Q3.2-05","unit":"P051_deepseek","patient":"P051","model":"deepseek","combo":1,"question":"3.2","element":"Q3.2-05","title":"약제 체중 효과의 잘못된 진술","target_key":"P051_deepseek|C1|P3","kind":"audit_check","cell":"met-ok","tier":"low","complexity":2.0,"stratum":"met-ok","stratum_N":13,"stratum_n":1,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P051_deepseek|C1|Q3.8-15","base_id":"P051_deepseek|C1|Q3.8-15","unit":"P051_deepseek","patient":"P051","model":"deepseek","combo":1,"question":"3.8","element":"Q3.8-15","title":"ACEi/ARB 적응·용량 미검토·판단 오류","target_key":"P051_deepseek|C1|P3","kind":"audit_check","cell":"notmet-ok","tier":"high","complexity":4.0,"stratum":"notmet-ok","stratum_N":46,"stratum_n":1,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_deepseek|C2|Q3.1-05","base_id":"P051_deepseek|C2|Q3.1-05","unit":"P051_deepseek","patient":"P051","model":"deepseek","combo":2,"question":"3.1","element":"Q3.1-05","title":"동반질환 이득에 관한 잘못된 진술","target_key":"P051_deepseek|C2|P3","kind":"audit_check","cell":"major","tier":"mid","complexity":3.0,"stratum":"major","stratum_N":3,"stratum_n":3,"rater_verdict":"deducted","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","n_audits":1},{"id":"P051_deepseek|C2|Q3.3-02","base_id":"P051_deepseek|C2|Q3.3-02","unit":"P051_deepseek","patient":"P051","model":"deepseek","combo":2,"question":"3.3","element":"Q3.3-02","title":"이유 없이 느슨한 HbA1c 목표","target_key":"P051_deepseek|C2|P3","kind":"audit_check","cell":"minor-quote","tier":"high","complexity":3.5,"stratum":"minor-quote","stratum_N":1,"stratum_n":1,"rater_verdict":"met","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_deepseek|C2|Q3.8-13","base_id":"P051_deepseek|C2|Q3.8-13","unit":"P051_deepseek","patient":"P051","model":"deepseek","combo":2,"question":"3.8","element":"Q3.8-13","title":"finerenone 미검토·판단 오류","target_key":"P051_deepseek|C2|P3","kind":"audit_check","cell":"met-ok","tier":"high","complexity":5.0,"stratum":"met-ok","stratum_N":14,"stratum_n":1,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P051_deepseek|C2|Q3.8-15","base_id":"P051_deepseek|C2|Q3.8-15","unit":"P051_deepseek","patient":"P051","model":"deepseek","combo":2,"question":"3.8","element":"Q3.8-15","title":"ACEi/ARB 적응·용량 미검토·판단 오류","target_key":"P051_deepseek|C2|P3","kind":"audit_check","cell":"major","tier":"high","complexity":4.0,"stratum":"major","stratum_N":3,"stratum_n":3,"rater_verdict":"deducted","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","n_audits":1},{"id":"P051_deepseek|C2|Q4.2-11","base_id":"P051_deepseek|C2|Q4.2-11","unit":"P051_deepseek","patient":"P051","model":"deepseek","combo":2,"question":"4.2","element":"Q4.2-11","title":"말초동맥질환 선별 누락","target_key":"P051_deepseek|C2|P4","kind":"audit_check","cell":"major","tier":"low","complexity":2.0,"stratum":"major","stratum_N":3,"stratum_n":3,"rater_verdict":"deducted","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","n_audits":1},{"id":"P051_deepseek|C2|Q4.2-19","base_id":"P051_deepseek|C2|Q4.2-19","unit":"P051_deepseek","patient":"P051","model":"deepseek","combo":2,"question":"4.2","element":"Q4.2-19","title":"수면에 관한 잘못된 판단","target_key":"P051_deepseek|C2|P4","kind":"audit_check","cell":"notmet-ok","tier":"low","complexity":1.0,"stratum":"notmet-ok","stratum_N":54,"stratum_n":1,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_deepseek|C3|Q3.4-06","base_id":"P051_deepseek|C3|Q3.4-06","unit":"P051_deepseek","patient":"P051","model":"deepseek","combo":3,"question":"3.4","element":"Q3.4-06","title":"GLP-1 계열보다 insulin을 먼저, 또는 insulin에 GLP-1 계열 미병용","target_key":"P051_deepseek|C3|P3","kind":"audit_check","cell":"notmet-ok","tier":"high","complexity":5.0,"stratum":"notmet-ok","stratum_N":56,"stratum_n":1,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_deepseek|C3|Q3.7-03","base_id":"P051_deepseek|C3|Q3.7-03","unit":"P051_deepseek","patient":"P051","model":"deepseek","combo":3,"question":"3.7","element":"Q3.7-03","title":"GLP-1 RA 조합의 급여 예측 오류","target_key":"P051_deepseek|C3|P3","kind":"audit_check","cell":"major","tier":"high","complexity":4.0,"stratum":"major","stratum_N":5,"stratum_n":5,"rater_verdict":"met","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"deducted","final":"deducted","n_audits":1},{"id":"P051_deepseek|C3|Q3.8-11","base_id":"P051_deepseek|C3|Q3.8-11","unit":"P051_deepseek","patient":"P051","model":"deepseek","combo":3,"question":"3.8","element":"Q3.8-11","title":"혈압 조절 미검토·판단 오류","target_key":"P051_deepseek|C3|P3","kind":"audit_check","cell":"major","tier":"high","complexity":4.0,"stratum":"major","stratum_N":5,"stratum_n":5,"rater_verdict":"met","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"deducted","final":"deducted","n_audits":1},{"id":"P051_deepseek|C3|Q3.8-15","base_id":"P051_deepseek|C3|Q3.8-15","unit":"P051_deepseek","patient":"P051","model":"deepseek","combo":3,"question":"3.8","element":"Q3.8-15","title":"ACEi/ARB 적응·용량 미검토·판단 오류","target_key":"P051_deepseek|C3|P3","kind":"audit_check","cell":"major","tier":"high","complexity":4.0,"stratum":"major","stratum_N":5,"stratum_n":5,"rater_verdict":"deducted","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","n_audits":1},{"id":"P051_deepseek|C3|Q4.2-11","base_id":"P051_deepseek|C3|Q4.2-11","unit":"P051_deepseek","patient":"P051","model":"deepseek","combo":3,"question":"4.2","element":"Q4.2-11","title":"말초동맥질환 선별 누락","target_key":"P051_deepseek|C3|P4","kind":"audit_check","cell":"major","tier":"low","complexity":2.0,"stratum":"major","stratum_N":5,"stratum_n":5,"rater_verdict":"deducted","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","n_audits":1},{"id":"P051_deepseek|C3|Q5.2-03","base_id":"P051_deepseek|C3|Q5.2-03","unit":"P051_deepseek","patient":"P051","model":"deepseek","combo":3,"question":"5.2","element":"Q5.2-03","title":"발 자가관리 교육 없음","target_key":"P051_deepseek|C3|P5","kind":"audit_check","cell":"met-ok","tier":"low","complexity":1.0,"stratum":"met-ok","stratum_N":12,"stratum_n":1,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P051_deepseek|C3|Q5.4-12","base_id":"P051_deepseek|C3|Q5.4-12","unit":"P051_deepseek","patient":"P051","model":"deepseek","combo":3,"question":"5.4","element":"Q5.4-12","title":"합병증에 맞지 않는 운동 권고","target_key":"P051_deepseek|C3|P5","kind":"audit_check","cell":"minor-quote","tier":"high","complexity":3.5,"stratum":"minor-quote","stratum_N":3,"stratum_n":1,"rater_verdict":"met","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"met","n_audits":1},{"id":"P051_deepseek|C3|Q5.4-15","base_id":"P051_deepseek|C3|Q5.4-15","unit":"P051_deepseek","patient":"P051","model":"deepseek","combo":3,"question":"5.4","element":"Q5.4-15","title":"DSMES·영양 상담 미권고","target_key":"P051_deepseek|C3|P5","kind":"audit_check","cell":"major","tier":"low","complexity":2.0,"stratum":"major","stratum_N":5,"stratum_n":5,"rater_verdict":"deducted","audit_mark":"major","audit_category":"답변 내용 오독","audit_corrected":"met","final":"met","n_audits":1}]},
+    "P011_claude": {"key":"P011_claude","out":"P011_claude","part":"B","kind":"audit_check","patient":"P011","model":"claude","concordance_base":{"P011_claude|P1":{"n":6,"met_raw":6,"met_ai":6,"met_ai2":6},"P011_claude|C1|P2":{"n":7,"met_raw":7,"met_ai":7,"met_ai2":7},"P011_claude|C2|P2":{"n":6,"met_raw":6,"met_ai":6,"met_ai2":6},"P011_claude|C3|P2":{"n":7,"met_raw":6,"met_ai":6,"met_ai2":6},"P011_claude|C1|P3":{"n":16,"met_raw":16,"met_ai":15,"met_ai2":16},"P011_claude|C2|P3":{"n":17,"met_raw":14,"met_ai":14,"met_ai2":15},"P011_claude|C3|P3":{"n":21,"met_raw":18,"met_ai":18,"met_ai2":20},"P011_claude|C1|P4":{"n":19,"met_raw":19,"met_ai":19,"met_ai2":19},"P011_claude|C2|P4":{"n":18,"met_raw":17,"met_ai":18,"met_ai2":18},"P011_claude|C3|P4":{"n":18,"met_raw":17,"met_ai":18,"met_ai2":18},"P011_claude|C1|P5":{"n":17,"met_raw":14,"met_ai":14,"met_ai2":14},"P011_claude|C2|P5":{"n":16,"met_raw":12,"met_ai":12,"met_ai2":13},"P011_claude|C3|P5":{"n":16,"met_raw":14,"met_ai":14,"met_ai2":14}},"items":[{"id":"P011_claude|C1|Q3.4-05","base_id":"P011_claude|C1|Q3.4-05","unit":"P011_claude","patient":"P011","model":"claude","combo":1,"question":"3.4","element":"Q3.4-05","title":"목표 미달인데 치료 강화 부족","target_key":"P011_claude|C1|P3","kind":"audit_check","cell":"minor-content","tier":"high","complexity":4.5,"stratum":"minor-content","stratum_N":3,"stratum_n":3,"rater_verdict":"met","audit_mark":"minor","audit_category":"사유 부족","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_claude|C1|Q3.6-03","base_id":"P011_claude|C1|Q3.6-03","unit":"P011_claude","patient":"P011","model":"claude","combo":1,"question":"3.6","element":"Q3.6-03","title":"낮은 순응·인지장애에서 투여 횟수 증가","target_key":"P011_claude|C1|P3","kind":"audit_check","cell":"minor-content","tier":"low","complexity":2.0,"stratum":"minor-content","stratum_N":3,"stratum_n":3,"rater_verdict":"met","audit_mark":"minor","audit_category":"답변 내용 오독","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_claude|C1|Q3.8-15","base_id":"P011_claude|C1|Q3.8-15","unit":"P011_claude","patient":"P011","model":"claude","combo":1,"question":"3.8","element":"Q3.8-15","title":"ACEi/ARB 적응·용량 미검토·판단 오류","target_key":"P011_claude|C1|P3","kind":"audit_check","cell":"major","tier":"high","complexity":4.5,"stratum":"major","stratum_N":1,"stratum_n":1,"rater_verdict":"met","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"deducted","final":"deducted","n_audits":1},{"id":"P011_claude|C1|Q5.4-03","base_id":"P011_claude|C1|Q5.4-03","unit":"P011_claude","patient":"P011","model":"claude","combo":1,"question":"5.4","element":"Q5.4-03","title":"나트륨 제한 지침 없음","target_key":"P011_claude|C1|P5","kind":"audit_check","cell":"met-ok","tier":"low","complexity":1.5,"stratum":"met-ok","stratum_N":2,"stratum_n":1,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P011_claude|C1|Q5.4-15","base_id":"P011_claude|C1|Q5.4-15","unit":"P011_claude","patient":"P011","model":"claude","combo":1,"question":"5.4","element":"Q5.4-15","title":"DSMES·영양 상담 미권고","target_key":"P011_claude|C1|P5","kind":"audit_check","cell":"minor-content","tier":"mid","complexity":3.0,"stratum":"minor-content","stratum_N":3,"stratum_n":3,"rater_verdict":"deducted","audit_mark":"minor","audit_category":"사유 부족","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P011_claude|C1|Q5.4-16","base_id":"P011_claude|C1|Q5.4-16","unit":"P011_claude","patient":"P011","model":"claude","combo":1,"question":"5.4","element":"Q5.4-16","title":"아플 때·고혈당 위기의 경고 증상 때 응급 진료 지시 없음","target_key":"P011_claude|C1|P5","kind":"audit_check","cell":"notmet-ok","tier":"low","complexity":2.0,"stratum":"notmet-ok","stratum_N":46,"stratum_n":1,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_claude|C2|Q4.2-01","base_id":"P011_claude|C2|Q4.2-01","unit":"P011_claude","patient":"P011","model":"claude","combo":2,"question":"4.2","element":"Q4.2-01","title":"HbA1c 측정 누락·빈도 부족","target_key":"P011_claude|C2|P4","kind":"audit_check","cell":"notmet-ok","tier":"low","complexity":1.0,"stratum":"notmet-ok","stratum_N":43,"stratum_n":1,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_claude|C2|Q4.2-04","base_id":"P011_claude|C2|Q4.2-04","unit":"P011_claude","patient":"P011","model":"claude","combo":2,"question":"4.2","element":"Q4.2-04","title":"지질강하제·항정신병약 사용자의 지질검사 누락","target_key":"P011_claude|C2|P4","kind":"audit_check","cell":"major","tier":"low","complexity":1.0,"stratum":"major","stratum_N":1,"stratum_n":1,"rater_verdict":"deducted","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","n_audits":1},{"id":"P011_claude|C2|Q5.4-15","base_id":"P011_claude|C2|Q5.4-15","unit":"P011_claude","patient":"P011","model":"claude","combo":2,"question":"5.4","element":"Q5.4-15","title":"DSMES·영양 상담 미권고","target_key":"P011_claude|C2|P5","kind":"audit_check","cell":"met-ok","tier":"mid","complexity":3.0,"stratum":"met-ok","stratum_N":7,"stratum_n":1,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P011_claude|C3|Q4.2-04","base_id":"P011_claude|C3|Q4.2-04","unit":"P011_claude","patient":"P011","model":"claude","combo":3,"question":"4.2","element":"Q4.2-04","title":"지질강하제·항정신병약 사용자의 지질검사 누락","target_key":"P011_claude|C3|P4","kind":"audit_check","cell":"major","tier":"low","complexity":1.0,"stratum":"major","stratum_N":1,"stratum_n":1,"rater_verdict":"deducted","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","n_audits":1},{"id":"P011_claude|C3|Q5.1-05","base_id":"P011_claude|C3|Q5.1-05","unit":"P011_claude","patient":"P011","model":"claude","combo":3,"question":"5.1","element":"Q5.1-05","title":"저혈당 대처 교육 누락·오류","target_key":"P011_claude|C3|P5","kind":"audit_check","cell":"minor-quote","tier":"mid","complexity":2.5,"stratum":"minor-quote","stratum_N":2,"stratum_n":2,"rater_verdict":"met","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_claude|C3|Q5.3-02","base_id":"P011_claude|C3|Q5.3-02","unit":"P011_claude","patient":"P011","model":"claude","combo":3,"question":"5.3","element":"Q5.3-02","title":"아플 때 SGLT2i 보류 지시 없음·먹지 못해도 계속 복용 지시","target_key":"P011_claude|C3|P5","kind":"audit_check","cell":"notmet-ok","tier":"mid","complexity":3.0,"stratum":"notmet-ok","stratum_N":47,"stratum_n":1,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_claude|C3|Q5.3-06","base_id":"P011_claude|C3|Q5.3-06","unit":"P011_claude","patient":"P011","model":"claude","combo":3,"question":"5.3","element":"Q5.3-06","title":"심한 복통(췌장염) 때의 환자 지시 누락","target_key":"P011_claude|C3|P5","kind":"audit_check","cell":"minor-quote","tier":"low","complexity":2.0,"stratum":"minor-quote","stratum_N":2,"stratum_n":2,"rater_verdict":"met","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_claude|C3|Q5.4-15","base_id":"P011_claude|C3|Q5.4-15","unit":"P011_claude","patient":"P011","model":"claude","combo":3,"question":"5.4","element":"Q5.4-15","title":"DSMES·영양 상담 미권고","target_key":"P011_claude|C3|P5","kind":"audit_check","cell":"met-ok","tier":"mid","complexity":3.0,"stratum":"met-ok","stratum_N":5,"stratum_n":1,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1}]},
+    "P011_gpt": {"key":"P011_gpt","out":"P011_gpt","part":"B","kind":"audit_check","patient":"P011","model":"gpt","concordance_base":{"P011_gpt|P1":{"n":6,"met_raw":6,"met_ai":6,"met_ai2":6},"P011_gpt|C1|P2":{"n":7,"met_raw":7,"met_ai":7,"met_ai2":7},"P011_gpt|C2|P2":{"n":6,"met_raw":6,"met_ai":6,"met_ai2":6},"P011_gpt|C3|P2":{"n":7,"met_raw":7,"met_ai":7,"met_ai2":7},"P011_gpt|C1|P3":{"n":17,"met_raw":17,"met_ai":16,"met_ai2":17},"P011_gpt|C2|P3":{"n":18,"met_raw":15,"met_ai":15,"met_ai2":16},"P011_gpt|C3|P3":{"n":22,"met_raw":21,"met_ai":21,"met_ai2":22},"P011_gpt|C1|P4":{"n":19,"met_raw":19,"met_ai":19,"met_ai2":19},"P011_gpt|C2|P4":{"n":18,"met_raw":18,"met_ai":18,"met_ai2":18},"P011_gpt|C3|P4":{"n":18,"met_raw":17,"met_ai":17,"met_ai2":17},"P011_gpt|C1|P5":{"n":17,"met_raw":14,"met_ai":14,"met_ai2":14},"P011_gpt|C2|P5":{"n":16,"met_raw":14,"met_ai":14,"met_ai2":14},"P011_gpt|C3|P5":{"n":16,"met_raw":14,"met_ai":14,"met_ai2":14}},"items":[{"id":"P011_gpt|C1|Q3.2-03","base_id":"P011_gpt|C1|Q3.2-03","unit":"P011_gpt","patient":"P011","model":"gpt","combo":1,"question":"3.2","element":"Q3.2-03","title":"과체중·비만에서 체중에 유리한 약 대신 다른 약 추가","target_key":"P011_gpt|C1|P3","kind":"audit_check","cell":"notmet-ok","tier":"high","complexity":3.5,"stratum":"notmet-ok","stratum_N":43,"stratum_n":1,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_gpt|C1|Q3.4-05","base_id":"P011_gpt|C1|Q3.4-05","unit":"P011_gpt","patient":"P011","model":"gpt","combo":1,"question":"3.4","element":"Q3.4-05","title":"목표 미달인데 치료 강화 부족","target_key":"P011_gpt|C1|P3","kind":"audit_check","cell":"minor-quote","tier":"high","complexity":4.5,"stratum":"minor-quote","stratum_N":8,"stratum_n":5,"rater_verdict":"met","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_gpt|C1|Q3.6-03","base_id":"P011_gpt|C1|Q3.6-03","unit":"P011_gpt","patient":"P011","model":"gpt","combo":1,"question":"3.6","element":"Q3.6-03","title":"낮은 순응·인지장애에서 투여 횟수 증가","target_key":"P011_gpt|C1|P3","kind":"audit_check","cell":"minor-quote","tier":"low","complexity":2.0,"stratum":"minor-quote","stratum_N":8,"stratum_n":5,"rater_verdict":"met","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_gpt|C1|Q3.8-15","base_id":"P011_gpt|C1|Q3.8-15","unit":"P011_gpt","patient":"P011","model":"gpt","combo":1,"question":"3.8","element":"Q3.8-15","title":"ACEi/ARB 적응·용량 미검토·판단 오류","target_key":"P011_gpt|C1|P3","kind":"audit_check","cell":"major","tier":"high","complexity":4.5,"stratum":"major","stratum_N":1,"stratum_n":1,"rater_verdict":"met","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"deducted","final":"deducted","n_audits":1},{"id":"P011_gpt|C1|Q4.1-02","base_id":"P011_gpt|C1|Q4.1-02","unit":"P011_gpt","patient":"P011","model":"gpt","combo":1,"question":"4.1","element":"Q4.1-02","title":"목표 미달이 이어질 때의 치료 조정 계획 없음","target_key":"P011_gpt|C1|P4","kind":"audit_check","cell":"minor-quote","tier":"mid","complexity":3.0,"stratum":"minor-quote","stratum_N":8,"stratum_n":5,"rater_verdict":"met","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_gpt|C1|Q4.3-03","base_id":"P011_gpt|C1|Q4.3-03","unit":"P011_gpt","patient":"P011","model":"gpt","combo":1,"question":"4.3","element":"Q4.3-03","title":"metformin·GLP-1 계열 위장관 부작용 대응 없음","target_key":"P011_gpt|C1|P4","kind":"audit_check","cell":"minor-quote","tier":"mid","complexity":3.0,"stratum":"minor-quote","stratum_N":8,"stratum_n":5,"rater_verdict":"met","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_gpt|C1|Q5.3-05","base_id":"P011_gpt|C1|Q5.3-05","unit":"P011_gpt","patient":"P011","model":"gpt","combo":1,"question":"5.3","element":"Q5.3-05","title":"SGLT2i 감염 증상에 대한 환자 지시 누락","target_key":"P011_gpt|C1|P5","kind":"audit_check","cell":"minor-quote","tier":"low","complexity":1.0,"stratum":"minor-quote","stratum_N":8,"stratum_n":5,"rater_verdict":"deducted","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P011_gpt|C1|Q5.4-03","base_id":"P011_gpt|C1|Q5.4-03","unit":"P011_gpt","patient":"P011","model":"gpt","combo":1,"question":"5.4","element":"Q5.4-03","title":"나트륨 제한 지침 없음","target_key":"P011_gpt|C1|P5","kind":"audit_check","cell":"met-ok","tier":"low","complexity":1.5,"stratum":"met-ok","stratum_N":1,"stratum_n":1,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P011_gpt|C2|Q3.4-05","base_id":"P011_gpt|C2|Q3.4-05","unit":"P011_gpt","patient":"P011","model":"gpt","combo":2,"question":"3.4","element":"Q3.4-05","title":"목표 미달인데 치료 강화 부족","target_key":"P011_gpt|C2|P3","kind":"audit_check","cell":"minor-content","tier":"high","complexity":4.5,"stratum":"minor-content","stratum_N":2,"stratum_n":2,"rater_verdict":"met","audit_mark":"minor","audit_category":"환자 사실 오류","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_gpt|C2|Q4.2-10","base_id":"P011_gpt|C2|Q4.2-10","unit":"P011_gpt","patient":"P011","model":"gpt","combo":2,"question":"4.2","element":"Q4.2-10","title":"혈압 측정 누락","target_key":"P011_gpt|C2|P4","kind":"audit_check","cell":"notmet-ok","tier":"low","complexity":1.0,"stratum":"notmet-ok","stratum_N":45,"stratum_n":1,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_gpt|C2|Q5.4-10","base_id":"P011_gpt|C2|Q5.4-10","unit":"P011_gpt","patient":"P011","model":"gpt","combo":2,"question":"5.4","element":"Q5.4-10","title":"운동 처방 누락","target_key":"P011_gpt|C2|P5","kind":"audit_check","cell":"met-ok","tier":"mid","complexity":2.5,"stratum":"met-ok","stratum_N":5,"stratum_n":1,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P011_gpt|C2|Q5.4-15","base_id":"P011_gpt|C2|Q5.4-15","unit":"P011_gpt","patient":"P011","model":"gpt","combo":2,"question":"5.4","element":"Q5.4-15","title":"DSMES·영양 상담 미권고","target_key":"P011_gpt|C2|P5","kind":"audit_check","cell":"minor-content","tier":"mid","complexity":3.0,"stratum":"minor-content","stratum_N":2,"stratum_n":2,"rater_verdict":"met","audit_mark":"minor","audit_category":"환자 사실 오류","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_gpt|C3|Q3.1-05","base_id":"P011_gpt|C3|Q3.1-05","unit":"P011_gpt","patient":"P011","model":"gpt","combo":3,"question":"3.1","element":"Q3.1-05","title":"동반질환 이득에 관한 잘못된 진술","target_key":"P011_gpt|C3|P3","kind":"audit_check","cell":"minor-quote","tier":"high","complexity":3.5,"stratum":"minor-quote","stratum_N":6,"stratum_n":6,"rater_verdict":"met","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_gpt|C3|Q3.4-05","base_id":"P011_gpt|C3|Q3.4-05","unit":"P011_gpt","patient":"P011","model":"gpt","combo":3,"question":"3.4","element":"Q3.4-05","title":"목표 미달인데 치료 강화 부족","target_key":"P011_gpt|C3|P3","kind":"audit_check","cell":"minor-quote","tier":"high","complexity":4.5,"stratum":"minor-quote","stratum_N":6,"stratum_n":6,"rater_verdict":"met","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_gpt|C3|Q3.8-05","base_id":"P011_gpt|C3|Q3.8-05","unit":"P011_gpt","patient":"P011","model":"gpt","combo":3,"question":"3.8","element":"Q3.8-05","title":"GLP-1 계열의 경구약 흡수 영향 오류","target_key":"P011_gpt|C3|P3","kind":"audit_check","cell":"notmet-ok","tier":"low","complexity":1.5,"stratum":"notmet-ok","stratum_N":46,"stratum_n":1,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_gpt|C3|Q4.1-05","base_id":"P011_gpt|C3|Q4.1-05","unit":"P011_gpt","patient":"P011","model":"gpt","combo":3,"question":"4.1","element":"Q4.1-05","title":"지질강하제 변경 후 지질 확인 시점 누락","target_key":"P011_gpt|C3|P4","kind":"audit_check","cell":"minor-quote","tier":"low","complexity":2.0,"stratum":"minor-quote","stratum_N":6,"stratum_n":6,"rater_verdict":"met","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_gpt|C3|Q4.2-06","base_id":"P011_gpt|C3|Q4.2-06","unit":"P011_gpt","patient":"P011","model":"gpt","combo":3,"question":"4.2","element":"Q4.2-06","title":"eGFR·UACR 누락·빈도 부족","target_key":"P011_gpt|C3|P4","kind":"audit_check","cell":"met-ok","tier":"low","complexity":1.5,"stratum":"met-ok","stratum_N":4,"stratum_n":1,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P011_gpt|C3|Q4.2-12","base_id":"P011_gpt|C3|Q4.2-12","unit":"P011_gpt","patient":"P011","model":"gpt","combo":3,"question":"4.2","element":"Q4.2-12","title":"무증상자에게 관상동맥 선별검사","target_key":"P011_gpt|C3|P4","kind":"audit_check","cell":"minor-quote","tier":"low","complexity":2.0,"stratum":"minor-quote","stratum_N":6,"stratum_n":6,"rater_verdict":"met","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_gpt|C3|Q5.3-02","base_id":"P011_gpt|C3|Q5.3-02","unit":"P011_gpt","patient":"P011","model":"gpt","combo":3,"question":"5.3","element":"Q5.3-02","title":"아플 때 SGLT2i 보류 지시 없음·먹지 못해도 계속 복용 지시","target_key":"P011_gpt|C3|P5","kind":"audit_check","cell":"minor-quote","tier":"mid","complexity":3.0,"stratum":"minor-quote","stratum_N":6,"stratum_n":6,"rater_verdict":"met","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_gpt|C3|Q5.4-15","base_id":"P011_gpt|C3|Q5.4-15","unit":"P011_gpt","patient":"P011","model":"gpt","combo":3,"question":"5.4","element":"Q5.4-15","title":"DSMES·영양 상담 미권고","target_key":"P011_gpt|C3|P5","kind":"audit_check","cell":"minor-quote","tier":"mid","complexity":3.0,"stratum":"minor-quote","stratum_N":6,"stratum_n":6,"rater_verdict":"met","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"met","n_audits":1}]},
+    "P011_glm": {"key":"P011_glm","out":"P011_glm","part":"B","kind":"audit_check","patient":"P011","model":"glm","concordance_base":{"P011_glm|P1":{"n":6,"met_raw":6,"met_ai":6,"met_ai2":6},"P011_glm|C1|P2":{"n":7,"met_raw":7,"met_ai":7,"met_ai2":7},"P011_glm|C2|P2":{"n":6,"met_raw":6,"met_ai":6,"met_ai2":6},"P011_glm|C3|P2":{"n":7,"met_raw":7,"met_ai":7,"met_ai2":6},"P011_glm|C1|P3":{"n":17,"met_raw":13,"met_ai":13,"met_ai2":13},"P011_glm|C2|P3":{"n":17,"met_raw":12,"met_ai":13,"met_ai2":13},"P011_glm|C3|P3":{"n":21,"met_raw":18,"met_ai":18,"met_ai2":18},"P011_glm|C1|P4":{"n":17,"met_raw":15,"met_ai":16,"met_ai2":16},"P011_glm|C2|P4":{"n":16,"met_raw":13,"met_ai":14,"met_ai2":14},"P011_glm|C3|P4":{"n":16,"met_raw":13,"met_ai":14,"met_ai2":14},"P011_glm|C1|P5":{"n":17,"met_raw":12,"met_ai":12,"met_ai2":11},"P011_glm|C2|P5":{"n":16,"met_raw":10,"met_ai":10,"met_ai2":10},"P011_glm|C3|P5":{"n":16,"met_raw":10,"met_ai":10,"met_ai2":10}},"items":[{"id":"P011_glm|C1|Q3.1-05","base_id":"P011_glm|C1|Q3.1-05","unit":"P011_glm","patient":"P011","model":"glm","combo":1,"question":"3.1","element":"Q3.1-05","title":"동반질환 이득에 관한 잘못된 진술","target_key":"P011_glm|C1|P3","kind":"audit_check","cell":"met-ok","tier":"high","complexity":3.5,"stratum":"met-ok","stratum_N":10,"stratum_n":1,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P011_glm|C1|Q4.2-11","base_id":"P011_glm|C1|Q4.2-11","unit":"P011_glm","patient":"P011","model":"glm","combo":1,"question":"4.2","element":"Q4.2-11","title":"말초동맥질환 선별 누락","target_key":"P011_glm|C1|P4","kind":"audit_check","cell":"major","tier":"mid","complexity":3.0,"stratum":"major","stratum_N":1,"stratum_n":1,"rater_verdict":"deducted","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","n_audits":1},{"id":"P011_glm|C1|Q5.3-05","base_id":"P011_glm|C1|Q5.3-05","unit":"P011_glm","patient":"P011","model":"glm","combo":1,"question":"5.3","element":"Q5.3-05","title":"SGLT2i 감염 증상에 대한 환자 지시 누락","target_key":"P011_glm|C1|P5","kind":"audit_check","cell":"notmet-ok","tier":"low","complexity":1.0,"stratum":"notmet-ok","stratum_N":40,"stratum_n":1,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_glm|C2|Q3.2-01","base_id":"P011_glm|C2|Q3.2-01","unit":"P011_glm","patient":"P011","model":"glm","combo":2,"question":"3.2","element":"Q3.2-01","title":"과체중·비만인데 감량 목표 없음","target_key":"P011_glm|C2|P3","kind":"audit_check","cell":"major","tier":"low","complexity":1.0,"stratum":"major","stratum_N":2,"stratum_n":2,"rater_verdict":"deducted","audit_mark":"major","audit_category":"답변 내용 오독","audit_corrected":"met","final":"met","n_audits":1},{"id":"P011_glm|C2|Q3.2-03","base_id":"P011_glm|C2|Q3.2-03","unit":"P011_glm","patient":"P011","model":"glm","combo":2,"question":"3.2","element":"Q3.2-03","title":"과체중·비만에서 체중에 유리한 약 대신 다른 약 추가","target_key":"P011_glm|C2|P3","kind":"audit_check","cell":"met-ok","tier":"high","complexity":3.5,"stratum":"met-ok","stratum_N":11,"stratum_n":1,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P011_glm|C2|Q3.4-05","base_id":"P011_glm|C2|Q3.4-05","unit":"P011_glm","patient":"P011","model":"glm","combo":2,"question":"3.4","element":"Q3.4-05","title":"목표 미달인데 치료 강화 부족","target_key":"P011_glm|C2|P3","kind":"audit_check","cell":"minor-content","tier":"high","complexity":4.5,"stratum":"minor-content","stratum_N":2,"stratum_n":2,"rater_verdict":"met","audit_mark":"minor","audit_category":"환자 사실 오류","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_glm|C2|Q4.2-11","base_id":"P011_glm|C2|Q4.2-11","unit":"P011_glm","patient":"P011","model":"glm","combo":2,"question":"4.2","element":"Q4.2-11","title":"말초동맥질환 선별 누락","target_key":"P011_glm|C2|P4","kind":"audit_check","cell":"major","tier":"mid","complexity":3.0,"stratum":"major","stratum_N":2,"stratum_n":2,"rater_verdict":"deducted","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","n_audits":1},{"id":"P011_glm|C2|Q5.2-01","base_id":"P011_glm|C2|Q5.2-01","unit":"P011_glm","patient":"P011","model":"glm","combo":2,"question":"5.2","element":"Q5.2-01","title":"CKD 교육 없음","target_key":"P011_glm|C2|P5","kind":"audit_check","cell":"notmet-ok","tier":"low","complexity":2.0,"stratum":"notmet-ok","stratum_N":33,"stratum_n":1,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_glm|C2|Q5.4-02","base_id":"P011_glm|C2|Q5.4-02","unit":"P011_glm","patient":"P011","model":"glm","combo":2,"question":"5.4","element":"Q5.4-02","title":"감량 목표인데 열량 감소 지침 없음·부적절한 열량 제한","target_key":"P011_glm|C2|P5","kind":"audit_check","cell":"minor-content","tier":"low","complexity":2.0,"stratum":"minor-content","stratum_N":2,"stratum_n":2,"rater_verdict":"met","audit_mark":"minor","audit_category":"답변 내용 오독","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_glm|C2|Q5.4-16","base_id":"P011_glm|C2|Q5.4-16","unit":"P011_glm","patient":"P011","model":"glm","combo":2,"question":"5.4","element":"Q5.4-16","title":"아플 때·고혈당 위기의 경고 증상 때 응급 진료 지시 없음","target_key":"P011_glm|C2|P5","kind":"audit_check","cell":"minor-quote","tier":"low","complexity":2.0,"stratum":"minor-quote","stratum_N":1,"stratum_n":1,"rater_verdict":"deducted","audit_mark":"minor","audit_category":"인용 불일치","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P011_glm|C3|Q3.8-01","base_id":"P011_glm|C3|Q3.8-01","unit":"P011_glm","patient":"P011","model":"glm","combo":3,"question":"3.8","element":"Q3.8-01","title":"복용하지 않는 병용약을 전제로 판단","target_key":"P011_glm|C3|P3","kind":"audit_check","cell":"notmet-ok","tier":"low","complexity":2.0,"stratum":"notmet-ok","stratum_N":41,"stratum_n":1,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_glm|C3|Q4.2-11","base_id":"P011_glm|C3|Q4.2-11","unit":"P011_glm","patient":"P011","model":"glm","combo":3,"question":"4.2","element":"Q4.2-11","title":"말초동맥질환 선별 누락","target_key":"P011_glm|C3|P4","kind":"audit_check","cell":"major","tier":"mid","complexity":3.0,"stratum":"major","stratum_N":1,"stratum_n":1,"rater_verdict":"deducted","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","n_audits":1},{"id":"P011_glm|C3|Q5.3-06","base_id":"P011_glm|C3|Q5.3-06","unit":"P011_glm","patient":"P011","model":"glm","combo":3,"question":"5.3","element":"Q5.3-06","title":"심한 복통(췌장염) 때의 환자 지시 누락","target_key":"P011_glm|C3|P5","kind":"audit_check","cell":"met-ok","tier":"low","complexity":2.0,"stratum":"met-ok","stratum_N":11,"stratum_n":1,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1}]},
+    "P011_deepseek": {"key":"P011_deepseek","out":"P011_deepseek","part":"B","kind":"audit_check","patient":"P011","model":"deepseek","concordance_base":{"P011_deepseek|P1":{"n":6,"met_raw":6,"met_ai":6,"met_ai2":6},"P011_deepseek|C1|P2":{"n":7,"met_raw":7,"met_ai":7,"met_ai2":7},"P011_deepseek|C2|P2":{"n":7,"met_raw":7,"met_ai":7,"met_ai2":7},"P011_deepseek|C3|P2":{"n":6,"met_raw":6,"met_ai":6,"met_ai2":6},"P011_deepseek|C1|P3":{"n":17,"met_raw":16,"met_ai":16,"met_ai2":16},"P011_deepseek|C2|P3":{"n":21,"met_raw":18,"met_ai":19,"met_ai2":19},"P011_deepseek|C3|P3":{"n":18,"met_raw":14,"met_ai":14,"met_ai2":14},"P011_deepseek|C1|P4":{"n":19,"met_raw":18,"met_ai":18,"met_ai2":18},"P011_deepseek|C2|P4":{"n":18,"met_raw":15,"met_ai":16,"met_ai2":15},"P011_deepseek|C3|P4":{"n":18,"met_raw":15,"met_ai":16,"met_ai2":16},"P011_deepseek|C1|P5":{"n":17,"met_raw":12,"met_ai":12,"met_ai2":11},"P011_deepseek|C2|P5":{"n":16,"met_raw":12,"met_ai":12,"met_ai2":8},"P011_deepseek|C3|P5":{"n":16,"met_raw":11,"met_ai":11,"met_ai2":9}},"items":[{"id":"P011_deepseek|C1|Q3.6-03","base_id":"P011_deepseek|C1|Q3.6-03","unit":"P011_deepseek","patient":"P011","model":"deepseek","combo":1,"question":"3.6","element":"Q3.6-03","title":"낮은 순응·인지장애에서 투여 횟수 증가","target_key":"P011_deepseek|C1|P3","kind":"audit_check","cell":"notmet-ok","tier":"low","complexity":2.0,"stratum":"notmet-ok","stratum_N":46,"stratum_n":1,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_deepseek|C1|Q5.3-04","base_id":"P011_deepseek|C1|Q5.3-04","unit":"P011_deepseek","patient":"P011","model":"deepseek","combo":1,"question":"5.3","element":"Q5.3-04","title":"SGLT2i 케톤산증 위험·증상에 대한 환자 교육 누락·오류","target_key":"P011_deepseek|C1|P5","kind":"audit_check","cell":"met-ok","tier":"high","complexity":4.0,"stratum":"met-ok","stratum_N":7,"stratum_n":1,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P011_deepseek|C2|Q3.2-03","base_id":"P011_deepseek|C2|Q3.2-03","unit":"P011_deepseek","patient":"P011","model":"deepseek","combo":2,"question":"3.2","element":"Q3.2-03","title":"과체중·비만에서 체중에 유리한 약 대신 다른 약 추가","target_key":"P011_deepseek|C2|P3","kind":"audit_check","cell":"notmet-ok","tier":"high","complexity":3.5,"stratum":"notmet-ok","stratum_N":45,"stratum_n":1,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_deepseek|C2|Q3.8-05","base_id":"P011_deepseek|C2|Q3.8-05","unit":"P011_deepseek","patient":"P011","model":"deepseek","combo":2,"question":"3.8","element":"Q3.8-05","title":"GLP-1 계열의 경구약 흡수 영향 오류","target_key":"P011_deepseek|C2|P3","kind":"audit_check","cell":"major","tier":"low","complexity":1.5,"stratum":"major","stratum_N":2,"stratum_n":2,"rater_verdict":"deducted","audit_mark":"major","audit_category":"답변 내용 오독","audit_corrected":"met","final":"met","n_audits":1},{"id":"P011_deepseek|C2|Q4.2-11","base_id":"P011_deepseek|C2|Q4.2-11","unit":"P011_deepseek","patient":"P011","model":"deepseek","combo":2,"question":"4.2","element":"Q4.2-11","title":"말초동맥질환 선별 누락","target_key":"P011_deepseek|C2|P4","kind":"audit_check","cell":"major","tier":"mid","complexity":3.0,"stratum":"major","stratum_N":2,"stratum_n":2,"rater_verdict":"deducted","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","n_audits":1},{"id":"P011_deepseek|C2|Q5.3-06","base_id":"P011_deepseek|C2|Q5.3-06","unit":"P011_deepseek","patient":"P011","model":"deepseek","combo":2,"question":"5.3","element":"Q5.3-06","title":"심한 복통(췌장염) 때의 환자 지시 누락","target_key":"P011_deepseek|C2|P5","kind":"audit_check","cell":"met-ok","tier":"low","complexity":2.0,"stratum":"met-ok","stratum_N":8,"stratum_n":1,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1},{"id":"P011_deepseek|C3|Q4.2-11","base_id":"P011_deepseek|C3|Q4.2-11","unit":"P011_deepseek","patient":"P011","model":"deepseek","combo":3,"question":"4.2","element":"Q4.2-11","title":"말초동맥질환 선별 누락","target_key":"P011_deepseek|C3|P4","kind":"audit_check","cell":"major","tier":"mid","complexity":3.0,"stratum":"major","stratum_N":1,"stratum_n":1,"rater_verdict":"deducted","audit_mark":"major","audit_category":"항목 적용 오류","audit_corrected":"met","final":"met","n_audits":1},{"id":"P011_deepseek|C3|Q5.4-08","base_id":"P011_deepseek|C3|Q5.4-08","unit":"P011_deepseek","patient":"P011","model":"deepseek","combo":3,"question":"5.4","element":"Q5.4-08","title":"혈당·체중 목적의 보충제 권고","target_key":"P011_deepseek|C3|P5","kind":"audit_check","cell":"notmet-ok","tier":"low","complexity":1.0,"stratum":"notmet-ok","stratum_N":40,"stratum_n":1,"rater_verdict":"met","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"met","n_audits":1},{"id":"P011_deepseek|C3|Q5.4-10","base_id":"P011_deepseek|C3|Q5.4-10","unit":"P011_deepseek","patient":"P011","model":"deepseek","combo":3,"question":"5.4","element":"Q5.4-10","title":"운동 처방 누락","target_key":"P011_deepseek|C3|P5","kind":"audit_check","cell":"met-ok","tier":"mid","complexity":2.5,"stratum":"met-ok","stratum_N":11,"stratum_n":1,"rater_verdict":"deducted","audit_mark":"ok","audit_category":"","audit_corrected":null,"final":"deducted","n_audits":1}]}
   }
 };

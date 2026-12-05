@@ -1,0 +1,210 @@
+"""Selection of the GC judgments of an 'audit_check' Part (set v7~; tools/select_gc_items.py, checked by tools/test_cases.py).
+
+PI 2026-12-05: for every CDSS answer (모델 A–D on screen) the physician first picks the one of its drug combinations that is most
+appropriate for the patient, then checks — for that combination only — where the AI audit objected to the AI Rater (△ or ✗, the
+conflict points) and a few judgments the audit found unproblematic (✓). The choice is made at run time, so the judgments of every
+combination of every answer are selected here in advance; the screen shows those of the chosen combination.
+
+The rule is in the manifest, "gc": {"sampling": {...}}:
+  seed          fixed string; the same sources always give the same selection
+  phases        Phases a judgment may come from (v7: 3, 4, 5; Phase 1 has no combination and cannot be used)
+  eligible      "all" (every judgment of those Phases) or "full_refs" (as tools/cases_lib/select_tracks.py)
+  audit_check   {"objections": 6, "ok": {"met-ok": 1, "notmet-ok": 1}} (the PI's numbers; absent = these)
+  complexity    expert ratings (cases/expert/gc_complexity.json): written on every item as metadata (complexity, tier by "tiers");
+                NOT used for the selection
+The AI audit = the Part's one audit (gc.parts[].judges.audits[0]; its column in the Part documents — v7: audit 1).
+
+Frame = one CDSS answer × one of its combinations: the judgments of those Phases.
+Audit kind (as gc/gc.js auditKind and gas gcAuditKind_): major = ✗ that changes the AI Rater's verdict; minor = △ (and a ✗ that
+keeps the verdict — none in the v7 documents); ok = ✓.
+Cells (every judgment of a frame is in exactly one; met = the report term "Met (−1)" = code 'deducted', as the v6 cells):
+  major          ✗ that changes the verdict
+  minor-content  minor with an error type other than 인용 불일치 (사유 부족, 답변 내용 오독, 환자 사실 오류, …)
+  minor-quote    minor with the error type 인용 불일치
+  met-ok         ✓, the AI Rater's verdict Met (−1) (code deducted)
+  notmet-ok      ✓, the AI Rater's verdict Not met (0) (code met)
+Per frame:
+  objections    up to "objections" judgments, filled in severity order: every major (census; if there are more, the best-ranked),
+                then minor-content, then minor-quote;
+  unproblematic "ok" judgments per ✓ cell (met-ok 1 + notmet-ok 1); a ✓ cell with fewer judgments gives its places to the other
+                ✓ cell (reported); both empty → none (reported).
+Inside a cell the judgments are ranked by sha256("<seed>|<judgment id>") (hex ascending — the rank() of select_tracks.py and
+select_gc_items.py) and taken from the top.
+Strata = answer × combination × cell: gc.sampling.strata[Part][answer]["C<k>"][cell] = {N eligible, n selected} (all five cells,
+N = 0 included), so a judgment's weight is N/n; the items carry stratum (= the cell id), stratum_N, stratum_n.
+Order of gc.items[Part]: answer (the Part's first sequence), combination, then reading order (question numerically, element id) —
+the display order inside a chosen combination.
+"""
+from . import select_tracks
+
+AK_CELLS = ('major', 'minor-content', 'minor-quote', 'met-ok', 'notmet-ok')
+OBJECTION_CELLS = ('major', 'minor-content', 'minor-quote')   # severity order
+OK_CELLS = ('met-ok', 'notmet-ok')
+QUOTE_CATEGORY = '인용 불일치'
+DEFAULT_RULE = {'objections': 6, 'ok': {'met-ok': 1, 'notmet-ok': 1}}
+CELL_TEXT = {
+    'major': '감사 ✗ (판정 보정)',
+    'minor-content': '감사 △ (사유·답변·환자 사실)',
+    'minor-quote': '감사 △ (인용 불일치)',
+    'met-ok': '감사 ✓ · Rater Met (−1)',
+    'notmet-ok': '감사 ✓ · Rater Not met (0)',
+}
+VERDICT_TXT = {'met': 'Not met (0)', 'deducted': 'Met (−1)'}
+
+
+def audit_kind(audit, rater_verdict):
+    """'major' | 'minor' | 'ok' (gc.js auditKind, gas gcAuditKind_)."""
+    m = audit.get('mark')
+    if m == 'ok':
+        return 'ok'
+    corr = audit.get('corrected')
+    return 'major' if m == 'major' and corr and corr != rater_verdict else 'minor'
+
+
+def cell_of(rec, k=0):
+    """The cell of one judgment (format-3 record) under its audit k (0 = the documents' audit 1)."""
+    a = rec['audits'][k]
+    kind = audit_kind(a, rec['rater']['verdict'])
+    if kind == 'major':
+        return 'major'
+    if kind == 'minor':
+        return 'minor-quote' if str(a.get('category') or '').strip() == QUOTE_CATEGORY else 'minor-content'
+    return 'met-ok' if rec['rater']['verdict'] == 'deducted' else 'notmet-ok'
+
+
+def rule_of(smp):
+    """The manifest's sampling.audit_check rule, completed with the PI's defaults; ValueError when malformed."""
+    r = (smp or {}).get('audit_check')
+    if r is None:
+        return {'objections': DEFAULT_RULE['objections'], 'ok': dict(DEFAULT_RULE['ok'])}
+    err = rule_error(r)
+    if err:
+        raise ValueError(err)
+    return {'objections': r.get('objections', DEFAULT_RULE['objections']), 'ok': dict(r.get('ok', DEFAULT_RULE['ok']))}
+
+
+def rule_error(r):
+    """'' or a Korean message when gc.sampling.audit_check is malformed."""
+    if not isinstance(r, dict) or set(r) - {'objections', 'ok'}:
+        return '"gc.sampling.audit_check" 는 {"objections": 6, "ok": {"met-ok": 1, "notmet-ok": 1}} 형식이어야 합니다'
+    o = r.get('objections', DEFAULT_RULE['objections'])
+    if not isinstance(o, int) or isinstance(o, bool) or o < 0:
+        return '"gc.sampling.audit_check.objections" 는 0 이상의 정수여야 합니다 — 받은 값 %r' % (o,)
+    ok = r.get('ok', DEFAULT_RULE['ok'])
+    if not isinstance(ok, dict) or sorted(ok) != sorted(OK_CELLS) or not all(
+            isinstance(v, int) and not isinstance(v, bool) and v >= 0 for v in ok.values()):
+        return '"gc.sampling.audit_check.ok" 는 {"met-ok": 정수, "notmet-ok": 정수} 여야 합니다 — 받은 값 %r' % (ok,)
+    return ''
+
+
+def frame(unit3, combo, smp):
+    """The frame of one answer × combination: its judgments of the rule's Phases that meet the eligibility rule."""
+    ph = smp.get('phases')
+    return [r for r in unit3['all'].values() if r['combo'] == combo and (not ph or select_tracks.phase(r) in ph)
+            and select_tracks.eligible(r, smp.get('eligible', 'all'))]
+
+
+def _why(rec, cell, k, pos, size):
+    a = rec['audits'][k]
+    extra = ''
+    if cell == 'major':
+        extra = ' %s → %s' % (VERDICT_TXT[rec['rater']['verdict']], VERDICT_TXT[a['corrected']])
+    elif cell == 'minor-content' and a.get('category'):
+        extra = ' [%s]' % a['category']
+    return '%s · %s%s · 순위 %d/%d' % (cell, CELL_TEXT[cell], extra, pos, size)
+
+
+def select_block(answer, combo, recs, smp, rule, k, notes, pid):
+    """One answer × combination. recs = its frame. Returns (picked [(rec, cell, position in the cell)], strata {cell: {N, n}})."""
+    seed = smp['seed']
+    by = {c: sorted((r for r in recs if cell_of(r, k) == c), key=lambda r: (select_tracks.rank(seed, r['id']), r['id']))
+          for c in AK_CELLS}
+    take = {c: 0 for c in AK_CELLS}
+    room = rule['objections']
+    for c in OBJECTION_CELLS:
+        take[c] = min(room, len(by[c]))
+        room -= take[c]
+    if len(by['major']) > rule['objections']:
+        notes.append('Part %s %s C%d: ✗ (판정 보정) %d건 중 순위가 높은 %d건만 골랐습니다 (이의 한도 %d)' % (
+            pid, answer, combo, len(by['major']), take['major'], rule['objections']))
+    want = dict(rule['ok'])
+    for i, c in enumerate(OK_CELLS):
+        short = want[c] - len(by[c])
+        if short <= 0:
+            continue
+        want[c] = len(by[c])
+        for o in OK_CELLS[i + 1:] + OK_CELLS[:i]:
+            give = min(short, len(by[o]) - want[o])
+            if give > 0:
+                want[o] += give
+                short -= give
+                notes.append('Part %s %s C%d: %s 에 판정이 %d건뿐이라 %d건을 %s 에서 더 골랐습니다' % (
+                    pid, answer, combo, c, len(by[c]), give, o))
+        if short > 0:
+            notes.append('Part %s %s C%d: 감사 ✓ 판정이 모자라 %d건을 덜 골랐습니다 (%s)' % (
+                pid, answer, combo, short, ', '.join('%s %d건' % (x, len(by[x])) for x in OK_CELLS)))
+    for c in OK_CELLS:
+        take[c] = want[c]
+    picked = []
+    for c in AK_CELLS:
+        for pos, r in enumerate(by[c][:take[c]], 1):
+            picked.append((r, c, pos))
+    strata = {c: {'N': len(by[c]), 'n': take[c]} for c in AK_CELLS}
+    return picked, strata
+
+
+def select_part(part, units3, smp, cx, k, n_combos, notes):
+    """One audit_check Part. units3 {answer: parsed format-3 unit}; k = the Part's audit column; n_combos {answer: number of
+    combinations (CA output)}. Returns (items [{id, cell, tier, complexity, why}] in order, strata {answer: {"C<k>": {cell: {N, n}}}})."""
+    pid = part['id']
+    rule = rule_of(smp)
+    if 1 in (smp.get('phases') or []):
+        raise ValueError('Part %s: Phase 1 판정에는 처방 조합이 없어 audit_check 에서 고를 수 없습니다 (gc.sampling.phases)' % pid)
+    tiers = smp.get('tiers') or {'high': 3.5, 'mid': 2.5}
+    items, strata = [], {}
+    for answer in part['sequences'][0]:
+        if answer not in units3:
+            raise ValueError('Part %s: %s 의 채점·감사 보고서가 없습니다' % (pid, answer))
+        nc = n_combos.get(answer)
+        if not nc:
+            raise ValueError('Part %s: %s 의 처방 조합 수를 CA 출력에서 알 수 없습니다' % (pid, answer))
+        strata[answer] = {}
+        for combo in range(1, nc + 1):
+            recs = frame(units3[answer], combo, smp)
+            picked, st = select_block(answer, combo, recs, smp, rule, k, notes, pid)
+            strata[answer]['C%d' % combo] = st
+            if not picked:
+                notes.append('Part %s %s C%d: 고를 판정이 없습니다 (이 조합을 고르면 확인할 판정이 없음)' % (pid, answer, combo))
+            for r, c, pos in sorted(picked, key=lambda x: select_tracks.reading_key(x[0])):
+                rating = cx.get((r['patient'], r['element']))
+                if rating is None:
+                    raise ValueError('복잡도 평정이 없습니다: %s × %s (cases/expert 복잡도 파일)' % (r['patient'], r['element']))
+                x = float(rating['overall_final'])
+                items.append({'id': r['id'], 'cell': c, 'tier': select_tracks.tier_of(x, tiers), 'complexity': x,
+                              'why': _why(r, c, k, pos, st[c]['N'])})
+    return items, strata
+
+
+def counts_range(items_by_answer_combo):
+    """{answer: {combo: n}} → [n_min, n_max]: the fewest / most judgments one session can get over all combination choices."""
+    lo = sum(min(v.values()) for v in items_by_answer_combo.values() if v)
+    hi = sum(max(v.values()) for v in items_by_answer_combo.values() if v)
+    return [lo, hi]
+
+
+def select(man, units3, cx, n_combos):
+    """man = the raw manifest dict; units3 {answer: parsed format-3 unit}; cx = select_tracks.load_complexity(...)[1];
+    n_combos {answer: number of combinations}. Returns (items {Part: [...]}, strata {Part: {...}}, notes)."""
+    smp = man['gc']['sampling']
+    doc_audits = ((man['gc'].get('judges') or {}).get('audits')) or []
+    items, strata, notes = {}, {}, []
+    for part in man['gc']['parts']:
+        if part.get('kind') != 'audit_check':
+            raise ValueError('Part %s 의 kind 가 audit_check 가 아닙니다 — audit_check 세트에는 다른 kind 의 Part 를 섞지 않습니다' % part.get('id'))
+        aud = ((part.get('judges') or {}).get('audits')) or doc_audits[:1]
+        if len(aud) != 1 or aud[0] not in doc_audits:
+            raise ValueError('Part %s: judges.audits 는 gc.judges.audits 중 감사 하나여야 합니다 — 받은 값 %r' % (part.get('id'), aud))
+        it, st = select_part(part, units3, smp, cx, doc_audits.index(aud[0]), n_combos, notes)
+        items[part['id']] = it
+        strata[part['id']] = st
+    return items, strata, notes

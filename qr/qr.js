@@ -50,7 +50,9 @@
     var time = parts.map(function (x) { return x.r ? t('qr.time.gc.part', { p: x.p, lo: x.r[0], hi: x.r[1] }) : 'Part ' + x.p; }).join(' · ');
     var all = parts.filter(function (x) { return x.r; }).map(function (x) { return x.r; });
     return { time: time, values: parts.map(function (x) { return x.p; }), lo: all.length ? Math.min.apply(null, all.map(function (r) { return r[0]; })) : 0,
-      hi: all.length ? Math.max.apply(null, all.map(function (r) { return r[1]; })) : 0 };
+      hi: all.length ? Math.max.apply(null, all.map(function (r) { return r[1]; })) : 0,
+      // 세트 v7~ (Part kind audit_check): 모델마다 처방 조합 하나를 고르고 판정마다 질문 하나 → 'qr.gc.*.ak' 문구
+      ak: (g.parts || []).some(function (p) { return p && !p.pilot && p.kind === 'audit_check'; }) };
   }
 
   // One track's text in the current language (rebuilt on every render, so a language switch takes effect everywhere).
@@ -70,6 +72,8 @@
     var values = id === 'ca' ? ca.values : gc.values, list = values.join('·');
     // a set with a single Type/Part: '… 중 하나를 고르세요' / '다른 Part도 이어서' do not apply → the '.one' texts when the dictionary has them
     var one = values.length === 1;
+    // GC audit_check sets (v7~): the step / invitation texts of that instrument ('.ak' keys) when the dictionary has them
+    var A = function (s) { return id === 'gc' && gc.ak && hasKey('qr.gc.' + s + '.ak') ? s + '.ak' : s; };
     var k1 = function (s, v) { return (one && id !== 'main' && hasKey('qr.' + id + '.' + s + '.one')) ? t('qr.' + id + '.' + s + '.one', v || vars) : k(s, v); };
     if (id !== 'main') C.foot = k1('foot');
     if (id !== 'main') {
@@ -78,13 +82,13 @@
     }
     C.steps = function (v) {
       if (id === 'main') return [k('step1'), k('step2'), k('step3')];
-      return [t('qr.main.step1'), v ? k('step2.v', { v: v }) : (one && hasKey('qr.' + id + '.step2.one') ? t('qr.' + id + '.step2.one', { list: list }) : k('step2.none', { list: list })), k('step3')];
+      return [t('qr.main.step1'), v ? k('step2.v', { v: v }) : (one && hasKey('qr.' + id + '.step2.one') ? t('qr.' + id + '.step2.one', { list: list }) : k('step2.none', { list: list })), k(A('step3'))];
     };
     C.message = function (url, v) {
       var m = { url: url, about: ORIGIN + '/about/', ca_time: caTime, gc_time: gc.time, n: ca.n, lo: ca.lo, hi: ca.hi };
       if (id !== 'main') m.vnote = v ? k('msg.v', { v: v }) : k('msg.none', { list: list });
-      if (one && !v && id !== 'main' && hasKey('qr.' + id + '.msg.one')) return t('qr.' + id + '.msg.one', m);
-      return k('msg', m);
+      if (one && !v && id !== 'main' && hasKey('qr.' + id + '.msg.one')) return t('qr.' + id + '.' + A('msg.one'), m);
+      return k(A('msg'), m);
     };
     return C;
   }

@@ -1,0 +1,1188 @@
+#!/usr/bin/env node
+/**
+ * Unit test for GC backend v9 (gas/GcCode.gs = gas/gc/*.gs; set v7, Part kind audit_check; docs/GC_CONTRACT.md "Backend v9").
+ *
+ *   python3 tools/build_gas.py && node tools/test_gc_v9.js
+ *
+ *   1) contract: version string; every doPost / view response carries `backend` (errors too); headers = backend v8's lists
+ *      (git 6075729:gas/GcCode.gs) + the new columns at the right end only; setup() creates GC_Choices and the new columns,
+ *      idempotently, also as a redeploy over a v8 project (with and without running setup first)
+ *   2) audit_check storage: every verdict-derivation path of the SPEC §2.4 table (re-implemented below as the oracle) for ✗ / △ / ✓,
+ *      incl. 기타 + explicit verdict; VerdictSource; ClientMismatch notes for inconsistent site values; edits, stale re-sends, finish
+ *      (timing merge); GC_Choices upsert / stale / identical / invalid choices; GC_Sessions Kind / Choices / ChoicesN / ItemsTotal /
+ *      RestartOf / counts; progress; the payload-kind fallback when the server cannot read the session's set
+ *   3) v1 / v3 / v5 / v6 (main + RC + AC) payloads: rows of every sheet and the summary sheets identical to backend v8 (the same
+ *      payloads through git 6075729:gas/GcCode.gs), apart from BackendVersion, timestamps and the new columns / codebook rows
+ *   4) buildGcSummary: [7-1]–[7-5] against numbers computed here from the study plan (latest choice per physician × answer, latest
+ *      answer per physician × judgment, test and pilot-wave sessions excluded, a restarted session whose dropped combination's
+ *      judgments are left out of [7-2]–[7-5] with a note but kept in GC_Adjudication), the restart in [1] (own column, not a
+ *      drop-out) and [2] (the restarted session's corrected profile), v7 judgments kept out of [4] / [4-2] / [4-3], codebook rows
+ *      for every new column, the GC_Choices sheet and the [7-x] tables; no [7-x] block when the active set is not audit_check
+ * Run by tools/test_summary.js (so also by tools/test_gc.js). No network. Prints PASS/FAIL lines; exit 1 on failure.
+ */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const crypto = require('crypto');
+const { execSync } = require('child_process');
+
+const ROOT = path.resolve(__dirname, '..');
+const CODE = fs.readFileSync(path.join(ROOT, 'gas', 'GcCode.gs'), 'utf8');
+const V8_REV = '6075729';   // origin/main on 2026-12-05: the deployed backend v8 (site gc-v6.1)
+let CODE_V8 = null;
+try { CODE_V8 = execSync('git -C ' + JSON.stringify(ROOT) + ' show ' + V8_REV + ':gas/GcCode.gs', { stdio: ['ignore', 'pipe', 'ignore'] }).toString('utf8'); }
+catch (e) { CODE_V8 = null; }
+const setJson = id => JSON.parse(fs.readFileSync(path.join(ROOT, 'gc', 'data', 'sets', id + '.json'), 'utf8'));
+const V7 = setJson('v7');
+const PART7 = {};
+V7.parts.forEach(p => { PART7[p.id] = p; });
+const INDEX_URL = 'https://eval.asclep.org/gc/data/sets/index.json';
+const BACKEND = '2026-12-05.gc-backend-v9';
+const BACKEND_V8 = '2026-12-04.gc-backend-v8';
+const APP7 = '2026-12-05.gc-v7.0';
+const INSTR7 = 'GC physician validation v7 (per CDSS model: physician picks one of three regimens; per judgment: AI audit first, ' +
+  'then the conflict point; one question — agree with the AI audit?; single structured reason, derived verdict)';
+const H_CHOICES = ['ServerUpdatedAt', 'SessionId', 'IsTest', 'EvaluatorName', 'EvaluatorCode', 'EvaluatorId', 'Part', 'SequenceIndex',
+  'SessionOrdinal', 'UnitOrder', 'UnitKey', 'PatientId', 'Model', 'ChosenCombo', 'CdssFirst', 'ChosenAt', 'ChoiceSec', 'DetailsOpened',
+  'PickChanges', 'ItemsInCombo', 'AppVersion', 'DataVersion', 'BackendVersion', 'UiLang', 'SetId'];   // SPEC §4 (GC_Choices)
+const NEW_SESS = ['Choices', 'ChoicesN', 'RestartOf'], NEW_JUDG = ['Kind', 'VerdictSource'];
+const VERDICTS = ['met', 'deducted', 'not_applicable'];
+
+// ---------------- In-memory spreadsheet mock (same as tools/test_gc.js) ----------------
+class Range {
+  constructor(sheet, row, col, nr, nc) { Object.assign(this, { sheet, row, col, nr, nc }); }
+  getValues() {
+    const out = [];
+    for (let r = 0; r < this.nr; r++) {
+      const line = [];
+      for (let c = 0; c < this.nc; c++) {
+        let v = (this.sheet.cells[this.row - 1 + r] || [])[this.col - 1 + c];
+        if (typeof v === 'string' && v[0] === "'") v = v.slice(1);   // Sheets hides the text-marker apostrophe
+        line.push(v === undefined ? '' : v);
+      }
+      out.push(line);
+    }
+    return out;
+  }
+  setValues(vals) {
+    if (vals.length !== this.nr || vals.some(r => r.length !== this.nc)) throw new Error(`setValues dim mismatch ${vals.length}x${vals[0] && vals[0].length} vs ${this.nr}x${this.nc}`);
+    for (let r = 0; r < this.nr; r++) {
+      const ri = this.row - 1 + r;
+      this.sheet.cells[ri] = this.sheet.cells[ri] || [];
+      for (let c = 0; c < this.nc; c++) this.sheet.cells[ri][this.col - 1 + c] = vals[r][c];
+    }
+    return this;
+  }
+  setValue(v) { return this.setValues([[v]]); }
+  setFontWeight() { return this; } setBackground() { return this; } setFontSize() { return this; }
+  setNumberFormat(fmt) {
+    this.sheet.formats = this.sheet.formats || {};
+    for (let r = 0; r < this.nr; r++) for (let c = 0; c < this.nc; c++) this.sheet.formats[(this.row + r) + ':' + (this.col + c)] = fmt;
+    return this;
+  }
+  getNumberFormat() { return ((this.sheet.formats || {})[this.row + ':' + this.col]) || 'General'; }
+}
+class Sheet {
+  constructor(name) { this.name = name; this.cells = []; }
+  getName() { return this.name; }
+  getRange(r, c, nr = 1, nc = 1) {
+    if (r < 1 || c < 1 || nr < 1 || nc < 1) throw new Error(`bad range ${r},${c},${nr},${nc}`);
+    return new Range(this, r, c, nr, nc);
+  }
+  getMaxRows() { return Math.max(1000, this.cells.length); }
+  getLastRow() {
+    for (let i = this.cells.length - 1; i >= 0; i--) if ((this.cells[i] || []).some(v => v !== '' && v !== undefined)) return i + 1;
+    return 0;
+  }
+  getLastColumn() {
+    let m = 0;
+    this.cells.forEach(row => { if (row) for (let i = row.length - 1; i >= 0; i--) if (row[i] !== '' && row[i] !== undefined) { m = Math.max(m, i + 1); break; } });
+    return m;
+  }
+  appendRow(vals) { this.cells[this.getLastRow()] = vals.slice(); return this; }
+  setFrozenRows() {} clear() { this.cells = []; } autoResizeColumns() {}
+}
+let ssSeq = 0;
+class Spreadsheet {
+  constructor(name) { this.sheets = [new Sheet('Sheet1')]; this.name = name || 'Untitled'; this.id = 'mock-ss-' + (++ssSeq); }
+  getId() { return this.id; }
+  getName() { return this.name; }
+  getSheetByName(n) { return this.sheets.find(s => s.name === n) || null; }
+  insertSheet(n) { const s = new Sheet(n); this.sheets.push(s); return s; }
+  getSpreadsheetTimeZone() { return this.tz || 'America/New_York'; }
+  setSpreadsheetTimeZone(tz) { this.tz = tz; }
+  copy(name) {
+    const c = Object.create(Object.getPrototypeOf(this));
+    Object.assign(c, this, { name, id: this.id + '-copy' });
+    c.sheets = this.sheets.map(sh => { const n = new Sheet(sh.name); n.cells = sh.cells.map(r => (r || []).slice()); return n; });
+    return c;
+  }
+  getSheets() { return this.sheets.slice(); }
+  deleteSheet(s) { this.sheets = this.sheets.filter(x => x !== s); }
+  getUrl() { return 'mock://spreadsheet'; }
+}
+
+/**
+ * opts.code   → script source (default gas/GcCode.gs)       opts.setup → run setup() (default true)
+ * opts.active → serve gc/data/sets/index.json with this active set (default: the repository file)
+ * opts.from   → an earlier env: the new code runs as a redeploy of that project (same spreadsheet, properties, triggers, site)
+ * UrlFetchApp serves the repository files for https://eval.asclep.org/<path>; env.site[url] = {code, text} overrides one URL.
+ */
+function makeEnv(opts) {
+  opts = opts || {};
+  const prev = opts.from || null;
+  const SS = prev ? prev.SS : new Spreadsheet('bound');
+  const props = prev ? prev.props : {};
+  const triggers = prev ? prev.triggers : [];
+  const lock = { busy: false, held: false };
+  const books = prev ? prev.books : { [SS.getId()]: SS };
+  const env = { SS, props, triggers, lock, books, created: [], site: prev ? prev.site : {}, cache: {} };
+  if (opts.active) env.site[INDEX_URL] = { code: 200, text: JSON.stringify({ active: opts.active, sets: ['v1', 'v3', 'v4', 'v5', 'v6', 'v7'] }) };
+  const ctx = {
+    SpreadsheetApp: {
+      getActiveSpreadsheet: () => null,
+      openById: id => { if (!books[id]) throw new Error('mock: no spreadsheet ' + id); return books[id]; },
+      create: name => { const s = new Spreadsheet(name); books[s.getId()] = s; env.created.push(s); env.SS = s; return s; },
+      getUi: () => ({ alert() {}, createMenu() { return { addItem() { return this; }, addSeparator() { return this; }, addToUi() {} }; } }),
+      flush: () => {}
+    },
+    LockService: { getScriptLock: () => ({
+      waitLock() { if (lock.busy) throw new Error('busy'); lock.held = true; },
+      tryLock() { if (lock.busy) return false; lock.held = true; return true; },
+      releaseLock() { lock.held = false; } }) },
+    PropertiesService: { getScriptProperties: () => ({
+      getProperty: k => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = String(v); },
+      deleteProperty: k => { delete props[k]; }, getProperties: () => Object.assign({}, props) }) },
+    ScriptApp: {
+      EventType: { CLOCK: 'CLOCK' },
+      getProjectTriggers: () => triggers.slice(),
+      deleteTrigger: t => { const i = triggers.indexOf(t); if (i >= 0) triggers.splice(i, 1); },
+      newTrigger: fn => {
+        const b = { timeBased: () => b, everyMinutes: () => b, everyHours: () => b,
+          create: () => { const t = { getHandlerFunction: () => fn, getEventType: () => 'CLOCK' }; triggers.push(t); return t; } };
+        return b;
+      }
+    },
+    Utilities: {
+      formatDate: (d) => new Date(d).toISOString().replace('T', ' ').slice(0, 19),
+      DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
+      computeDigest: (alg, str) => Array.from(crypto.createHash(alg).update(String(str), 'utf8').digest()).map(b => (b > 127 ? b - 256 : b)),
+      sleep: () => {}
+    },
+    ContentService: { MimeType: { JSON: 'json' }, createTextOutput: t => ({ _t: t, setMimeType() { return this; }, getContent() { return this._t; } }) },
+    CacheService: { getScriptCache: () => ({
+      get: k => (k in env.cache ? env.cache[k] : null),
+      put: (k, v) => { if (String(v).length > 100000) throw new Error('Argument too large'); env.cache[k] = String(v); },
+      remove: k => { delete env.cache[k]; } }) },
+    UrlFetchApp: { fetch: (url, o) => {
+      if (!o || o.muteHttpExceptions !== true) throw new Error('test: muteHttpExceptions must be set');
+      const fake = env.site[url];
+      if (fake) return { getResponseCode: () => fake.code, getContentText: () => fake.text };
+      const m = /^https:\/\/eval\.asclep\.org\/(.+)$/.exec(url);
+      const fp = m ? path.join(ROOT, decodeURIComponent(m[1])) : '';
+      if (!fp || !fp.startsWith(ROOT) || !fs.existsSync(fp)) return { getResponseCode: () => 404, getContentText: () => 'Not Found' };
+      return { getResponseCode: () => 200, getContentText: () => fs.readFileSync(fp, 'utf8') };
+    } },
+    Logger: { log: () => {} },
+    console: { log: () => {}, warn: (...a) => console.warn(...a), error: () => {} },
+    JSON, Math, Date, String, Number, Object, Array, isNaN
+  };
+  vm.createContext(ctx);
+  vm.runInContext(opts.code || CODE, ctx, { filename: 'GcCode.gs' });
+  env.ctx = ctx;
+  env.raw = body => JSON.parse(ctx.doPost({ postData: { contents: body, type: 'text/plain' } }).getContent());
+  env.post = payload => env.raw(JSON.stringify(payload));
+  if (opts.setup !== false) ctx.setup();
+  return env;
+}
+
+function read(SS, name) {
+  const sh = SS.getSheetByName(name);
+  if (!sh) return null;
+  const lr = sh.getLastRow(), lc = sh.getLastColumn();
+  return lr ? sh.getRange(1, 1, lr, Math.max(lc, 1)).getValues() : [];
+}
+function objs(SS, name) {
+  const v = read(SS, name);
+  if (!v || !v.length) return [];
+  return v.slice(1).map(r => { const o = {}; v[0].forEach((h, i) => { if (h !== '') o[h] = r[i]; }); return o; });
+}
+
+// ---------------- assertions ----------------
+let failures = 0, passes = 0;
+function ok(name, cond, detail) {
+  if (cond) { passes++; console.log('PASS ' + name); }
+  else { failures++; console.log('FAIL ' + name + (detail !== undefined ? ' — ' + detail : '')); }
+}
+function eq(name, got, want) {
+  const same = (typeof want === 'number' && typeof got === 'number') ? Math.abs(got - want) < 1e-9 : got === want;
+  ok(name, same, `expected ${JSON.stringify(want)}, got ${JSON.stringify(got)}`);
+}
+const r3 = v => Math.round(v * 1000) / 1000;
+const r4 = v => Math.round(v * 10000) / 10000;
+const r2 = v => Math.round(v * 100) / 100;
+const sec = ms => Math.round(ms / 100) / 10;
+function wilson(x, n) {
+  const z = 1.959963984540054, p = x / n, d = 1 + z * z / n;
+  const c = (p + z * z / (2 * n)) / d, h = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d;
+  return [Math.max(0, c - h), Math.min(1, c + h)];
+}
+const median = a => { const b = a.slice().sort((x, y) => x - y), h = Math.floor(b.length / 2); return b.length % 2 ? b[h] : (b[h - 1] + b[h]) / 2; };
+/** cell value comparison: Date ↔ ISO string, numbers with tolerance */
+function same(got, want) {
+  if (got instanceof Date) return typeof want === 'string' ? got.toISOString() === want : (want instanceof Date && got.getTime() === want.getTime());
+  if (typeof want === 'number') return typeof got === 'number' && Math.abs(got - want) < 1e-9;
+  return got === want;
+}
+function rowCheck(name, row, want) {
+  if (!row) { ok(name, false, 'row missing'); return; }
+  const bad = Object.keys(want).filter(k => !same(row[k], want[k]));
+  ok(name, bad.length === 0, bad.map(k => k + ': got ' + JSON.stringify(row[k]) + ', want ' + JSON.stringify(want[k])).join('; '));
+}
+/** rows of GC_Summary from the title row starting with `id` up to (not incl.) the next row starting with `next` */
+function sec7(rows, id, next) {
+  const i = rows.findIndex(r => String(r[0]).startsWith(id));
+  if (i < 0) return [];
+  const j = next ? rows.findIndex((r, k) => k > i && String(r[0]).startsWith(next)) : -1;
+  return rows.slice(i, j < 0 ? rows.length : j);
+}
+/** data rows of a summary block: rows after the header row (2nd row of the block) up to the first blank / note / sub-title row */
+function blockRows(blk) {
+  const out = [];
+  for (let k = 2; k < blk.length; k++) {
+    const r = blk[k], c0 = String(r[0]);
+    if (c0 === '' || c0.startsWith('※') || /^\[7-/.test(c0)) break;
+    out.push(r);
+  }
+  return out;
+}
+function vals(row, want) {   // positional comparison, numbers with tolerance, '' for blanks
+  return want.every((w, i) => (typeof w === 'number' ? typeof row[i] === 'number' && Math.abs(row[i] - w) < 1e-9 : row[i] === w));
+}
+
+// ---------------- v7 model of the site (SPEC §2.4 / §2.6) ----------------
+const NEG = v => (v === 'met' ? 'deducted' : v === 'deducted' ? 'met' : '');
+const kindOf = m => (m.audit_mark === 'ok' ? 'ok' : (m.audit_mark === 'major' && m.audit_corrected && m.audit_corrected !== m.rater_verdict) ? 'major' : 'minor');
+// SPEC §2.4, written out here independently of gas/gc/gc_check.gs (V_r = Rater, V_a = AI final for ✗, ¬ = met ↔ deducted)
+const TABLE = {
+  major: { wrong_correction: m => m.rater_verdict, minor_enough: m => m.rater_verdict, wrong_target: () => 'not_applicable',
+    wrong_reason: m => m.final, misread: m => m.rater_verdict },
+  minor: { no_problem: m => m.rater_verdict, needs_change: m => NEG(m.rater_verdict), wrong_reason: m => m.rater_verdict },
+  ok: { missed_verdict: m => NEG(m.rater_verdict), missed_basis: m => m.rater_verdict }
+};
+const PATHS = { major: ['wrong_correction', 'minor_enough', 'wrong_target', 'wrong_reason', 'misread', 'other'],
+  minor: ['no_problem', 'needs_change', 'wrong_reason', 'other'], ok: ['missed_verdict', 'missed_basis', 'other'] };
+function expectV(m, a) {
+  const k = kindOf(m);
+  if (a.agree) return { v: k === 'major' ? m.final : m.rater_verdict, src: 'agree' };
+  if (a.code === 'other') return { v: a.explicit, src: 'explicit' };
+  return { v: TABLE[k][a.code](m), src: 'reason' };
+}
+const comboItems = (unit, combo) => V7.units[unit].items.filter(m => m.combo === combo);
+const DEVICE = { form_factor: 'mobile', vw: 390, vh: 844, ua: 'Mozilla/5.0 (iPhone) test' };
+const T0 = Date.parse('2026-12-06T01:00:00Z');
+const iso = ms => new Date(T0 + ms).toISOString();
+const uuid = () => crypto.randomUUID();
+
+function physician(name, part, extra) {
+  return Object.assign({ name, part, sid: uuid(), evId: uuid(), dev: 'dev-' + name, visit: uuid(), seq: null, order: null, ordinal: 1,
+    linked: null, test: false, wave: 'main', restartOf: '', set: 'v7', choices: [],
+    fields: { board_years: '10–19년', setting: '상급종합병원', ai_freq: '주 1–2회' }, codes: { board_years: 3, setting: 1, ai_freq: 3 } }, extra || {});
+}
+function base7(ph, action, extra) {
+  const entry = { src: 'qr', site: '', wave: ph.wave, part_preselected: false, in_app: '', referrer_origin: '' };
+  if (ph.restartOf) entry.restart_of = ph.restartOf;
+  return Object.assign({
+    action, msg_id: uuid(), client_time: new Date().toISOString(), study_id: 'T2D-GC-2026', app_version: APP7,
+    data_version: V7.data_version, instrument_version: INSTR7, session_id: ph.sid, is_test: ph.test,
+    evaluator: { name: ph.name, role: 'endo', eligible: true, fields: ph.fields, codes: ph.codes },
+    evaluator_id: ph.evId, device_id: ph.dev, visit_id: ph.visit, session_ordinal: ph.ordinal, linked_session_id: ph.linked,
+    part: ph.part, sequence_index: ph.seq, seq_source: 'server', order: ph.order, n_sequences: 4, kind: 'audit_check', entry,
+    consent: { version: 'gc-consent-2026-11', at: iso(0), inherited: ph.ordinal > 1 }, incentive: '',
+    ui_lang: 'ko', set_id: ph.set, choices: ph.choices.map(c => Object.assign({}, c))
+  }, extra || {});
+}
+function start7(env, ph) {
+  const r = env.post(base7(ph, 'gc_start', { device: DEVICE }));
+  if (r.ok) { ph.seq = r.seq_index; ph.order = PART7[ph.part].sequences[r.seq_index].slice(); }
+  return r;
+}
+function choose(ph, unit, combo, o) {
+  o = o || {};
+  ph.choices.push({ unit, unit_order: ph.order.indexOf(unit) + 1, combo, chosen_at: o.at || iso(1000 * (ph.choices.length + 1)),
+    choice_ms: o.ms !== undefined ? o.ms : 45000, details_opened: o.opened || [], changes: o.changes || 0 });
+}
+/** the session's judgments in screen order (models in session order, the chosen combination's items in set order) */
+function sessionItems(ph) {
+  const out = [];
+  ph.order.forEach(u => { const c = ph.choices.find(x => x.unit === u); if (c) comboItems(u, c.combo).forEach(m => out.push(m)); });
+  return out;
+}
+/** gc_judgment record as the v7 site sends it (SPEC §2.6). a = { agree, code, explicit, other, at, ms, active, ttfd } */
+function acJ(ph, m, a, itemOrder, over) {
+  const e = expectV(m, a);
+  const j = {
+    item_id: m.id, base_id: m.base_id, unit: m.unit, unit_order: ph.order.indexOf(m.unit) + 1, item_order: itemOrder,
+    patient: m.patient, combo: m.combo, question: m.question, element: m.element, target_key: m.target_key,
+    audit_mark: m.audit_mark, audit_category: m.audit_category || '', rater_verdict: m.rater_verdict,
+    audit_corrected: m.audit_corrected || '', ai_final: m.final, audit_kind: kindOf(m),
+    audit_agree: a.agree, audit_reasons: a.agree ? [] : [a.code], audit_reasons_ko: [],
+    audit_other: !a.agree && a.code === 'other' ? (a.other || '근거가 다른 문항에 있음') : '',
+    phys_verdict: e.v, verdict_source: e.src, agree: e.v === m.final,
+    kind: 'audit_check', cell: m.cell, stratum: m.stratum, stratum_N: m.stratum_N, stratum_n: m.stratum_n, n_audits: 1,
+    answered_at: a.at, item_ms: a.ms || 30000, active_ms: a.active || 20000, ttfd_ms: a.ttfd || 8000, changes: 0, visits: 1,
+    opened: { criterion: true, full_answer: false, patient: false, source: !!a.src, refs: 0 },
+    ui_lang: 'ko', ui_langs: ['ko'], ui_lang_mixed: false
+  };
+  return Object.assign(j, over || {});
+}
+function judge(env, ph, m, a, itemOrder, over) {
+  return env.post(base7(ph, 'gc_judgment', { judgment: acJ(ph, m, a, itemOrder, over) }));
+}
+const choicesText = ph => ph.order.filter(u => ph.choices.some(c => c.unit === u))
+  .map(u => (ph.order.indexOf(u) + 1) + ':' + u + '=C' + ph.choices.find(c => c.unit === u).combo).join(' > ');
+const itemsTotal = ph => ph.choices.reduce((s, c) => s + comboItems(c.unit, c.combo).length, 0);
+/** expected GC_Judgments row of an audit_check answer */
+function wantRow(C, ph, m, a, itemOrder) {
+  const e = expectV(m, a), k = kindOf(m);
+  const label = c => (C.GC_REASONS.audit[k].find(x => x[0] === c) || [c, c])[1];
+  return {
+    SessionId: ph.sid, IsTest: ph.test, EvaluatorName: ph.name, EvaluatorId: ph.evId, Part: ph.part, SequenceIndex: ph.seq,
+    SessionOrdinal: ph.ordinal, UnitOrder: ph.order.indexOf(m.unit) + 1, ItemOrder: itemOrder, UnitKey: m.unit, PatientId: m.patient,
+    Model: m.model, Combo: m.combo, Question: m.question, Element: m.element, ItemId: m.id, TargetKey: m.target_key,
+    AuditMark: m.audit_mark, AuditCategory: m.audit_category || '', RaterVerdict: m.rater_verdict, AuditCorrected: m.audit_corrected || '',
+    AIFinal: m.final, Agree: e.v === m.final, PhysVerdict: e.v, PhysVerdict_code: VERDICTS.indexOf(e.v) + 1,
+    AgreeWithRater: e.v === m.rater_verdict, AgreeWithAIFinal: e.v === m.final, Comment: '', AnsweredAt: a.at,
+    ItemSec: sec(a.ms || 30000), ActiveSec: sec(a.active || 20000), TTFDSec: sec(a.ttfd || 8000), Changes: 0,
+    OpenedCriterion: true, OpenedFullAnswer: false, OpenedBasis: '', OpenedPatient: false, OpenedSource: !!a.src, ClientMismatch: '',
+    AppVersion: APP7, DataVersion: V7.data_version, BackendVersion: BACKEND, UiLang: 'ko', UiLangs: 'ko', SetId: 'v7',
+    RaterAgree: '', RaterReasons: '', RaterReasonCodes: '', RaterOther: '', AuditKind: k, AuditAgree: a.agree,
+    AuditReasons: a.agree ? '' : label(a.code), AuditReasonCodes: a.agree ? '' : a.code,
+    AuditOther: !a.agree && a.code === 'other' ? (a.other || '근거가 다른 문항에 있음') : '',
+    PreAuditRaterAgree: '', PreAuditPhysVerdict: '', ConsistencyNote: '', AuditRevealSec: '', AuditTTFDSec: '', NAudits: 1,
+    Audit2Mark: '', Audit2Category: '', Audit2Corrected: '', AIFinal2: '', Audit2Kind: '', Audit2Agree: '', Audit2Reasons: '',
+    Audit2ReasonCodes: '', Audit2Other: '', AgreeWithAIFinal2: '', PreAudit2RaterAgree: '', PreAudit2PhysVerdict: '', PreAudit2AuditAgree: '',
+    ConsistencyNote2: '', Audit2RevealSec: '', Audit2TTFDSec: '', Stratum: m.stratum, StratumN: m.stratum_N, StratumSampled: m.stratum_n,
+    SampleWeight: r4(m.stratum_N / m.stratum_n), AuditOrder: '', PreAuditAudit2Agree: '', Kind: 'audit_check', VerdictSource: e.src
+  };
+}
+
+// =====================================================================
+// 1) Contract: version, `backend` in every response, headers, setup (fresh and as a redeploy over v8)
+// =====================================================================
+(function contract() {
+  const env = makeEnv();
+  const C = env.ctx;
+  eq('v9: GC_BACKEND_VERSION', C.GC_BACKEND_VERSION, BACKEND);
+  eq('v9: doGet shows the version', JSON.parse(C.doGet({}).getContent()).backend, BACKEND);
+  eq('v9: GC_Choices headers = SPEC §4', JSON.stringify(C.gcChoiceHeaders_()), JSON.stringify(H_CHOICES));
+  eq('setup: sheets of the GC spreadsheet (GC_Choices before GC_Raw)', env.SS.getSheets().map(s => s.getName()).join(','),
+    'Visits,GC_Sessions,GC_Judgments,GC_Pilot,GC_Choices,GC_Raw');
+  eq('setup: GC_Choices header row', JSON.stringify(read(env.SS, 'GC_Choices')[0]), JSON.stringify(H_CHOICES));
+  eq('setup: one summary trigger', env.triggers.length, 1);
+  if (!CODE_V8) { ok('backend v8 source (git ' + V8_REV + ') available for the header / redeploy checks', false, 'git show failed'); }
+  else {
+    const e8 = makeEnv({ code: CODE_V8, setup: false });
+    const C8 = e8.ctx;
+    eq('v8 source = backend v8', C8.GC_BACKEND_VERSION, BACKEND_V8);
+    eq('GC_Sessions headers = v8 + Choices, ChoicesN, RestartOf (right end only)', JSON.stringify(C.gcSessHeaders_()),
+      JSON.stringify(C8.gcSessHeaders_().concat(NEW_SESS)));
+    eq('GC_Judgments headers = v8 + Kind, VerdictSource (right end only)', JSON.stringify(C.gcJudgHeaders_()),
+      JSON.stringify(C8.gcJudgHeaders_().concat(NEW_JUDG)));
+    eq('GC_Pilot headers unchanged', JSON.stringify(C.gcPilotHeaders_()), JSON.stringify(C8.gcPilotHeaders_()));
+    eq('Visits / GC_Raw headers unchanged', JSON.stringify([C.visitsHeaders_(), C.rawHeaders_()]), JSON.stringify([C8.visitsHeaders_(), C8.rawHeaders_()]));
+    eq('GC_Adjudication / GC_Concordance columns unchanged', JSON.stringify([C.GC_ADJ_COLS, C.GC_CONC_COLS]), JSON.stringify([C8.GC_ADJ_COLS, C8.GC_CONC_COLS]));
+    eq('GC_REASONS unchanged (codes, labels, order)', JSON.stringify(C.GC_REASONS), JSON.stringify(C8.GC_REASONS));
+  }
+  const H = n => JSON.stringify(read(env.SS, n)[0]);
+  const before = ['GC_Sessions', 'GC_Judgments', 'GC_Pilot', 'GC_Choices', 'GC_Raw', 'Visits'].map(H);
+  C.setup();
+  ok('setup twice: same sheets, same headers, still one trigger', env.SS.getSheets().map(s => s.getName()).join(',') ===
+    'Visits,GC_Sessions,GC_Judgments,GC_Pilot,GC_Choices,GC_Raw' &&
+    ['GC_Sessions', 'GC_Judgments', 'GC_Pilot', 'GC_Choices', 'GC_Raw', 'Visits'].map(H).join() === before.join() && env.triggers.length === 1);
+
+  // --- `backend` in every POST response (results and errors) ---
+  const ph = physician('응답확인', 'A');
+  const R = {};
+  R.gc_start = start7(env, ph);
+  choose(ph, ph.order[0], 1);
+  const m0 = comboItems(ph.order[0], 1)[0];
+  R.gc_judgment = judge(env, ph, m0, { agree: true, at: iso(5000) }, 1);
+  R.gc_progress = env.post(base7(ph, 'gc_progress', { progress: { furthest_unit: 1, furthest_item: 1, last_activity_at: iso(6000) } }));
+  R.gc_finish = env.post(base7(ph, 'gc_finish', { judgments: [], session: { started_at: iso(0), finished_at: iso(9000) } }));
+  R.view = env.post({ action: 'view', study_id: 'T2D-GC-2026', visit_id: uuid(), device_id: 'd', entry: {}, is_test: false, app_version: APP7, ui_lang: 'ko', set_id: 'v7' });
+  R['view: bad request'] = env.post({ action: 'view', study_id: 'nope', visit_id: 'x' });
+  R['bad request (unknown action)'] = env.post({ action: 'gc_choice', session_id: uuid(), study_id: 'T2D-GC-2026' });
+  R['bad session id'] = env.post({ action: 'gc_start', session_id: 'abc', study_id: 'T2D-GC-2026' });
+  R['unknown study'] = env.post({ action: 'gc_start', session_id: uuid(), study_id: 'T2D-CA-2026' });
+  R['malformed JSON'] = env.raw('{"action":');
+  R['payload too large'] = env.raw(JSON.stringify({ action: 'gc_progress', pad: 'x'.repeat(900001) }));
+  env.lock.busy = true;
+  R['busy (POST)'] = env.post(base7(ph, 'gc_progress', { progress: {} }));
+  R['busy (view)'] = env.post({ action: 'view', study_id: 'T2D-GC-2026', visit_id: uuid() });
+  env.lock.busy = false;
+  const pre = makeEnv({ setup: false });
+  R['before setup (no spreadsheet)'] = pre.post(base7(physician('설치전', 'A'), 'gc_start'));
+  Object.keys(R).forEach(k => ok('response carries backend v9: ' + k + ' (ok=' + R[k].ok + (R[k].error ? ', ' + R[k].error : '') + ')',
+    R[k].backend === BACKEND, JSON.stringify(R[k]).slice(0, 200)));
+  ok('results are still ok:true / errors ok:false', R.gc_start.ok && R.gc_judgment.ok && R.gc_progress.ok && R.gc_finish.ok && R.view.ok &&
+    ['bad request (unknown action)', 'bad session id', 'unknown study', 'malformed JSON', 'payload too large', 'busy (POST)', 'busy (view)',
+      'before setup (no spreadsheet)', 'view: bad request'].every(k => R[k].ok === false));
+  eq('gc_start result keeps seq_index (and no audit_pattern for an audit_check Part)', JSON.stringify(Object.keys(R.gc_start).sort()),
+    JSON.stringify(['backend', 'ok', 'seq_index']));
+
+  // --- redeploy over a v8 project: (a) paste + setup, (b) paste without setup (the first request adds the columns) ---
+  if (CODE_V8) {
+    ['setup', 'no setup'].forEach(mode => {
+      const e8 = makeEnv({ code: CODE_V8, active: 'v6' });
+      const V6 = setJson('v6');
+      const ph6 = physician('기존' + mode, 'A', { set: 'v6' });
+      const b6 = (action, extra) => Object.assign(base7(ph6, action, extra), { app_version: '2026-12-05.gc-v6.1', data_version: V6.data_version,
+        instrument_version: 'v6', kind: 'main', choices: undefined });
+      const r0 = e8.post(b6('gc_start', { device: DEVICE }));
+      ph6.seq = r0.seq_index; ph6.order = V6.parts.find(p => p.id === 'A').sequences[r0.seq_index];
+      const m6 = V6.units[ph6.order[0]].items[0];
+      e8.post(b6('gc_judgment', { judgment: { item_id: m6.id, unit: m6.unit, unit_order: 1, item_order: 1, patient: m6.patient, combo: m6.combo,
+        question: m6.question, element: m6.element, audit_mark: m6.audit_mark, rater_verdict: m6.rater_verdict, ai_final: m6.final,
+        rater_agree: true, audit_agree: true, audit_kind: kindOf(m6), phys_verdict: m6.rater_verdict, agree: m6.rater_verdict === m6.final,
+        answered_at: iso(3000), item_ms: 1000, n_audits: 1, kind: 'main', stratum: m6.stratum, stratum_N: m6.stratum_N, stratum_n: m6.stratum_n } }));
+      const old = { S: read(e8.SS, 'GC_Sessions'), J: read(e8.SS, 'GC_Judgments'), P: read(e8.SS, 'GC_Pilot') };
+      const e9 = makeEnv({ from: e8, setup: mode === 'setup', active: 'v7' });
+      if (mode === 'no setup') {   // first request after the paste: an audit_check session of set v7
+        const ph7 = physician('붙여넣기직후', 'B');
+        const rs = start7(e9, ph7);
+        choose(ph7, ph7.order[0], 2);
+        const r1 = judge(e9, ph7, comboItems(ph7.order[0], 2)[0], { agree: true, at: iso(4000) }, 1);
+        ok('redeploy without setup: v7 requests succeed (backend v9)', rs.ok && r1.ok && r1.backend === BACKEND, JSON.stringify(r1));
+        ok('redeploy without setup: GC_Choices created by the first request, 1 row',
+          !!e9.SS.getSheetByName('GC_Choices') && objs(e9.SS, 'GC_Choices').length === 1);
+      }
+      const S = read(e9.SS, 'GC_Sessions'), J = read(e9.SS, 'GC_Judgments');
+      eq('redeploy (' + mode + '): GC_Sessions header = v8 header + new columns at the right end', JSON.stringify(S[0]),
+        JSON.stringify(old.S[0].concat(NEW_SESS)));
+      eq('redeploy (' + mode + '): GC_Judgments header = v8 header + new columns at the right end', JSON.stringify(J[0]),
+        JSON.stringify(old.J[0].concat(NEW_JUDG)));
+      ok('redeploy (' + mode + '): the v8 rows are unchanged, their new cells blank',
+        old.S.slice(1).every((r, i) => JSON.stringify(S[i + 1].slice(0, r.length)) === JSON.stringify(r) && S[i + 1].slice(r.length).every(v => v === '')) &&
+        old.J.slice(1).every((r, i) => JSON.stringify(J[i + 1].slice(0, r.length)) === JSON.stringify(r) && J[i + 1].slice(r.length).every(v => v === '')));
+      eq('redeploy (' + mode + '): GC_Pilot untouched', JSON.stringify(read(e9.SS, 'GC_Pilot')), JSON.stringify(old.P));
+      if (mode === 'setup') {
+        eq('redeploy (setup): GC_Choices created with the contract header', JSON.stringify(read(e9.SS, 'GC_Choices')[0]), JSON.stringify(H_CHOICES));
+        eq('redeploy (setup): still one trigger', e9.triggers.length, 1);
+        const hs = ['GC_Sessions', 'GC_Judgments', 'GC_Pilot', 'GC_Choices', 'GC_Raw', 'Visits'].map(n => JSON.stringify(read(e9.SS, n)[0]));
+        e9.ctx.setup();
+        ok('redeploy (setup): setup again changes nothing', ['GC_Sessions', 'GC_Judgments', 'GC_Pilot', 'GC_Choices', 'GC_Raw', 'Visits']
+          .map(n => JSON.stringify(read(e9.SS, n)[0])).join() === hs.join() && e9.triggers.length === 1);
+        // a v6 main judgment after the redeploy: Kind main (tracks set), VerdictSource blank, BackendVersion v9
+        const m7 = V6.units[ph6.order[0]].items[1];
+        e9.post(b6('gc_judgment', { judgment: { item_id: m7.id, unit: m7.unit, unit_order: 1, item_order: 2, patient: m7.patient, combo: m7.combo,
+          question: m7.question, element: m7.element, audit_mark: m7.audit_mark, rater_verdict: m7.rater_verdict, ai_final: m7.final,
+          rater_agree: true, audit_agree: true, audit_kind: kindOf(m7), phys_verdict: m7.rater_verdict, agree: m7.rater_verdict === m7.final,
+          answered_at: iso(5000), item_ms: 1000, n_audits: 1, kind: 'main' } }));
+        const jr = objs(e9.SS, 'GC_Judgments').find(x => x.ItemId === m7.id) || {};
+        ok('after the redeploy: a v6 main judgment → Kind main, VerdictSource blank, BackendVersion v9, ClientMismatch blank',
+          jr.Kind === 'main' && jr.VerdictSource === '' && jr.BackendVersion === BACKEND && jr.ClientMismatch === '', JSON.stringify(jr).slice(0, 300));
+        const sr = objs(e9.SS, 'GC_Sessions').find(x => x.SessionId === ph6.sid) || {};
+        ok('after the redeploy: the v6 session keeps Kind main, Choices / ChoicesN / RestartOf blank',
+          sr.Kind === 'main' && sr.Choices === '' && sr.ChoicesN === '' && sr.RestartOf === '', JSON.stringify(sr).slice(0, 300));
+      }
+    });
+  }
+})();
+
+// =====================================================================
+// 2) audit_check storage: GC_Judgments (every path), GC_Choices, GC_Sessions
+// =====================================================================
+(function storage() {
+  const env = makeEnv();
+  const C = env.ctx;
+  // ---- direct check of the derivation function against the oracle (all kinds × answers × both Rater verdicts) ----
+  {
+    const bad = [];
+    ['major', 'minor', 'ok'].forEach(k => ['met', 'deducted'].forEach(vr => {
+      const m = { rater_verdict: vr, final: k === 'major' ? NEG(vr) : vr, audit_mark: k, audit_corrected: k === 'major' ? NEG(vr) : null };
+      [{ agree: true }].concat(PATHS[k].map(code => ({ agree: false, code }))).forEach(a => {
+        const got = C.gcAcDerive_(k, a.agree, a.code || '', vr, m.final);
+        const w = a.code === 'other' ? { v: '', src: 'explicit' } : expectV(m, a);
+        if (got.v !== w.v || got.source !== w.src) bad.push(k + '/' + vr + '/' + (a.code || 'agree') + ': ' + JSON.stringify(got));
+      });
+      ['bogus', ''].forEach(code => { const g = C.gcAcDerive_(k, false, code, vr, m.final); if (g.v !== '' || g.source !== '') bad.push(k + ' ' + code + ' ' + JSON.stringify(g)); });
+    }));
+    // V_r = not_applicable (never in this data): needs_change / missed_verdict → the physician picks (explicit), others as the table
+    const na = [['minor', 'needs_change', '', 'explicit'], ['ok', 'missed_verdict', '', 'explicit'], ['minor', 'no_problem', 'not_applicable', 'reason'],
+      ['ok', 'missed_basis', 'not_applicable', 'reason'], ['minor', 'wrong_reason', 'not_applicable', 'reason']];
+    na.forEach(([k, code, v, s]) => { const g = C.gcAcDerive_(k, false, code, 'not_applicable', 'not_applicable'); if (g.v !== v || g.source !== s) bad.push('NA ' + k + '/' + code + ' ' + JSON.stringify(g)); });
+    const g0 = C.gcAcDerive_('major', null, '', 'met', 'deducted');
+    if (g0.v !== '' || g0.source !== '') bad.push('no answer ' + JSON.stringify(g0));
+    eq('gcAcDerive_ = SPEC §2.4 table for every kind × answer × Rater verdict (+ not_applicable Rater, no answer, unknown code)', bad.join(' | '), '');
+  }
+
+  // ---- session A (Part A) and B (Part B): every reason path, one answer each ----
+  const A = physician('확인가', 'A'), B = physician('확인나', 'B');
+  const rA = start7(env, A), rB = start7(env, B);
+  ok('gc_start (audit_check): ok, seq_index 0–3', rA.ok && rB.ok && [rA.seq_index, rB.seq_index].every(s => s >= 0 && s < 4), JSON.stringify([rA, rB]));
+  const sOf = ph => objs(env.SS, 'GC_Sessions').find(x => x.SessionId === ph.sid) || {};
+  rowCheck('GC_Sessions after gc_start: Kind audit_check, Status started, ItemsTotal blank (no choice yet), Choices "", ChoicesN 0, RestartOf blank',
+    sOf(A), { Kind: 'audit_check', Status: 'started', ItemsTotal: '', Choices: '', ChoicesN: 0, RestartOf: '', SetId: 'v7', Part: 'A',
+      SequenceIndex: A.seq, BackendVersion: BACKEND, InstrumentVersion: INSTR7, ItemsDone: 0, RaterAgreeN: 0, AuditAgreeN: 0 });
+  eq('InstrumentVersion: the v7 instrument text is stored whole (' + INSTR7.length + ' characters; backend v9 keeps up to 300)', sOf(A).InstrumentVersion, INSTR7);
+  // choices: Part A — claude C2 (✗1 ✓2), gpt C1 (✗1 △1 ✓2), glm C3 (✗5 △1 ✓2), deepseek C3 (✗5 △1 ✓2) = 23 judgments
+  const pickA = { P051_claude: 2, P051_gpt: 1, P051_glm: 3, P051_deepseek: 3 };
+  const pickB = { P011_claude: 1, P011_gpt: 1, P011_glm: 2, P011_deepseek: 2 };
+  A.order.forEach((u, i) => { if (i < 2) choose(A, u, pickA[u], { at: iso(60000 * (i + 1)), ms: 30000 + 7000 * i, opened: i === 0 ? [3, 1, 3, 12, 'x'] : [], changes: i }); });
+  env.post(base7(A, 'gc_progress', { progress: { furthest_unit: 2, furthest_item: 3, last_activity_at: iso(130000) } }));
+  rowCheck('gc_progress with 2 choices → GC_Sessions Choices / ChoicesN / ItemsTotal (sum of the chosen combinations), progress fields',
+    sOf(A), { Choices: choicesText(A), ChoicesN: 2, ItemsTotal: itemsTotal(A), FurthestUnit: 2, FurthestItem: 3, Status: 'started', Kind: 'audit_check' });
+  A.order.forEach((u, i) => { if (i >= 2) choose(A, u, pickA[u], { at: iso(60000 * (i + 1)), ms: 30000 + 7000 * i }); });
+  B.order.forEach((u, i) => choose(B, u, pickB[u], { at: iso(60000 * (i + 1)), ms: 50000 - 5000 * i, opened: [1, 2, 3], changes: 2 }));
+  const ITEMS_A = sessionItems(A), ITEMS_B = sessionItems(B);
+  eq('plan: Part A choices = 23 judgments, Part B = 25', ITEMS_A.length + '/' + ITEMS_B.length, '23/25');
+  // answers: cycle through every path per kind (agree first), 기타 with each of the three verdicts
+  const cyc = { major: 0, minor: 0, ok: 0 };
+  const explicitOf = n => VERDICTS[n % 3];
+  const plan = [];
+  [[A, ITEMS_A], [B, ITEMS_B]].forEach(([ph, items]) => items.forEach((m, i) => {
+    const k = kindOf(m), opts = [null].concat(PATHS[k]), n = cyc[k]++, code = opts[n % opts.length];
+    const a = code === null ? { agree: true } : { agree: false, code };
+    if (code === 'other') a.explicit = explicitOf(Math.floor(n / opts.length) + (k === 'ok' ? 1 : 0)), a.other = '기타 ' + k + ' ' + n;
+    Object.assign(a, { at: iso(200000 + plan.length * 1000), ms: 20000 + 1000 * (i % 9), active: 15000 + 500 * (i % 7), ttfd: 4000 + 300 * (i % 5), src: i % 4 === 0 });
+    plan.push({ ph, m, a, order: i + 1 });
+  }));
+  const covered = new Set(plan.map(p => kindOf(p.m) + ':' + (p.a.agree ? 'agree' : p.a.code + (p.a.code === 'other' ? '=' + p.a.explicit : ''))));
+  const need = ['major', 'minor', 'ok'].reduce((s, k) => s.concat(['agree'].concat(PATHS[k].filter(c => c !== 'other')).map(c => k + ':' + c)), []);
+  eq('plan covers every (kind, answer) path of the table', need.filter(x => !covered.has(x)).join(','), '');
+  ok('plan covers 기타 with an explicit verdict for every kind, and every verdict at least once',
+    ['major', 'minor', 'ok'].every(k => [...covered].some(x => x.startsWith(k + ':other='))) &&
+    VERDICTS.every(v => [...covered].some(x => x.endsWith('=' + v))), [...covered].join(' '));
+  const responses = plan.map(p => judge(env, p.ph, p.m, p.a, p.order));
+  ok('every audit_check judgment answered ok with backend v9', responses.every(r => r.ok && r.backend === BACKEND), JSON.stringify(responses.find(r => !r.ok)));
+  let J = objs(env.SS, 'GC_Judgments');
+  eq('GC_Judgments: one row per session × judgment (48), GC_Pilot empty', J.length + '/' + objs(env.SS, 'GC_Pilot').length, '48/0');
+  plan.forEach(p => {
+    const r = J.find(x => x.SessionId === p.ph.sid && x.ItemId === p.m.id);
+    const w = wantRow(C, p.ph, p.m, p.a, p.order);
+    rowCheck('audit_check row ' + kindOf(p.m) + ' ' + (p.a.agree ? '동의' : '비동의 ' + p.a.code + (p.a.code === 'other' ? ' → ' + p.a.explicit : '')) +
+      ' (' + p.m.cell + ', ' + p.m.id + ')', r, w);
+  });
+  // session rows: counts from GC_Judgments, Choices, ItemsTotal
+  [[A, 'A'], [B, 'B']].forEach(([ph, lab]) => {
+    const P = plan.filter(p => p.ph === ph), e = P.map(p => expectV(p.m, p.a));
+    rowCheck('GC_Sessions ' + lab + ' after the judgments: Status in_progress, ItemsDone = ItemsTotal = ' + P.length + ', Choices, counts', sOf(ph), {
+      Status: 'in_progress', Kind: 'audit_check', ItemsTotal: P.length, ItemsDone: P.length, ChoicesN: 4, Choices: choicesText(ph),
+      AgreeN: e.filter((x, i) => x.v === P[i].m.final).length, DisagreeN: e.filter((x, i) => x.v !== P[i].m.final).length,
+      AuditAgreeN: P.filter(p => p.a.agree).length, AuditDisagreeN: P.filter(p => !p.a.agree).length, RaterAgreeN: 0, RaterDisagreeN: 0,
+      Audit2AgreeN: '', Audit2DisagreeN: '', AuditPattern: '', RestartOf: '', SetId: 'v7', BackendVersion: BACKEND, Order: ph.order.join(' > ')
+    });
+  });
+
+  // ---- GC_Choices rows ----
+  const CH = () => objs(env.SS, 'GC_Choices');
+  eq('GC_Choices: one row per session × answer (8)', CH().length, 8);
+  [A, B].forEach(ph => ph.choices.forEach(c => {
+    const m = V7.units[c.unit];
+    const opened = [...new Set((c.details_opened || []).filter(x => Number.isInteger(x) && x >= 1 && x <= 9))].sort((x, y) => x - y).join(';');
+    rowCheck('GC_Choices ' + ph.part + ' ' + c.unit + ' = C' + c.combo, CH().find(x => x.SessionId === ph.sid && x.UnitKey === c.unit), {
+      IsTest: false, EvaluatorName: ph.name, EvaluatorId: ph.evId, Part: ph.part, SequenceIndex: ph.seq, SessionOrdinal: 1,
+      UnitOrder: ph.order.indexOf(c.unit) + 1, PatientId: m.patient, Model: m.model, ChosenCombo: c.combo, CdssFirst: c.combo === 1,
+      ChosenAt: c.chosen_at, ChoiceSec: sec(c.choice_ms), DetailsOpened: opened, PickChanges: c.changes,
+      ItemsInCombo: comboItems(c.unit, c.combo).length, AppVersion: APP7, DataVersion: V7.data_version, BackendVersion: BACKEND, UiLang: 'ko', SetId: 'v7'
+    });
+  }));
+  eq('GC_Choices: DetailsOpened = valid combination numbers, unique, ascending (sent [3,1,3,12,"x"])',
+    (CH().find(x => x.SessionId === A.sid && x.UnitKey === A.order[0]) || {}).DetailsOpened, '1;3');
+  ok('GC_Choices: EvaluatorCode = the session\'s pseudonym code', CH().every(x => x.EvaluatorCode === sOf(x.SessionId === A.sid ? A : B).EvaluatorCode && /^G\d{3}$/.test(x.EvaluatorCode)));
+
+  // ---- identical re-send: no rewrite; stale (older chosen_at): ignored; newer: rewritten ----
+  const sh = env.SS.getSheetByName('GC_Choices');
+  const updOf = unit => { const v = read(env.SS, 'GC_Choices'); const ci = v[0].indexOf('ServerUpdatedAt'), ui = v[0].indexOf('UnitKey'), si = v[0].indexOf('SessionId');
+    const r = v.find(x => x[si] === A.sid && x[ui] === unit); return r && r[ci] instanceof Date ? r[ci].getTime() : null; };
+  const u0 = A.order[0], t0 = updOf(u0);
+  const cells0 = JSON.stringify(sh.cells);
+  env.post(base7(A, 'gc_progress', { progress: { furthest_unit: 4, furthest_item: 23, last_activity_at: iso(300000) } }));
+  ok('GC_Choices: the same choices re-sent → no row rewritten (ServerUpdatedAt unchanged)', updOf(u0) === t0 && JSON.stringify(sh.cells) === cells0);
+  const keep = A.choices[0];
+  A.choices[0] = Object.assign({}, keep, { combo: 3, chosen_at: iso(30000) });   // older than the stored choice
+  env.post(base7(A, 'gc_progress', { progress: { furthest_unit: 4 } }));
+  eq('GC_Choices: an older choice (earlier chosen_at) is ignored', (CH().find(x => x.SessionId === A.sid && x.UnitKey === u0) || {}).ChosenCombo, keep.combo);
+  A.choices[0] = keep;
+  // ---- invalid choices are not written (Part, unit, combination, shape) ----
+  const X = physician('잘못된선택', 'A');
+  start7(env, X);
+  X.choices = [null, 'P051_claude', { combo: 1 }, { unit: 'P011_claude', combo: 1, chosen_at: iso(1) }, { unit: X.order[0], combo: 4, chosen_at: iso(2) },
+    { unit: X.order[0], combo: 0, chosen_at: iso(3) }, { unit: X.order[0], combo: 1.5, chosen_at: iso(4) }, { unit: X.order[0], combo: 'x', chosen_at: iso(5) },
+    { unit: X.order[0], combo: null, chosen_at: iso(6) }, { unit: 'RC/P051_claude', combo: 1, chosen_at: iso(7) },
+    { unit: X.order[1], combo: '2', chosen_at: iso(8), choice_ms: 1234 }, { unit: X.order[1], combo: 3, chosen_at: iso(9) },
+    { unit: X.order[2], combo: 1, chosen_at: iso(10), unit_order: null }];
+  env.post(base7(X, 'gc_progress', { progress: { furthest_unit: 3 } }));
+  const xr = CH().filter(x => x.SessionId === X.sid);
+  eq('GC_Choices: only valid choices of the session Part are written, the first per answer wins (combo "2" accepted as 2)',
+    xr.map(x => x.UnitKey + '=C' + x.ChosenCombo + '@' + x.UnitOrder).sort().join(' '),
+    [X.order[1] + '=C2@2', X.order[2] + '=C1@3'].sort().join(' '));
+  rowCheck('GC_Sessions of that session: Choices / ChoicesN / ItemsTotal from the valid choices only', sOf(X),
+    { ChoicesN: 2, Choices: '2:' + X.order[1] + '=C2 > 3:' + X.order[2] + '=C1',
+      ItemsTotal: comboItems(X.order[1], 2).length + comboItems(X.order[2], 1).length });
+  const raw = objs(env.SS, 'GC_Raw').filter(x => x.SessionId === X.sid && x.Action === 'gc_progress');
+  ok('GC_Raw keeps the whole request (invalid choices included) for audit', raw.length === 1 && /P011_claude/.test(raw[0].Payload) && /RC\/P051_claude/.test(raw[0].Payload));
+  // more than 16 entries: only the first 16 are read
+  const Y = physician('많은선택', 'A');
+  start7(env, Y);
+  Y.choices = Array.from({ length: 16 }, () => ({ unit: 'P011_gpt', combo: 1, chosen_at: iso(1) })).concat([{ unit: Y.order[0], combo: 1, chosen_at: iso(2) }]);
+  env.post(base7(Y, 'gc_progress', { progress: {} }));
+  eq('GC_Choices: at most 16 entries of p.choices are read (the 17th is ignored)', CH().filter(x => x.SessionId === Y.sid).length, 0);
+  // later choice (newer chosen_at) for an answer → row rewritten, session totals follow
+  Y.choices = [{ unit: Y.order[0], unit_order: 1, combo: 1, chosen_at: iso(100), choice_ms: 1000 }];
+  env.post(base7(Y, 'gc_progress', { progress: {} }));
+  Y.choices = [{ unit: Y.order[0], unit_order: 1, combo: 3, chosen_at: iso(200), choice_ms: 2000 }];
+  env.post(base7(Y, 'gc_progress', { progress: {} }));
+  rowCheck('GC_Choices: a newer choice for the same answer replaces the row (upsert SessionId + UnitKey)',
+    CH().find(x => x.SessionId === Y.sid && x.UnitKey === Y.order[0]), { ChosenCombo: 3, CdssFirst: false, ChosenAt: iso(200), ChoiceSec: 2 });
+  rowCheck('… and GC_Sessions.Choices / ItemsTotal follow it', sOf(Y), { Choices: '1:' + Y.order[0] + '=C3', ChoicesN: 1, ItemsTotal: comboItems(Y.order[0], 3).length });
+  eq('GC_Choices: one row for that answer', CH().filter(x => x.SessionId === Y.sid).length, 1);
+
+  // ---- edits and stale re-sends of a judgment ----
+  const p0 = plan.find(p => p.ph === A && kindOf(p.m) === 'major' && p.a.agree);
+  const edit = { agree: false, code: 'wrong_correction', at: iso(900000), ms: 99000 };
+  judge(env, A, p0.m, edit, p0.order);
+  rowCheck('edit (later answered_at) replaces the row: ✗ 동의 → 비동의 wrong_correction', objs(env.SS, 'GC_Judgments').find(x => x.SessionId === A.sid && x.ItemId === p0.m.id),
+    wantRow(C, A, p0.m, edit, p0.order));
+  judge(env, A, p0.m, p0.a, p0.order);   // the original answer arrives late (older answered_at)
+  rowCheck('stale re-send (older answered_at) does not overwrite', objs(env.SS, 'GC_Judgments').find(x => x.SessionId === A.sid && x.ItemId === p0.m.id),
+    { AuditAgree: false, AuditReasonCodes: 'wrong_correction', PhysVerdict: p0.m.rater_verdict, VerdictSource: 'reason' });
+  judge(env, A, p0.m, p0.a = Object.assign({}, p0.a, { at: iso(950000) }), p0.order);   // back to 동의 (newest)
+
+  // ---- finish: all judgments re-sent (same answers) → timing merge only; status completed ----
+  const finJ = plan.filter(p => p.ph === A).map(p => acJ(A, p.m, p.a, p.order, p === plan.find(q => q.ph === A) ? { item_ms: (p.a.ms || 30000) + 50000 } : {}));
+  const beforeFin = objs(env.SS, 'GC_Judgments').filter(x => x.SessionId === A.sid);
+  const rf = env.post(base7(A, 'gc_finish', { judgments: finJ, session: { started_at: iso(0), finished_at: iso(999000), total_active_ms: 1500000,
+    total_wall_ms: 1800000, resumes: 1, send_failures: 0, ui_lang_start: 'ko', ui_langs: ['ko'], ui_lang_switches: 0 },
+    end_items: { info_sufficient: { value: '대체로 충분', code: 3 }, hitl_acceptable: { value: '예', code: 1 } }, overall_comment: '좋음' }));
+  ok('gc_finish ok', rf.ok && rf.backend === BACKEND, JSON.stringify(rf));
+  const afterFin = objs(env.SS, 'GC_Judgments').filter(x => x.SessionId === A.sid);
+  const first = plan.find(q => q.ph === A);
+  ok('gc_finish: unchanged answers keep their rows (ServerUpdatedAt kept); ItemSec takes the larger finish value',
+    afterFin.every(x => { const b = beforeFin.find(y => y.ItemId === x.ItemId); return b && b.ServerUpdatedAt.getTime() === x.ServerUpdatedAt.getTime(); }) &&
+    (afterFin.find(x => x.ItemId === first.m.id) || {}).ItemSec === sec((first.a.ms || 30000) + 50000));
+  rowCheck('GC_Sessions A after gc_finish: completed, ItemsDone 23 = ItemsTotal, times, end items', sOf(A), {
+    Status: 'completed', ItemsDone: 23, ItemsTotal: 23, ChoicesN: 4, TotalActiveMin: 25, TotalWallMin: 30, OverallComment: '좋음',
+    End_info_sufficient: '대체로 충분', End_info_sufficient_code: 3, Kind: 'audit_check' });
+
+  // ---- inconsistent site values: the site's verdict is kept, the server's table check goes to ClientMismatch ----
+  const M = physician('불일치', 'A');
+  start7(env, M);
+  const pickM = { P051_claude: 3, P051_gpt: 2, P051_glm: 1, P051_deepseek: 2 };
+  M.order.forEach(u => choose(M, u, pickM[u]));
+  const its = sessionItems(M), maj = its.filter(m => kindOf(m) === 'major'), mnr = its.filter(m => kindOf(m) === 'minor'), oks = its.filter(m => kindOf(m) === 'ok');
+  let t = 0;
+  const at = () => iso(400000 + 1000 * (++t));
+  const cases = [
+    ['phys_verdict / verdict_source missing → server derives from the table', maj[0], { agree: false, code: 'wrong_correction' }, { phys_verdict: undefined, verdict_source: undefined },
+      { PhysVerdict: maj[0].rater_verdict, VerdictSource: 'reason', mm: ['phys_verdict 없음 — 서버가 표로 정함 ' + maj[0].rater_verdict] }],
+    ['site verdict ≠ table → site value kept, noted', maj[1], { agree: false, code: 'wrong_correction' }, { phys_verdict: maj[1].final, agree: true },
+      { PhysVerdict: maj[1].final, VerdictSource: 'reason', mm: ['phys_verdict(사이트) ' + maj[1].final + ' ≠ 표 ' + maj[1].rater_verdict] }],
+    ['two reason codes (single-select question) → noted, site verdict kept', mnr[0], { agree: false, code: 'no_problem' },
+      { audit_reasons: ['no_problem', 'needs_change'] }, { PhysVerdict: mnr[0].rater_verdict, AuditReasonCodes: 'no_problem;needs_change',
+        VerdictSource: 'reason', mm: ['이유 code 2개 (하나만 고르는 문항): no_problem,needs_change'] }],
+    ['unknown reason code only → codes blank, noted', oks[0], { agree: false, code: 'missed_basis' }, { audit_reasons: ['bogus'] },
+      { PhysVerdict: oks[0].rater_verdict, AuditReasonCodes: '', AuditReasons: '', VerdictSource: 'reason', mm: ['모르는 이유 code bogus'] }],
+    ['기타 without a verdict → PhysVerdict blank (not counted), noted', oks[1], { agree: false, code: 'other', explicit: 'met' },
+      { phys_verdict: '', verdict_source: 'explicit' }, { PhysVerdict: '', VerdictSource: '', AuditReasonCodes: 'other', mm: ['직접 고르는 판정(기타)인데 phys_verdict 없음'] }],
+    ['verdict_source contradicts the table → site value kept, noted', maj[2], { agree: true }, { verdict_source: 'reason' },
+      { PhysVerdict: maj[2].final, VerdictSource: 'reason', mm: ['verdict_source(사이트) reason ≠ agree'] }],
+    ['unknown verdict_source → the table\'s source, noted', mnr[1], { agree: true }, { verdict_source: 'xyz' },
+      { PhysVerdict: mnr[1].rater_verdict, VerdictSource: 'agree', mm: ['모르는 verdict_source xyz'] }],
+    ['audit_kind / kind / ai_final of the site differ from the set → set values stored, noted', maj[3], { agree: true },
+      { audit_kind: 'ok', kind: 'main', ai_final: maj[3].rater_verdict, agree: false },
+      { AuditKind: 'major', Kind: 'audit_check', AIFinal: maj[3].final, mm: ['ai_final ' + maj[3].rater_verdict + ' ≠ ' + maj[3].final, 'agree(사이트) false',
+        'audit_kind(사이트) ok ≠ major', 'kind(사이트) main ≠ audit_check'] }],
+    ['audit_agree missing → AuditAgree blank, site verdict kept, noted', oks[2], { agree: true }, { audit_agree: undefined },
+      { AuditAgree: '', PhysVerdict: oks[2].rater_verdict, VerdictSource: 'agree', mm: ['audit_agree 없음'] }],
+    ['비동의 without a reason → noted, site verdict kept', mnr[2], { agree: false, code: 'needs_change' }, { audit_reasons: [] },
+      { AuditAgree: false, AuditReasonCodes: '', PhysVerdict: NEG(mnr[2].rater_verdict), mm: ['비동의인데 이유 없음'] }]
+  ];
+  cases.forEach(([name, m, a, over, want]) => {
+    if (!m) { ok('mismatch case available: ' + name, false); return; }
+    a.at = at();
+    const r = judge(env, M, m, a, its.indexOf(m) + 1, over);
+    const row = objs(env.SS, 'GC_Judgments').find(x => x.SessionId === M.sid && x.ItemId === m.id);
+    const mm = want.mm; delete want.mm;
+    rowCheck('mismatch: ' + name, row, want);
+    ok('mismatch: ' + name + ' — ClientMismatch = ' + mm.join('; '), r.ok && row && row.ClientMismatch === mm.join('; '), row && row.ClientMismatch);
+  });
+  rowCheck('session of the mismatch cases: ItemsDone counts rows with a verdict only (기타 without a verdict excluded)', sOf(M),
+    { ItemsDone: cases.length - 1, ItemsTotal: its.length });
+
+  // ---- restart: entry.restart_of → GC_Sessions.RestartOf (and the first session keeps a blank RestartOf) ----
+  const R2 = physician(A.name, 'A', { evId: A.evId, restartOf: A.sid, dev: A.dev });
+  start7(env, R2);
+  rowCheck('restart: the new session stores RestartOf = the old session id, same EvaluatorCode', sOf(R2),
+    { RestartOf: A.sid, EvaluatorCode: sOf(A).EvaluatorCode, EvaluatorId: A.evId, Kind: 'audit_check', ChoicesN: 0, ItemsTotal: '' });
+  eq('restart: the old session keeps RestartOf blank', sOf(A).RestartOf, '');
+
+  // ---- a gc_start that already carries choices (sent late from the device) ----
+  // server-assigned order: the choice rows get the SequenceIndex the server assigns in that same request
+  const L = physician('늦은시작', 'A');
+  L.order = PART7.A.sequences[0].slice();
+  choose(L, L.order[0], 2, { at: iso(11000) }); choose(L, L.order[1], 1, { at: iso(12000) });
+  L.order = null;   // the site's payload before the server's answer: no order, sequence_index null, seq_source server
+  const rl = env.post(base7(L, 'gc_start', { device: DEVICE }));
+  rowCheck('gc_start with choices (server order): GC_Sessions Choices / ChoicesN / ItemsTotal, SequenceIndex = the assigned one', sOf(L),
+    { ChoicesN: 2, SequenceIndex: rl.seq_index, Status: 'started', Kind: 'audit_check',
+      ItemsTotal: comboItems(L.choices[0].unit, 2).length + comboItems(L.choices[1].unit, 1).length });
+  ok('gc_start with choices (server order): every GC_Choices row has that SequenceIndex',
+    CH().filter(x => x.SessionId === L.sid).length === 2 && CH().filter(x => x.SessionId === L.sid).every(x => x.SequenceIndex === rl.seq_index),
+    JSON.stringify(CH().filter(x => x.SessionId === L.sid).map(x => x.SequenceIndex)));
+  // local order (the device's fallback order): stored as sent
+  const L2 = physician('늦은시작2', 'B', { seq: 2 });
+  L2.order = PART7.B.sequences[2].slice();
+  choose(L2, L2.order[0], 3, { at: iso(13000) });
+  const rl2 = env.post(base7(L2, 'gc_start', { device: DEVICE, seq_source: 'local' }));
+  ok('gc_start with choices (local order): seq_index 2 kept, GC_Choices SequenceIndex 2 / UnitOrder 1',
+    rl2.ok && rl2.seq_index === 2 && sOf(L2).SequenceIndex === 2 &&
+    CH().filter(x => x.SessionId === L2.sid).map(x => x.SequenceIndex + '/' + x.UnitOrder + '/C' + x.ChosenCombo).join(',') === '2/1/C3',
+    JSON.stringify([rl2, CH().filter(x => x.SessionId === L2.sid)]));
+
+  // ---- test session: stored with IsTest TRUE everywhere ----
+  const Tt = physician('시험', 'B', { test: true });
+  start7(env, Tt);
+  choose(Tt, Tt.order[0], 1);
+  judge(env, Tt, comboItems(Tt.order[0], 1)[0], { agree: true, at: iso(5) }, 1);
+  ok('test session: GC_Sessions / GC_Choices / GC_Judgments rows IsTest TRUE, code GT…', sOf(Tt).IsTest === true && /^GT\d{3}$/.test(sOf(Tt).EvaluatorCode) &&
+    CH().filter(x => x.SessionId === Tt.sid).every(x => x.IsTest === true) && objs(env.SS, 'GC_Judgments').filter(x => x.SessionId === Tt.sid).every(x => x.IsTest === true));
+
+  // ---- the server cannot read the session's set (unknown set id): the site's kind / values are stored, noted ----
+  const U = physician('세트없음', 'A', { set: 'v99' });
+  const ru = start7(env, U);
+  choose(U, U.order[0], 2);
+  const mu = comboItems(U.order[0], 2)[0];
+  const rj = judge(env, U, mu, { agree: true, at: iso(7) }, 1);
+  const ju = objs(env.SS, 'GC_Judgments').find(x => x.SessionId === U.sid) || {};
+  ok('unknown set: requests still ok', ru.ok && rj.ok);
+  rowCheck('unknown set: the judgment is stored as audit_check from the payload (site values), the missing set noted', ju, {
+    Kind: 'audit_check', AuditKind: kindOf(mu), PhysVerdict: kindOf(mu) === 'major' ? mu.final : mu.rater_verdict, VerdictSource: 'agree',
+    Stratum: mu.stratum, StratumN: mu.stratum_N, StratumSampled: mu.stratum_n, AIFinal: mu.final, SetId: 'v99' });
+  ok('unknown set: ClientMismatch names the set that could not be read', /^세트 v99 자료를 읽지 못함/.test(String(ju.ClientMismatch)), ju.ClientMismatch);
+  rowCheck('unknown set: GC_Sessions Kind from the payload, choice stored, ItemsTotal blank (count unknown)', sOf(U),
+    { Kind: 'audit_check', ChoicesN: 1, Choices: '1:' + U.order[0] + '=C2', ItemsTotal: '' });
+  rowCheck('unknown set: GC_Choices row without ItemsInCombo', CH().find(x => x.SessionId === U.sid), { ChosenCombo: 2, ItemsInCombo: '', SetId: 'v99' });
+})();
+
+// =====================================================================
+// 3) v1 / v3 / v5 / v6 payloads: identical to backend v8 (rows + summary sheets)
+// =====================================================================
+(function sameAsV8() {
+  if (!CODE_V8) { ok('backend v8 source available for the v8 comparison', false, 'git show ' + V8_REV + ' failed'); return; }
+  let n = 0;
+  const did = () => { const h = crypto.createHash('sha1').update('t2d-gc-v9-test-' + (++n)).digest('hex');
+    return h.slice(0, 8) + '-' + h.slice(8, 12) + '-4' + h.slice(13, 16) + '-8' + h.slice(17, 20) + '-' + h.slice(20, 32); };
+  const SETS = { v1: setJson('v1'), v3: setJson('v3'), v5: setJson('v5'), v6: setJson('v6') };
+  const pick = (set, part, k) => SETS[set].parts.find(p => p.id === part);
+  // the same scenario (deterministic ids and times) against one backend → env
+  function run(code) {
+    n = 0;
+    const e = makeEnv({ code, active: 'v6' });
+    const phs = [];
+    const mk = (name, set, part, extra) => { const ph = Object.assign({ name, set, part, sid: did(), evId: did(), visit: did(), ordinal: 1, linked: null,
+      test: false, seq: null, order: null, pat: null }, extra || {}); phs.push(ph); return ph; };
+    const basePl = (ph, action, extra) => Object.assign({
+      action, msg_id: did(), client_time: iso(1), study_id: 'T2D-GC-2026', app_version: 'old-site', data_version: SETS[ph.set].data_version,
+      instrument_version: 'old', session_id: ph.sid, is_test: ph.test, evaluator: { name: ph.name, role: 'endo', eligible: true,
+        fields: { board_years: '5–9년', setting: '종합병원', ai_freq: '주 3–6회' }, codes: { board_years: 2, setting: 2, ai_freq: 4 } },
+      evaluator_id: ph.evId, device_id: 'dev-' + ph.name, visit_id: ph.visit, session_ordinal: ph.ordinal, linked_session_id: ph.linked,
+      part: ph.part, sequence_index: ph.seq, seq_source: ph.seqSource || 'server', order: ph.order, n_sequences: pick(ph.set, ph.part).sequences.length,
+      entry: { src: 'qr', site: '', wave: ph.wave || 'main', part_preselected: false, in_app: '', referrer_origin: '' },
+      consent: { version: 'c1', at: iso(0), inherited: false }, incentive: '', ui_lang: 'ko', set_id: ph.set
+    }, ph.kind ? { kind: ph.kind } : {}, ph.pat !== null && ph.pat !== undefined ? { audit_pattern: ph.pat, audit_pattern_source: 'server' } : {}, extra || {});
+    const startP = (ph, two) => {
+      const r = e.post(basePl(ph, 'gc_start', Object.assign({ device: DEVICE }, two ? { audit_patterns: 2 } : {})));
+      ph.seq = r.seq_index; ph.pat = r.audit_pattern !== undefined ? r.audit_pattern : null;
+      ph.order = pick(ph.set, ph.part).sequences[r.seq_index].slice();
+    };
+    const items = ph => ph.order.reduce((a, k) => a.concat(SETS[ph.set].units[k].items), []);
+    const jOf = (ph, m, k, mode) => {
+      const v = k % 3 === 1 ? (NEG(m.final || m.r1_verdict) || 'met') : (m.final || m.r1_verdict);
+      const j = { item_id: m.id, unit: m.unit, unit_order: ph.order.indexOf(m.unit) + 1, item_order: k + 1, patient: m.patient, combo: m.combo,
+        question: m.question, element: m.element, audit_mark: m.audit_mark, audit_category: m.audit_category || '', rater_verdict: m.rater_verdict,
+        audit_corrected: m.audit_corrected, ai_final: m.final, agree: v === m.final, phys_verdict: v, comment: k === 2 ? '의견 ' + k : '',
+        answered_at: iso(100000 + k * 60000), item_ms: 30000 + k * 1000, active_ms: 25000, ttfd_ms: 9000, changes: k % 2,
+        opened: { criterion: true, full_answer: k % 2 === 0, basis: false, patient: false } };
+      if (mode === 'one') return j;
+      const rAgree = v === m.rater_verdict;
+      Object.assign(j, { rater_agree: rAgree, rater_reasons: rAgree ? [] : ['missed', 'other'], rater_reasons_ko: [], rater_other: rAgree ? '' : '기타 이유',
+        audit_agree: k % 2 === 0, audit_kind: kindOf(m), audit_reasons: k % 2 === 0 ? [] : ['other'], audit_reasons_ko: [],
+        audit_other: k % 2 === 0 ? '' : '감사 기타', pre_audit_rater_agree: rAgree, pre_audit_phys_verdict: v, consistency_note: '',
+        reveal_ms: 12000, audit_ttfd_ms: 3000, n_audits: 1 });
+      if (mode === 'two2') {
+        const k2 = kindOf({ audit_mark: m.audit2_mark, audit_corrected: m.audit2_corrected, rater_verdict: m.rater_verdict });
+        const af = Number(m.audit_first);
+        Object.assign(j, { n_audits: 2, audit2_mark: m.audit2_mark, audit2_category: m.audit2_category || '', audit2_corrected: m.audit2_corrected,
+          ai_final2: m.final2, audit2_agree: k % 3 !== 2, audit2_kind: k2, audit2_reasons: k % 3 !== 2 ? [] : ['other'], audit2_reasons_ko: [],
+          audit2_other: k % 3 !== 2 ? '' : '감사2 기타', agree2: v === m.final2, consistency_note2: '',
+          audit_order: (af === 1 || af === 2) ? (((ph.pat === 1 ? 3 - af : af) === 1) ? '1-2' : '2-1') : '1-2', audit_pattern: ph.pat,
+          pre_audit2_rater_agree: rAgree, pre_audit2_phys_verdict: v, pre_audit2_audit_agree: null, pre_audit_audit2_agree: k % 2 === 0,
+          reveal2_ms: 15000, audit2_ttfd_ms: 5000, opened: Object.assign(j.opened, { source: k % 2 === 1 }) });
+      }
+      if (m.stratum) Object.assign(j, { stratum: m.stratum, stratum_N: m.stratum_N, stratum_n: m.stratum_n });
+      if (mode === 'main') Object.assign(j, { kind: 'main', base_id: m.base_id });
+      return j;
+    };
+    const pilotJ = (ph, m, k) => {
+      const idx = (m.left === 2 ? 1 : 0) ^ (ph.pat === 1 ? 1 : 0), w = ph.kind === 'rater_compare' ? 'r' : 'a';
+      const idA = w + (idx + 1), pref = k % 3 === 0 ? 'same' : k % 3 === 1 ? idA : (w + (idx === 0 ? 2 : 1));
+      const j = { item_id: m.id, base_id: m.base_id, kind: ph.kind, unit: m.unit, unit_order: ph.order.indexOf(m.unit) + 1, item_order: k + 1,
+        patient: m.patient, combo: m.combo, question: m.question, element: m.element, target_key: m.target_key, audit_pattern: ph.pat,
+        answered_at: iso(200000 + k * 60000), item_ms: 40000, active_ms: 30000, ttfd_ms: 9000, changes: 0, visits: 1,
+        ui_lang: 'ko', ui_langs: ['ko'], ui_lang_mixed: false, opened: { criterion: true, full_answer: false, basis: false, patient: false, source: true, refs: 1 },
+        left_identity: idA, pref_position: pref === 'same' ? 'same' : pref === idA ? 'A' : 'B', pref,
+        pref_reasons: pref === 'same' ? ['minor_diff'] : ['other'], pref_reasons_ko: [], pref_other: pref === 'same' ? '' : '더 나음', pref_ttfd_ms: 5000 };
+      if (ph.kind === 'rater_compare') {
+        const pv = k % 2 ? m.r2_verdict : m.r1_verdict;
+        return Object.assign(j, { r1_verdict: m.r1_verdict, r2_verdict: m.r2_verdict, phys_verdict: pv, r1_correct: pv === m.r1_verdict, r2_correct: pv === m.r2_verdict });
+      }
+      const pv = m.rater_verdict;
+      return Object.assign(j, { audit_mark: m.audit_mark, audit_category: m.audit_category || '', rater_verdict: m.rater_verdict, audit_corrected: m.audit_corrected,
+        ai_final: m.final, rater_agree: true, rater_reasons: [], audit_agree: k % 2 === 0, audit_kind: kindOf(m), audit_reasons: k % 2 === 0 ? [] : ['other'],
+        audit_other: k % 2 === 0 ? '' : 'a1 이유', agree: pv === m.final, phys_verdict: pv, n_audits: 2, audit2_mark: m.audit2_mark,
+        audit2_category: m.audit2_category || '', audit2_corrected: m.audit2_corrected, ai_final2: m.final2, audit2_agree: true,
+        audit2_kind: kindOf({ audit_mark: m.audit2_mark, audit_corrected: m.audit2_corrected, rater_verdict: m.rater_verdict }), audit2_reasons: [],
+        audit_order: idA === 'a1' ? '1-2' : '2-1', reveal_ms: 15000, audit_ttfd_ms: 4000, audit2_ttfd_ms: 6000, stratum: m.stratum, stratum_N: m.stratum_N, stratum_n: m.stratum_n });
+    };
+    const flow = (ph, mode, nJ) => {
+      startP(ph, mode === 'two2' || mode === 'pilot');
+      const its = items(ph).slice(0, nJ);
+      const js = its.map((m, k) => (mode === 'pilot' ? pilotJ(ph, m, k) : jOf(ph, m, k, mode)));
+      js.forEach(j => e.post(basePl(ph, 'gc_judgment', { judgment: j })));
+      e.post(basePl(ph, 'gc_progress', { progress: { furthest_unit: 1, furthest_item: nJ, last_activity_at: iso(500000) } }));
+      if (ph.finish !== false) e.post(basePl(ph, 'gc_finish', { judgments: js, session: { started_at: iso(0), finished_at: iso(900000), total_active_ms: 600000,
+        total_wall_ms: 900000, resumes: 0, send_failures: 0 }, end_items: { info_sufficient: { value: '충분', code: 4 } }, overall_comment: '' }));
+    };
+    // two physicians per set so the adjudication has more than one vote; a test session and a pilot-wave session too
+    ['가', '나'].forEach((s, i) => {
+      flow(mk('일번' + s, 'v1', i ? 'B' : 'A'), 'one', 4);
+      flow(mk('삼번' + s, 'v3', 'A'), 'two', 5);
+      flow(mk('오번' + s, 'v5', i ? 'B' : 'A', { finish: i === 0 }), 'two2', 5);
+      flow(mk('육번' + s, 'v6', 'A', { kind: 'main' }), 'main', 6);
+      flow(mk('육비교' + s, 'v6', 'RC', { kind: 'rater_compare' }), 'pilot', 5);
+      flow(mk('육감사' + s, 'v6', 'AC', { kind: 'audit_compare' }), 'pilot', 4);
+    });
+    flow(mk('시험', 'v6', 'B', { kind: 'main', test: true, seq: 1, seqSource: 'local' }), 'main', 3);   // test sessions draw a random order unless the device sends one
+    flow(mk('예비', 'v1', 'A', { wave: 'pilot' }), 'one', 2);
+    e.post({ action: 'view', study_id: 'T2D-GC-2026', visit_id: did(), device_id: 'dv', form_factor: 'mobile', entry: { src: 'qr' }, is_test: false,
+      app_version: 'old-site', ui_lang: 'ko', set_id: 'v6' });
+    e.ctx.buildGcSummary(false);
+    return e;
+  }
+  const e8 = run(CODE_V8), e9 = run(CODE);
+  const IGN = new Set(['FirstSeenAt', 'ServerUpdatedAt', 'ReceivedAt', 'ElapsedMs', 'BackendVersion']);
+  const NEW_COLS = { GC_Sessions: NEW_SESS, GC_Judgments: NEW_JUDG };
+  ['Visits', 'GC_Sessions', 'GC_Judgments', 'GC_Pilot', 'GC_Raw'].forEach(name => {
+    const a = read(e8.SS, name) || [], b = read(e9.SS, name) || [];
+    const extra = NEW_COLS[name] || [];
+    // fresh spreadsheets: the dynamic Eval_* / End_* columns come after the fixed ones, so compare by column name
+    eq(name + ': v9 columns = v8 columns + ' + (extra.join(', ') || 'nothing') + ' (by name)', JSON.stringify(b[0].slice().sort()),
+      JSON.stringify((a[0] || []).concat(extra).sort()));
+    ok(name + ': the fixed v8 columns keep their order, the new ones follow them', JSON.stringify(b[0].filter(h => !/^(Eval|End)_/.test(h))) ===
+      JSON.stringify(a[0].filter(h => !/^(Eval|End)_/.test(h)).concat(extra)));
+    const diffs = [];
+    if (a.length !== b.length) diffs.push('rows ' + a.length + ' vs ' + b.length);
+    a.slice(1).forEach((r, i) => {
+      const s2 = b[i + 1] || [];
+      a[0].forEach((h, c) => {
+        if (IGN.has(h)) return;
+        const x = r[c], y = s2[b[0].indexOf(h)];
+        const sameV = (x instanceof Date && y instanceof Date) ? x.getTime() === y.getTime() : x === y;
+        if (!sameV) diffs.push('row ' + (i + 2) + ' ' + h + ': ' + JSON.stringify(x) + ' vs ' + JSON.stringify(y));
+      });
+      const bv = a[0].indexOf('BackendVersion');
+      if (bv >= 0 && !(r[bv] === BACKEND_V8 && s2[b[0].indexOf('BackendVersion')] === BACKEND)) diffs.push('row ' + (i + 2) + ' BackendVersion');
+    });
+    eq(name + ': every row identical to backend v8 (apart from timestamps and BackendVersion) — ' + (a.length - 1) + ' rows', diffs.slice(0, 5).join(' | '), '');
+  });
+  // new columns on old-set rows: blank, except GC_Judgments.Kind = main on v6 main rows (tracks set)
+  const J9 = objs(e9.SS, 'GC_Judgments'), S9 = objs(e9.SS, 'GC_Sessions');
+  ok('GC_Judgments.Kind: main on v6 main rows, blank on v1 / v3 / v5 rows; VerdictSource blank everywhere',
+    J9.every(x => x.VerdictSource === '' && x.Kind === (x.SetId === 'v6' ? 'main' : '')) && J9.some(x => x.Kind === 'main') && J9.some(x => x.Kind === ''),
+    JSON.stringify(J9.map(x => x.SetId + ':' + x.Kind)));
+  ok('GC_Sessions.Choices / ChoicesN / RestartOf blank on every old-set session', S9.every(x => x.Choices === '' && x.ChoicesN === '' && x.RestartOf === ''));
+  eq('GC_Choices: no rows from old-set payloads', objs(e9.SS, 'GC_Choices').length, 0);
+  // summary sheets: identical (timestamps and the backend string masked)
+  const mask = v => (v instanceof Date ? 'D' : typeof v === 'string' ? v.replace(/\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d+Z?)?/g, 'T')
+    .split(BACKEND).join('BV').split(BACKEND_V8).join('BV') : v);
+  ['GC_Summary', 'GC_Adjudication', 'GC_Concordance', 'GC_PilotSummary'].forEach(name => {
+    const a = (read(e8.SS, name) || []).map(r => r.map(mask)), b = (read(e9.SS, name) || []).map(r => r.map(mask));
+    const diffs = [];
+    for (let i = 0; i < Math.max(a.length, b.length); i++) if (JSON.stringify(a[i]) !== JSON.stringify(b[i])) diffs.push('row ' + (i + 1) + ': ' + JSON.stringify(a[i]).slice(0, 120) + ' vs ' + JSON.stringify(b[i]).slice(0, 120));
+    ok(name + ': identical to backend v8 (' + a.length + ' rows)', a.length > 1 && diffs.length === 0, diffs.slice(0, 3).join(' | '));
+  });
+  ok('GC_Summary of the old sets: no [7-x] block', !(read(e9.SS, 'GC_Summary') || []).some(r => /^\[7-/.test(String(r[0]))));
+  // codebook: every v8 row is still there; only the documented descriptions changed; the added rows are the v9 ones
+  const cb = SS => (read(SS, 'GC_Codebook') || []).slice(1).map(r => r.map(mask));
+  const c8 = cb(e8.SS), c9 = cb(e9.SS);
+  const key = r => r[0] + '.' + r[1];
+  const k9 = new Map(c9.map(r => [key(r), r]));
+  const CHANGED = new Set(['GC_Sessions.ItemsTotal', 'GC_Sessions.Kind', 'GC_Judgments.Stratum', 'GC_Judgments.SampleWeight']);
+  const lost = c8.filter(r => !k9.has(key(r))).map(key);
+  const changed = c8.filter(r => k9.has(key(r)) && JSON.stringify(k9.get(key(r))) !== JSON.stringify(r)).map(key);
+  eq('GC_Codebook: no v8 row lost', lost.join(','), '');
+  eq('GC_Codebook: changed v8 rows = ItemsTotal, Kind, Stratum, SampleWeight (v7 wording added)', changed.filter(k => !CHANGED.has(k)).join(','), '');
+  const k8 = new Set(c8.map(key));
+  const added = c9.filter(r => !k8.has(key(r))).map(key);
+  const ADDED = NEW_SESS.map(c => 'GC_Sessions.' + c).concat(NEW_JUDG.map(c => 'GC_Judgments.' + c), H_CHOICES.map(c => 'GC_Choices.' + c),
+    ['[7-1]', '[7-2]', '[7-3]', '[7-4]', '[7-5]'].map(c => 'GC_Summary.' + c));
+  eq('GC_Codebook: added rows = the new columns, the GC_Choices sheet and the [7-x] tables', added.slice().sort().join(','), ADDED.slice().sort().join(','));
+})();
+
+// =====================================================================
+// 4) Summary [7-1]–[7-5] (hand-computed from the plan) + codebook
+// =====================================================================
+(function summary() {
+  const env = makeEnv();   // index.json of the repository: active v7
+  const C = env.ctx;
+  const study = [];   // { ph, m, a } in posting order
+  const choiceRows = [];   // { ph, c } every stored choice
+  let tick = 0;
+  const T = () => iso(1000000 + 1000 * (++tick));
+  // answers: deterministic mix per physician (index p) and judgment (index k)
+  const answer = (p, k, m) => {
+    const kind = kindOf(m), opts = [null, null].concat(PATHS[kind]);
+    const code = opts[(k * 3 + p * 5) % opts.length];
+    const a = code === null ? { agree: true } : { agree: false, code };
+    if (code === 'other') { a.explicit = VERDICTS[(k + p) % 3]; a.other = '기타 ' + p + '-' + k; }
+    return Object.assign(a, { at: T(), ms: 10000 + 1000 * ((k * 7 + p * 3) % 23), active: 8000 + 1000 * ((k * 5 + p) % 11), ttfd: 3000 + 500 * (k % 5) });
+  };
+  const session = (ph, p, picks, o) => {
+    o = o || {};
+    start7(env, ph);
+    ph.order.forEach((u, i) => { if (picks[u]) choose(ph, u, picks[u], { at: T(), ms: 20000 + 9000 * ((i + p) % 5), opened: i % 2 ? [1] : [], changes: (i + p) % 3 }); });
+    ph.choices.forEach(c => choiceRows.push({ ph, c }));
+    const its = sessionItems(ph).slice(0, o.limit || 999);
+    its.forEach((m, k) => { const a = answer(p, k, m); study.push({ ph, m, a }); judge(env, ph, m, a, k + 1); });
+    if (o.finish) env.post(base7(ph, 'gc_finish', { judgments: [], session: { started_at: iso(0), finished_at: T(), total_active_ms: o.active, total_wall_ms: o.wall } }));
+  };
+  // P1's dropped session has another profile, corrected on the restart start screen (P1b = the default profile)
+  const P1 = physician('가검증', 'A', { fields: { board_years: '5년 미만', setting: '병원·의원', ai_freq: '거의 매일' }, codes: { board_years: 1, setting: 3, ai_freq: 5 } }),
+    P2 = physician('나검증', 'A'), P3 = physician('다검증', 'A', { test: true }),
+    P4 = physician('라검증', 'B'), P5 = physician('마검증', 'A', { wave: 'pilot' });
+  session(P1, 1, { P051_claude: 1 }, { limit: 2 });                                                   // interrupted, then restarted
+  const P1b = physician(P1.name, 'A', { evId: P1.evId, dev: P1.dev, restartOf: P1.sid });
+  session(P1b, 1, { P051_claude: 2, P051_gpt: 1, P051_glm: 3, P051_deepseek: 3 }, { finish: true, active: 1800000, wall: 2400000 });
+  session(P2, 2, { P051_claude: 1, P051_gpt: 2, P051_glm: 2, P051_deepseek: 1 }, { finish: true, active: 1500000, wall: 1500000 });
+  session(P3, 3, { P051_claude: 3, P051_gpt: 3 }, { finish: true, active: 60000, wall: 60000 });       // test session: excluded
+  session(P4, 4, { P011_claude: 1, P011_gpt: 3, P011_glm: 2, P011_deepseek: 2 }, { finish: true, active: 2100000, wall: 2700000 });
+  session(P5, 5, { P051_gpt: 3, P051_glm: 1 }, { finish: true, active: 900000, wall: 900000 });         // pilot wave: excluded
+  // a late duplicate of P2's first answer with an older answered_at (ignored as the latest) is posted as a stale re-send
+  const sOf = ph => objs(env.SS, 'GC_Sessions').find(x => x.SessionId === ph.sid) || {};
+  rowCheck('summary world: P1\'s restarted session stores RestartOf', sOf(P1b), { RestartOf: P1.sid, Status: 'completed', ItemsTotal: itemsTotal(P1b) });
+  C.buildGcSummary(false);
+  const S = read(env.SS, 'GC_Summary') || [];
+  ok('GC_Summary built', S.length > 10);
+
+  // ---- expected values from the plan ----
+  const real = x => !x.ph.test && x.ph.wave !== 'pilot';
+  const ident = ph => ph.name;   // one physician = one name = one pseudonym code
+  // latest choice per physician × answer (chosen_at), all valid rows
+  const chAll = choiceRows.filter(real);
+  const chBy = {};
+  chAll.forEach(x => { const k = ident(x.ph) + '|' + x.c.unit; if (!chBy[k] || Date.parse(x.c.chosen_at) > Date.parse(chBy[k].c.chosen_at)) chBy[k] = x; });
+  const CH = Object.values(chBy);
+  // latest answer per physician × judgment (answered_at)
+  const vBy = {};
+  study.filter(real).forEach(x => { const k = ident(x.ph) + '|' + x.m.id; if (!vBy[k] || Date.parse(x.a.at) > Date.parse(vBy[k].a.at)) vBy[k] = x; });
+  const VOTES_ALL = Object.values(vBy).map(x => Object.assign({}, x, { e: expectV(x.m, x.a), w: x.m.stratum_N / x.m.stratum_n }));
+  // [7-2]–[7-5]: only the judgments of the combination the physician chose last for that answer (the [7-1] choice); P1 answered 2
+  // judgments of P051_claude C1, restarted and chose C2, so those 2 are left out (GC_Adjudication keeps them)
+  const VOTES = VOTES_ALL.filter(x => { const c = chBy[ident(x.ph) + '|' + x.m.unit]; return !c || c.c.combo === x.m.combo; });
+  const SUPERSEDED = VOTES_ALL.filter(x => !VOTES.includes(x));
+  ok('summary world: the 2 judgments of P1\'s dropped combination (P051_claude C1) are superseded by the restart (C2)',
+    SUPERSEDED.length === 2 && SUPERSEDED.every(x => x.ph === P1 && x.m.unit === 'P051_claude' && x.m.combo === 1), JSON.stringify(SUPERSEDED.map(x => x.m.id)));
+  const MODELS = ['claude', 'gpt', 'glm', 'deepseek'];
+  const nEv = arr => new Set(arr.map(x => ident(x.ph))).size;
+  const pct = (x, n) => (n ? r3(x / n) : '');
+  const ci = (x, n) => (n ? wilson(x, n).map(r3) : ['', '']);
+  const wr = (arr, f) => { let sw = 0, sx = 0; arr.forEach(x => { sw += x.w; if (f(x)) sx += x.w; }); return sw ? r3(sx / sw) : ''; };
+  const ws = arr => (arr.length ? r2(arr.reduce((s, x) => s + x.w, 0)) : '');
+
+  // [1]: the session dropped by the restart is neither 진행 중 nor in the 완료율 denominator; it has its own column (finding: restart ≠ drop-out)
+  const b1 = sec7(S, '[1] 참여 흐름', '[2]');
+  const h1 = b1[1] || [], r1 = (b1.slice(2).find(r => r[0] === '전체')) || [];
+  const repCol = h1.indexOf('처음부터 다시 하기로 대체된 세션');
+  ok('[1] has the column 처음부터 다시 하기로 대체된 세션 (right end) when a session was restarted', repCol === h1.filter(x => x !== '').length - 1 && repCol > 0, JSON.stringify(h1));
+  ok('[1] 전체: 5 sessions started (P1, P1b, P2, P4, pilot-wave P5), 진행 중 0, 완료 4, 완료율 1 (4 ÷ 4 not replaced), 대체된 세션 1',
+    r1[3] === 5 && r1[5] === 0 && r1[6] === 4 && r1[8] === 1 && r1[repCol] === 1, JSON.stringify(r1));
+  ok('[1] note explains the replaced sessions', b1.some(r => /처음부터 다시 하기로 대체된 세션 = 다른 세션의 RestartOf/.test(String(r[0]))));
+  // [2]: the profile is the restarted session's (corrected on the restart start screen), not the dropped session's
+  const b2 = sec7(S, '[2] 검증자 특성', '[3]');
+  const by2 = b2.filter(r => r[1] !== '' && r[1] !== undefined).map(r => [r[1], r[2]]);
+  const nPhys = (b2.find(r => String(r[0]).startsWith('분과전문의 취득 후 경력')) || [])[4];
+  ok('[2] profile from the restarted session: board_years 10–19년 for every physician, no 5년 미만 / 병원·의원 / 거의 매일',
+    nPhys >= 3 && by2.some(x => x[0] === '10–19년' && x[1] === nPhys) && !by2.some(x => ['5년 미만', '병원·의원', '거의 매일'].includes(x[0])), JSON.stringify(b2.slice(0, 14)));
+  // [4] / [4-2] / [4-3]: v7 audit-check judgments are reported in [7-2]–[7-4] only (a different instrument and sample)
+  const b4 = sec7(S, '[4] AI 판정과 전문의 판정의 일치', '[4-3]');
+  const r4 = b4.find(r => r[0] === '전체') || [], r42 = b4.filter(r => r[0] === '전체')[1] || [];
+  ok('[4] 전체 n 0 and [4-2] 전체 0 judgments: only v7 audit-check answers exist in this world', r4[2] === 0 && r42[1] === 0, JSON.stringify([r4, r42]));
+  ok('[4] note: AI 감사 확인 judgments are not pooled into [4] · [4-2] · [4-3] · [4-5]', b4.some(r => /AI 감사 확인 Part\(세트 v7~\)의 판정은 \[4\] · \[4-2\] · \[4-3\] · \[4-5\] 에 넣지 않습니다/.test(String(r[0]))));
+  const b43 = sec7(S, '[4-3]', '[4-4]');
+  ok('[4-3] no v7 judgment counted (판정 n 0 on every row)', blockRows(b43).filter(r => typeof r[3] === 'number').every(r => r[3] === 0), JSON.stringify(b43.slice(0, 6)));
+
+  // [0]
+  ok('[0] counts the v7 judgments of all three combinations (118)', S.some(r => /AI 감사 확인 Part \(세트 v7~\) 검증 대상 판정 수/.test(String(r[0])) && r[1] === 118));
+
+  // [7-1]
+  const b71 = sec7(S, '[7-1]', '[7-2]');
+  const rows71 = blockRows(b71);
+  ok('[7-1] present with its header', b71.length > 3 && String(b71[1][0]) === 'Part' && b71[1].indexOf('조합 1 (CDSS 첫 제시) 비율') > 0, JSON.stringify(b71[1]));
+  const want71 = [];
+  const row71 = (label, unit, model, arr, all) => {
+    const n = arr.length, r = [label, unit, model, n];
+    [1, 2, 3].forEach(k => { const x = arr.filter(c => c.c.combo === k).length; r.push(x, pct(x, n)); });
+    const one = arr.filter(c => c.c.combo === 1).length, secs = arr.map(c => sec(c.c.choice_ms));
+    return r.concat([pct(one, n)], ci(one, n), [all.length, secs.length ? Math.round(median(secs) * 10) / 10 : '']);
+  };
+  [['A', PART7.A.sequences[0]], ['B', PART7.B.sequences[0]]].forEach(([part, units]) => {
+    const inP = x => x.ph.part === part;
+    units.forEach(u => want71.push(row71('Part ' + part, u, V7.units[u].model, CH.filter(x => inP(x) && x.c.unit === u), chAll.filter(x => inP(x) && x.c.unit === u))));
+    want71.push(row71('Part ' + part, '(Part 전체)', '', CH.filter(inP), chAll.filter(inP)));
+  });
+  MODELS.forEach(md => { const f = x => V7.units[x.c.unit].model === md; want71.push(row71('전체', '(모델별)', md, CH.filter(f), chAll.filter(f))); });
+  want71.push(row71('전체', '', '', CH, chAll));
+  eq('[7-1] number of rows (2 Parts × (4 answers + total) + 4 models + overall)', rows71.length, want71.length);
+  want71.forEach((w, i) => ok('[7-1] ' + w.slice(0, 3).join(' / ') + ': ' + JSON.stringify(w.slice(3)), !!rows71[i] && vals(rows71[i], w), JSON.stringify(rows71[i])));
+  const claudeA = want71.find(w => w[1] === 'P051_claude');
+  ok('[7-1] spot check: P051_claude n 2 (P1 restarted → C2, P2 C1), 3 choice rows, test / pilot sessions excluded',
+    claudeA[3] === 2 && claudeA[4] === 1 && claudeA[6] === 1 && claudeA[13] === 3, JSON.stringify(claudeA));
+
+  // [7-2]
+  const b72 = sec7(S, '[7-2] AI', '[7-3]');
+  const rows72 = blockRows(b72);
+  const CELL_KO = Object.fromEntries(C.GC_AC_CELLS.map(x => [x[0], x[1]]));
+  const objCats = [['major', CELL_KO.major, ['major']], ['minor-content', CELL_KO['minor-content'], ['minor-content']],
+    ['minor-quote', CELL_KO['minor-quote'], ['minor-quote']], ['obj', '이의 전체 (✗ + △)', ['major', 'minor-content', 'minor-quote']]];
+  const mg = MODELS.map(md => [md, x => x.m.model === md]).concat([['전체', () => true]]);
+  const want72 = [];
+  objCats.forEach(([, label, cells]) => mg.forEach(([g, f]) => {
+    const arr = VOTES.filter(x => cells.includes(x.m.cell) && f(x)), a = arr.filter(x => x.a.agree).length;
+    want72.push([label, g, arr.length, nEv(arr), a, pct(a, arr.length)].concat(ci(a, arr.length), [wr(arr, x => x.a.agree), ws(arr)]));
+  }));
+  eq('[7-2] rows: 4 categories × (4 models + 전체)', rows72.length, want72.length);
+  want72.forEach((w, i) => ok('[7-2] ' + w[0] + ' / ' + w[1] + ': ' + JSON.stringify(w.slice(2)), !!rows72[i] && vals(rows72[i], w), JSON.stringify(rows72[i])));
+  const objAll = want72.find(w => w[0] === '이의 전체 (✗ + △)' && w[1] === '전체');
+  ok('[7-2] objections overall: n > 20, some agree and some disagree, weighted ≠ raw where weights differ', objAll[2] > 20 && objAll[4] > 0 && objAll[4] < objAll[2], JSON.stringify(objAll));
+  ok('[7-2] note: the superseded combination\'s judgments are left out, with their count (2 judgments, 1 physician)',
+    b72.some(r => /이번 집계에서 뺀 판정 2건 \(전문의 1명/.test(String(r[0]))), JSON.stringify(b72.filter(r => /^※/.test(String(r[0]))).map(r => String(r[0]).slice(0, 80))));
+  // reasons
+  const bR = sec7(S, '[7-2] (이어서)', '[7-3]');
+  const rowsR = blockRows(bR);
+  const wantR = [];
+  objCats.slice(0, 3).forEach(([cat, label, cells]) => {
+    const dis = VOTES.filter(x => cells.includes(x.m.cell) && !x.a.agree);
+    C.GC_REASONS.audit[cat === 'major' ? 'major' : 'minor'].forEach(([code, lab]) => {
+      const hit = dis.filter(x => x.a.code === code);
+      wantR.push([label, lab, code, hit.length, pct(hit.length, dis.length), dis.length].concat(MODELS.map(md => hit.filter(x => x.m.model === md).length)));
+    });
+  });
+  eq('[7-2] reasons rows: ✗ 6 reasons + △ content 4 + △ quote 4', rowsR.length, wantR.length);
+  wantR.forEach((w, i) => ok('[7-2] reason ' + w[0].slice(0, 8) + ' / ' + w[2] + ': ' + JSON.stringify(w.slice(3)), !!rowsR[i] && vals(rowsR[i], w), JSON.stringify(rowsR[i])));
+
+  // [7-3]
+  const b73 = sec7(S, '[7-3]', '[7-4]');
+  const rows73 = blockRows(b73);
+  const okCats = [['✓ 전체', ['met-ok', 'notmet-ok']], [CELL_KO['met-ok'], ['met-ok']], [CELL_KO['notmet-ok'], ['notmet-ok']]];
+  const want73 = [];
+  const has = code => x => !x.a.agree && x.a.code === code;
+  okCats.forEach(([label, cells]) => mg.forEach(([g, f]) => {
+    const arr = VOTES.filter(x => cells.includes(x.m.cell) && f(x)), n = arr.length, a = arr.filter(x => x.a.agree).length;
+    const mv = arr.filter(has('missed_verdict')).length, mb = arr.filter(has('missed_basis')).length, ot = arr.filter(has('other')).length;
+    want73.push([label, g, n, nEv(arr), a, pct(a, n)].concat(ci(a, n), [mv, pct(mv, n)], ci(mv, n),
+      [mb, pct(mb, n), ot, pct(ot, n), wr(arr, x => x.a.agree), wr(arr, has('missed_verdict')), wr(arr, has('missed_basis'))]));
+  }));
+  eq('[7-3] rows: 3 categories × (4 models + 전체)', rows73.length, want73.length);
+  want73.forEach((w, i) => ok('[7-3] ' + w[0].slice(0, 12) + ' / ' + w[1] + ': ' + JSON.stringify(w.slice(2)), !!rows73[i] && vals(rows73[i], w), JSON.stringify(rows73[i])));
+  ok('[7-3] the plan has ✓ judgments with missed_verdict and missed_basis', VOTES.some(has('missed_verdict')) && VOTES.some(has('missed_basis')));
+
+  // [7-4]
+  const b74 = sec7(S, '[7-4]', '[7-5]');
+  const rows74 = blockRows(b74);
+  const vRow = (label, arr) => {
+    const n = arr.length, f = arr.filter(x => x.e.v === x.m.final).length, r = arr.filter(x => x.e.v === x.m.rater_verdict).length;
+    const cnt = v => arr.filter(x => x.e.v === v).length, src = s => arr.filter(x => x.e.src === s).length;
+    return [label, n, nEv(arr), f, pct(f, n)].concat(ci(f, n), [wr(arr, x => x.e.v === x.m.final), r, pct(r, n), wr(arr, x => x.e.v === x.m.rater_verdict),
+      cnt('met'), cnt('deducted'), cnt('not_applicable'), src('agree'), src('reason'), src('explicit')]);
+  };
+  const want74 = C.GC_AC_CELLS.map(([c, label]) => vRow(label, VOTES.filter(x => x.m.cell === c)))
+    .concat([vRow('이의 전체 (✗ + △)', VOTES.filter(x => ['major', 'minor-content', 'minor-quote'].includes(x.m.cell))),
+      vRow('✓ 전체', VOTES.filter(x => ['met-ok', 'notmet-ok'].includes(x.m.cell))), vRow('전체', VOTES)])
+    .concat(MODELS.map(md => vRow('모델 ' + md, VOTES.filter(x => x.m.model === md))));
+  eq('[7-4] rows: 5 cells + objections + ✓ + overall + 4 models', rows74.length, want74.length);
+  want74.forEach((w, i) => ok('[7-4] ' + w[0].slice(0, 14) + ': ' + JSON.stringify(w.slice(1)), !!rows74[i] && vals(rows74[i], w), JSON.stringify(rows74[i])));
+  ok('[7-4] every verdict source occurs (agree / reason / explicit)', ['agree', 'reason', 'explicit'].every(s => VOTES.some(x => x.e.src === s)));
+
+  // [7-5]
+  const b75 = sec7(S, '[7-5]', null);
+  const rows75 = blockRows(b75);
+  const desc = (label, target, v) => (v.length ? [label, target, v.length, Math.round(median(v) * 10) / 10, Math.round(C.sm_q_(v, 0.25) * 10) / 10,
+    Math.round(C.sm_q_(v, 0.75) * 10) / 10, Math.round(Math.min(...v) * 10) / 10, Math.round(Math.max(...v) * 10) / 10] : [label, target, 0]);
+  const groups = C.GC_AC_CELLS.map(([c, label]) => [label, VOTES.filter(x => x.m.cell === c)])
+    .concat([['이의 전체 (✗ + △)', VOTES.filter(x => ['major', 'minor-content', 'minor-quote'].includes(x.m.cell))],
+      ['✓ 전체', VOTES.filter(x => ['met-ok', 'notmet-ok'].includes(x.m.cell))], ['전체', VOTES]]);
+  const want75 = [];
+  [['AI 감사 확인 판정 화면 표시 시간 (초, ItemSec)', a => a.ms], ['AI 감사 확인 판정 화면 active 시간 (초, ActiveSec)', a => a.active],
+    ['AI 감사 확인 첫 결정까지 시간 (초, TTFDSec)', a => a.ttfd]].forEach(([label, f]) => groups.forEach(([g, arr]) => want75.push(desc(label, g, arr.map(x => sec(f(x.a)))))));
+  const csec = arr => arr.map(x => sec(x.c.choice_ms));
+  want75.push(desc('조합 선택 화면 시간 (초, GC_Choices.ChoiceSec)', '전체', csec(CH)));
+  ['A', 'B'].forEach(p => want75.push(desc('조합 선택 화면 시간 (초, GC_Choices.ChoiceSec)', 'Part ' + p, csec(CH.filter(x => x.ph.part === p)))));
+  const done = [[P1b, 1800000, 2400000], [P2, 1500000, 1500000], [P4, 2100000, 2700000]];
+  want75.push(desc('AI 감사 확인 세션 총 active 시간 (분)', '완료 세션', done.map(d => d[1] / 60000)));
+  want75.push(desc('AI 감사 확인 세션 시작~제출 경과 시간 (분)', '완료 세션', done.map(d => d[2] / 60000)));
+  want75.push(desc('AI 감사 확인 세션의 판정 수 (ItemsTotal = 고른 조합의 판정 수 합)', '완료 세션', done.map(d => itemsTotal(d[0]))));
+  eq('[7-5] rows: 3 timing measures × 8 groups + choice time (overall, Part A, Part B) + 3 session rows', rows75.length, want75.length);
+  want75.forEach((w, i) => ok('[7-5] ' + w[0].slice(0, 22) + ' / ' + w[1] + ': ' + JSON.stringify(w.slice(2)), !!rows75[i] && vals(rows75[i], w), JSON.stringify(rows75[i])));
+  ok('[7-5] note: weighted estimates are conditional on the combinations the physicians chose',
+    b75.some(r => /전문의가 고르지 않은 조합에는 일반화되지 않으며/.test(String(r[0]))));
+
+  // existing tables still use the v7 rows sensibly: GC_Adjudication AuditAgreeN = 동의 votes; RaterAgreeN blank
+  const ADJ = objs(env.SS, 'GC_Adjudication');
+  const adjBad = ADJ.filter(x => V7.units[x.UnitKey]).filter(x => {
+    const vs = VOTES_ALL.filter(v => v.m.id === x.ItemId);   // GC_Adjudication keeps the superseded combination's votes
+    return x.RaterAgreeN !== '' || x.AuditAgreeN !== (vs.length ? vs.filter(v => v.a.agree).length : '') || Number(x.N) !== vs.length;
+  });
+  eq('GC_Adjudication (v7 items): N = votes, AuditAgreeN = 동의 votes (blank without votes), RaterAgreeN blank', adjBad.map(x => x.ItemId).slice(0, 5).join(','), '');
+  eq('GC_Adjudication lists all 118 v7 judgments (unchosen combinations = 대기)', ADJ.filter(x => V7.units[x.UnitKey]).length, 118);
+
+  // ---- codebook ----
+  const CB = (read(env.SS, 'GC_Codebook') || []).slice(1);
+  const cbRow = (sh, col) => CB.find(r => r[0] === sh && r[1] === col);
+  const missing = H_CHOICES.map(c => ['GC_Choices', c]).concat(NEW_SESS.map(c => ['GC_Sessions', c]), NEW_JUDG.map(c => ['GC_Judgments', c]))
+    .filter(([sh, c]) => { const r = cbRow(sh, c); return !r || !r[2] || /설명 없음/.test(r[2]) || r[4] !== 'Y'; });
+  eq('GC_Codebook: every GC_Choices column and every new column described, InSheet Y', missing.map(x => x.join('.')).join(','), '');
+  const vs = cbRow('GC_Judgments', 'VerdictSource') || [];
+  ok('GC_Codebook: VerdictSource values agree / reason / explicit and the table described', /agree/.test(vs[3]) && /reason/.test(vs[3]) && /explicit/.test(vs[3]) &&
+    /기타/.test(vs[2]) && /반대 판정/.test(vs[2]), JSON.stringify(vs));
+  ok('GC_Codebook: Kind of GC_Judgments and GC_Sessions lists audit_check', /audit_check/.test((cbRow('GC_Judgments', 'Kind') || [])[3]) &&
+    /audit_check/.test((cbRow('GC_Sessions', 'Kind') || [])[3]));
+  ok('GC_Codebook: SampleWeight / [7-2] say the weighted estimates generalise only to the chosen combinations',
+    /고르지 않은 조합에는 일반화되지 않음/.test((cbRow('GC_Judgments', 'SampleWeight') || [])[2]) && /고르지 않은 조합에는 일반화되지 않음/.test((cbRow('GC_Summary', '[7-2]') || [])[2]));
+  eq('GC_Codebook: [7-1]–[7-5] rows present, InSheet Y', ['[7-1]', '[7-2]', '[7-3]', '[7-4]', '[7-5]'].map(k => (cbRow('GC_Summary', k) || [])[4]).join(','), 'Y,Y,Y,Y,Y');
+
+  // ---- including tests: the test session's choices / answers are counted ----
+  C.buildGcSummary(true);
+  const St = read(env.SS, 'GC_Summary') || [];
+  const claudeT = blockRows(sec7(St, '[7-1]', '[7-2]')).find(r => r[1] === 'P051_claude') || [];
+  eq('[7-1] with tests included: P051_claude n 3 (the test session\'s C3 added)', claudeT[3], 3);
+
+  // ---- active set not audit_check, no choices → no [7-x] block, codebook says not generated ----
+  const e6 = makeEnv({ active: 'v6' });
+  e6.ctx.buildGcSummary(false);
+  ok('active v6, no choices: GC_Summary has no [7-x] block', !(read(e6.SS, 'GC_Summary') || []).some(r => /^\[7-/.test(String(r[0]))));
+  ok('active v6: codebook [7-x] rows marked as not generated', (read(e6.SS, 'GC_Codebook') || []).filter(r => r[0] === 'GC_Summary' && /^\[7-/.test(String(r[1])))
+    .every(r => /요약 실행 시 생성/.test(String(r[4]))));
+  // active v7, empty sheets: the block exists with zero counts and no errors
+  const e7 = makeEnv();
+  let err = '';
+  try { e7.ctx.buildGcSummary(false); } catch (e) { err = e.message; }
+  const S7 = read(e7.SS, 'GC_Summary') || [];
+  ok('active v7, no responses: summary builds, [7-1]–[7-5] present with n 0', !err && ['[7-1]', '[7-2]', '[7-3]', '[7-4]', '[7-5]'].every(k => S7.some(r => String(r[0]).startsWith(k))) &&
+    blockRows(sec7(S7, '[7-1]', '[7-2]')).every(r => r[3] === 0), err);
+})();
+
+console.log(`\n${passes} passed, ${failures} failed`);
+process.exit(failures ? 1 : 0);

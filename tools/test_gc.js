@@ -252,7 +252,8 @@ const H_GC_SESS = ['FirstSeenAt', 'ServerUpdatedAt', 'SessionId', 'IsTest', 'Eva
   'RaterAgreeN', 'RaterDisagreeN', 'AuditAgreeN', 'AuditDisagreeN',   // v5: two-question counts appended
   'Audit2AgreeN', 'Audit2DisagreeN',   // v6: question 3 (AI audit 2) counts appended
   'AuditPattern', 'AuditPatternSource',   // v7: audit display-order pattern (set v5~) appended
-  'Kind'];   // v8: the session Part's kind (tracks set v6~: main / rater_compare / audit_compare) appended
+  'Kind',   // v8: the session Part's kind (tracks set v6~: main / rater_compare / audit_compare) appended
+  'Choices', 'ChoicesN', 'RestartOf'];   // v9: combinations chosen (set v7 audit_check), entry.restart_of appended
 const H_GC_JUDG = ['ServerUpdatedAt', 'SessionId', 'IsTest', 'EvaluatorName', 'EvaluatorCode', 'EvaluatorId', 'Part', 'SequenceIndex',
   'SessionOrdinal', 'UnitOrder', 'ItemOrder', 'UnitKey', 'PatientId', 'Model', 'Combo', 'Question', 'Element', 'ItemId', 'TargetKey',
   'AuditMark', 'AuditCategory', 'RaterVerdict', 'AuditCorrected', 'AIFinal', 'Agree', 'PhysVerdict', 'PhysVerdict_code', 'AgreeWithRater',
@@ -266,7 +267,9 @@ const H_GC_JUDG = ['ServerUpdatedAt', 'SessionId', 'IsTest', 'EvaluatorName', 'E
   'Audit2Other', 'AgreeWithAIFinal2', 'PreAudit2RaterAgree', 'PreAudit2PhysVerdict', 'PreAudit2AuditAgree', 'ConsistencyNote2', 'Audit2RevealSec',
   'Audit2TTFDSec', 'OpenedSource', 'Stratum', 'StratumN', 'StratumSampled', 'SampleWeight',
   // v7: audit display order (set v5~)
-  'AuditOrder', 'PreAuditAudit2Agree'];
+  'AuditOrder', 'PreAuditAudit2Agree',
+  // v9: the Part's kind (main / audit_check) and where the physician verdict came from (audit_check: agree / reason / explicit)
+  'Kind', 'VerdictSource'];
 // v8: GC_Pilot = one row per session × pilot judgment (tracks set v6~: Parts RC rater_compare / AC audit_compare)
 const H_GC_PILOT = ['ServerUpdatedAt', 'SessionId', 'IsTest', 'EvaluatorName', 'EvaluatorCode', 'EvaluatorId', 'Part', 'Kind', 'SequenceIndex',
   'SidePattern', 'SessionOrdinal', 'UnitOrder', 'ItemOrder', 'UnitKey', 'PatientId', 'Model', 'Combo', 'Question', 'Element', 'ItemId',
@@ -295,7 +298,7 @@ const PART_UNITS = {};
 GC_CONFIG.PARTS.forEach(p => { PART_UNITS[p.id] = p.sequences[0].slice(); });
 const partItems = part => PART_UNITS[part].reduce((a, k) => a.concat(GC_DATA.units[k].items.map(it => it.id)), []);
 const uuid = () => crypto.randomUUID();
-const BACKEND_NOW = '2026-12-04.gc-backend-v8';
+const BACKEND_NOW = '2026-12-05.gc-backend-v9';
 const T0 = Date.parse('2026-11-20T01:00:00Z');
 const iso = ms => new Date(T0 + ms).toISOString();
 
@@ -435,7 +438,7 @@ const endItems = (a, b) => ({
   ok('GC_CB_ITEMS covers END_ITEMS and PROFILE_FIELDS', ends === Object.keys(env.ctx.GC_CB_ITEMS).filter(k => env.ctx.GC_CB_ITEMS[k][0] === 'End_').sort().join(',') &&
     GC_CONFIG.PROFILE_FIELDS.every(f => env.ctx.GC_CB_ITEMS[f.id] && JSON.stringify(env.ctx.GC_OPT[f.id]) === JSON.stringify(f.options)));
 
-  eq('setup: sheets of the GC spreadsheet', env.SS.getSheets().map(s => s.getName()).join(','), 'Visits,GC_Sessions,GC_Judgments,GC_Pilot,GC_Raw');
+  eq('setup: sheets of the GC spreadsheet', env.SS.getSheets().map(s => s.getName()).join(','), 'Visits,GC_Sessions,GC_Judgments,GC_Pilot,GC_Choices,GC_Raw');
   eq('setup: Visits headers (same columns as CA)', JSON.stringify(read(env.SS, 'Visits')[0]), JSON.stringify(['ReceivedAt', 'VisitId', 'DeviceId', 'Src', 'Site', 'Wave', 'TypeParam', 'FormFactor', 'InAppBrowser', 'ReferrerOrigin', 'IsTest', 'AppVersion', 'UiLang', 'SetId']));
   eq('setup: GC_Sessions headers = contract', JSON.stringify(read(env.SS, 'GC_Sessions')[0]), JSON.stringify(H_GC_SESS));
   eq('setup: GC_Judgments headers = contract', JSON.stringify(read(env.SS, 'GC_Judgments')[0]), JSON.stringify(H_GC_JUDG));
@@ -2712,10 +2715,12 @@ function makeV2() {
   const src = fs.readFileSync(path.join(ROOT, 'gc', 'gc.js'), 'utf8');
   const grab = (re, what) => { const m = src.match(re); if (!m) throw new Error('gc.js: ' + what + ' not found'); return m[0]; };
   const code = [grab(/var FIELD_TERMS = \{[^\n]*\};/, 'FIELD_TERMS'), grab(/var AFTER_CONSONANT = \{[^\n]*\};/, 'AFTER_CONSONANT'),
-    grab(/function screenTerms\(s\) \{[\s\S]*?\n  \}/, 'screenTerms'), 'this.screenTerms = screenTerms;'].join('\n');
+    grab(/function screenTerms\(s\) \{[\s\S]*?\n  \}/, 'screenTerms'), grab(/function questionText\(s\) \{[\s\S]*?\n  \}/, 'questionText'),
+    'this.screenTerms = screenTerms; this.questionText = questionText;'].join('\n');
   const box = {};
   vm.runInNewContext(code, box);
-  const FIELD_RE = /guideline_text|guideline_quote|deduct_if|항목(?:의)?\s+(?:전체\s+)?source(?![A-Za-z_])/;   // as in the e2e suites
+  // as in the e2e suites; 'where' (+ Hangul) = the audit's field name in v7 opinions, next_visit = the exam field in two Q4.1 question texts
+  const FIELD_RE = /guideline_text|guideline_quote|deduct_if|항목(?:의)?\s+(?:전체\s+)?source(?![A-Za-z_])|(?:^|[^A-Za-z_])where(?=[가-힣])|next_visit/;
   const dir = path.join(ROOT, 'gc', 'data', 'sets');
   const sets = fs.readdirSync(dir).filter(d => fs.existsSync(path.join(dir, d, 'gc_items.js'))).sort();
   let raw = 0, left = 0, texts = 0;
@@ -2727,7 +2732,7 @@ function makeV2() {
       if (typeof v === 'string') {
         texts++;
         if (FIELD_RE.test(v)) raw++;
-        const shown = box.screenTerms(v);
+        const shown = /\.question_text$/.test(p) ? box.questionText(v) : box.screenTerms(v);   // as the screen shows each text
         if (FIELD_RE.test(shown)) { left++; if (bad.length < 3) bad.push(id + p + ': ' + shown.slice(0, 80)); }
       } else if (v && typeof v === 'object') Object.keys(v).forEach(k => walk(v[k], p + '.' + k));
     };
@@ -2739,6 +2744,32 @@ function makeV2() {
   if (bad.length) console.log('   e.g. ' + bad.join(' | '));
   eq("GC screen words: '항목 source' → '항목 가이드라인 출처'", box.screenTerms('항목 source 를 보면'), '항목 가이드라인 출처 를 보면');
   eq('GC screen words: particle after a field name', box.screenTerms('deduct_if를 적용'), '감점 기준을 적용');
+  eq("GC screen words: the audit's 'where' field → 출처 표시 (v7 P051_claude|C1|Q3.2-02)",
+    box.screenTerms("Rater가 where를 '감점 기준'으로 달아 옮긴 문장"), "AI 채점이 출처 표시를 '감점 기준'으로 달아 옮긴 문장");
+  eq("GC screen words: 'where' inside an English word or sentence is left alone", box.screenTerms('somewhere에 nowhere, where it is'), 'somewhere에 nowhere, where it is');
+  eq('GC question text: the trailing exam instruction with field names is not shown (v4 / v7 Q4.1)',
+    box.questionText('추적관찰 권장 시기와 근거가 타당합니까? (next_visit에서 하나를 고르고, answer에 판단과 근거를 씁니다)'), '추적관찰 권장 시기와 근거가 타당합니까?');
+  eq('GC question text: abbreviations and a Korean parenthesis are kept', JSON.stringify([box.questionText('환자의 체중·BMI에 근거한 약물 선택이 타당합니까?'),
+    box.questionText('목표가 타당합니까? (예: 7% 미만)'), box.questionText('(eGFR 30 미만) 용량을 줄였습니까?'), box.questionText('약을 줄였습니까? (metformin은 제외)')]),
+    JSON.stringify(['환자의 체중·BMI에 근거한 약물 선택이 타당합니까?', '목표가 타당합니까? (예: 7% 미만)', '(eGFR 30 미만) 용량을 줄였습니까?', '약을 줄였습니까? (metformin은 제외)']));
+})();
+
+// ---- Restart helpers of gc.js (site gc-v7.0): the restart's name match ignores case and spaces like the server's evaluator code
+// (gcCode_ is case-insensitive), and the restart confirm counts answers (distinct judgments + the finish), not queued messages.
+(function () {
+  const src = fs.readFileSync(path.join(ROOT, 'gc', 'gc.js'), 'utf8');
+  const grab = (re, what) => { const m = src.match(re); if (!m) throw new Error('gc.js: ' + what + ' not found'); return m[0]; };
+  const box = {};
+  vm.runInNewContext([grab(/function sameEvName\(a, b\) \{[\s\S]*?\n  \}/, 'sameEvName'), grab(/function unsentAnswers\(box\) \{[\s\S]*?\n  \}/, 'unsentAnswers'),
+    'this.sameEvName = sameEvName; this.unsentAnswers = unsentAnswers;'].join('\n'), box);
+  eq('GC restart: the name match ignores case and spaces (as the server code), and never matches an empty name',
+    JSON.stringify([box.sameEvName('Kim Minsu', 'kim  minsu'), box.sameEvName('김민수', '김 민수 '), box.sameEvName('김민수', '김민서'), box.sameEvName('', ''), box.sameEvName(' ', '')]),
+    JSON.stringify([true, true, false, false, false]));
+  const j = (id, k) => ({ action: 'gc_judgment', msg_id: 'm' + k, judgment: { item_id: id } });
+  eq('GC restart confirm: unsent answers = distinct judgments + the finish (a start, a progress ping and an edit re-send are not answers)',
+    box.unsentAnswers([{ action: 'gc_start', msg_id: 's' }, j('A|1', 1), j('A|1', 2), j('A|2', 3), { action: 'gc_progress', msg_id: 'p' }, null,
+      { action: 'gc_finish', msg_id: 'f' }]), 3);
+  eq('GC restart confirm: nothing queued → 0', JSON.stringify([box.unsentAnswers([]), box.unsentAnswers(null), box.unsentAnswers([{ action: 'gc_start', msg_id: 's' }])]), '[0,0,0]');
 })();
 
 // ---- Evidence markers (tracks sets, display only): the sentence of a reasoning a reference is placed after (gc.js refSentence):
@@ -2777,6 +2808,128 @@ function makeV2() {
     eq('markers v6: its audit opinion has 3 sentences', sents.length, 3);
     eq('markers v6: references placed after sentences 1, 1, 2, 2', it.audits[0].refs.map(x => refSentence(sents, x) + 1).join(','), '1,1,2,2');
   }
+})();
+
+// ---- Set v7 audit_check + restart (site gc/gc.js, pure logic; e2e: tools/e2e_gc_v7.js): the verdict table akDerive
+// (= backend gcAcDerive_, checked exhaustively against gas/GcCode.gs), the backend version check of the safety net (backendOk:
+// audit_check answers count as delivered only from gc-backend-v9 on), the unsent queue gc:state:v2:unsent (mergeUnsent /
+// readUnsent / writeUnsent: dedupe by msg_id, drop invalid, keep order), Korean particles after numbers / verdict labels (josa),
+// and the reading order of judgments inside a combination (natCmp).
+(function () {
+  const src = fs.readFileSync(path.join(ROOT, 'gc', 'gc.js'), 'utf8');
+  const fnIn = (code, name, where) => {   // a whole function by brace matching (none of these has a brace inside a string or regex)
+    const i = code.indexOf('function ' + name + '(');
+    if (i < 0) throw new Error(where + ': function ' + name + ' not found');
+    for (let k = code.indexOf('{', i), d = 0; k < code.length; k++) {
+      if (code[k] === '{') d++;
+      else if (code[k] === '}' && --d === 0) return code.slice(i, k + 1);
+    }
+    throw new Error(where + ': function ' + name + ' not closed');
+  };
+  const fn = (name) => fnIn(src, name, 'gc.js');
+  const grab = (code, re, what) => { const m = code.match(re); if (!m) throw new Error(what + ' not found'); return m[0]; };
+  const store = {};
+  const box = {
+    I18N: { lang: 'ko' }, UNSENT_KEY: 'gc:state:v2:unsent',
+    localStorage: {
+      fail: false,
+      getItem(k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
+      setItem(k, v) { if (this.fail) throw new Error('quota'); store[k] = String(v); },
+      removeItem(k) { delete store[k]; }
+    }
+  };
+  vm.runInNewContext([grab(src, /var VERDICT_IDS = \[[^\n]*?\];/, 'gc.js VERDICT_IDS'), grab(src, /var DIGIT_FINAL = \{[^\n]*?\};/, 'gc.js DIGIT_FINAL'),
+    fn('uiLang'), fn('akDerive'), fn('backendOk'), fn('mergeUnsent'), fn('readUnsent'), fn('writeUnsent'), fn('josa'), fn('natCmp'),
+    'this.f = { akDerive: akDerive, backendOk: backendOk, mergeUnsent: mergeUnsent, readUnsent: readUnsent, writeUnsent: writeUnsent, josa: josa, natCmp: natCmp };'
+  ].join('\n'), box);
+  const F = box.f;
+  const V = (r) => JSON.stringify(r);
+  const D = (kind, agree, code, rater, final) => V(F.akDerive(kind, agree, code, rater, final));
+  const R = (v, source) => V({ v: v, source: source });
+
+  // the verdict table (SPEC / docs/GC_CONTRACT.md "Set v7 — audit check"): V_r = AI 채점 판정, V_a = 감사를 반영한 판정
+  eq('ak7 derive: ✗ agree → V_a', D('major', true, '', 'met', 'deducted'), R('deducted', 'agree'));
+  eq('ak7 derive: △ agree → V_r', D('minor', true, '', 'met', 'met'), R('met', 'agree'));
+  eq('ak7 derive: ✓ agree → V_r', D('ok', true, '', 'deducted', 'deducted'), R('deducted', 'agree'));
+  eq('ak7 derive: ✗ wrong_correction → V_r', D('major', false, 'wrong_correction', 'met', 'deducted'), R('met', 'reason'));
+  eq('ak7 derive: ✗ minor_enough → V_r', D('major', false, 'minor_enough', 'deducted', 'met'), R('deducted', 'reason'));
+  eq('ak7 derive: ✗ wrong_target → not_applicable', D('major', false, 'wrong_target', 'met', 'deducted'), R('not_applicable', 'reason'));
+  eq('ak7 derive: ✗ wrong_reason → V_a', D('major', false, 'wrong_reason', 'met', 'deducted'), R('deducted', 'reason'));
+  eq('ak7 derive: ✗ misread → V_r', D('major', false, 'misread', 'deducted', 'met'), R('deducted', 'reason'));
+  eq('ak7 derive: △ no_problem → V_r', D('minor', false, 'no_problem', 'deducted', 'deducted'), R('deducted', 'reason'));
+  eq('ak7 derive: △ needs_change (V_r met) → deducted', D('minor', false, 'needs_change', 'met', 'met'), R('deducted', 'reason'));
+  eq('ak7 derive: △ needs_change (V_r deducted) → met', D('minor', false, 'needs_change', 'deducted', 'deducted'), R('met', 'reason'));
+  eq('ak7 derive: △ needs_change (V_r not_applicable) → chosen by the physician', D('minor', false, 'needs_change', 'not_applicable', 'not_applicable'), R('', 'explicit'));
+  eq('ak7 derive: △ wrong_reason → V_r', D('minor', false, 'wrong_reason', 'met', 'met'), R('met', 'reason'));
+  eq('ak7 derive: ✓ missed_verdict (V_r met) → deducted', D('ok', false, 'missed_verdict', 'met', 'met'), R('deducted', 'reason'));
+  eq('ak7 derive: ✓ missed_verdict (V_r deducted) → met', D('ok', false, 'missed_verdict', 'deducted', 'deducted'), R('met', 'reason'));
+  eq('ak7 derive: ✓ missed_verdict (V_r not_applicable) → chosen by the physician', D('ok', false, 'missed_verdict', 'not_applicable', 'not_applicable'), R('', 'explicit'));
+  eq('ak7 derive: ✓ missed_basis → V_r', D('ok', false, 'missed_basis', 'met', 'met'), R('met', 'reason'));
+  ['major', 'minor', 'ok'].forEach(k => eq('ak7 derive: ' + k + ' 기타 → chosen by the physician', D(k, false, 'other', 'met', 'deducted'), R('', 'explicit')));
+  eq('ak7 derive: not answered → nothing', D('major', null, '', 'met', 'deducted'), R('', ''));
+  eq('ak7 derive: disagree without a reason → nothing yet', D('minor', false, '', 'met', 'met'), R('', ''));
+  eq('ak7 derive: a reason of another kind → nothing (never a guessed verdict)', D('minor', false, 'wrong_target', 'met', 'met'), R('', ''));
+  eq('ak7 derive: unknown kind → nothing', D('bogus', false, 'misread', 'met', 'met'), R('', ''));
+  // every reason chip of gc-config.js AUDIT_REASONS has a row in the table (a chip without one could never be answered)
+  Object.keys(GC_CONFIG.AUDIT_REASONS).forEach(k => GC_CONFIG.AUDIT_REASONS[k].forEach(r => {
+    const d = F.akDerive(k, false, r.id, 'met', 'deducted');
+    ok(`ak7 derive: chip ${k}/${r.id} is in the table`, r.other ? d.source === 'explicit' && !d.v : d.source === 'reason' && !!d.v, V(d));
+  }));
+  // the site table = the backend table (gas/GcCode.gs gcAcDerive_), exhaustively
+  if (/function gcAcDerive_\(/.test(CODE_REAL)) {
+    const bbox = {};
+    vm.runInNewContext([grab(CODE_REAL, /var GC_VERDICTS = \[[^\n]*?\];/, 'GcCode.gs GC_VERDICTS'), fnIn(CODE_REAL, 'gcAcDerive_', 'GcCode.gs'),
+      'this.f = gcAcDerive_;'].join('\n'), bbox);
+    const codes = ['', 'other', 'bogus'].concat(...Object.keys(GC_CONFIG.AUDIT_REASONS).map(k => GC_CONFIG.AUDIT_REASONS[k].map(r => r.id)));
+    const vds = ['met', 'deducted', 'not_applicable', ''];
+    let n = 0, diff = [];
+    ['major', 'minor', 'ok', 'x'].forEach(k => [true, false, null].forEach(a => codes.forEach(c => vds.forEach(r => vds.forEach(f => {
+      n++;
+      const x = D(k, a, c, r, f), y = V(bbox.f(k, a, c, r, f));
+      if (x !== y && diff.length < 5) diff.push([k, a, c, r, f, x, y].join(' '));
+    })))));
+    ok(`ak7 derive: site akDerive = backend gcAcDerive_ on all ${n} inputs`, !diff.length, diff.join(' | '));
+  } else ok('ak7 derive: gas/GcCode.gs has gcAcDerive_ (backend v9)', false);
+
+  // safety net: an audit_check answer counts as delivered only when the response names gc-backend-v9 or later
+  [[undefined, false], ['', false], ['2026-12-04.gc-backend-v8', false], ['gc-backend-v7', false], ['2026-12-04.ca-backend-v9', false],
+    ['gc-backend-v', false], ['2026-12-05.gc-backend-v9', true], ['2027-01-10.gc-backend-v10', true], ['gc-backend-v12', true]]
+    .forEach(([v, want]) => eq(`ak7 safety net: backendOk(${JSON.stringify(v)})`, F.backendOk(v), want));
+  const bv = (CODE_REAL.match(/var GC_BACKEND_VERSION = '([^']+)'/) || [])[1];
+  ok('ak7 safety net: the built backend (gas/GcCode.gs ' + bv + ') is accepted', !!bv && F.backendOk(bv));
+
+  // unsent queue (처음부터 다시 → gc:state:v2:unsent): order kept, first copy of a msg_id wins, entries without msg_id dropped
+  const ids = (l) => l.map(x => x.msg_id + (x.n ? ':' + x.n : '')).join(',');
+  eq('unsent: merge dedupes by msg_id and drops invalid entries',
+    ids(F.mergeUnsent([], [{ msg_id: 'a' }, { msg_id: 'b' }, { msg_id: 'a', n: 2 }, null, {}, 'x', { msg_id: '' }, 7])), 'a,b');
+  eq('unsent: merge keeps the stored copy and appends new ones', ids(F.mergeUnsent([{ msg_id: 'a', n: 1 }], [{ msg_id: 'a', n: 2 }, { msg_id: 'c' }])), 'a:1,c');
+  eq('unsent: merge of nothing', F.mergeUnsent(undefined, undefined).length, 0);
+  eq('unsent: empty storage → []', F.readUnsent().length, 0);
+  store['gc:state:v2:unsent'] = 'not json{';
+  eq('unsent: garbage → []', F.readUnsent().length, 0);
+  store['gc:state:v2:unsent'] = '{"msg_id":"a"}';
+  eq('unsent: not a list → []', F.readUnsent().length, 0);
+  store['gc:state:v2:unsent'] = JSON.stringify([{ msg_id: 'a' }, { msg_id: 'a' }, { x: 1 }, { msg_id: 'b' }]);
+  eq('unsent: read dedupes', ids(F.readUnsent()), 'a,b');
+  ok('unsent: write a list', F.writeUnsent([{ msg_id: 'z' }]) && ids(JSON.parse(store['gc:state:v2:unsent'])) === 'z');
+  ok('unsent: write [] removes the key', F.writeUnsent([]) && !('gc:state:v2:unsent' in store));
+  box.localStorage.fail = true;
+  ok('unsent: a failing write reports false (the restart then keeps the session)', F.writeUnsent([{ msg_id: 'q' }]) === false);
+  box.localStorage.fail = false;
+
+  // Korean particles: after the reading of the last character (digits as read: 1 일 · 2 이 · 3 삼 · 6 육 · 0 영)
+  [['1', 'ro', '로'], ['2', 'ro', '로'], ['3', 'ro', '으로'], ['6', 'ro', '으로'], ['10', 'ro', '으로'], ['Met (−1)', 'ro', '로'],
+    ['Not met (0)', 'ro', '으로'], ['해당 없음', 'ro', '으로'], ['길', 'ro', '로'], ['조합 2', 'ro', '로'], ['ABC', 'ro', '(으)로'],
+    ['충족', 'eun', '은'], ['감사', 'eun', '는'], ['Met (−1)', 'eun', '은'], ['Not met (0)', 'gwa', '과'], ['기타', 'gwa', '와'], ['', 'eun', '은(는)']]
+    .forEach(([w, k, want]) => eq(`josa(${JSON.stringify(w)}, ${k})`, F.josa(w, k), want));
+  box.I18N.lang = 'en';
+  eq('josa: English screen → no particle', F.josa('3', 'ro'), '');
+  box.I18N.lang = 'ko';
+
+  // reading order inside a combination: numbers compare as numbers
+  ok('natCmp: Q3.4-06 before Q3.10-2', F.natCmp('Q3.4-06', 'Q3.10-2') < 0 && F.natCmp('Q3.10-2', 'Q3.4-06') > 0);
+  eq('natCmp: equal ids', F.natCmp('Q3.4-06', 'Q3.4-06'), 0);
+  eq('natCmp: sort', ['Q3.10-2', 'Q3.4-06', 'Q3.4-1', 'Q2.9', 'Q3.4'].sort(F.natCmp).join(' '), 'Q2.9 Q3.4 Q3.4-1 Q3.4-06 Q3.10-2');
 })();
 
 console.log(`\n${passes} passed, ${failures} failed`);

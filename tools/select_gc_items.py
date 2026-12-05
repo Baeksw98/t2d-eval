@@ -35,6 +35,12 @@ reproducible random draw that does not depend on the Python version). The select
 (Phase 1, then combination, then question, then element). gc.sampling.strata records, per unit and stratum, the number of
 eligible judgments (N) and the number selected (n), so an analysis can weight each checked judgment by N/n.
 tools/test_cases.py checks that the manifest's gc.items equal this tool's output.
+
+Tracks sets (v6, gc.sampling.tracks): tools/cases_lib/select_tracks.py (cells × complexity, exact optimum; writes gc.combo_groups too).
+Sets whose Parts are of kind "audit_check" (v7~): tools/cases_lib/select_audit_check.py — per CDSS answer × combination at most
+gc.sampling.audit_check.objections AI-audit objections (✗ first, then △ content, then △ 인용 불일치) + the ✓ judgments of
+audit_check.ok, ranked by the same sha256 rule; gc.sampling.strata[Part][answer]["C<k>"][cell] = {N, n}. The tool prints, per
+answer × combination, N/n of every cell, the selected judgments and the notes.
 """
 import hashlib
 import json
@@ -222,6 +228,8 @@ def main(argv):
         for e in probs.errors:
             print('오류:', e, file=sys.stderr)
         return 1
+    if any(isinstance(p, dict) and p.get('kind') == 'audit_check' for p in (man['gc'].get('parts') if isinstance(man['gc'].get('parts'), list) else [])):
+        return main_audit_check(argv, sid, path, man, units, models, probs)
     if isinstance((man['gc'].get('sampling') or {}).get('tracks'), dict):
         return main_tracks(argv, sid, path, man, units, models, probs)
     items, strata, notes = select(man, units)
@@ -280,6 +288,57 @@ def main_tracks(argv, sid, path, man, units, models, probs):
         man['gc']['items'] = items
         man['gc']['sampling']['strata'] = strata
         man['gc']['combo_groups'] = groups
+        path.write_text(json.dumps(man, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+        print('wrote', path)
+    return 0
+
+
+def main_audit_check(argv, sid, path, man, units, models, probs):
+    """Sets whose Parts are of kind 'audit_check' (v7~): cases_lib/select_audit_check.py. Prints per CDSS answer × combination
+    the eligible N / selected n of every cell, the selected judgments and the notes. --write fills gc.items and gc.sampling.strata."""
+    from cases_lib import ca_parse, select_audit_check, select_tracks
+    outputs, _pat, _loc = ca_parse.parse_sources([common.ROOT / 'cases' / 'sources' / f for f in man['sources']['ca']], models, probs)
+    if probs.errors:
+        for e in probs.errors:
+            print('오류:', e, file=sys.stderr)
+        return 1
+    n_combos = {k: len(o.get('combinations') or []) for k, o in outputs.items()}
+    _d, cx = select_tracks.load_complexity(common.ROOT / 'cases' / man['gc']['sampling']['complexity'])
+    try:
+        items, strata, notes = select_audit_check.select(man, units, cx, n_combos)
+    except ValueError as e:
+        print('오류:', e, file=sys.stderr)
+        return 1
+    rule = select_audit_check.rule_of(man['gc']['sampling'])
+    print('규칙: 조합마다 이의(✗ → △ 내용 → △ 인용) 최대 %d건 + 감사 ✓ %s · seed %r' % (
+        rule['objections'], ' + '.join('%s %d' % kv for kv in rule['ok'].items()), man['gc']['sampling']['seed']))
+    for pid, lst in items.items():
+        per = {}
+        for it in lst:
+            a, c = it['id'].split('|')[:2]
+            per.setdefault(a, {}).setdefault(c, 0)
+            per[a][c] += 1
+        for a, st in strata[pid].items():           # combinations without a judgment count as 0
+            for c in st:
+                per.setdefault(a, {}).setdefault(c, 0)
+        lo, hi = select_audit_check.counts_range(per)
+        print('Part %s: 자료 %d건 · 세션당 %d–%d건 (모델마다 고른 조합에 따라)' % (pid, len(lst), lo, hi))
+        for a, st in strata[pid].items():
+            for c, cells in st.items():
+                ids = [it for it in lst if it['id'].startswith('%s|%s|' % (a, c))]
+                print('  %-14s %s  %s  → %d건' % (a, c, '  '.join('%s %d/%d' % (cell, v['n'], v['N']) for cell, v in cells.items()), len(ids)))
+                for it in ids:
+                    print('      %-10s %s' % (it['id'].split('|')[2], it['why']))
+    for n in notes:
+        print('※', n)
+    if not notes:
+        print('※ 메모 없음: 모든 답변 × 조합에 감사 ✓ 두 칸(met-ok · notmet-ok)이 다 있고, ✗ 가 이의 한도를 넘는 조합도 없습니다')
+    if '--write' in argv:
+        if man.get('status') == 'frozen':
+            print('오류: 세트 %s 는 frozen 입니다 — 선정을 바꾸지 않습니다' % sid, file=sys.stderr)
+            return 1
+        man['gc']['items'] = items
+        man['gc']['sampling']['strata'] = strata
         path.write_text(json.dumps(man, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
         print('wrote', path)
     return 0

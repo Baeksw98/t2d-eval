@@ -15,12 +15,17 @@
  *   트랙 세트(v6~, 백엔드 v8~): 판정마다 kind(서버가 읽은 세트 자료의 item.kind)로 나눠 기록한다 — 본평가(main) 판정은 전과 같이
  *     GC_Judgments, 사전 검증(rater_compare = AI Rater 비교 RC, audit_compare = AI Audit 비교 AC) 판정은 GC_Pilot(세션 × 판정 1행,
  *     같은 upsert 규칙; gas/gc/gc_pilot.gs). GC_Sessions.Kind = 그 세션 Part 의 kind (트랙 세트가 아니면 빈칸).
+ *   AI 감사 확인(세트 v7~, kind audit_check, 백엔드 v9~; gas/gc/gc_check.gs): 판정은 GC_Judgments (Kind = audit_check, 질문 하나 =
+ *     AI 감사 의견에 동의?, PhysVerdict 는 사이트가 표로 정한 값을 서버가 다시 계산해 확인, VerdictSource), 요청마다 실려 오는
+ *     조합 선택(p.choices)은 GC_Choices (세션 × 답변 1행), GC_Sessions.Choices · ChoicesN · ItemsTotal(고른 조합의 판정 수 합).
+ *   모든 POST 응답에 backend(백엔드 버전)를 싣는다 (백엔드 v9~, gc_main.gs gcJson_).
  *
  * 요약 (buildGcSummary, 10분 트리거 refreshGcSummaryIfDirty 가 GC_SUMMARY_DIRTY='1' 일 때 실행)
  *   GC_Adjudication  검증 대상 판정(AI 감사가 △/✗ 표시)마다 전문의 판정 집계와 확정 상태
  *   GC_Concordance   TargetKey 별 부합도: AI Rater 원판정 → AI 감사 → 전문의 확정 반영 (ConcordanceScore)
  *   GC_Summary       논문용 표 (참여 흐름, 검증자 특성, 판정별 결과, 일치도, 점수표, 소요 시간, 마지막 문항)
  *   GC_PilotSummary  사전 검증 Part 의 요약 [P-0]… (GC_Pilot 행이 있을 때만, 백엔드 v8~). 위 세 시트에는 사전 검증 판정·세션이 들어가지 않음
+ *   (GC_Summary [7-1]–[7-5]: AI 감사 확인 Part(세트 v7~)의 조합 선택 · AI 감사 이의의 타당성 · ✓ 확인 · 시간, 백엔드 v9~)
  *   GC_Codebook      모든 GC 시트의 컬럼 설명
  *   CA 연결: GC_Concordance 의 TargetKey·ConcordanceScore 를 CA 스프레드시트의 Concordance 시트에 붙여 넣으면
  *   CA Summary [14] 에 나란히 표시된다 (두 프로젝트는 서로의 시트를 읽지 않음).
@@ -38,7 +43,9 @@ var GC_SHEET = {
   VISITS: 'Visits', SESS: 'GC_Sessions', JUDG: 'GC_Judgments', RAW: 'GC_Raw',
   ADJ: 'GC_Adjudication', CONC: 'GC_Concordance', SUMMARY: 'GC_Summary', CODEBOOK: 'GC_Codebook',
   // 백엔드 v8~ (트랙 세트 v6~): 사전 검증 Part 의 판정 · 그 요약
-  PILOT: 'GC_Pilot', PILOT_SUM: 'GC_PilotSummary'
+  PILOT: 'GC_Pilot', PILOT_SUM: 'GC_PilotSummary',
+  // 백엔드 v9~ (세트 v7~, kind audit_check): 답변(CDSS 모델)마다 전문의가 고른 처방 조합
+  CHOICES: 'GC_Choices'
 };
 var GC_VERDICTS = ['met', 'deducted', 'not_applicable'];          // PhysVerdict_code = 순서 + 1
 var GC_VERDICT_KO = { met: '충족', deducted: '감점', not_applicable: '채점 대상 아님' };
@@ -115,9 +122,12 @@ function gcSessHeaders_() {
     'Audit2AgreeN', 'Audit2DisagreeN',
     // 감사 제시 순서 (백엔드 v7~, 세트 v5~): 세션의 감사 순서 패턴 0/1 과 그 출처 (server / seq / test)
     'AuditPattern', 'AuditPatternSource',
-    // 트랙 세트 (백엔드 v8~, 세트 v6~): 세션 Part 의 kind (main / rater_compare / audit_compare; 빈칸 = 트랙 세트가 아님).
+    // 트랙 세트 (백엔드 v8~, 세트 v6~): 세션 Part 의 kind (main / rater_compare / audit_compare / audit_check; 빈칸 = 트랙 세트가 아님).
     // 사전 검증 Part 세션의 ItemsDone · 동의 수는 GC_Pilot 에서 센다 (AuditPattern = 화면 자리 A·B 패턴)
-    'Kind'];
+    'Kind',
+    // AI 감사 확인 (백엔드 v9~, 세트 v7~): 고른 조합 '<모델 순서>:<답변>=C<조합>' (' > ' 로 연결) · 고른 답변 수 (GC_Choices 에서),
+    // 처음부터 다시 하기로 시작한 세션이면 그 앞 세션 ID (entry.restart_of, 모든 세트)
+    'Choices', 'ChoicesN', 'RestartOf'];
 }
 
 function gcJudgHeaders_() {
@@ -137,7 +147,10 @@ function gcJudgHeaders_() {
     // 층화 무작위 표본 (세트 v4~, cases/sets/<세트>.json gc.sampling): 층(v4 F/M/N, v5 F1/F2/M/N), 그 답변·층의 자격 판정 수 N, 고른 수 n, 가중치 N/n
     'Stratum', 'StratumN', 'StratumSampled', 'SampleWeight',
     // 감사 제시 순서 (백엔드 v7~, 세트 v5~): 1-2 = 감사 1 이 먼저 / 2-1 = 감사 2 가 먼저. Audit* = 감사 1, Audit2* = 감사 2 (보인 순서와 무관)
-    'AuditOrder', 'PreAuditAudit2Agree'];
+    'AuditOrder', 'PreAuditAudit2Agree',
+    // 백엔드 v9~: 판정의 kind (트랙 세트: main / audit_check; 빈칸 = 트랙 세트가 아님) · 전문의 판정의 출처 (audit_check:
+    // agree = 감사 의견에 동의, reason = 비동의 이유로 정해짐, explicit = 기타에서 직접 고름; 그 밖 = 빈칸)
+    'Kind', 'VerdictSource'];
 }
 
 // ============================================================
@@ -266,10 +279,13 @@ function gcTargetKey_(itemId) {
 /** doPost(gc_main.gs)가 잠금을 잡고 검사를 마친 뒤 호출. result 에 응답 필드를 채운다. */
 function gcHandle_(ss, db, p, result) {
   gcHide_(p, '_set', gcSetData_(p.set_id));   // 이 세션의 케이스 세트 자료 (doPost 가 잠금 전에 읽어 둔 메모 → 캐시 → 사이트 → 내장 사본)
+  gcWriteChoices_(ss, db, p);   // 조합 선택 (세트 v7~: 요청마다 그때까지의 선택 전체) → GC_Choices, 세션 행보다 먼저 (Choices · ItemsTotal)
   if (p.action === 'gc_start') {
     var st = gcStart_(ss, db, p);
     result.seq_index = st.seq;
     if (st.pattern !== null) result.audit_pattern = st.pattern;
+    // 선택을 실어 온 gc_start (기기에 남아 있다가 나중에 보낸 시작 등): 방금 정한 제시 순서를 GC_Choices 행에도 적는다
+    if (Array.isArray(p.choices) && p.choices.length) gcWriteChoices_(ss, db, p);
   } else if (p.action === 'gc_judgment') {
     gcWriteJudgment_(ss, db, p, p.judgment, false);
     gcUpsertSession_(ss, db, p, 'in_progress');
@@ -280,7 +296,7 @@ function gcHandle_(ss, db, p, result) {
     gcProgress_(ss, db, p);
   }
   // 판정 시트를 마지막에 기록 (CA 의 Responses 와 같은 이유: 재전송 판단 기준이 다른 시트보다 먼저 생기지 않도록)
-  [GC_SHEET.SESS, GC_SHEET.JUDG, GC_SHEET.PILOT].forEach(function (k) { if (db[k]) tFlush_(db[k]); });
+  [GC_SHEET.SESS, GC_SHEET.CHOICES, GC_SHEET.JUDG, GC_SHEET.PILOT].forEach(function (k) { if (db[k]) tFlush_(db[k]); });
 }
 
 /**
@@ -536,7 +552,7 @@ function gcUpsertSession_(ss, db, p, status) {
   };
   var part = gcPart_(p);
   if (part) row.Part = part;
-  var kind = gcSessKind_(p);   // 트랙 세트(v6~)만: main / rater_compare / audit_compare
+  var kind = gcSessKind_(p);   // 트랙 세트(v6~)만: main / rater_compare / audit_compare / audit_check
   if (kind) row.Kind = kind;
   if (p.sequence_index !== null && p.sequence_index !== undefined) row.SequenceIndex = gcNum_(p.sequence_index);
   if (p.seq_source) row.SeqSource = short_(p.seq_source, 16);
@@ -545,8 +561,13 @@ function gcUpsertSession_(ss, db, p, status) {
     if (p.audit_pattern_source) row.AuditPatternSource = short_(p.audit_pattern_source, 16);
   }
   if (p.order && p.order.length) row.Order = p.order.map(function (k) { return short_(k, 40); }).join(' > ');
-  var tot = gcItemsTotal_(p);
-  if (tot !== '') row.ItemsTotal = tot;
+  if (kind === GC_AC_KIND) {
+    // AI 감사 확인 (세트 v7~): 판정 수 = 고른 조합의 판정 수 합 (조합을 고르기 전에는 빈칸), 고른 조합 (GC_Choices)
+    Object.assign(row, gcAcSessCols_(ss, db, p));
+  } else {
+    var tot = gcItemsTotal_(p);
+    if (tot !== '') row.ItemsTotal = tot;
+  }
   if (p.linked_session_id) row.LinkedSessionId = short_(p.linked_session_id, 40);
   if (p.device_id) row.DeviceId = short_(p.device_id, 40);
   if (p.visit_id) row.VisitId = short_(p.visit_id, 40);
@@ -554,9 +575,10 @@ function gcUpsertSession_(ss, db, p, status) {
   if (p.entry) {
     row.Src = short_(en.src); row.Site = short_(en.site); row.Wave = short_(en.wave || p.wave);
     row.PartPreselected = !!en.part_preselected;
+    if (en.restart_of) row.RestartOf = short_(en.restart_of, 40);   // 처음부터 다시 하기 (백엔드 v9~): 앞 세션 ID
   }
   if (p.consent) { row.ConsentVersion = short_(cs.version); row.ConsentAt = short_(cs.at, 40); row.ConsentInherited = !!cs.inherited; }
-  if (p.instrument_version) row.InstrumentVersion = short_(p.instrument_version, 120);
+  if (p.instrument_version) row.InstrumentVersion = short_(p.instrument_version, 300);   // 백엔드 v9~: 300자 (v7 문항 설명은 120자를 넘음; 이전 문항은 모두 120자 미만)
   if (p.incentive !== undefined) row.Incentive = short_(p.incentive, 120);
   if (idx < 0) row.FirstSeenAt = new Date();
   if (p.session && !stale) {
@@ -591,7 +613,10 @@ function gcWriteJudgment_(ss, db, p, j, fromFinish) {
   var rec = p._set || gcSetData_(p.set_id);
   var m = (rec.exact && gcItemOf_(rec.data, itemId)) || {};
   // 사전 검증 Part 의 판정(트랙 세트 v6~: rater_compare · audit_compare) → GC_Pilot (gc_pilot.gs). 본평가 판정은 아래 그대로 GC_Judgments
-  if (gcJudgKind_(m, j, rec.data) !== 'main') { gcWritePilot_(ss, db, p, j, fromFinish, itemId, m); return; }
+  var jk = gcJudgKind_(m, j, rec.data, p);
+  if (GC_PILOT_KINDS.indexOf(jk) >= 0) { gcWritePilot_(ss, db, p, j, fromFinish, itemId, m); return; }
+  // AI 감사 확인 (세트 v7~, 백엔드 v9~; gc_check.gs): 질문 하나 = AI 감사 의견에 동의? — 질문 1(AI 채점) 칸은 빈칸
+  var ac = jk === GC_AC_KIND;
   var t = table_(ss, db, GC_SHEET.JUDG, gcJudgHeaders_());
   var idx = tFind_(t, { SessionId: p.session_id, ItemId: itemId });
 
@@ -601,15 +626,17 @@ function gcWriteJudgment_(ss, db, p, j, fromFinish) {
   var mark = m.audit_mark || short_(j.audit_mark, 20);
   var corrected = m.id ? (m.audit_corrected || '') : short_(j.audit_corrected, 20);
   // 두 질문 문항(사이트 v3~): rater_agree 가 있음. 전문의 판정 = 질문 1의 답 (동의 → AI 채점 판정)
-  var two = typeof j.rater_agree === 'boolean';
-  var phys = GC_VERDICTS.indexOf(j.phys_verdict) >= 0 ? j.phys_verdict
+  var two = !ac && typeof j.rater_agree === 'boolean';
+  var kind = gcAuditKind_(mark, corrected, rater);
+  var rr = gcReasonCodes_(two && j.rater_agree === false ? j.rater_reasons : [], GC_REASONS.rater);
+  var aa = (two || ac) && typeof j.audit_agree === 'boolean';
+  var ar = gcReasonCodes_(aa && j.audit_agree === false ? j.audit_reasons : [], GC_REASONS.audit[kind]);
+  // AI 감사 확인: 전문의 판정 = 사이트가 표로 정한 값 (없으면 서버가 같은 표로), 출처 VerdictSource
+  var acv = ac ? gcAcVerdict_(j, m, kind, rater, final, ar) : null;
+  var phys = ac ? acv.phys : GC_VERDICTS.indexOf(j.phys_verdict) >= 0 ? j.phys_verdict
     : two ? (j.rater_agree === true ? rater : '') : (j.agree === true ? final : '');
   // Agree 는 서버가 계산: 전문의 판정 = 서버의 AI 최종 판정(AIFinal). 사이트의 판정 자료가 서버와 어긋나도 Agree·AgreeN 이 모순되지 않게.
   var agree = phys ? phys === final : '';
-  var kind = gcAuditKind_(mark, corrected, rater);
-  var rr = gcReasonCodes_(two && j.rater_agree === false ? j.rater_reasons : [], GC_REASONS.rater);
-  var aa = two && typeof j.audit_agree === 'boolean';
-  var ar = gcReasonCodes_(aa && j.audit_agree === false ? j.audit_reasons : [], GC_REASONS.audit[kind]);
   var note = String(j.consistency_note || '');
   // AI 감사 2 (세트 v4~): 메타데이터는 서버가 읽은 세트 자료(audit2_*, final2) 우선. 감사가 하나인 세트의 행은 이 칸이 빈칸
   var nAud = Number(m.n_audits) || (j.n_audits ? gcNum_(j.n_audits) : '') || '';
@@ -626,13 +653,14 @@ function gcWriteJudgment_(ss, db, p, j, fromFinish) {
     PhysVerdict: phys, Comment: clip_(String(j.comment || '')),
     RaterAgree: two ? j.rater_agree : '', RaterReasons: gcReasonLabels_(rr.codes, GC_REASONS.rater).join('; '),
     RaterReasonCodes: rr.codes.join(';'), RaterOther: rr.codes.indexOf('other') >= 0 ? clip_(String(j.rater_other || '').trim()) : '',
-    AuditKind: two ? kind : '', AuditAgree: aa ? j.audit_agree : '',
+    AuditKind: (two || ac) ? kind : '', AuditAgree: aa ? j.audit_agree : '',
     AuditReasons: gcReasonLabels_(ar.codes, GC_REASONS.audit[kind]).join('; '), AuditReasonCodes: ar.codes.join(';'),
     AuditOther: ar.codes.indexOf('other') >= 0 ? clip_(String(j.audit_other || '').trim()) : '',
     Audit2Agree: aa2 ? j.audit2_agree : '',
     Audit2Reasons: two2 ? gcReasonLabels_(ar2.codes, GC_REASONS.audit[kind2]).join('; ') : '', Audit2ReasonCodes: ar2.codes.join(';'),
     Audit2Other: ar2.codes.indexOf('other') >= 0 ? clip_(String(j.audit2_other || '').trim()) : ''
   };
+  if (ac) ans.VerdictSource = acv.source;
   if (idx >= 0) {
     // 늦게 도착한 이전 판정은 더 최근 판정을 덮지 않는다
     var prevAt = gcTime_(tGet_(t, idx, 'AnsweredAt')), newAt = gcTime_(j.answered_at);
@@ -667,7 +695,7 @@ function gcWriteJudgment_(ss, db, p, j, fromFinish) {
     OpenedCriterion: gcBool_(o.criterion), OpenedFullAnswer: gcBool_(o.full_answer), OpenedBasis: gcBool_(o.basis),
     OpenedPatient: gcBool_(o.patient),
     ClientMismatch: gcClientMismatch_(p, j, m, final, phys, { two: two, rater: rater, unknown: rr.unknown.concat(ar.unknown).concat(ar2.unknown),
-      final2: two2 ? final2 : '', order: ord.mismatch }),
+      final2: two2 ? final2 : '', order: ord.mismatch, extra: ac ? acv.notes : null }),
     AppVersion: short_(p.app_version, 80), DataVersion: short_(p.data_version, 80), BackendVersion: GC_BACKEND_VERSION,
     UiLang: uiLang_(j.ui_lang || p.ui_lang), UiLangs: uiLangs_(j.ui_langs), SetId: setId_(p.set_id),
     PreAuditRaterAgree: two && typeof j.pre_audit_rater_agree === 'boolean' ? j.pre_audit_rater_agree : '',
@@ -684,16 +712,18 @@ function gcWriteJudgment_(ss, db, p, j, fromFinish) {
     Audit2RevealSec: two2 ? gcSec_(j.reveal2_ms) : '', Audit2TTFDSec: two2 ? gcSec_(j.audit2_ttfd_ms) : '',
     OpenedSource: o.source === undefined ? '' : gcBool_(o.source),
     AuditOrder: ord.order,
-    PreAuditAudit2Agree: two2 && typeof j.pre_audit_audit2_agree === 'boolean' ? j.pre_audit_audit2_agree : ''
+    PreAuditAudit2Agree: two2 && typeof j.pre_audit_audit2_agree === 'boolean' ? j.pre_audit_audit2_agree : '',
+    // 백엔드 v9~: 판정의 kind (트랙 세트만; 서버가 세트 자료를 읽지 못하면 사이트가 보낸 main / audit_check)
+    Kind: ac ? GC_AC_KIND : rec.exact ? (rec.data.tracks ? 'main' : '') : (String(j.kind || '') === 'main' ? 'main' : '')
   };
-  Object.assign(row, gcStratumCols_(m, j));
+  Object.assign(row, gcStratumCols_(m, j, ac ? 40 : 4));
   Object.assign(row, ans);
   tWrite_(t, idx, row);
 }
 
-/** 층화 표본 열: 층, 그 답변·층의 자격 판정 수 N, 고른 수 n, 가중치 N/n (세트 자료 우선; 층이 없는 세트 = 빈칸) */
-function gcStratumCols_(m, j) {
-  var st = m.id ? (m.stratum || '') : short_(j.stratum, 4);
+/** 층화 표본 열: 층, 그 답변·층의 자격 판정 수 N, 고른 수 n, 가중치 N/n (세트 자료 우선; 층이 없는 세트 = 빈칸). len = 사이트 값의 층 이름 길이 */
+function gcStratumCols_(m, j, len) {
+  var st = m.id ? (m.stratum || '') : short_(j.stratum, len || 4);
   if (!st) return { Stratum: '', StratumN: '', StratumSampled: '', SampleWeight: '' };
   var N = gcNum_(m.id ? m.stratum_N : j.stratum_N), n = gcNum_(m.id ? m.stratum_n : j.stratum_n);
   return { Stratum: st, StratumN: N, StratumSampled: n, SampleWeight: (N !== '' && n !== '' && n > 0) ? Math.round(N / n * 10000) / 10000 : '' };
@@ -721,6 +751,7 @@ function gcClientMismatch_(p, j, m, final, phys, q) {
   if (q && q.unknown && q.unknown.length) out.push('모르는 이유 code ' + q.unknown.map(function (c) { return short_(c, 24); }).join(','));
   if (q && q.final2 && j.ai_final2 && String(j.ai_final2) !== String(q.final2)) out.push('ai_final2 ' + short_(j.ai_final2, 20) + ' ≠ ' + q.final2);
   if (q && q.order) out.push(q.order);
+  if (q && q.extra && q.extra.length) out = out.concat(q.extra);   // AI 감사 확인 (gcAcVerdict_)
   return out.join('; ');
 }
 
@@ -763,17 +794,21 @@ function gcProgress_(ss, db, p) {
     ServerUpdatedAt: new Date(), SessionId: p.session_id, IsTest: !!p.is_test,
     FurthestUnit: gcVal_(g.furthest_unit, 40), FurthestItem: gcVal_(g.furthest_item, 80), LastActivityAt: short_(g.last_activity_at, 40)
   };
+  var kind = gcSessKind_(p);
   if (idx < 0) {
     row.FirstSeenAt = new Date(); row.Status = 'started'; row.BackendVersion = GC_BACKEND_VERSION;
     var part = gcPart_(p);
     if (part) row.Part = part;
-    var kind = gcSessKind_(p);
     if (kind) row.Kind = kind;
     if (p.sequence_index !== null && p.sequence_index !== undefined) row.SequenceIndex = gcNum_(p.sequence_index);
     if (p.order && p.order.length) row.Order = p.order.map(function (k) { return short_(k, 40); }).join(' > ');
-    var tot = gcItemsTotal_(p);
-    if (tot !== '') row.ItemsTotal = tot;
+    if (kind !== GC_AC_KIND) {
+      var tot = gcItemsTotal_(p);
+      if (tot !== '') row.ItemsTotal = tot;
+    }
   }
+  // AI 감사 확인 (세트 v7~): 진행 중에 고른 조합 · 판정 수도 갱신 (이 요청의 선택은 gcHandle_ 가 먼저 GC_Choices 에 기록)
+  if (kind === GC_AC_KIND) Object.assign(row, gcAcSessCols_(ss, db, p));
   Object.assign(row, gcEvalCols_(p), gcLangSetCols_(p));
   tWrite_(t, idx, row);
 }
@@ -831,6 +866,7 @@ function gc_load_(ss, includeTests) {
     S: sm_read_(ss, GC_SHEET.SESS), J: sm_read_(ss, GC_SHEET.JUDG), V: sm_read_(ss, GC_SHEET.VISITS),
     raw: sm_readHeader_(ss, GC_SHEET.RAW),
     P: sm_read_(ss, GC_SHEET.PILOT),   // 사전 검증 판정 (백엔드 v8~) — GC_PilotSummary 와 Codebook 만 읽음
+    C: sm_read_(ss, GC_SHEET.CHOICES),   // 조합 선택 (백엔드 v9~, 세트 v7~) — [7-1] · [7-5] 와 Codebook
     units: [], items: [], itemBy: {}, sessions: [], sessBy: {}, pool: [], rows: [], counted: [], phys: [], physBy: {},
     unknownItems: 0, excludedTestSessions: 0, excludedPilotSessions: 0, pilotPartSessions: 0, mismatchRows: 0, visits: [],
     sets: [], setNotes: [], partKeys: [], multi: false
@@ -853,7 +889,12 @@ function gc_load_(ss, includeTests) {
   });
   gc_loadSets_(G);
 
+  // 「처음부터 다시 하기」로 대체된 세션 (다른 세션의 RestartOf, 백엔드 v9~): [1] 의 진행 중 · 완료율에서 빼고, [2] 의 전문의 특성은
+  // 대체한 세션의 답을 먼저 씀 (시작 화면에서 고칠 수 있음)
+  var replaced = {};
+  G.sessions.forEach(function (s) { var r = sm_str_(s.row && s.row.RestartOf); if (r && r !== s.id) replaced[r] = 1; });
   G.sessions.forEach(function (s) {
+    s.replaced = sm_has_(replaced, s.id);
     s.pilot = /^pilot/i.test(sm_str_(s.row && s.row.Wave));
     // 트랙 세트(v6~)의 Part 종류: GC_Sessions.Kind → 세트 자료 parts[].kind. 사전 검증 Part 의 세션은 이 요약에서 빼고 GC_PilotSummary 에서 센다
     s.kind = gc_sessKind_(G, s);
@@ -884,6 +925,7 @@ function gc_load_(ss, includeTests) {
       j.note2 = sm_str_(j.o.ConsistencyNote2);
       // 감사 제시 순서 (세트 v5~; 빈칸 = 감사 1개 또는 순서 고정 = 1-2) · 감사 1 이 열리던 순간의 감사 2 답 (감사 2 가 먼저 보인 판정)
       j.order = sm_str_(j.o.AuditOrder); j.preA2 = sm_bool_(j.o.PreAuditAudit2Agree);
+      j.vsrc = sm_str_(j.o.VerdictSource);   // AI 감사 확인 (세트 v7~): 전문의 판정의 출처 agree / reason / explicit
       // 어떤 감사도 보기 전의 질문 1 답 = 먼저 보인 감사가 열리던 순간의 답 (2-1 이면 PreAudit2*, 그 밖 = PreAudit*)
       j.indepAgree = j.order === '2-1' ? j.pre2Agree : j.preAgree; j.indepV = j.order === '2-1' ? j.pre2V : j.preV;
       // GC_Adjudication.Comments: 판정 의견(이전 문항) + 질문 1·2(·3) '기타' 내용
@@ -1016,7 +1058,8 @@ function gc_loadSets_(G) {
       if (GC_PILOT_KINDS.indexOf(String(u.kind || '')) >= 0) return;
       var part = gcPartOf_(k, data);
       var unit = { key: k, set: st.id, patient: u.patient || k.split('_')[0], model: u.model || '', base: u.concordance_base || {}, items: [],
-        part: part, partKey: st.id + '\u0001' + part, partLabel: (G.multi ? st.id + ' · ' : '') + part };
+        part: part, partKey: st.id + '\u0001' + part, partLabel: (G.multi ? st.id + ' · ' : '') + part,
+        ac: String(u.kind || '') === GC_AC_KIND };   // AI 감사 확인 (세트 v7~): 답변마다 고른 조합의 판정만 검증
       (u.items || []).forEach(function (m) {
         var it = { m: m, id: m.id, unit: unit, set: st.id, part: part, partKey: unit.partKey, partLabel: unit.partLabel, final: m.final,
           rater: m.rater_verdict, model: unit.model || m.model || '', kind: gcAuditKind_(m.audit_mark, m.audit_corrected, m.rater_verdict),
@@ -1027,6 +1070,9 @@ function gc_loadSets_(G) {
         it.final2 = it.two2 ? (m.final2 || m.audit2_corrected || m.rater_verdict) : '';
         it.kind2 = it.two2 ? gcAuditKind_(m.audit2_mark, m.audit2_corrected, m.rater_verdict) : '';
         it.weight = (m.stratum && Number(m.stratum_n) > 0) ? Number(m.stratum_N) / Number(m.stratum_n) : '';
+        // AI 감사 확인 (세트 v7~): 판정의 칸 major / minor-content / minor-quote / met-ok / notmet-ok ([7-2]–[7-5])
+        it.ac = unit.ac || String(m.kind || '') === GC_AC_KIND;
+        it.cell = it.ac ? gcAcCell_(m, it.kind) : '';
         unit.items.push(it);
         G.items.push(it);
         G.itemBy[st.id + '\u0001' + m.id] = it;
@@ -1141,10 +1187,12 @@ function gc_adjRows_(G) {
     var comments = it.votes.filter(function (v) { return v.notes !== ''; })
       .map(function (v) { return v.ev.code + ': ' + v.notes; }).join(' / ');
     var two = it.votes.filter(function (v) { return v.two; });
+    // AI 감사 확인 판정(세트 v7~): 질문 1 이 없음 → RaterAgreeN 빈칸, AuditAgreeN = 확인 질문(AI 감사 의견)에 동의한 전문의 수
+    var aq = it.ac ? it.votes.filter(function (v) { return v.aAgree !== null; }) : two;
     rows.push([it.id, it.unit.key, m.element, m.title, m.combo, m.question, m.audit_mark, m.audit_category, it.rater, it.final,
       it.n, it.agreeN, it.cnt.met, it.cnt.deducted, it.cnt.not_applicable, it.adj, it.status, comments, it.set,
       it.model, two.length ? two.filter(function (v) { return v.rAgree === true; }).length : '',
-      two.length ? two.filter(function (v) { return v.aAgree === true; }).length : '',
+      aq.length ? aq.filter(function (v) { return v.aAgree === true; }).length : '',
       it.mark2, it.two2 ? (m.audit2_category || '') : '', it.final2,
       it.two2 ? it.votes.filter(function (v) { return v.a2Agree === true; }).length : '',
       m.stratum || '', m.stratum ? m.stratum_N : '', m.stratum ? m.stratum_n : '', it.weight === '' ? '' : sm_round_(it.weight, 4)]);
@@ -1165,7 +1213,7 @@ function gc_concRows_(G) {
 // ---------------- GC_Summary ----------------
 function gc_summary_(G) {
   var o = sm_out_();
-  [gc_s0_, gc_s1_, gc_s2_, gc_s3_, gc_s4_, gc_s9_, gc_s9b_, gc_s5_, gc_s6_, gc_s7_, gc_s8_].forEach(function (f) { f(o, G); });
+  [gc_s0_, gc_s1_, gc_s2_, gc_s3_, gc_s4_, gc_s9_, gc_s9b_, gc_s5_, gc_s6_, gc_s7_, gc_v7_, gc_s8_].forEach(function (f) { f(o, G); });
   return o;
 }
 
@@ -1235,6 +1283,10 @@ function gc_s0_(o, G) {
     o.add(['사전 검증 Part 세션 수 (AI Rater · AI Audit 비교, 이 요약에서 제외)', G.pilotPartSessions,
       '판정은 GC_Pilot, 요약은 GC_PilotSummary (백엔드 v8~)']);
   }
+  if (G.items.some(function (it) { return it.ac; })) {
+    o.add(['AI 감사 확인 Part (세트 v7~) 검증 대상 판정 수 — 세 조합 전체', G.items.filter(function (it) { return it.ac; }).length,
+      '전문의는 답변마다 고른 조합의 판정만 봅니다. 조합 선택 · 감사 이의의 타당성 · ✓ 확인 · 시간은 [7-1]–[7-5]']);
+  }
   o.add(['동명이인 의심 (같은 EvaluatorCode 에 EvaluatorId 2개 이상)', G.same.flagged.length,
     G.same.flagged.map(function (f) {
       return f.code + ': 기기 ' + f.n + '개, ' + f.why + (f.split ? ' → 따로 집계 (' + f.code + '-1 …)' : ' → 1명으로 집계 (최신 판정)');
@@ -1251,15 +1303,18 @@ function gc_s0_(o, G) {
 // [1] 참여 흐름
 function gc_s1_(o, G) {
   o.title('[1] 참여 흐름 — 테스트 제외');
+  // 「처음부터 다시 하기」로 대체된 세션(백엔드 v9~)이 있으면: 시작만 · 진행 중에서 빼고(중도 포기가 아님) 완료율의 분모에서도 빼며, 오른쪽 끝 열에 따로 셈
+  var anyRep = G.pool.some(function (s) { return s.replaced; });
   o.head(['구분', '방문 수 (GC 소개 화면)', '방문 고유 기기', '세션 시작', '시작만 (started)', '진행 중 (in_progress)', '완료 (completed)',
-    '판정 1건 이상 세션', '완료율 (완료 ÷ 시작)', '참여율 (시작 ÷ 방문 기기)']);
+    '판정 1건 이상 세션', '완료율 (완료 ÷ 시작)', '참여율 (시작 ÷ 방문 기기)'].concat(anyRep ? ['처음부터 다시 하기로 대체된 세션'] : []));
   var row = function (label, sess, visits) {
-    var by = function (st) { return sess.filter(function (s) { return s.status === st; }).length; };
+    var live = sess.filter(function (s) { return !s.replaced; });
+    var by = function (st) { return live.filter(function (s) { return s.status === st; }).length; };
     var dev = visits ? sm_uniqCount_(visits.map(function (v) { return sm_str_(v.DeviceId); })) : '';
     var done = by('completed');
     o.add([label, visits ? visits.length : '', dev, sess.length, by('started'), by('in_progress'), done,
-      sess.filter(function (s) { return s.rows.length > 0; }).length, sess.length ? r3_(done / sess.length) : '',
-      (visits && dev) ? r3_(sess.length / dev) : '']);
+      sess.filter(function (s) { return s.rows.length > 0; }).length, live.length ? r3_(done / live.length) : '',
+      (visits && dev) ? r3_(sess.length / dev) : ''].concat(anyRep ? [sess.length - live.length] : []));
   };
   row('전체', G.pool, G.V.exists ? G.visits : null);
   if (G.multi || G.sets.some(function (st) { return st.id !== 'v1'; })) {
@@ -1274,6 +1329,8 @@ function gc_s1_(o, G) {
   o.note('방문 = Visits 시트(GC 사이트 소개 화면 조회). Part 는 소개 화면 이후에 고르므로 Part 별 방문 수는 없습니다(링크로 미리 지정한 Part 는 Visits.TypeParam).');
   o.note('참여 자격 질문에서 "아니요"를 고른 방문자는 서버에 기록되지 않습니다(자격/비자격 수는 집계 불가).');
   o.note('화면 언어 = 세션을 시작한 언어(UiLangStart, 없으면 UiLang, 둘 다 없으면 ko).');
+  if (anyRep) o.note('처음부터 다시 하기로 대체된 세션 = 다른 세션의 RestartOf 인 세션(전문의가 지우고 다시 시작함). 중도 포기가 아니므로 시작만 · 진행 중에서 빼고 ' +
+    '완료율의 분모(시작)에서도 뺍니다. 그 세션에서 보낸 판정은 그대로 남고, 같은 판정은 나중 답을 씁니다(전문의 × 판정 최신 1건).');
   if (G.excludedPilotSessions) o.note('이 표의 세션에는 파일럿 세션(Wave=pilot) ' + G.excludedPilotSessions + '개가 포함됩니다. 판정 집계([2]–[8])에서는 제외합니다.');
   if (G.pilotPartSessions) o.note('사전 검증 Part(AI Rater · AI Audit 비교) 세션 ' + G.pilotPartSessions + '개는 이 표에 없습니다 — GC_PilotSummary [P-1].');
   o.gap();
@@ -1297,9 +1354,16 @@ function gc_s1_(o, G) {
 }
 
 // [2] 검증자 특성
-/** 전문의의 세션 행에서 처음으로 값이 있는 컬럼 값 (세션은 처음 본 순서) */
+/** 전문의의 세션 행에서 처음으로 값이 있는 컬럼 값 (세션은 처음 본 순서). 「처음부터 다시 하기」로 대체된 세션은 맨 뒤에서만 봄
+ *  (다시 시작할 때 고친 전문의 정보가 쓰이도록 — 대체한 세션에 값이 없을 때만 대체된 세션의 값) */
 function gc_pick_(e, k) {
-  for (var i = 0; i < e.sessions.length; i++) { var r = e.sessions[i].row; if (r && !sm_blank_(r[k])) return r[k]; }
+  for (var pass = 0; pass < 2; pass++) {
+    for (var i = 0; i < e.sessions.length; i++) {
+      var s = e.sessions[i], r = s.row;
+      if (!!s.replaced !== (pass === 1)) continue;
+      if (r && !sm_blank_(r[k])) return r[k];
+    }
+  }
   return '';
 }
 
@@ -1329,10 +1393,11 @@ function gc_s3_(o, G) {
     '충족', '감점', '채점 대상 아님', '확정 판정', '상태', '부합도 반영', '모델', '질문 1 (AI 채점) 동의 n', '질문 2 (AI 감사) 동의 n']);
   G.items.forEach(function (it) {
     var m = it.m, two = it.votes.filter(function (v) { return v.two; });
+    var aq = it.ac ? it.votes.filter(function (v) { return v.aAgree !== null; }) : two;   // AI 감사 확인: 확인 질문 = AI 감사 의견
     o.add([it.id, it.partLabel, m.combo ? '조합 ' + m.combo : 'Phase 1', m.question, m.element, GC_MARK_KO[m.audit_mark] || m.audit_mark,
       m.audit_category, GC_VERDICT_KO[it.rater] || it.rater, GC_VERDICT_KO[it.final] || it.final, it.n, it.agreeN,
       it.cnt.met, it.cnt.deducted, it.cnt.not_applicable, GC_VERDICT_KO[it.adj] || it.adj, it.status, it.changed ? '변경' : '', it.model,
-      two.length ? two.filter(function (v) { return v.rAgree === true; }).length : '', two.length ? two.filter(function (v) { return v.aAgree === true; }).length : '']);
+      two.length ? two.filter(function (v) { return v.rAgree === true; }).length : '', aq.length ? aq.filter(function (v) { return v.aAgree === true; }).length : '']);
   });
   o.gap();
   o.head(['상태', '전체'].concat(G.partKeys.map(function (pk) { return pk.label; })).concat(['✗', '△', '✓', '그중 AI 최종과 다른 확정']));
@@ -1360,22 +1425,26 @@ function gc_s4_(o, G) {
     var ca = sm_wilson_(a, n), cr = sm_wilson_(r, n);
     o.add([label, level, n, a, n ? r3_(a / n) : '', r3_(ca[0]), r3_(ca[1]), r, n ? r3_(r / n) : '', r3_(cr[0]), r3_(cr[1])]);
   };
-  var V = G.counted;
+  // AI 감사 확인 Part(세트 v7~)의 판정은 문항(AI 감사 먼저 · 질문 하나)과 표본이 달라 [7-2]–[7-4] 에서 따로 본다
+  var V = G.counted.filter(function (v) { return !v.item.ac; }), I = G.items.filter(function (it) { return !it.ac; });
   row('전체', '', V);
   GC_MARKS.forEach(function (k) { row('감사 표시', GC_MARK_KO[k], V.filter(function (v) { return v.item.m.audit_mark === k; })); });
-  sm_uniq_(G.items.map(function (it) { return it.model; })).forEach(function (md) {
+  sm_uniq_(I.map(function (it) { return it.model; })).forEach(function (md) {
     row('모델 (CDSS)', md || '(없음)', V.filter(function (v) { return v.item.model === md; }));
   });
-  sm_uniq_(G.items.map(function (it) { return it.m.audit_category || '(없음)'; })).sort().forEach(function (c) {
+  sm_uniq_(I.map(function (it) { return it.m.audit_category || '(없음)'; })).sort().forEach(function (c) {
     row('감사 분류', c, V.filter(function (v) { return (v.item.m.audit_category || '(없음)') === c; }));
   });
-  G.partKeys.forEach(function (pk) { row('Part', G.multi ? pk.set + ' · ' + pk.part : pk.part, V.filter(function (v) { return v.item.partKey === pk.key; })); });
+  G.partKeys.filter(function (pk) { return I.some(function (it) { return it.partKey === pk.key; }); }).forEach(function (pk) {
+    row('Part', G.multi ? pk.set + ' · ' + pk.part : pk.part, V.filter(function (v) { return v.item.partKey === pk.key; }));
+  });
   if (V.some(function (v) { return v.lang !== 'ko'; })) {
     sm_orderKeys_(sm_uniq_(V.map(function (v) { return v.lang; })), ['ko', 'en']).forEach(function (l) {
       row('화면 언어 (UiLang)', l, V.filter(function (v) { return v.lang === l; }));
     });
   }
   o.note('△·✓ 판정은 AI 감사가 판정을 바꾸지 않았으므로 AI 최종 = AI Rater 원판정입니다. ✗ 판정에서 두 동의율의 차이가 AI 감사의 수정이 전문의 판단과 맞는 정도를 보여 줍니다. 질문별(AI 채점 · AI 감사) 동의율은 [4-4].');
+  if (I.length < G.items.length) o.note('AI 감사 확인 Part(세트 v7~)의 판정은 [4] · [4-2] · [4-3] · [4-5] 에 넣지 않습니다 — 문항(AI 감사 의견 먼저, 질문 하나)과 표본(고른 조합의 이의 · ✓)이 달라 [7-2]–[7-4] 에서 따로 봅니다.');
   o.gap();
   o.sub('[4-2] 판정(문항) 단위 — 확정·잠정 판정 중 AI 최종 / AI Rater 원판정과 같은 비율');
   o.head(['구분', '확정·잠정 판정 수', 'AI 최종과 같음', '비율', '95% CI 하한', '95% CI 상한', 'AI Rater 원판정과 같음', '비율']);
@@ -1385,8 +1454,8 @@ function gc_s4_(o, G) {
     var ci = sm_wilson_(a, d.length);
     o.add([label, d.length, a, d.length ? r3_(a / d.length) : '', r3_(ci[0]), r3_(ci[1]), r, d.length ? r3_(r / d.length) : '']);
   };
-  irow('전체', G.items);
-  GC_MARKS.forEach(function (k) { irow(GC_MARK_KO[k], G.items.filter(function (it) { return it.m.audit_mark === k; })); });
+  irow('전체', I);
+  GC_MARKS.forEach(function (k) { irow(GC_MARK_KO[k], I.filter(function (it) { return it.m.audit_mark === k; })); });
   o.gap();
   gc_s4AiFreq_(o, G);
 }
@@ -1395,7 +1464,7 @@ function gc_s4_(o, G) {
 function gc_s4AiFreq_(o, G) {
   o.sub('[4-3] AI 사용 빈도별 AI 최종 판정 동의율 — 단위: 전문의 × 판정 (최신 1건), 사용 빈도는 전문의의 첫 응답');
   o.head(['AI 사용 빈도 (ai_freq)', '코드', '전문의 n', '판정 n', 'AI 최종 동의 n', 'AI 최종 동의율', '95% CI 하한', '95% CI 상한']);
-  var V = G.counted;
+  var V = G.counted.filter(function (v) { return !v.item.ac; });   // AI 감사 확인 Part(세트 v7~)는 [7-x]
   var row = function (label, code, arr) {
     var n = arr.length, a = arr.filter(function (v) { return v.v === v.item.final; }).length;
     var ph = sm_uniq_(arr.map(function (v) { return v.ev.ident; })).length;
@@ -1413,8 +1482,9 @@ function gc_s4AiFreq_(o, G) {
 
 // [4-4]–[4-7] AI 채점 · AI 감사 성능 (두 질문 문항) — 모델(CDSS 답변)별. 단위: 전문의 × 판정 (최신 1건)
 function gc_s9_(o, G) {
-  var V = G.counted, V2 = V.filter(function (v) { return v.two; });
-  var models = sm_uniq_(G.items.map(function (it) { return it.model; }));
+  // AI 감사 확인 Part(세트 v7~)의 판정은 [7-2]–[7-4] (질문 1 이 없어 두 질문 행 V2 에는 원래 없음; [4-5] 도 뺌)
+  var V = G.counted.filter(function (v) { return !v.item.ac; }), V2 = V.filter(function (v) { return v.two; });
+  var models = sm_uniq_(G.items.filter(function (it) { return !it.ac; }).map(function (it) { return it.model; }));
   var groups = models.map(function (md) { return [md || '(없음)', function (v) { return v.item.model === md; }]; });
   if (models.length > 1) groups.push(['전체', function () { return true; }]);
   var pct = function (x, n) { return n ? r3_(x / n) : ''; };
@@ -1501,7 +1571,7 @@ function gc_s9_(o, G) {
 function gc_s9b_(o, G) {
   if (!G.items.some(function (it) { return it.two2; })) {   // 감사 2 가 있는 세트가 없음
     // 감사가 하나인 층화 표본 세트(v6 본평가 Part A · B, 백엔드 v8~)도 [4-12] 가중 추정은 낸다 (감사 2 열은 빈칸)
-    var W1 = G.counted.filter(function (v) { return v.item.weight !== ''; });
+    var W1 = G.counted.filter(function (v) { return v.item.weight !== '' && !v.item.ac; });   // AI 감사 확인 판정은 [7-2]–[7-4]
     if (W1.length) gc_s9w_(o, W1);
     return;
   }
@@ -1585,7 +1655,7 @@ function gc_s9b_(o, G) {
   o.gap();
 
   // [4-12] 층화 표본 가중 추정 (판정마다 가중치 N/n = 그 답변·층의 자격 판정 수 ÷ 고른 수)
-  var W = G.counted.filter(function (v) { return v.item.weight !== ''; });
+  var W = G.counted.filter(function (v) { return v.item.weight !== '' && !v.item.ac; });
   if (W.length) gc_s9w_(o, W);
   // [4-13] 감사 제시 순서 효과: 같은 감사가 먼저 / 나중에 보였을 때의 동의율 (세트 v5~: AuditOrder 가 1-2 와 2-1 로 섞인 판정)
   var VO = V.filter(function (v) { return v.order === '1-2' || v.order === '2-1'; });
@@ -1760,7 +1830,7 @@ function gc_s8_(o, G) {
   });
   o.gap();
   o.head(['의견', '값', '해당 n', '분모']);
-  var V1 = G.counted.filter(function (v) { return !v.two; }), V2 = G.counted.filter(function (v) { return v.two; });
+  var V1 = G.counted.filter(function (v) { return !v.two && !v.item.ac; }), V2 = G.counted.filter(function (v) { return v.two; });
   var dis = V1.filter(function (v) { return v.v !== v.item.final; });
   var cm = function (arr) { return arr.filter(function (v) { return v.comment !== ''; }).length; };
   if (V1.length) {
@@ -1790,6 +1860,7 @@ function gc_codebook_(G) {
   var present = {};
   present[GC_SHEET.VISITS] = G.V; present[GC_SHEET.SESS] = G.S; present[GC_SHEET.JUDG] = G.J; present[GC_SHEET.RAW] = G.raw;
   present[GC_SHEET.PILOT] = G.P;
+  present[GC_SHEET.CHOICES] = G.C;
   Object.keys(lists).forEach(function (sheet) {
     var t = present[sheet], actual = t ? t.cols : [];
     var seen = {};
@@ -1813,6 +1884,10 @@ function gc_codebook_(G) {
   GC_PILOT_SUM_CB.forEach(function (x) {
     rows.push([GC_SHEET.PILOT_SUM, x[0], x[1], '표 (요약)', G.pilotSummary ? 'Y' : '(GC_Pilot 에 판정이 생기면 요약 실행 시 생성)']);
   });
+  // GC_Summary 의 [7-1]–[7-5] (백엔드 v9~: AI 감사 확인 세트를 읽었거나 조합 선택이 있을 때 buildGcSummary 가 만듦)
+  GC_AC_SUM_CB.forEach(function (x) {
+    rows.push([GC_SHEET.SUMMARY, x[0], x[1], '표 (요약)', G.acBlock ? 'Y' : '(AI 감사 확인 세트(v7~)가 활성이거나 조합 선택이 생기면 요약 실행 시 생성)']);
+  });
   return rows;
 }
 
@@ -1822,6 +1897,7 @@ function gcCbLists_() {
   o[GC_SHEET.SESS] = gcSessHeaders_();
   o[GC_SHEET.JUDG] = gcJudgHeaders_();
   o[GC_SHEET.PILOT] = gcPilotHeaders_();
+  o[GC_SHEET.CHOICES] = gcChoiceHeaders_();
   o[GC_SHEET.RAW] = rawHeaders_();
   o[GC_SHEET.ADJ] = GC_ADJ_COLS.slice();
   o[GC_SHEET.CONC] = GC_CONC_COLS.slice();
@@ -1890,7 +1966,7 @@ function gcCbDefs_(a) {
   a(GC_SHEET.RAW + '.Payload', '요청 원문', 'JSON (49,000자에서 절단)');
   a(GC_SHEET.RAW + '.ElapsedMs', '서버 처리 시간', '정수 (ms)');
   a(GC_SHEET.RAW + '.Error', '처리 오류 메시지 (빈칸 = 정상)', '문자열');
-  [GC_SHEET.SESS, GC_SHEET.JUDG, GC_SHEET.PILOT].forEach(function (sh) {
+  [GC_SHEET.SESS, GC_SHEET.JUDG, GC_SHEET.PILOT, GC_SHEET.CHOICES].forEach(function (sh) {
     a(sh + '.SessionId', 'GC 검증 세션 ID (Part 1개 = 세션 1개)', 'UUID');
     a(sh + '.EvaluatorName', '전문의 성명 — 개인정보, 요약·확정 시트에는 없음', '문자열');
     a(sh + '.EvaluatorCode', '서버 가명 코드 (정규화 성명 기준, 같은 사람 = 같은 코드; CA 의 E 코드와 별도). 동명이인으로 판단되면 요약에서 G001-1·G001-2 로 나눔', 'G001… (테스트 GT001…)');
@@ -1986,7 +2062,7 @@ function gcCbDefs_(a) {
   // 백엔드 v8~ · 트랙 세트 v6~
   S('Kind', '세션 Part 의 종류 (세트 자료 parts[].kind). 사전 검증 Part 의 판정은 GC_Pilot 에 있고 ItemsDone · 동의 수도 GC_Pilot 에서 셈 ' +
     '(AC 세션: RaterAgreeN = 질문 1, AuditAgreeN = 감사 a1, Audit2AgreeN = 감사 a2; RC 세션과 AgreeN · DisagreeN 은 빈칸)',
-    'main = 본평가 / rater_compare = AI Rater 비교 (RC) / audit_compare = AI Audit 비교 (AC) / 빈칸 = 트랙 세트가 아님 (v1–v5)');
+    'main = 본평가 / rater_compare = AI Rater 비교 (RC) / audit_compare = AI Audit 비교 (AC) / audit_check = AI 감사 확인 (세트 v7~, 백엔드 v9~) / 빈칸 = 트랙 세트가 아님 (v1–v5)');
   S('AuditPatternSource', '감사 순서 패턴의 출처', 'server = 서버 균형 배정 / seq = 제시 순서 번호의 홀짝(서버 값 없음) / test = 테스트 링크의 apattern');
   C('Met_AI2', '충족 수 — AI 감사 2 반영 (세트 v4~; 빈칸 = 감사 1개)', '정수');
   C('Score_AI2', '부합도 — AI 감사 2 반영 (Met_AI2 ÷ N_AI)', '0–1 (소수 넷째 자리)');
@@ -2032,4 +2108,6 @@ function gcCbDefs_(a) {
   C('SetId', '케이스 세트 (CA Concordance 시트에 이 열도 붙여 넣으면 CA 요약이 분석 세트의 행만 씀)', '예: v1');
   // GC_Pilot (백엔드 v8~, 사전 검증 Part 의 판정): gas/gc/gc_pilot.gs
   gcCbPilotDefs_(a, V, CUM);
+  // GC_Choices · Kind · VerdictSource · Choices · RestartOf (백엔드 v9~, AI 감사 확인 세트 v7~): gas/gc/gc_check.gs
+  gcCbCheckDefs_(a, V);
 }

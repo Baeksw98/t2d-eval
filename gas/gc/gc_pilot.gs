@@ -42,18 +42,20 @@ function gcPilotHeaders_() {
 }
 
 /**
- * 판정의 종류: 서버가 읽은 세트 자료의 item.kind (없으면 그 답변 묶음 units[unit].kind). 사전 검증(rater_compare · audit_compare)이
- * 아니면 'main'. 서버가 그 판정의 자료를 찾지 못했을 때만 사이트가 보낸 kind 를 쓴다.
+ * 판정의 종류: 서버가 읽은 세트 자료의 item.kind (없으면 그 답변 묶음 units[unit].kind). 사전 검증(rater_compare · audit_compare)
+ * 또는 AI 감사 확인(audit_check, 세트 v7~ · 백엔드 v9~)이 아니면 'main'. 서버가 그 판정의 자료를 찾지 못했을 때만 사이트가 보낸
+ * 판정의 kind 를 쓴다 (판정에 kind 가 없으면 요청의 kind 가 audit_check 일 때만 그 값; 사전 검증 판정의 규칙은 v8 그대로).
  */
-function gcJudgKind_(m, j, data) {
+function gcJudgKind_(m, j, data, p) {
   var k = '';
   if (m && m.id) {
     k = String(m.kind || '');
     if (!k && data && data.units && m.unit && data.units[m.unit]) k = String(data.units[m.unit].kind || '');
   } else {
     k = String((j && j.kind) || '');
+    if (!k && p && p.kind === GC_AC_KIND) k = GC_AC_KIND;
   }
-  return GC_PILOT_KINDS.indexOf(k) >= 0 ? k : 'main';
+  return (GC_PILOT_KINDS.indexOf(k) >= 0 || k === GC_AC_KIND) ? k : 'main';
 }
 
 /** 세트 자료의 Part 정의 (parts[] 에서 id 로) */
@@ -65,17 +67,20 @@ function gcPartDef_(data, part) {
 
 /**
  * GC_Sessions.Kind: 트랙 세트(세트 자료 tracks: true)면 그 세션 Part 의 kind (kind 가 없는 Part = main), 트랙 세트가 아니면 ''.
- * 서버가 세트 자료를 읽지 못했거나 Part 를 찾지 못하면 사이트가 보낸 kind (main / rater_compare / audit_compare 만).
+ * 서버가 세트 자료를 읽지 못했거나 Part 를 찾지 못하면 사이트가 보낸 kind (main / rater_compare / audit_compare / audit_check 만).
  */
 function gcSessKind_(p) {
   var rec = p._set || gcSetData_(p.set_id);
   if (rec.exact) {
     if (!rec.data.tracks) return '';
     var def = gcPartDef_(rec.data, gcPart_(p));
-    if (def) return GC_PILOT_KINDS.indexOf(String(def.kind || '')) >= 0 ? String(def.kind) : 'main';
+    if (def) {
+      var dk = String(def.kind || '');
+      return (GC_PILOT_KINDS.indexOf(dk) >= 0 || dk === GC_AC_KIND) ? dk : 'main';
+    }
   }
   var k = String(p.kind || '');
-  return (k === 'main' || GC_PILOT_KINDS.indexOf(k) >= 0) ? k : '';
+  return (k === 'main' || k === GC_AC_KIND || GC_PILOT_KINDS.indexOf(k) >= 0) ? k : '';
 }
 
 /**

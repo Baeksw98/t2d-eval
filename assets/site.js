@@ -10,6 +10,10 @@
  *    The banner is re-read on 'pageshow' (back/forward cache), so it never offers a session that was cleared meanwhile.
  *      GC  'gc:state:v2'            (gc/gc.js: screen starting → eval → final → done; v2 = two-question instrument, 2026-12-01)
  *      GC  'gc:draft:v2'            (gc/gc.js: next-Part continuation saved before its session starts; has .linked)
+ *      GC  'gc:state:v2:unsent'     (gc/gc.js UNSENT_KEY: answers of a session cleared by 처음부터 다시 하기 / ?restart=1, not yet sent)
+ *    GC in progress (eval/final) gets the same two actions (site gc-v7.0): 이어서 하기 → gc/?resume=1 (resumes without gc.js's
+ *    '하던 검증이 있습니다' question) and 처음부터 다시 → gc/?restart=1 (gc.js clears the session without asking; a finished session
+ *    is kept). Without a GC item, a non-empty GC unsent queue gets an item → gc/ (opening /gc/ sends it). #pcCaRestart stays CA-only.
  * 3) About: highlights the current section in the sticky table of contents. On phones details[data-mobile-closed]
  *    (open in the HTML) start closed; a link into a closed block opens it.
  * 4) Entry referrer: keeps the external origin of this visit ('' = direct) in sessionStorage 't2d:entry_ref', because
@@ -36,6 +40,7 @@
   var CA_UNSENT_KEY = CA_KEY + ':unsent';
   var GC_KEY = 'gc:state:v2';
   var GC_DRAFT_KEY = 'gc:draft:v2';
+  var GC_UNSENT_KEY = GC_KEY + ':unsent';
 
   // ---- 5) header controls ----
   if (I && I.bindControls) I.bindControls(document);
@@ -145,12 +150,14 @@
       var gUnsent = (gs.outbox && gs.outbox.length) || 0;
       if (gs.screen === 'eval') {
         gcActive = true;
-        out.push({ track: 'gc', href: 'gc/', title: t('site.resume.gc.eval.t'),
-          sub: [p, t('site.resume.inprog')], btn: t('site.resume.btn'), icon: 'i-resume', test: gs.is_test });
+        out.push({ track: 'gc', href: 'gc/?resume=1', title: t('site.resume.gc.eval.t'),
+          sub: [p, t('site.resume.inprog')], btn: t('site.resume.btn'), icon: 'i-resume', test: gs.is_test,
+          restart: 'gc/?restart=1' });
       } else if (gs.screen === 'final') {
         gcActive = true;
-        out.push({ track: 'gc', href: 'gc/', title: t('site.resume.gc.final.t'),
-          sub: [p, t('site.resume.gc.final.s')], btn: t('site.resume.btn'), icon: 'i-resume', test: gs.is_test });
+        out.push({ track: 'gc', href: 'gc/?resume=1', title: t('site.resume.gc.final.t'),
+          sub: [p, t('site.resume.gc.final.s')], btn: t('site.resume.btn'), icon: 'i-resume', test: gs.is_test,
+          restart: 'gc/?restart=1' });
       } else if (gs.screen === 'done' && gUnsent) {
         gcActive = true;
         out.push({ track: 'gc', href: 'gc/', title: t('site.resume.gc.unsent.t'),
@@ -160,10 +167,18 @@
     if (!gcActive) {
       var d = read(GC_DRAFT_KEY);
       if (d && d.linked) {
+        gcActive = true;
         var dp = letter(d.part);
         out.push({ track: 'gc', href: 'gc/', title: t('site.resume.gc.draft.t'),
           sub: [dp ? t('site.resume.gc.draft.part', { p: dp }) : t('site.resume.gc.draft.next'), t('site.resume.gc.draft.s')],
           btn: t('site.resume.btn'), icon: 'i-resume' });
+      }
+    }
+    if (!gcActive) {   // answers of a GC session cleared by 처음부터 다시 that could not be sent yet (opening /gc/ sends them)
+      var gOrphans = read(GC_UNSENT_KEY);
+      if (gOrphans && gOrphans.length) {
+        out.push({ track: 'gc', href: 'gc/', title: t('site.resume.gc.unsent.t'),
+          sub: [t('site.resume.gc.unsent.s')], btn: t('site.resume.btn.send'), icon: 'i-send' });
       }
     }
     return out;
@@ -174,7 +189,7 @@
   function renderResume() {
     if (!zone || !I) return;
     var items = findResumes();
-    if (caRestartHint) caRestartHint.hidden = !items.some(function (r) { return r.restart; });
+    if (caRestartHint) caRestartHint.hidden = !items.some(function (r) { return r.track === 'ca' && r.restart; });
     if (!items.length) { zone.hidden = true; zone.innerHTML = ''; return; }
     zone.innerHTML = '<h2 class="sr-only">' + esc(t('site.resume.h')) + '</h2>' + items.map(function (r) {
       var sub = r.sub.filter(Boolean).join(' · ') + (r.test ? ' · ' + t('site.resume.test') : '') + ' — ' + t('site.resume.saved');

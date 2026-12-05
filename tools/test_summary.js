@@ -13,6 +13,9 @@
  *   v3.3 (legacy) — Eval_major (residents), Eval_t2d_volume, Eval_ai_use, Eval_ai_trust
  *   v3.4          — Eval_ai_freq only (residents: year only), incl. a v3.3 evaluator (E001) whose v3.4 continuation
  *                   session (S2) answered ai_freq. Section 4 runs a v3.4-only sheet (no legacy rows may appear).
+ *
+ * Last, it runs tools/test_gc_v9.js (GC backend v9, gas/GcCode.gs: set v7 audit_check storage, GC_Choices, summaries [7-1]–[7-5],
+ * v1–v6 rows and summaries identical to backend v8) as one PASS/FAIL line, so tools/test_gc.js (which runs this file) covers it too.
  */
 'use strict';
 const fs = require('fs');
@@ -1095,6 +1098,15 @@ function runSession(env, o, cases) {
   const hBefore = names.map(n => (read(SS, n)[0] || []).join('|'));
   v6.ctx.setup();
   ok('redeploy: running setup() afterwards changes no headers', names.every((n, i) => (read(SS, n)[0] || []).join('|') === hBefore[i]));
+})();
+
+// ---------------- GC backend v9 (gas/GcCode.gs; set v7 = Part kind audit_check) — tools/test_gc_v9.js ----------------
+(function gcBackendV9() {
+  const r = require('child_process').spawnSync(process.execPath, [path.join(ROOT, 'tools', 'test_gc_v9.js')],
+    { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const tail = (r.stdout || '').trim().split('\n').pop();
+  ok('tools/test_gc_v9.js (GC backend v9) all PASS (' + tail + ')', r.status === 0,
+    (r.stdout || '').split('\n').filter(l => l.startsWith('FAIL')).join(' | ') || r.stderr || ('exit ' + r.status));
 })();
 
 console.log(`\n${passes} passed, ${failures} failed`);

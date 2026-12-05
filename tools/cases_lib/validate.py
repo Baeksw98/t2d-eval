@@ -98,6 +98,11 @@ def manifest(m, path, models, problems):
         if not isinstance(mpi, (int, float)) or mpi <= 0:
             problems.error(where, '"gc.minutes_per_item" 은 양수여야 합니다 [bad-minutes]')
             mpi = 1.2
+        # 조합 고르기 1회당 예상 분 (audit_check Part, 세트 v7~): Part 시간 = 답변 수 × 이 값 + 판정 수 × minutes_per_item
+        mpc = gc.get('minutes_per_choice')
+        if mpc is not None and (not isinstance(mpc, (int, float)) or isinstance(mpc, bool) or mpc <= 0):
+            problems.error(where, '"gc.minutes_per_choice" 는 양수여야 합니다 (조합 고르기 1회당 예상 분) — 받은 값 %r [bad-minutes]' % (mpc,))
+            mpc = None
         items = gc.get('items')
         # v6~: Parts of different kinds (cases_lib/tracks.py): a part with "kind", or gc.items = {"<Part id>": [items]}
         tracks = isinstance(items, dict) or (isinstance(gc.get('parts'), list) and any(isinstance(p, dict) and 'kind' in p for p in gc['parts']))
@@ -129,6 +134,7 @@ def manifest(m, path, models, problems):
         out['gc'] = {
             'per_session': _int(gc.get('per_session', out['ca']['per_session']), where, 'gc.per_session', problems),
             'minutes_per_item': mpi,
+            'minutes_per_choice': mpc,
             'parts': gc.get('parts', 'auto'),
             'items': items,
             'scope': gc.get('scope') if isinstance(gc.get('scope'), str) else None,
@@ -151,11 +157,13 @@ def manifest(m, path, models, problems):
                 problems.error(where, '"gc.items" 에 gc.parts 에 없는 Part 가 있습니다: %s [unknown-part]' % ', '.join(extra))
             for p in g['parts']:
                 lst = g['items_by_part'].get(p['id']) or []
-                badl = [x['id'] for x in lst if (x.get('left') in (1, 2)) != (p['kind'] != 'main')]
+                badl = [x['id'] for x in lst if (x.get('left') in (1, 2)) != (p['kind'] in COMPARE_KINDS)]
                 if badl:
                     problems.error(where, '"gc.items.%s" 의 left 가 %s: %s [bad-left]' % (
-                        p['id'], '1 또는 2 여야 합니다 (비교 Part)' if p['kind'] != 'main' else '본평가 Part 에는 없어야 합니다',
+                        p['id'], '1 또는 2 여야 합니다 (비교 Part)' if p['kind'] in COMPARE_KINDS else '본평가 Part 에는 없어야 합니다',
                         ', '.join(badl[:5])), 'python3 tools/select_gc_items.py --set <세트> --write 로 다시 만드세요')
+            if any(p['kind'] == 'audit_check' for p in g['parts']):
+                _audit_check_rules(gc, g, where, problems)
     for k, v in (('ca', out['ca']), ('gc', out['gc'])):
         if v and out['units'] and v['per_session'] > len(out['units']):
             problems.error(where, '%s.per_session (%d) 이 단위 수 (환자 %d × 모델 %d = %d) 보다 큽니다 [per-session]' %
@@ -227,9 +235,43 @@ def groups(gs, unit_keys, word, where, problems, check_balance=True):
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# GC tracks (set v6~): Parts of different kinds (main / rater_compare / audit_compare) — see cases_lib/tracks.py
+# GC tracks (set v6~): Parts of different kinds (main / rater_compare / audit_compare / audit_check) — see cases_lib/tracks.py
 # ---------------------------------------------------------------------------------------------------------------------
-GC_KINDS = ('main', 'rater_compare', 'audit_compare')
+GC_KINDS = ('main', 'rater_compare', 'audit_compare', 'audit_check')
+COMPARE_KINDS = ('rater_compare', 'audit_compare')   # two judges side by side: unit/item keys prefixed with the Part id, 'left'
+
+
+def _audit_check_rules(gc, g, where, problems):
+    """A set with 'audit_check' Parts (v7~; cases_lib/select_audit_check.py): every Part of that kind, no combination groups,
+    items with one of the five cells and without 'group' / 'left', a time per combination choice, a well-formed selection rule.
+    The per answer × combination limits and the cells against the reports are checked in tracks.build (it has the records)."""
+    from .select_audit_check import AK_CELLS, rule_error
+    other = sorted(p['id'] for p in g['parts'] if p['kind'] != 'audit_check')
+    if other:
+        problems.error(where, 'audit_check Part 가 있는 세트에 다른 kind 의 Part 가 있습니다: %s — 한 세트의 Part 는 모두 audit_check 이어야 합니다 [mixed-kinds]' %
+                       ', '.join(other), '다른 kind 의 Part 는 다른 세트로 만드세요')
+    if gc.get('combo_groups') is not None:
+        problems.error(where, '"gc.combo_groups" 는 audit_check 세트에 쓰지 않습니다 (평가자가 답변마다 조합을 고름) [combo-groups-with-audit-check]',
+                       'gc.combo_groups 를 지우세요')
+    if g.get('minutes_per_choice') is None:
+        problems.error(where, '"gc.minutes_per_choice" (조합 고르기 1회당 예상 분, 예: 2.5) 가 필요합니다 — audit_check Part 의 예상 시간에 씁니다 [bad-minutes]')
+    smp = g.get('sampling') or {}
+    if smp.get('audit_check') is not None:
+        err = rule_error(smp['audit_check'])
+        if err:
+            problems.error(where, err + ' [bad-audit-check-rule]')
+    for p in g['parts']:
+        if p['kind'] != 'audit_check':
+            continue
+        lst = g['items_by_part'].get(p['id']) or []
+        grp = [x['id'] for x in lst if 'group' in x]
+        if grp:
+            problems.error(where, '"gc.items.%s" 에 group 이 있습니다 (audit_check 에는 조합 묶음이 없음): %s [group-in-audit-check]' % (
+                p['id'], ', '.join(grp[:5])), 'python3 tools/select_gc_items.py --set <세트> --write 로 다시 만드세요')
+        badc = [x['id'] for x in lst if x.get('cell') not in AK_CELLS]
+        if badc:
+            problems.error(where, '"gc.items.%s" 의 cell 이 %s 중 하나가 아닙니다: %s [bad-cell]' % (
+                p['id'], ' / '.join(AK_CELLS), ', '.join(badc[:5])), 'python3 tools/select_gc_items.py --set <세트> --write 로 다시 만드세요')
 
 
 def _track_items(items, where, problems):
@@ -323,13 +365,18 @@ def _track_parts(raw, g, unit_keys, models, where, problems):
         if not isinstance(j, dict):
             problems.error(w, '"judges" 는 객체여야 합니다 [bad-judge]')
             j = {}
-        if kind == 'main':
+        if kind in ('main', 'audit_check'):
             aud = j.get('audits', dj.get('audits'))
             if not isinstance(aud, list) or not aud or any(x not in (dj.get('audits') or []) for x in aud):
                 problems.error(w, '본평가 Part 의 judges.audits 는 gc.judges.audits 중에서 골라야 합니다 — 받은 값 %r [bad-judge]' % (aud,))
                 aud = list(dj.get('audits') or [])[:1]
+            elif kind == 'audit_check' and len(aud) != 1:
+                # audit_check (v7~): the physician checks one AI audit's opinion (audit first) — exactly one audit judge
+                problems.error(w, 'audit_check Part 의 judges.audits 는 감사 하나여야 합니다 (화면에는 AI 감사 하나만 보임) — 받은 값 %r [bad-judge]' % (aud,),
+                               '예: "judges": {"rater": "%s", "audits": ["%s"]}' % (dj.get('rater'), aud[0]))
+                aud = aud[:1]
             p['judges'] = {'rater': dj.get('rater'), 'audits': aud}
-            for k in p['sequences'][0]:
+            for k in p['sequences'][0]:   # unit keys of these kinds are the answer keys themselves (not prefixed)
                 if k in main_units:
                     problems.error(w, '답변 %s 가 본평가 Part %s 와 %s 에 모두 있습니다 (본평가 unit 은 Part 하나에만) [unit-in-two-parts]' % (
                         k, main_units[k], p['id']))

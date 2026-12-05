@@ -6,8 +6,17 @@
                         Rater, Rater 2 = the rater-comparison document, cases/sources/gc/*rater_compare*.md). Each Rater's AI audit
                         is kept for the analysis (backend copy only) and is not shown.
   kind 'audit_compare'  the AI Rater's judgment and two AI audits side by side (format-3 audits 1 and 2)
+  kind 'audit_check'    (set v7~) the main evaluation per CDSS answer: the physician picks one of the answer's drug combinations,
+                        then checks that combination's judgments with the AI audit first (the Part's one audit, judges.audits).
+                        The items of every combination are in the data (each with its 'combo'; no combination 'group'); the
+                        selection (cases_lib/select_audit_check.py) gives each judgment its 'cell' and the stratum (answer ×
+                        combination × cell) N/n. Built like 'main' plus kind, cell, stratum (= the cell id), stratum_N, stratum_n;
+                        checked here against the reports: the cell, the Phase (gc.sampling.phases) and eligibility rule, at most
+                        gc.sampling.audit_check objections (△/✗) and ✓ judgments per answer × combination, every combination of
+                        every answer present, combo within the CDSS answer's combinations, the strata's N recomputed from the
+                        Part documents (the frame) and n = the judgments taken; items sorted by combination, then reading order.
 
-Keys: a main Part's unit is the answer's key (P051_claude); a comparison Part prefixes its Part id (RC/P051_claude), so one
+Keys: a main (and audit_check) Part's unit is the answer's key (P051_claude); a comparison Part prefixes its Part id (RC/P051_claude), so one
 answer can appear in several Parts with different judgments and the backend's item index stays unique. Item ids follow the same
 rule (RC/P051_claude|C1|Q3.3-01); base_id is the judgment id in the source documents; 'out' names the CDSS answer
 (T2D_DATA.outputs key) the unit shows. Identities (cases/models.json "ai_models") are recorded in the manifest and in the
@@ -19,19 +28,20 @@ every guideline reference gets 'seg' = the passage(s) its quote is taken from (g
 """
 import copy
 
-from . import guideline
+from . import gc_parse, guideline, select_audit_check, select_tracks
 
-KINDS = ('main', 'rater_compare', 'audit_compare')
-PREFIXED = ('rater_compare', 'audit_compare')
+KINDS = ('main', 'rater_compare', 'audit_compare', 'audit_check')
+PREFIXED = ('rater_compare', 'audit_compare')   # the comparison kinds = the pilot Parts (unit/item keys prefixed, 'left')
+SHOWS_AUDITS = ('main', 'audit_check')           # the Rater's judgment + the Part's own audit(s) (judges.audits)
 GUIDE_PREFIX = '가이드라인 '
 
 
 def unit_key(part, base):
-    return base if part['kind'] == 'main' else '%s/%s' % (part['id'], base)
+    return base if part['kind'] not in PREFIXED else '%s/%s' % (part['id'], base)
 
 
 def item_key(part, base_id):
-    return base_id if part['kind'] == 'main' else '%s/%s' % (part['id'], base_id)
+    return base_id if part['kind'] not in PREFIXED else '%s/%s' % (part['id'], base_id)
 
 
 def _same_rater(a, b):
@@ -79,19 +89,22 @@ def _slim_audit(a):
     return a
 
 
-def build(man, models, units3, rc_units, expert_sources, problems, where):
+def build(man, models, units3, rc_units, expert_sources, problems, where, n_combos=None):
     """units3 {key: parsed format-3 unit}, rc_units {key: parsed rater-comparison unit} (may be {}),
-    expert_sources {element: {seg: {...}}} (cases/expert/gc_sources.json 'elements').
+    expert_sources {element: {seg: {...}}} (cases/expert/gc_sources.json 'elements'),
+    n_combos {answer: number of drug combinations of its CDSS output} (audit_check Parts; None → gc_parse.MAX_COMBOS).
     Returns (gc_units {ukey: front-end unit}, parts [design parts], backend {units, parts, judges}, sources {element: map},
     stats) or None on error."""
     gc = man['gc']
     judges = gc['judges'] or {}
     doc_rater, doc_audits = judges.get('rater'), judges.get('audits') or []
     sel = gc['items_by_part']
-    strata = ((gc.get('sampling') or {}).get('strata') or {})
+    smp = gc.get('sampling') or {}
+    strata = smp.get('strata') or {}
     cgroups = gc.get('combo_groups') or {}   # {answer: [screen group of combination 1, 2, …]}; absent → group = combination
     gc_units, backend_units, parts, sources = {}, {}, [], {}
     stats = {'found': 0, 'not_found': 0}
+    ak_seen = {}   # audit_check: {(Part, answer, combination): {cell: n}} — the selection as built
     n_err = len(problems.errors)
     for p in gc['parts']:
         pid, kind = p['id'], p['kind']
@@ -100,7 +113,7 @@ def build(man, models, units3, rc_units, expert_sources, problems, where):
         if not want:
             problems.error(where, 'Part %s 에 고른 판정이 없습니다 (gc.items.%s) [empty-part]' % (pid, pid))
             continue
-        if kind == 'main':
+        if kind in SHOWS_AUDITS:
             show = [doc_audits.index(a) for a in pj.get('audits', doc_audits)]
         elif kind == 'audit_compare':
             show = [doc_audits.index(a) for a in pj['audits']]
@@ -142,24 +155,41 @@ def build(man, models, units3, rc_units, expert_sources, problems, where):
                 if rec is None:
                     problems.error(where, 'gc.items.%s 의 판정 %s 이 보고서에 없습니다 [unknown-gc-item]' % (pid, x['id']))
                     continue
-                st = ((strata.get(pid) or {}).get(x.get('cell')) or {}).get(x.get('tier')) or {}
                 iid = item_key(p, x['id'])
-                grp = cgroups[b][rec['combo'] - 1] if b in cgroups and rec['combo'] <= len(cgroups[b]) else rec['combo']
-                it = {
-                    'id': iid, 'base_id': x['id'], 'unit': ukey, 'patient': rec['patient'], 'combo': rec['combo'], 'group': grp,
-                    'question': rec['question'], 'question_text': rec['question_text'], 'element': rec['element'],
-                    'title': rec['title'], 'criterion': rec['criterion'], 'source': copy.deepcopy(rec['source']),
-                    'target_key': item_key(p, rec['target_key']),
-                }
-                bk = {
-                    'id': iid, 'base_id': x['id'], 'unit': ukey, 'patient': rec['patient'], 'model': u3['model'], 'combo': rec['combo'],
-                    'group': grp, 'question': rec['question'], 'element': rec['element'], 'title': rec['title'],
-                    'target_key': it['target_key'],
-                    'kind': kind, 'cell': x.get('cell'), 'tier': x.get('tier'), 'complexity': x.get('complexity'),
-                    'stratum': '%s|%s' % (x.get('cell'), x.get('tier')) if x.get('cell') else None,
-                    'stratum_N': st.get('N'), 'stratum_n': st.get('n'),
-                }
-                if kind == 'main':
+                if kind == 'audit_check':
+                    st = _ak_check(p, b, x, rec, show[0], strata, ak_seen, n_combos, problems, where, smp)
+                    if st is None:
+                        continue
+                    it = {
+                        'id': iid, 'base_id': x['id'], 'unit': ukey, 'patient': rec['patient'], 'combo': rec['combo'],
+                        'question': rec['question'], 'question_text': rec['question_text'], 'element': rec['element'],
+                        'title': rec['title'], 'criterion': rec['criterion'], 'source': copy.deepcopy(rec['source']),
+                        'target_key': item_key(p, rec['target_key']),
+                    }
+                    bk = {
+                        'id': iid, 'base_id': x['id'], 'unit': ukey, 'patient': rec['patient'], 'model': u3['model'], 'combo': rec['combo'],
+                        'question': rec['question'], 'element': rec['element'], 'title': rec['title'], 'target_key': it['target_key'],
+                        'kind': kind, 'cell': x['cell'], 'tier': x.get('tier'), 'complexity': x.get('complexity'),
+                        'stratum': x['cell'], 'stratum_N': st['N'], 'stratum_n': st['n'],
+                    }
+                else:
+                    st = ((strata.get(pid) or {}).get(x.get('cell')) or {}).get(x.get('tier')) or {}
+                    grp = cgroups[b][rec['combo'] - 1] if b in cgroups and rec['combo'] <= len(cgroups[b]) else rec['combo']
+                    it = {
+                        'id': iid, 'base_id': x['id'], 'unit': ukey, 'patient': rec['patient'], 'combo': rec['combo'], 'group': grp,
+                        'question': rec['question'], 'question_text': rec['question_text'], 'element': rec['element'],
+                        'title': rec['title'], 'criterion': rec['criterion'], 'source': copy.deepcopy(rec['source']),
+                        'target_key': item_key(p, rec['target_key']),
+                    }
+                    bk = {
+                        'id': iid, 'base_id': x['id'], 'unit': ukey, 'patient': rec['patient'], 'model': u3['model'], 'combo': rec['combo'],
+                        'group': grp, 'question': rec['question'], 'element': rec['element'], 'title': rec['title'],
+                        'target_key': it['target_key'],
+                        'kind': kind, 'cell': x.get('cell'), 'tier': x.get('tier'), 'complexity': x.get('complexity'),
+                        'stratum': '%s|%s' % (x.get('cell'), x.get('tier')) if x.get('cell') else None,
+                        'stratum_N': st.get('N'), 'stratum_n': st.get('n'),
+                    }
+                if kind in SHOWS_AUDITS:
                     aud = [_slim_audit(rec['audits'][k]) for k in show]
                     fin = [rec['finals'][k] for k in show]
                     drop = ['audit%d' % (k + 1) for k in range(len(rec['audits'])) if k not in show]
@@ -220,22 +250,35 @@ def build(man, models, units3, rc_units, expert_sources, problems, where):
                     _pin_refs(refs, rec['source'], smap, stats)
                 if x.get('left') is not None:
                     it['left'] = x['left']
+                if kind == 'audit_check':   # the selection's cell and stratum (answer × combination × cell) with its N / n
+                    it.update({'kind': kind, 'cell': x['cell'], 'stratum': x['cell'], 'stratum_N': st['N'], 'stratum_n': st['n']})
                 if kind != 'rater_compare':
                     lines[iid] = (u3.get('lines') or {}).get(x['id'], {})
                 items.append(it)
                 bitems.append(bk)
+            if kind == 'audit_check':       # display order inside a chosen combination = reading order
+                order = sorted(range(len(items)), key=lambda i: (items[i]['combo'], [int(v) for v in items[i]['question'].split('.')],
+                                                                 items[i]['element']))
+                items = [items[i] for i in order]
+                bitems = [bitems[i] for i in order]
             # run = the CDSS answer's run (every kind; the second Rater's identity stays in the manifest and the backend copy)
             gc_units[ukey] = {'key': ukey, 'out': b, 'part': pid, 'kind': kind, 'patient': u3['patient'], 'model': u3['model'],
                               'run': u3['run'],
-                              'items': items, 'concordance_base': u3['conc'] if kind == 'main' else {},
+                              'items': items, 'concordance_base': u3['conc'] if kind in SHOWS_AUDITS else {},
                               '_where': rcu['where'] if rcu else u3['where'], '_lines': lines}
             backend_units[ukey] = {'key': ukey, 'out': b, 'part': pid, 'kind': kind, 'patient': u3['patient'], 'model': u3['model'],
                                    'concordance_base': gc_units[ukey]['concordance_base'], 'items': bitems}
         mpi = p.get('minutes_per_item') or gc['minutes_per_item']
         seqs = [[unit_key(p, b) for b in s] for s in p['sequences']]
         n_items = sum(len(gc_units[k]['items']) for k in seqs[0] if k in gc_units)
-        parts.append({'id': pid, 'kind': kind, 'pilot': kind != 'main', 'label': p['label'], 'sequences': seqs,
-                      'items': n_items, 'minutes_per_item': mpi, 'judges': pj})
+        part = {'id': pid, 'kind': kind, 'pilot': kind in PREFIXED, 'label': p['label'], 'sequences': seqs,
+                'items': n_items, 'minutes_per_item': mpi, 'judges': pj}
+        if kind == 'audit_check':
+            per = _ak_complete(p, seq0, ak_seen, n_combos, _ak_rule(gc), strata.get(pid) or {}, problems, where,
+                               units3=units3, smp=smp, k=show[0] if show else 0)
+            part['items_range'] = select_audit_check.counts_range(per)   # [fewest, most] judgments of a session
+            part['choices'] = len(seq0)                                   # one combination choice per CDSS answer
+        parts.append(part)
     for el in sources:
         sources[el].pop('_label', None)
     if len(problems.errors) > n_err:
@@ -246,3 +289,102 @@ def build(man, models, units3, rc_units, expert_sources, problems, where):
 def front_units(gc_units):
     """gc_units without the build-only keys (file locations for error messages)."""
     return {k: {kk: vv for kk, vv in u.items() if not kk.startswith('_')} for k, u in gc_units.items()}
+
+
+# ---------------------------------------------------------------------------------------------------------- audit_check (v7~)
+def _ak_check(part, answer, x, rec, k, strata, seen, n_combos, problems, where, smp=None):
+    """One selected judgment of an audit_check Part, checked against its report record: the combination is one of the CDSS
+    answer's, the judgment is in the selection frame (smp = gc.sampling: its Phase is one of smp['phases'], it meets
+    smp['eligible']), the declared cell is the record's cell under the Part's audit (k = its column), the stratum N/n is recorded.
+    Counts it in seen. Returns its stratum {N, n} or None (error reported)."""
+    pid = part['id']
+    nc = (n_combos or {}).get(answer, gc_parse.MAX_COMBOS)
+    if not 1 <= rec['combo'] <= nc:
+        problems.error(where, 'gc.items.%s 의 판정 %s: 조합 %d 이 CDSS 답변 %s 의 조합(1–%d)이 아닙니다 [bad-combo]' % (
+            pid, x['id'], rec['combo'], answer, nc))
+        return None
+    smp = smp or {}
+    phases = smp.get('phases')
+    if phases and select_tracks.phase(rec) not in phases:
+        problems.error(where, 'gc.items.%s 의 판정 %s: Phase %d 은 고를 수 있는 Phase(gc.sampling.phases = %s)가 아닙니다 [bad-phase]' % (
+            pid, x['id'], select_tracks.phase(rec), phases), 'python3 tools/select_gc_items.py --set <세트> --write 로 다시 만드세요')
+        return None
+    try:
+        fits = select_tracks.eligible(rec, smp.get('eligible', 'all'))
+    except ValueError:
+        fits = True   # a malformed rule is reported by validate.py
+    if not fits:
+        problems.error(where, 'gc.items.%s 의 판정 %s: gc.sampling.eligible "%s" 을 만족하지 않습니다 [not-eligible]' % (
+            pid, x['id'], smp.get('eligible')), 'python3 tools/select_gc_items.py --set <세트> --write 로 다시 만드세요')
+        return None
+    cell = select_audit_check.cell_of(rec, k)
+    if x.get('cell') != cell:
+        problems.error(where, 'gc.items.%s 의 판정 %s: cell "%s" 이 보고서와 다릅니다 (보고서로는 "%s") [cell-mismatch]' % (
+            pid, x['id'], x.get('cell'), cell), 'python3 tools/select_gc_items.py --set <세트> --write 로 다시 만드세요')
+        return None
+    st = (((strata.get(pid) or {}).get(answer) or {}).get('C%d' % rec['combo']) or {}).get(cell)
+    if not (isinstance(st, dict) and isinstance(st.get('N'), int) and isinstance(st.get('n'), int) and st['N'] >= st['n'] >= 1):
+        problems.error(where, 'gc.items.%s 의 판정 %s: gc.sampling.strata.%s.%s.C%d.%s 에 N ≥ n ≥ 1 이 없습니다 [missing-stratum]' % (
+            pid, x['id'], pid, answer, rec['combo'], cell), 'python3 tools/select_gc_items.py --set <세트> --write 로 다시 만드세요')
+        return None
+    c = seen.setdefault((pid, answer, rec['combo']), {})
+    c[cell] = c.get(cell, 0) + 1
+    return st
+
+
+def _ak_rule(gc):
+    """gc.sampling.audit_check with the PI's defaults (a malformed rule was already reported by validate.py)."""
+    try:
+        return select_audit_check.rule_of(gc.get('sampling') or {})
+    except ValueError:
+        return select_audit_check.DEFAULT_RULE
+
+
+def _ak_complete(part, answers, seen, n_combos, rule, strata, problems, where, units3=None, smp=None, k=0):
+    """After an audit_check Part's items: every combination of every answer has judgments, at most rule['objections'] objections
+    (△/✗) and sum(rule['ok']) ✓ judgments each, the strata's n (strata = gc.sampling.strata[Part]) = the judgments taken and,
+    when units3 {answer: parsed format-3 unit} and smp (gc.sampling) are given, the strata's N = the judgments of each cell in the
+    frame recomputed from the Part documents (select_audit_check.frame; k = the Part's audit column) — the analysis weights N/n.
+    Returns {answer: {combination: n}}."""
+    pid = part['id']
+    max_ok = sum(rule['ok'].values())
+    per = {}
+    for a in answers:
+        per[a] = {}
+        for c in range(1, (n_combos or {}).get(a, gc_parse.MAX_COMBOS) + 1):
+            got = seen.get((pid, a, c)) or {}
+            n = sum(got.values())
+            per[a][c] = n
+            if units3 is not None and smp is not None and a in units3:
+                rec_st = (strata.get(a) or {}).get('C%d' % c) or {}
+                try:
+                    fr = select_audit_check.frame(units3[a], c, smp)
+                except ValueError:
+                    fr = None   # a malformed eligible rule is reported by validate.py
+                if fr is not None:
+                    want_n = {cell: 0 for cell in select_audit_check.AK_CELLS}
+                    for r in fr:
+                        want_n[select_audit_check.cell_of(r, k)] += 1
+                    badN = ['%s N %s (문서로는 %d)' % (cell, (rec_st.get(cell) or {}).get('N', '없음'), want_n[cell])
+                            for cell in select_audit_check.AK_CELLS
+                            if (rec_st.get(cell) or {}).get('N', 0 if cell not in rec_st else None) != want_n[cell]]
+                    if badN:
+                        problems.error(where, 'Part %s: %s 조합 %d 의 gc.sampling.strata N 이 Part 문서의 판정 수와 다릅니다: %s [stratum-N-mismatch]' % (
+                            pid, a, c, ', '.join(badN)), 'python3 tools/select_gc_items.py --set <세트> --write 로 다시 만드세요')
+            if not n:
+                problems.error(where, 'Part %s: CDSS 답변 %s 의 조합 %d 에 고른 판정이 없습니다 — 평가자가 이 조합을 고르면 확인할 판정이 없습니다 [empty-combination]' % (
+                    pid, a, c), 'python3 tools/select_gc_items.py --set <세트> --write 로 다시 만드세요')
+                continue
+            obj = sum(v for cell, v in got.items() if cell in select_audit_check.OBJECTION_CELLS)
+            ok = n - obj
+            if obj > rule['objections']:
+                problems.error(where, 'Part %s: %s 조합 %d 의 이의(△/✗) 판정이 %d건입니다 (최대 %d건) [too-many-objections]' % (
+                    pid, a, c, obj, rule['objections']))
+            if ok > max_ok:
+                problems.error(where, 'Part %s: %s 조합 %d 의 감사 ✓ 판정이 %d건입니다 (최대 %d건) [too-many-ok]' % (pid, a, c, ok, max_ok))
+            rec_st = (strata.get(a) or {}).get('C%d' % c) or {}
+            bad = sorted(cell for cell in set(got) | set(rec_st) if (rec_st.get(cell) or {}).get('n', 0) != got.get(cell, 0))
+            if bad:
+                problems.error(where, 'Part %s: %s 조합 %d 의 gc.sampling.strata n 이 고른 판정 수와 다릅니다: %s [stratum-mismatch]' % (
+                    pid, a, c, ', '.join(bad)), 'python3 tools/select_gc_items.py --set <세트> --write 로 다시 만드세요')
+    return per

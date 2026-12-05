@@ -15,9 +15,10 @@ window.GC_CONFIG = {
   ENDPOINT: 'https://script.google.com/macros/s/AKfycbwP_zsz4_MkJzbQxjFzRgGrmaHXVL_uaRLJ659Fx13Q21Kqrs5IqMKfBou6lfvXJMK5RQ/exec',
 
   STUDY_ID: 'T2D-GC-2026',
-  APP_VERSION: '2026-12-05.gc-v6.1',
+  APP_VERSION: '2026-12-05.gc-v7.0',
   // 응답의 instrument_version: 세트의 AI 감사 수로 고릅니다 (감사 1개 = v3 문항, 감사 2개 = v4 문항, 감사 2개 + 판정의 audit_first
-  // (세트 v5~) = '2o' v4.1 문항: 두 감사의 제시 순서를 판정마다 균형 있게 바꿈). 없으면 INSTRUMENT_VERSION. 백엔드는 120자까지 저장.
+  // (세트 v5~) = '2o' v4.1 문항: 두 감사의 제시 순서를 판정마다 균형 있게 바꿈). 없으면 INSTRUMENT_VERSION. 백엔드는 300자까지 저장
+  // (백엔드 v9~; v8 이하는 120자).
   INSTRUMENT_VERSION: 'GC physician validation v3 (Q1 AI rater, Q2 AI audit; structured reasons)',
   INSTRUMENT_VERSIONS: {
     '1': 'GC physician validation v3 (Q1 AI rater, Q2 AI audit; structured reasons)',
@@ -26,7 +27,9 @@ window.GC_CONFIG = {
     // 세트 v6~ (tracks): Part 의 kind 로 고릅니다 — main = 본평가, rc6 / ac6 = 사전 검증(선임 검증자)
     'main6': 'GC physician validation v6 (Q1 AI rater, Q2 AI audit; guideline reference pop-ups; structured reasons)',
     'rc6': 'GC pilot v6 rater comparison (Q1 correct verdict, Q2 preference between two AI raters; counterbalanced sides)',
-    'ac6': 'GC pilot v6 audit comparison (Q1 AI rater, Q2-A/B two AI audits side by side, Q3 preference; counterbalanced sides)'
+    'ac6': 'GC pilot v6 audit comparison (Q1 AI rater, Q2-A/B two AI audits side by side, Q3 preference; counterbalanced sides)',
+    // 세트 v7~: Part kind audit_check — 모델마다 처방 조합 하나를 고르고, 판정마다 AI 감사 의견 → 충돌 지점 → 질문 하나
+    'ak7': 'GC physician validation v7 (per CDSS model: physician picks one of three regimens; per judgment: AI audit first, then the conflict point; one question — agree with the AI audit?; single structured reason, derived verdict)'
   },
   CONSENT_VERSION: 'gc-2026-11-19-v2',
   IRB_NO: '',

@@ -1,0 +1,2441 @@
+#!/usr/bin/env node
+/**
+ * End-to-end test of GC set v7 (kind audit_check, site gc-v7.0, backend v9) and of the restart question of site gc-v7.0
+ * ('하던 검증이 있습니다': 「이어서 하기」 / 「처음부터 다시 하기」, ?resume=1, ?restart=1).
+ *
+ *   node tools/mock_gas_server.js 8801 &
+ *   node tools/e2e_gc_v7.js [baseUrl=http://localhost:8801] [outDir] [--jobs=3] [--only=run,run] [--quick] [--live=6075729]
+ *   node tools/e2e_gc_v7.js <baseUrl of a mock whose cases/active.json gc_set is v7> [outDir] --backend [--live=…]
+ *
+ * --live=<git rev> (default 6075729 = the site that was live on 2026-12-05, GC set v6, site gc-v6.1): the runs 'live-v6', 'unpark'
+ * and 'be-live-v6' serve that revision's gc/index.html, gc/gc.js, gc/gc.css, gc/gc-config.js, i18n/gc.js and assets/features.js
+ * (git show; through Playwright routes, the ENDPOINT rewritten to the mock) to create a session the way the live site stores it, then
+ * open the working tree's /gc/ on the same browser storage.
+ *
+ * Preview mode (default; any mock): sessions run through /gc/?preview=v7 and the test fails on any request to the GC web app (except
+ * the 'unpark' and 'preview-guard' runs, which stub it). Runs (in parallel with --jobs; --only=<names> picks some, an unknown name is
+ * an error; --quick = a-b-iphone + restart, with --backend be-a-b + be-restart + be-safety):
+ *   a-b-iphone   iPhone 13 (390 px), light: start screen (one group, Part A/B cards: label, '약 30–50분', 'P0xx · CDSS 모델 4개', no
+ *                judgment count; the how-box of the chosen Part) → Part A → done → /gc/?restart=1 leaves the done session untouched →
+ *                'Part B 이어서 검증하기' (consent inherited, A disabled) → Part B. Part A: [다음] without a pick (toast, focus on the
+ *                first card), arrow keys move the focus between the cards without picking (wrapping), Enter / Space pick, a reload
+ *                in the middle of model B's second judgment (restart question → 「이어서 하기」: the same step, the same answers),
+ *                [이전] to model A's choice from its first judgment (the locked choice: '고른 조합', the others muted and disabled,
+ *                「계속」), [이전] inside model C, and a [수정] of model B's first judgment from the final recap.
+ *   b-a-desktop  1366×900, light: Part B → Part A; Part B reloads on model C's choice after the pick (the pick comes back) and
+ *                goes back to model D's locked choice.
+ *   se-dark      iPhone SE (320 px), dark through prefers-color-scheme: Part A → Part B; Part B reloads on the final screen
+ *                (restart question '마무리 화면부터', 모델 4/4).
+ *   ipad         iPad (gen 7), dark through the theme setting ('t2d:theme'): the first choice and judgment screens (screenshots).
+ *   en           English UI (?lang=en): choice screen, judgment screen, the answer-quote pop-up title 'Quote from model A’s answer';
+ *                the restart question of a page that loads in English gets the focus on its h1 (after i18n.js shows the page).
+ *   restart      (a) a page closed in the middle of a judgment, a new page: the restart question (line, where, nothing saved while
+ *                it shows) → 「이어서 하기」 → the same judgment with its answers; (c) ?resume=1 resumes without the question (toast,
+ *                the parameter removed from the address, the others and the hash kept); (b)/(e) 「처음부터 다시 하기」 dismissed →
+ *                nothing changes; accepted → the start screen prefilled with the name, profile and Part (consent asked again),
+ *                gc:state:v2 gone, nothing moved to gc:state:v2:unsent and nothing sent (preview), the new session has no restart_of
+ *                and a new evaluator id; (c) ?restart=1 on a session in progress → the start screen + toast, parameter removed.
+ *   tabs         (d)/(f) two tabs: a second tab that shows the restart question stops (stale) while the first one is active;
+ *                「이 탭에서 이어서 하기」 reloads without asking again (resumed toast) and the first tab stops; ?restart=1 in a
+ *                third tab clears the session and the active tab stops.
+ *   bfcache      (its own full-Chromium browser with the back/forward cache on; Playwright turns it off by default) session X →
+ *                /gc/?restart=1 in the same tab → session Y → Back: the cached X page stops ('이 기기에 저장된 검증이 바뀌었습니다',
+ *                「지금 상태 열기」) and never writes X over Y; the button opens Y without asking. Without a cache: a fresh load.
+ *   cont-restart Part A done → Part B → reload → 「처음부터 다시 하기」: gc:restart_pf keeps the continuation; the start screen marks A
+ *                done and preselects B although the address still names Part A; another name → every Part can be chosen; the
+ *                same name (spaces / case ignored) → A done again; the new session is linked to A (ordinal 2, done_parts A), every
+ *                payload says so, and its done screen offers no other Part.
+ *   preview-guard a real ?test=1 session (web app stubbed): /gc/?preview=v7&restart=1 does not drop it (restart question);
+ *                「처음부터 다시 하기」 on the preview link drops it but the preview start screen is not prefilled with it, and a
+ *                preview session started there sends nothing and leaves the restart info; the next real link is prefilled and its
+ *                session has restart_of = the dropped session and the same evaluator id (gc_start entry too); the preview session
+ *                is set aside in gc:preview:state:v2.
+ *   live-v6      a v6 preview session created by the live code (Part A, two judgments) opened by the working tree with
+ *                /gc/?preview=v7: the restart question ('본평가 Part A · 판정 2/36', '판정 3부터') → 「이어서 하기」 continues it on
+ *                set v6 with its combination-group flow (top bar '묶음 1/3 · 판정 3/36'); a reload → 「처음부터 다시 하기」 reloads
+ *                into the v7 preview start screen (name prefilled, Part A preselected) and a v7 session starts.
+ *   unpark       (d) a v6 test session of the live code, then /gc/?test=1&part=B: parked ('이전 검증 이어서 하기') → unpark resumes it
+ *                on v6 without asking (resumed toast). The GC web app is stubbed (answers as backend v9).
+ * Every v7 session: per model the choice screen (pill '모델 A · 1/4', h1, lead, model 1: how-to + full patient record, later models:
+ *   key summary + 「전체 환자 기록 펼치기」; three cards '조합 k' with drug chips and 「처방 자세히」 tables (약물(계열), 용량, 복용법,
+ *   결정, 조절 계획, 급여 · 월 비용); no combination name, no '순위', no judgment count, no AI verdict; dock '조합을 골라 주세요'
+ *   (disabled) → '조합 k로 시작 →' + '시작하면 이 모델의 조합은 바꿀 수 없습니다.'; the lock has no dialog; S.choices = combo, the
+ *   「처방 자세히」 opened, pick changes); every judgment of the chosen combination in the app's order (question, element): pills
+ *   '모델 A · 조합 2', 'P051 · Q3.4', '판정 3/5', ① AI 감사 의견 (mark, the ✗ 'before → after' / △ / ✓ line, 유형, evidence markers)
+ *   → ② 충돌 지점 ('AI 채점이 판정한 곳' for ✓; summary, element, answer location, drugs, AI 채점 verdict) → the question (agree /
+ *   disagree → one reason (single choice) → 기타: text + 올바른 판정 out of three); the derived verdict line '이 판정은 … 기록됩니다';
+ *   [다음] blocked at every gap (toast, dock hint, focus); top bar '모델 2/4 · 조합 고르기' / '모델 2/4 · 판정 3/5'; dock kicker and
+ *   button (다음 / 다음 모델 / 마무리); reference pop-ups (title incl. '모델 A 답변의 인용', who, focus, close by Escape / backdrop /
+ *   button), 감점 기준 전체 보기, 전체 답변, the patient drawer; final screen (title, stats, recap per model, end items, comment), done
+ *   screen (status, stats, JSON download blinded), payloads (gc_judgment per completed or changed judgment, gc_finish: every judgment
+ *   with the derived phys_verdict, verdict_source, agree, audit_kind, reasons (code + Korean label), changes, visits, opened; kind,
+ *   set_id, instrument ak7, choices on every payload). Every screen: no horizontal scroll, blinding (tools/blinding_regex.js + the AI
+ *   models of cases/models.json + run ids of v6/v7), no console error, <html data-theme> as configured. With all three Part chains
+ *   (a-b-iphone, b-a-desktop, se-dark): every combination of every model (24), all 118 judgments, every reason of every audit kind,
+ *   agree for every kind and the three explicit verdicts are answered at least once.
+ * Backend mode (--backend; the server's repository must have cases/active.json gc_set = v7, else the run prints SKIPPED): normal
+ *   ?test=1 sessions; /__sheets?app=gc:
+ *   be-a-b       Part A → Part B (desktop): GC_Sessions (Kind audit_check, ItemsTotal blank before a choice, then Σ chosen
+ *                combination sizes, Choices '1:<unit>=C<k> > …', ChoicesN, Status, ItemsDone, AgreeN, AuditAgreeN, RestartOf blank),
+ *                GC_Choices (one row per model), GC_Judgments (one row per judgment: Kind, AuditKind, AuditAgree, reasons, PhysVerdict
+ *                (+ _code), Agree*, VerdictSource, stratum and weight, ItemOrder, UnitOrder, empty ClientMismatch, no RaterAgree).
+ *   be-restart   answers sent while offline stay in the outbox; 「처음부터 다시 하기」 (the confirm names the unsent count) moves them
+ *                to gc:state:v2:unsent; back online in two tabs at once they are delivered once (one tab sends: Web Locks; GC_Raw
+ *                MsgId once, one GC_Judgments row per judgment); the next session: entry.restart_of = the old id, the same evaluator
+ *                id, GC_Sessions.RestartOf; ?restart=1 chains.
+ *   be-inflight  a slow server: 「처음부터 다시 하기」 while the boot flush of the same answers is on its way → every answer is POSTed
+ *                once (the dropped session's flush stops; the delivered copy leaves the unsent queue) and has one GC_Raw row.
+ *   be-live-v6   a v6 test session of the live code → the working tree resumes it on v6 (rows SetId v6, Kind main, no ClientMismatch)
+ *                → 「처음부터 다시 하기」 → a v7 session with RestartOf = the v6 id and the same evaluator id.
+ *   be-safety    (last, alone) /__gcbackend?v=8 (the mock answers like the deployed backend v8, without `backend`, and does not
+ *                store audit_check payloads): gc_start falls back to a local order, every payload stays in the outbox with
+ *                gc.net.oldBackend, no sheet row; /__gcbackend?v=9 + 'online' → delivered once; a restart during v8 keeps the
+ *                answers in gc:state:v2:unsent until v9. The mock flag is always restored (v=9).
+ * Exit code 1 on any failure.
+ */
+'use strict';
+const { chromium, devices } = require('playwright');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { execFileSync } = require('child_process');
+
+const ARGS = process.argv.slice(2);
+const FLAGS = ARGS.filter(a => a.startsWith('--'));
+const POS = ARGS.filter(a => !a.startsWith('--'));
+const flag = (n) => FLAGS.includes('--' + n);
+const opt = (n, d) => { const f = FLAGS.find(a => a.startsWith('--' + n + '=')); return f ? f.slice(n.length + 3) : d; };
+const BACKEND = flag('backend');
+const BASE = (POS[0] || (BACKEND ? 'http://localhost:8802' : 'http://localhost:8801')).replace(/\/+$/, '').replace(/\/gc$/, '');
+const OUT = POS[1] || path.join(os.tmpdir(), 'gc-v7-shots');
+const SET = 'v7';
+const JOBS = Math.max(1, Number(opt('jobs', '3')) || 1);
+const ONLY = opt('only', '') ? opt('only', '').split(',').map(s => s.trim()).filter(Boolean) : null;
+const QUICK = flag('quick');
+const LIVE_REV = opt('live', '6075729');
+fs.mkdirSync(OUT, { recursive: true });
+
+const ROOT = path.join(__dirname, '..');
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Data, read the way the page reads it
+// ---------------------------------------------------------------------------------------------------------------------------
+function loadWindowScript(rel) {
+  const w = {};
+  new Function('window', fs.readFileSync(path.join(ROOT, rel), 'utf8'))(w);
+  return w;
+}
+const GC_CONFIG = loadWindowScript('gc/gc-config.js').GC_CONFIG;
+const DICTS = (() => {
+  const ko = {}, en = {};
+  const reg = { i18n: { add: (x) => { Object.assign(ko, x.ko || {}); Object.assign(en, x.en || {}); } } };
+  ['i18n/ca.js', 'i18n/gc.js'].forEach(f => new Function('T2D', fs.readFileSync(path.join(ROOT, f), 'utf8'))(reg));
+  return { ko, en };
+})();
+const fillVars = (s, vars) => String(s).replace(/\{(\w+)\}/g, (m, n) => (vars && n in vars ? String(vars[n]) : m));
+const T = (key, vars) => { if (DICTS.ko[key] === undefined) throw new Error('no i18n key ' + key); return fillVars(DICTS.ko[key], vars); };
+const TE = (key, vars) => { if (DICTS.en[key] === undefined) throw new Error('no English i18n key ' + key); return fillVars(DICTS.en[key], vars); };
+const strip = (s) => String(s).replace(/<[^>]+>/g, '');
+const TX = (key, vars) => strip(T(key, vars));   // the text of an *Html key as the page shows it
+const G = loadWindowScript(`gc/data/sets/${SET}/gc_items.js`).GC_DATA;
+const DESIGN = loadWindowScript(`data/sets/${SET}/design.js`).T2D_DESIGN;
+const CADATA = loadWindowScript(`data/sets/${SET}/cases.js`).T2D_DATA;
+const G6 = loadWindowScript('gc/data/sets/v6/gc_items.js').GC_DATA;
+const D6 = loadWindowScript('data/sets/v6/design.js').T2D_DESIGN;
+if (!G || !DESIGN || !DESIGN.gc || !DESIGN.gc.parts.every(p => p.kind === 'audit_check')) throw new Error('set v7 is not an audit_check set');
+const PARTS = DESIGN.gc.parts;
+const PART = (id) => PARTS.find(p => p.id === id);
+const ITEM = {}, IDX = {};
+Object.values(G.units).forEach(u => u.items.forEach((it, i) => { ITEM[it.id] = it; IDX[it.id] = i; }));
+const LET = 'ABCD';
+const AKV = GC_CONFIG.INSTRUMENT_VERSIONS.ak7;
+const BACKEND_V9 = '2026-12-05.gc-backend-v9';
+const minText = (p) => T('gc.min.range', { lo: p.minutes[0], hi: p.minutes[1] });
+const partPatients = (p) => Array.from(new Set(p.sequences[0].map(k => G.units[k].patient))).join(', ');
+const outOf = (key) => CADATA.outputs[(G.units[key] && G.units[key].out) || key];
+const rxDrugs = (key, combo) => outOf(key).combinations[combo - 1].prescription.map(rx => rx.drug);
+
+// Blinding: tools/blinding_regex.js (CDSS models, vendor words, run ids of the active set) + the AI raters / auditors of
+// cases/models.json ai_models + 'moonshot' / 'kimi' + the run ids of sets v6 and v7 and their model-specific fragments
+const BLIND = (() => {
+  const norm = s => String(s || '').toLowerCase().replace(/[\s_\-]+/g, '');
+  const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const flex = s => Array.from(norm(s)).map(esc).join('[\\s_\\-]*');
+  const B0 = '(?<![A-Za-z0-9])', B1 = '(?![A-Za-z0-9])';
+  const extra = [];
+  const M = JSON.parse(fs.readFileSync(path.join(ROOT, 'cases', 'models.json'), 'utf8'));
+  (M.ai_models || []).forEach(m => {
+    [m.name].concat(m.aliases || []).filter(a => a && norm(a)).forEach(a => extra.push(B0 + flex(a) + B1));
+    extra.push(B0 + esc(m.code) + B1);
+  });
+  ['moonshot', 'kimi'].forEach(w => extra.push(B0 + esc(w) + B1));
+  const frags = {};
+  [G, G6].forEach(g => Object.values(g.units).forEach(u => {
+    if (!u.run) return;
+    extra.push(B0 + esc(u.run) + B1);
+    u.run.split(/[_\-.\s]+/).filter(f => f.length >= 5 && /[A-Za-z]/.test(f) && /\d/.test(f)).forEach(f => {
+      (frags[f.toLowerCase()] = frags[f.toLowerCase()] || new Set()).add(u.model);
+    });
+  }));
+  Object.keys(frags).filter(f => frags[f].size === 1).forEach(f => extra.push(B0 + esc(f) + B1));
+  const base = require('./blinding_regex').blindingTerms();
+  return { re: new RegExp(base.concat(extra).join('|'), 'i') };
+})();
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Expected values (mirror of gc/gc.js for audit_check)
+// ---------------------------------------------------------------------------------------------------------------------------
+const VERDICT_IDS = ['met', 'deducted', 'not_applicable'];
+function vLabel(id, lang) {
+  const v = GC_CONFIG.VERDICTS.find(x => x.id === id);
+  const o = ((GC_CONFIG.VERDICT_STYLES || {})[G.verdict_style] || {})[id];
+  if (lang === 'en') return (o && o.en && o.en.label) || (v && v.en && v.en.label) || String(id || '');
+  return (o && o.label) || (v && v.label) || String(id || '');
+}
+const DIGIT_FINAL = { '0': 'ㅇ', '1': 'ㄹ', '2': '', '3': 'ㅁ', '4': '', '5': '', '6': 'ㄱ', '7': 'ㄹ', '8': 'ㄹ', '9': '' };
+function josa(word, kind) {   // gc.js josa (Korean screen)
+  const w = String(word == null ? '' : word).replace(/[\s)\]」』”’]+$/, ''), c = w.charAt(w.length - 1);
+  let fin = null;
+  if (/[0-9]/.test(c)) fin = DIGIT_FINAL[c];
+  else if (c >= '가' && c <= '힣') { const k = (c.charCodeAt(0) - 0xAC00) % 28; fin = k === 0 ? '' : k === 8 ? 'ㄹ' : 'x'; }
+  if (fin === null) return kind === 'ro' ? '(으)로' : kind === 'eun' ? '은(는)' : '과(와)';
+  if (kind === 'ro') return fin === '' || fin === 'ㄹ' ? '로' : '으로';
+  if (kind === 'eun') return fin === '' ? '는' : '은';
+  return fin === '' ? '와' : '과';
+}
+const MARK = { ok: '✓', minor: '△', major: '✗' };
+const markKey = (m) => (m === 'ok' || m === 'minor' || m === 'major') ? m : 'minor';
+const auditKind = (it) => { const a = it.audits[0]; return a.mark === 'ok' ? 'ok' : (a.mark === 'major' && a.corrected && a.corrected !== it.rater.verdict) ? 'major' : 'minor'; };
+const reasonList = (it) => GC_CONFIG.AUDIT_REASONS[auditKind(it)] || [];
+const FIELD_WORD = { guideline_text: '가이드라인 원문', guideline_quote: '가이드라인 인용', deduct_if: '감점 기준' };
+const AFTER = { '를': '을', '가': '이', '는': '은', '와': '과', '로': '으로' };
+const screenTerms = (s) => String(s == null ? '' : s).replace(/Rater(는|가)?/g, (_, p) => 'AI 채점' + (p === '는' ? '은' : p === '가' ? '이' : ''))
+  .replace(/(guideline_text(?: 원문)?|guideline_quote|deduct_if)(를|가|는|와|로)?/g, (_, f, p) => FIELD_WORD[f.split(' ')[0]] + (p ? AFTER[p] : ''))
+  .replace(/(항목(?:의)?\s+(?:전체\s+)?)source(?![A-Za-z_])/g, '$1가이드라인 출처')
+  .replace(/(^|[^A-Za-z_])where(?=[가-힣])/g, '$1출처 표시');   // the audit's 'where' field (v7) → 출처 표시
+const questionText = (s) => String(s == null ? '' : s).replace(/\s*\((?=[^()]*[a-z]+_[a-z_]*(?=[가-힣]))[^()]*\)\s*$/, '');   // gc.js questionText: no exam instruction with field names
+const FIELD_RE = /guideline_text|guideline_quote|deduct_if|항목(?:의)?\s+(?:전체\s+)?source(?![A-Za-z_])|(?:^|[^A-Za-z_])where(?=[가-힣])|next_visit/;
+// akDerive (gc.js) = gcAcDerive_ (gas/gc/gc_check.gs)
+function derive(kind, agree, code, rater, final) {
+  if (agree === true) return { v: (kind === 'major' ? final : rater) || '', source: 'agree' };
+  if (agree !== false || !code) return { v: '', source: '' };
+  if (code === 'other') return { v: '', source: 'explicit' };
+  const neg = rater === 'met' ? 'deducted' : rater === 'deducted' ? 'met' : '';
+  const TB = {
+    major: { wrong_correction: rater, minor_enough: rater, wrong_target: 'not_applicable', wrong_reason: final, misread: rater },
+    minor: { no_problem: rater, needs_change: neg, wrong_reason: rater },
+    ok: { missed_verdict: neg, missed_basis: rater }
+  };
+  const row = TB[kind] || {};
+  if (!Object.prototype.hasOwnProperty.call(row, code)) return { v: '', source: '' };
+  if (row[code] && VERDICT_IDS.includes(row[code])) return { v: row[code], source: 'reason' };
+  return { v: '', source: (code === 'needs_change' || code === 'missed_verdict') && rater === 'not_applicable' ? 'explicit' : '' };
+}
+function natCmp(a, b) {
+  const x = String(a || '').match(/\d+|\D+/g) || [], y = String(b || '').match(/\d+|\D+/g) || [];
+  for (let i = 0; i < Math.min(x.length, y.length); i++) {
+    if (x[i] === y[i]) continue;
+    if (/^\d/.test(x[i]) && /^\d/.test(y[i])) return Number(x[i]) - Number(y[i]);
+    return x[i] < y[i] ? -1 : 1;
+  }
+  return x.length - y.length;
+}
+// the judgments of a model's combination in the app's order (gc.js akIdx: question → element → data order)
+const akItems = (key, c) => G.units[key].items.filter(it => Number(it.combo) === c)
+  .sort((a, b) => natCmp(a.question, b.question) || natCmp(a.element, b.element) || (IDX[a.id] - IDX[b.id]));
+
+// the answers of one judgment as the app keeps them (jm) — changed by the same rules as setAkAgree / setAkReason / setAkVerdict
+const newSim = () => ({ a_agree: null, a_reasons: [], a_other: '', ak_verdict: null, changes: 0, visits: 0, ttfd: false });
+function simState(it, s) {
+  const kind = auditKind(it), list = reasonList(it);
+  const agree = s.a_agree === true || s.a_agree === false ? s.a_agree : null;
+  const code = agree === false ? (list.map(r => r.id).filter(id => (s.a_reasons || []).includes(id))[0] || '') : '';
+  const der = derive(kind, agree, code, it.rater.verdict, it.final);
+  const needV = (agree === true || !!code) && !der.v;
+  const explicit = needV && VERDICT_IDS.includes(s.ak_verdict) ? s.ak_verdict : '';
+  const phys = der.v || explicit;
+  const gap = agree === null ? 'agree' : (agree === false && !code) ? 'reason'
+    : (code === 'other' && !String(s.a_other || '').trim()) ? 'other' : !phys ? 'verdict' : '';
+  return { kind, list, agree, code, phys, source: needV ? 'explicit' : der.source, needV, gap };
+}
+function simAgree(s, v) {
+  if (s.a_agree === v) return;
+  if (!s.ttfd) s.ttfd = true; else if (s.a_agree === true || s.a_agree === false) s.changes++;
+  s.a_agree = v;
+}
+function simReason(s, it, code) {
+  if (s.a_agree !== false || !reasonList(it).some(r => r.id === code)) return;
+  const cur = reasonList(it).map(r => r.id).filter(id => (s.a_reasons || []).includes(id))[0] || '';
+  if (cur === code) return;
+  if (cur) s.changes++;
+  s.a_reasons = [code];
+}
+function simVerdict(s, it, id) {
+  if (!VERDICT_IDS.includes(id) || !simState(it, s).needV || s.ak_verdict === id) return;
+  if (s.ak_verdict) s.changes++;
+  s.ak_verdict = id;
+}
+
+// answer plans: per audit kind a rotation through 'agree' and every reason (the run's offset starts it elsewhere), with gap walks,
+// changed answers (agree ↔ disagree, another reason first, another explicit verdict first) on some judgments
+const GAP = { 'gc.err.ak': '#gcQ1 [data-aka]', 'gc.err.akReason': '#gcQ1 [data-akr]', 'gc.err.other': '#gcQ1o', 'gc.err.akVerdict': '#gcQ1 [data-akv]' };
+function makePlanner(offset) {
+  const cnt = { ok: offset, minor: offset, major: offset }, vc = { n: offset };
+  return function plan(it, k) {
+    const kind = auditKind(it), ids = reasonList(it).map(r => r.id);
+    const opts = ['agree'].concat(ids);
+    const final = opts[cnt[kind]++ % opts.length];
+    const acts = [], walk = k === 1 || k % 4 === 1;
+    if (walk) acts.push(['gap', 'gc.err.ak']);
+    if (final === 'agree') {
+      if (k % 5 === 2) acts.push(['agree', false]);
+      acts.push(['agree', true]);
+    } else {
+      if (k % 5 === 2) acts.push(['agree', true]);
+      acts.push(['agree', false]);
+      if (walk) acts.push(['gap', 'gc.err.akReason']);
+      if (final === 'other') {
+        acts.push(['reason', 'other']);
+        if (walk) acts.push(['gap', 'gc.err.other']);
+        acts.push(['text', `e2e 기타 의견 ${k} ${it.element}`]);
+        if (walk) acts.push(['gap', 'gc.err.akVerdict']);
+        const v = VERDICT_IDS[vc.n++ % 3];
+        if (k % 3 === 0) acts.push(['verdict', v === 'met' ? 'deducted' : 'met']);
+        acts.push(['verdict', v]);
+      } else {
+        if (k % 7 === 3) { const alt = ids.filter(x => x !== final && x !== 'other')[0]; if (alt) acts.push(['reason', alt]); }
+        acts.push(['reason', final]);
+      }
+    }
+    return { final, acts };
+  };
+}
+const COVER = { pairs: new Set(), verdicts: new Set(), items: new Set(), blocks: new Set(), chains: new Set() };
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Live site files (git show <rev>) served through Playwright routes
+// ---------------------------------------------------------------------------------------------------------------------------
+let LIVE = null;
+function liveFiles() {
+  if (LIVE) return LIVE;
+  const get = (f) => execFileSync('git', ['show', `${LIVE_REV}:${f}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20 });
+  const JS = 'text/javascript; charset=utf-8';
+  const html = get('gc/index.html');
+  const cfg = get('gc/gc-config.js').replace(/ENDPOINT:\s*'[^']*'/, `ENDPOINT: '${BASE}/gc-exec'`);
+  const map = {
+    '/gc/': { body: html, type: 'text/html; charset=utf-8' }, '/gc/index.html': { body: html, type: 'text/html; charset=utf-8' },
+    '/gc/gc.js': { body: get('gc/gc.js'), type: JS }, '/gc/gc.css': { body: get('gc/gc.css'), type: 'text/css; charset=utf-8' },
+    '/gc/gc-config.js': { body: cfg, type: JS }, '/i18n/gc.js': { body: get('i18n/gc.js'), type: JS },
+    '/assets/features.js': { body: get('assets/features.js'), type: JS }
+  };
+  LIVE = { map, ver: (cfg.match(/APP_VERSION:\s*'([^']+)'/) || [])[1] || '' };
+  return LIVE;
+}
+async function useLive(ctx) {
+  const L = liveFiles();
+  const match = (u) => !!L.map[u.pathname];
+  await ctx.route(match, (route) => {
+    const f = L.map[new URL(route.request().url()).pathname];
+    return route.fulfill({ status: 200, contentType: f.type, body: f.body, headers: { 'cache-control': 'no-store' } });
+  });
+  return match;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Run context
+// ---------------------------------------------------------------------------------------------------------------------------
+const RESULTS = [];
+function makeRun(name) {
+  const R = { name, passed: 0, failed: 0, fails: [], notes: [], shotN: 0, refN: 0, posts: [], dialogs: [], lang: 'ko' };
+  R.ok = () => { R.passed++; };
+  R.fail = (m) => { R.failed++; R.fails.push(m); console.log(`  [${name}] ✗ ${m}`); };
+  R.check = (cond, m) => { if (cond) R.ok(); else R.fail(m); return !!cond; };
+  R.note = (m) => { R.notes.push(m); };
+  R.log = (m) => console.log(`  [${name}] ${m}`);
+  RESULTS.push(R);
+  return R;
+}
+
+async function newContext(browser, R, dev, o = {}) {
+  const base = dev === 'desktop' ? { viewport: { width: 1366, height: 900 }, deviceScaleFactor: 1 } : { ...devices[dev] };
+  const ctx = await browser.newContext({ ...base, locale: 'ko-KR', acceptDownloads: true, colorScheme: o.colorScheme || 'light' });
+  await ctx.addInitScript(({ theme, lang }) => {
+    try { if (!localStorage.getItem('t2d:lang') && lang) localStorage.setItem('t2d:lang', lang); if (theme) localStorage.setItem('t2d:theme', theme); } catch (_) {}
+  }, { theme: o.theme || null, lang: o.noLang ? null : 'ko' });
+  R.ctx = ctx; R.dev = dev; R.theme = o.theme || o.colorScheme || 'light';
+  return ctx;
+}
+function watchPage(R, page) {
+  page.on('pageerror', e => R.fail(`pageerror: ${e.message}`));
+  page.on('console', m => {
+    if (m.type() === 'warning' && /\[i18n\]/.test(m.text())) { R.fail(m.text()); return; }
+    if (m.type() !== 'error') return;
+    const url = (m.location() && m.location().url) || '';
+    if (/jsdelivr|fonts\.|pretendard/i.test(url + m.text())) return;   // the web-font CDN may be unreachable
+    if (R.ignoreConsole && R.ignoreConsole.test(url + ' ' + m.text())) return;   // requests a run fails on purpose
+    R.fail(`console error: ${m.text()} ${url}`);
+  });
+  page.on('request', r => {
+    const u = r.url();
+    if (!/\/gc-exec(\?|$)|script\.google(usercontent)?\.com/.test(u)) return;
+    if (!BACKEND && !R.allowSend) R.fail(`preview session sent ${r.method()} ${u}`);
+    else if (r.method() === 'POST') { try { R.posts.push(JSON.parse(r.postData() || '{}')); } catch (_) {} }
+  });
+  page.on('dialog', async d => {
+    R.dialogs.push({ type: d.type(), msg: d.message() });
+    try { if (R.dismissNext) { R.dismissNext = false; await d.dismiss(); } else await d.accept(); } catch (_) {}
+  });
+  return page;
+}
+async function newPage(browser, R, dev, o = {}) {
+  const ctx = await newContext(browser, R, dev, o);
+  const page = watchPage(R, await ctx.newPage());
+  R.page = page;
+  return page;
+}
+
+const S = (page) => page.evaluate(() => {
+  const A = window.__GC_APP__, s = A && A.state();
+  if (!s) return null;
+  const steps = A.steps(), st = steps[s.stepIdx] || {};
+  const it = (s.screen === 'eval' && st.i >= 0 && s.order) ? window.GC_DATA.units[s.order[st.u]].items[st.i] : null;
+  const cp = (x) => (x === undefined ? null : JSON.parse(JSON.stringify(x)));
+  return {
+    screen: s.screen, stepIdx: s.stepIdx, u: st.u, i: st.i, c: !!st.c, g: st.g || 0, itemId: it ? it.id : null, review: s.review,
+    k: steps.slice(0, s.stepIdx + 1).filter(x => x.i >= 0).length, nItems: steps.filter(x => x.i >= 0).length, nSteps: steps.length,
+    part: s.part, order: s.order, session_id: s.session_id, seq_index: s.seq_index, seq_source: s.seq_source, is_test: s.is_test,
+    preview: !!s.preview, resumes: s.metrics.resumes, set_id: s.set_id, linked: s.linked_session_id, done_parts: s.done_parts,
+    session_ordinal: s.session_ordinal, consent: cp(s.consent), evaluator_id: s.evaluator_id, entry: cp(s.entry), audit_pattern: s.audit_pattern,
+    choices: cp(s.choices || {}), picks: cp(s.picks || {}), j: it ? cp(s.judgments[it.id] || null) : null,
+    outbox: (s.outbox || []).length, outboxActions: (s.outbox || []).map(p => p.action), net: cp(s.net),
+    gcSet: window.GC_DATA && window.GC_DATA.set_id, asking: A.asking ? A.asking() : false
+  };
+});
+const outboxOf = (page) => page.evaluate(() => JSON.parse(JSON.stringify((window.__GC_APP__.state() || {}).outbox || [])));
+const lsGet = (page, k) => page.evaluate((key) => localStorage.getItem(key), k);
+const ssGet = (page, k) => page.evaluate((key) => sessionStorage.getItem(key), k);
+const toastText = (page) => page.$eval('#toast', e => (e.hidden ? '' : e.textContent)).catch(() => '');
+const isoOk = (x) => typeof x === 'string' && !isNaN(Date.parse(x));
+const numOk = (x) => typeof x === 'number' && isFinite(x) && x >= 0;
+
+async function shot(R, label, full = false) {
+  R.shotN++;
+  const f = path.join(OUT, `${R.name}_${String(R.shotN).padStart(3, '0')}_${label.replace(/[^\w.-]+/g, '_')}.png`);
+  try { await R.page.screenshot({ path: f, fullPage: full }); } catch (e) { R.note(`screenshot ${label}: ${e.message}`); }
+}
+
+// every screen: horizontal scroll, blinding (visible text, labels, title), theme, language
+async function checkScreen(R, label) {
+  const r = await R.page.evaluate(({ src, flags, fre }) => {
+    const re = new RegExp(src, flags);
+    const txt = document.body.innerText;
+    const m = txt.match(re), fm = txt.match(new RegExp(fre));
+    const attrs = [];
+    document.querySelectorAll('[aria-label], [title], [placeholder]').forEach(el => {
+      ['aria-label', 'title', 'placeholder'].forEach(a => { const v = el.getAttribute(a); if (v && re.test(v)) attrs.push(v.slice(0, 60)); });
+    });
+    return { sw: document.documentElement.scrollWidth, w: window.innerWidth, blind: m ? m[0] : null,
+      ctx: m ? txt.slice(Math.max(0, m.index - 40), m.index + 40).replace(/\s+/g, ' ') : '', attrs, title: document.title,
+      titleHit: re.test(document.title), theme: document.documentElement.getAttribute('data-theme'), bg: getComputedStyle(document.body).backgroundColor,
+      lang: document.documentElement.lang, field: fm ? txt.slice(Math.max(0, fm.index - 30), fm.index + 40).replace(/\s+/g, ' ') : '' };
+  }, { src: BLIND.re.source, flags: BLIND.re.flags, fre: FIELD_RE.source });
+  R.check(!r.field, `a rubric field name is visible on ${label}: …${r.field}…`);
+  R.check(r.sw <= r.w + 1, `horizontal scroll on ${label}: scrollWidth ${r.sw} > ${r.w}`);
+  R.check(!r.blind, `blinding: "${r.blind}" visible on ${label} (…${r.ctx}…)`);
+  R.check(!r.attrs.length && !r.titleHit, `blinding: attribute/title ${JSON.stringify(r.attrs)} ${r.title} on ${label}`);
+  R.check(r.lang === R.lang, `<html lang> ${r.lang} (expected ${R.lang}) on ${label}`);
+  const want = R.theme === 'dark' ? 'dark' : 'light';
+  R.check(r.theme === want, `data-theme ${r.theme} (expected ${want}) on ${label}`);
+  const m = String(r.bg).match(/\d+(\.\d+)?/g);
+  if (m) {
+    const lum = (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255;
+    R.check(want === 'dark' ? lum < 0.3 : lum > 0.7, `body background ${r.bg} does not match the ${want} theme on ${label}`);
+  }
+}
+
+async function settleScroll(page) {
+  const t0 = Date.now();
+  let last = await page.evaluate(() => window.scrollY), same = 0;
+  while (Date.now() - t0 < 4000) {
+    await sleep(100);
+    const y = await page.evaluate(() => window.scrollY);
+    if (y !== last) { last = y; same = 0; continue; }
+    if (++same >= 3 && Date.now() - t0 >= 450) return;
+  }
+}
+
+// [다음] while something is missing: stays, shows the message of the first gap, focus on the gap's first control (visible between
+// the top bar and the dock), the dock hint (judgments), [다음] marked aria-disabled
+async function blocked(R, key, focusSel, hint, label) {
+  const page = R.page;
+  await sleep(520);   // the app ignores next/back for 450 ms after a screen change
+  const before = await S(page);
+  await page.evaluate(() => { const t = document.getElementById('toast'); t.hidden = true; t.textContent = ''; });
+  await page.click('#dock [data-act="next"]', { force: true });
+  await sleep(150);
+  const st = await S(page);
+  const toast = await toastText(page);
+  if (!R.check(st.stepIdx === before.stepIdx && st.screen === before.screen && JSON.stringify(st.choices) === JSON.stringify(before.choices),
+    `[${label}] advanced although ${key}`)) return;
+  R.check(toast === T(key), `[${label}] toast "${toast}" (expected "${T(key)}")`);
+  const foc = await page.evaluate((sel) => { const a = document.activeElement; return !!(a && a.matches && a.matches(sel)); }, focusSel);
+  R.check(foc, `[${label}] focus not on ${focusSel} after ${key}`);
+  if (hint) {
+    const h = await page.evaluate(() => { const b = document.querySelector('#dock [data-act="to-q"]'); return b ? b.textContent : null; });
+    R.check(h === hint + ' ↑', `[${label}] dock hint "${h}" (expected "${hint} ↑")`);
+  }
+  const dis = await page.evaluate(() => { const b = document.querySelector('#dock [data-act="next"]'); return b && b.getAttribute('aria-disabled'); });
+  R.check(dis === 'true', `[${label}] [다음] not marked aria-disabled while ${key}`);
+  await settleScroll(page);
+  const v = await page.evaluate(() => {
+    const a = document.activeElement, r = a.getBoundingClientRect(), tb = document.getElementById('topbar').getBoundingClientRect();
+    const dock = document.getElementById('dock');
+    const dTop = dock && dock.innerHTML && getComputedStyle(dock).position === 'fixed' ? dock.getBoundingClientRect().top : window.innerHeight;
+    return { top: Math.round(r.top), bottom: Math.round(r.bottom), tb: Math.round(tb.bottom), dock: Math.round(dTop) };
+  });
+  R.check(v.top >= v.tb - 2 && v.bottom <= v.dock + 2, `[${label}] after ${key} the focused control is outside the visible area: ${v.top}–${v.bottom}, visible ${v.tb}–${v.dock}`);
+}
+
+// the app ignores next/back for 450 ms after each screen change — act like a person; fail fast when [다음] is disabled
+async function clickAct(R, act, label) {
+  const page = R.page;
+  const before = await S(page);
+  await sleep(520);
+  const dis = await page.evaluate((a) => { const b = document.querySelector(`#dock [data-act="${a}"]`); return b ? b.getAttribute('aria-disabled') : 'missing'; }, act);
+  if (dis === 'true' || dis === 'missing') {
+    const toast = await toastText(page);
+    throw new Error(`[${label}] [${act}] is ${dis === 'missing' ? 'missing' : 'disabled'} (toast "${toast}")`);
+  }
+  await page.click(`#dock [data-act="${act}"]`);
+  await page.waitForFunction(b => { const s = window.__GC_APP__.state(); return s.screen !== b.screen || s.stepIdx !== b.stepIdx; },
+    { screen: before.screen, stepIdx: before.stepIdx }, { timeout: 8000 });
+}
+const clickNext = (R, label) => clickAct(R, 'next', label);
+const clickBack = (R, label) => clickAct(R, 'back', label);
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Start screen
+// ---------------------------------------------------------------------------------------------------------------------------
+async function fillProfile(R) {
+  const page = R.page;
+  await page.fill('#evName', 'E2E 검증자');
+  const fields = await page.$$eval('#profileFields .seg[data-field]', els => els.map(e => e.getAttribute('data-field')));
+  for (const [i, f] of fields.entries()) await page.click(`#profileFields .seg[data-field="${f}"] button >> nth=${(i + 1) % 3}`);
+  if (await page.$('#evConsent')) await page.check('#evConsent');
+}
+async function pickerInfo(page) {
+  return page.evaluate(() => {
+    const tx = (sel) => { const e = document.querySelector(sel); return e ? e.textContent : null; };
+    return {
+      groups: Array.from(document.querySelectorAll('#evaluatorCard .gc-pgroup')).map(g => ({
+        k: g.querySelector('.gc-pgroup-k') ? g.querySelector('.gc-pgroup-k').textContent : null,
+        cards: Array.from(g.querySelectorAll('.part-card')).map(c => ({
+          id: c.getAttribute('data-part'), top: c.querySelector('.pc-top b').textContent, n: c.querySelector('.pc-n').textContent,
+          sub: c.querySelector('.pc-sub').textContent, pressed: c.getAttribute('aria-pressed'), disabled: c.disabled, done: !!c.querySelector('.pc-done')
+        }))
+      })),
+      howHidden: !document.getElementById('partHow') || document.getElementById('partHow').hidden,
+      howT: tx('#partHow .gc-parthow-t'), howShape: tx('#partHow .gc-parthow-shape'),
+      howLi: Array.from(document.querySelectorAll('#partHow ol.gc-ak-how > li')).map(li => li.textContent), letters: tx('#partHow .gc-ak-letters'),
+      desc: tx('.hero .desc'), todo: tx('.gc-todo'), main: document.getElementById('main').innerText,
+      notices: Array.from(document.querySelectorAll('#main .notice')).map(n => n.textContent)
+    };
+  });
+}
+const HOW_LI = () => [1, 2, 3, 4].map(n => TX(`gc.ak.how.${n}Html`, { n1: '1', n2: '2' }));
+async function checkPicker(R, o) {   // o = { selected, done: [part ids], label }
+  const info = await pickerInfo(R.page);
+  R.check(info.groups.length === 1 && info.groups[0].k === null, `[${o.label}] Part groups ${JSON.stringify(info.groups.map(g => g.k))} (expected one group without a heading)`);
+  const cards = (info.groups[0] || { cards: [] }).cards;
+  R.check(cards.map(c => c.id).join() === PARTS.map(p => p.id).join(), `[${o.label}] cards ${cards.map(c => c.id)}`);
+  PARTS.forEach(p => {
+    const c = cards.find(x => x.id === p.id);
+    if (!c) return;
+    const done = (o.done || []).includes(p.id);
+    R.check(c.top === p.label.ko.replace(/ (\S+)$/, ' $1') && c.n === minText(p) && c.sub === T('gc.ak.part.sub', { p: partPatients(p), u: p.sequences[0].length }),
+      `[${o.label}] card ${p.id}: "${c.top}" · "${c.n}" · "${c.sub}"`);
+    R.check(c.pressed === String(!done && p.id === o.selected) && c.disabled === done && c.done === done,
+      `[${o.label}] card ${p.id} pressed ${c.pressed} disabled ${c.disabled} done ${c.done} (selected ${o.selected || '-'}, done ${o.done || []})`);
+  });
+  R.check(!/판정\s*\d+\s*건/.test(info.main), `[${o.label}] a judgment count on the start screen`);
+  if (o.selected) {
+    const p = PART(o.selected);
+    R.check(!info.howHidden && info.howT === T('gc.ak.how.title', { part: p.label.ko }) &&
+      info.howShape === T('gc.ak.how.shape', { p: partPatients(p), u: p.sequences[0].length, min: minText(p) }),
+    `[${o.label}] how-box "${info.howT}" / "${info.howShape}"`);
+    R.check(JSON.stringify(info.howLi) === JSON.stringify(HOW_LI()), `[${o.label}] how steps ${JSON.stringify(info.howLi)}`);
+    R.check(info.letters === T('gc.ak.lettersNote'), `[${o.label}] how-box note on the model letters "${info.letters}"`);
+  } else R.check(info.howHidden, `[${o.label}] how-box shown without a selection`);
+  return info;
+}
+
+function startUrl(o) {
+  const q = new URLSearchParams();
+  if (BACKEND) q.set('test', '1'); else q.set('preview', SET);
+  q.set('reset', '1');
+  q.set('src', 'e2e');
+  if (o.urlPart) q.set('part', o.urlPart);
+  if (o.lang) q.set('lang', o.lang);
+  return `${BASE}/gc/?${q}`;
+}
+
+// intro → eligibility → profile → Part → start; returns the session record
+async function intro(R, o) {   // o = { part, urlPart, tour, lang }
+  const page = R.page;
+  await page.goto(startUrl(o));
+  await page.waitForSelector('#eligCard');
+  await page.waitForFunction(() => window.GC_DATA && window.__GC_APP__);
+  const setNow = await page.evaluate(() => window.GC_DATA.set_id);
+  if (!R.check(setNow === SET, `the page runs set ${setNow}, not ${SET}${BACKEND ? ' — the server\'s cases/active.json gc_set must be v7' : ''}`)) throw new Error('wrong set');
+  if (R.lang === 'ko') {
+    const banner = await page.$eval('#testBanner', e => (e.hidden ? '' : e.textContent));
+    R.check(banner === T(BACKEND ? 'gc.banner.test' : 'gc.banner.preview'), `test banner "${banner}"`);
+  }
+  await page.click('[data-elig="yes"]');
+  await page.waitForSelector('#evaluatorCard');
+  await sleep(150);
+  if (R.lang === 'ko') {
+    const info = await checkPicker(R, { selected: o.urlPart || '', label: 'intro' });
+    R.check(info.desc === T('gc.ak.intro.desc') && info.todo === TX('gc.ak.intro.todoHtml'), `[intro] description / todo "${info.desc}" / "${info.todo}"`);
+    await checkScreen(R, 'intro');
+    if (o.tour) {
+      await shot(R, 'intro', true);
+      for (const p of PARTS) { await page.click(`.part-card[data-part="${p.id}"]`); await checkPicker(R, { selected: p.id, label: `picked ${p.id}` }); }
+    }
+  }
+  await fillProfile(R);
+  if (!o.urlPart || o.tour) await page.click(`.part-card[data-part="${o.part}"]`);
+  if (o.tour) await shot(R, 'intro_filled', true);
+  await sleep(200);
+  await page.click('#startBtn');
+  await page.waitForFunction(() => { const s = window.__GC_APP__.state(); return s && s.screen === 'eval'; }, null, { timeout: 20000 });
+  return sessionStarted(R, o);
+}
+
+async function sessionStarted(R, o) {
+  const s = await S(R.page);
+  const p = PART(o.part);
+  R.check(s.part === o.part && s.set_id === SET && s.gcSet === SET, `session Part ${s.part} set ${s.set_id} / data ${s.gcSet}`);
+  R.check(s.is_test === true && s.preview === !BACKEND, `is_test ${s.is_test} preview ${s.preview}`);
+  R.check(p.sequences.some(seq => JSON.stringify(seq) === JSON.stringify(s.order)), `order ${JSON.stringify(s.order)} is not a sequence of Part ${o.part}`);
+  R.check(s.c && s.u === 0 && s.stepIdx === 0 && s.nSteps === 4 && s.nItems === 0, `first step: choice ${s.c} u ${s.u} steps ${s.nSteps} items ${s.nItems}`);
+  R.check(s.audit_pattern === null, `audit_check session with audit_pattern ${s.audit_pattern}`);
+  R.check(!Object.keys(s.choices).length, `choices before the first pick: ${JSON.stringify(s.choices)}`);
+  return { part: o.part, order: s.order, sessionId: s.session_id, seq: s.seq_index, evaluatorId: s.evaluator_id, entry: s.entry,
+    choice: {}, sim: {}, ans: {}, opened: {}, ord: {}, sent: {}, nBefore: [0], k: 0, items: [], planner: o.planner, cfg: o.cfg || {}, linked: s.linked };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Choice screen (per model)
+// ---------------------------------------------------------------------------------------------------------------------------
+async function choiceInfo(page) {
+  return page.evaluate(() => {
+    const tx = (sel) => { const e = document.querySelector(sel); return e ? e.textContent : null; };
+    return {
+      pills: Array.from(document.querySelectorAll('#main .case-head .pill')).map(e => e.textContent), h1: tx('#main h1.gc-h1'), lead: tx('#main p.lead'),
+      howto: !!document.querySelector('.gc-ak-howto'), howT: tx('.gc-ak-howto .gc-howto-k b'),
+      howLi: Array.from(document.querySelectorAll('.gc-ak-howto ol.gc-ak-how > li')).map(li => li.textContent), letters: tx('.gc-ak-howto .gc-ak-letters'),
+      ptH: tx('.gc-ak-pt-h'), summary: !!document.querySelector('.gc-ak-pt > .pt-summary'), more: tx('.gc-ak-pt > details.pt-more > summary'),
+      moreOpen: !!document.querySelector('.gc-ak-pt > details.pt-more[open]'), ptRecord: !!document.querySelector('.gc-ak-pt') && document.querySelector('.gc-ak-pt').textContent.length,
+      cardsH: tx('#gcPickH'), help: tx('.gc-ak-cards-help'), locked: tx('.gc-ak-locked'),
+      notices: Array.from(document.querySelectorAll('#main .notice')).map(n => n.textContent),
+      cards: Array.from(document.querySelectorAll('.gc-picks > article.gc-pick')).map(c => {
+        const b = c.querySelector('button.gc-pick-btn');
+        return { cls: c.className, op: getComputedStyle(c).opacity, k: b && b.getAttribute('data-pick'), pressed: b && b.getAttribute('aria-pressed'), disabled: !!(b && b.disabled),
+          ariaDis: b && b.getAttribute('aria-disabled'), no: (c.querySelector('.cc-no') || {}).textContent || null,
+          tag: c.querySelector('.gc-pick-tag') ? c.querySelector('.gc-pick-tag').textContent : null, dot: !!c.querySelector('.radio-dot'),
+          drugs: Array.from(c.querySelectorAll('.cc-drugs .drug b')).map(x => x.textContent),
+          rxSum: (c.querySelector('details.gc-rx > summary') || {}).textContent || null, rxK: (c.querySelector('details.gc-rx') || { getAttribute: () => null }).getAttribute('data-rx') };
+      }),
+      main: document.getElementById('main').innerText,
+      aiEls: document.querySelectorAll('#main .vd, #main .mk, #main .gc-step, #main .gc-ak-line, #main [data-aka], #main .gc-refmk').length,
+      kicker: tx('#dock .dock-kicker > span'), next: tx('#dock [data-act="next"]'),
+      nextDis: (document.querySelector('#dock [data-act="next"]') || { getAttribute: () => 'missing' }).getAttribute('aria-disabled'),
+      note: tx('#dock .dock-note'), back: !!document.querySelector('#dock [data-act="back"]'),
+      top: document.getElementById('topbarProgress').textContent, patientBtn: !document.getElementById('patientBtn').hidden
+    };
+  });
+}
+async function checkChoice(R, sess, u, state, label) {   // state = { picked: k | 0, locked: k | 0 }
+  const page = R.page, key = sess.order[u], m = LET[u], unit = G.units[key], out = outOf(key), n = sess.order.length;
+  const d = await choiceInfo(page);
+  const cur = state.locked || state.picked || 0;
+  R.check(JSON.stringify(d.pills) === JSON.stringify([T('gc.ak.pill', { m, u: u + 1, n })]), `[${label}] pills ${JSON.stringify(d.pills)}`);
+  R.check(d.h1 === T('gc.ak.h1', { m }), `[${label}] h1 "${d.h1}"`);
+  R.check(d.lead === TX('gc.ak.leadHtml', { p: unit.patient, m, n: out.combinations.length }), `[${label}] lead "${d.lead}"`);
+  if (u === 0) {
+    R.check(d.howto && d.howT === T('gc.ak.howTitle') && JSON.stringify(d.howLi) === JSON.stringify(HOW_LI()) && d.letters === T('gc.ak.lettersNote'),
+      `[${label}] how-to ${d.howto} "${d.howT}" ${JSON.stringify(d.howLi)} note "${d.letters}"`);
+    R.check(d.ptH === T('gc.ak.ptTitle', { p: unit.patient }) && !d.summary && d.more === null && d.ptRecord > 200, `[${label}] first model: full patient record (${d.ptH}, summary ${d.summary}, more ${d.more})`);
+  } else {
+    R.check(!d.howto && d.ptH === null, `[${label}] later model shows the how-to (${d.howto}) or the record heading (${d.ptH})`);
+    R.check(d.summary && d.more === T('ca.vig.fullRecord') && !d.moreOpen, `[${label}] later model: key summary ${d.summary} + "${d.more}" (open ${d.moreOpen})`);
+  }
+  // a locked choice (revisit) no longer asks to choose: a neutral heading and the dock kicker names the chosen combination
+  const wantH = state.locked ? T('gc.ak.cardsTitleLocked', { m, n: out.combinations.length }) : T('gc.ak.cardsTitle', { m, n: out.combinations.length });
+  R.check(d.cardsH === wantH, `[${label}] cards heading "${d.cardsH}" (expected "${wantH}")`);
+  if (state.locked) {
+    R.check(d.locked === T('gc.ak.lockedNote', { k: state.locked, ro: josa(String(state.locked), 'ro') }) && d.help === null, `[${label}] locked note "${d.locked}" help "${d.help}"`);
+    R.check(JSON.stringify(d.notices) === JSON.stringify([d.locked]), `[${label}] notices ${JSON.stringify(d.notices)}`);
+  } else {
+    R.check(d.help === T('gc.ak.cardsHelp') && d.locked === null, `[${label}] help "${d.help}" locked "${d.locked}"`);
+    R.check(!d.notices.length, `[${label}] notices on the choice screen: ${JSON.stringify(d.notices)}`);
+  }
+  R.check(d.cards.length === out.combinations.length, `[${label}] ${d.cards.length} cards`);
+  d.cards.forEach((c, i) => {
+    const k = i + 1, sel = cur === k;
+    R.check(c.k === String(k) && c.no === T('gc.combo.n', { n: k }) && c.rxSum === T('gc.ak.rxMore') && c.rxK === String(k), `[${label}] card ${k}: ${c.k} "${c.no}" "${c.rxSum}"`);
+    R.check(JSON.stringify(c.drugs) === JSON.stringify(rxDrugs(key, k)), `[${label}] card ${k} drugs ${JSON.stringify(c.drugs)}`);
+    R.check(c.pressed === String(sel) && /\bsel\b/.test(c.cls) === sel, `[${label}] card ${k} pressed ${c.pressed} (${c.cls}), selected ${cur}`);
+    if (state.locked) {
+      R.check(sel ? (c.tag === T('gc.ak.chosenTag') && c.ariaDis === 'true' && !c.disabled && /\blocked\b/.test(c.cls))
+        : (c.tag === null && c.disabled && /\bmuted\b/.test(c.cls)), `[${label}] locked card ${k}: tag "${c.tag}" disabled ${c.disabled} aria-disabled ${c.ariaDis} ${c.cls}`);
+      // an unchosen card is marked by its surface and border, not by fading its text (「처방 자세히」 stays readable)
+      R.check(c.op === '1', `[${label}] locked card ${k}: opacity ${c.op} (text must keep its full contrast)`);
+      R.check(!c.dot, `[${label}] locked card ${k} shows the radio dot`);
+    } else R.check(c.dot && c.tag === null && !c.disabled && c.ariaDis === null && !/muted|locked/.test(c.cls), `[${label}] open card ${k}: dot ${c.dot} tag ${c.tag} ${c.cls}`);
+  });
+  // no combination name (CDSS rank words), no judgment count, no AI verdict on the choice screen
+  const names = out.combinations.map(cb => cb.name).filter(x => x && d.main.includes(x));
+  R.check(!names.length && !/순위/.test(d.main), `[${label}] combination name / rank shown: ${JSON.stringify(names)}`);
+  R.check(!/\d+\s*건/.test(d.main), `[${label}] a count ('…건') on the choice screen`);
+  R.check(!d.aiEls && !['met', 'deducted'].some(v => d.main.includes(vLabel(v))), `[${label}] an AI verdict / audit mark / judgment on the choice screen (${d.aiEls} elements)`);
+  // dock and top bar
+  const wantK = state.locked ? T('gc.ak.kickerChosen', { m, k: state.locked }) : T('gc.ak.kickerChoice', { m, u: u + 1, n });
+  R.check(d.kicker === wantK, `[${label}] dock kicker "${d.kicker}" (expected "${wantK}")`);
+  const wantNext = state.locked ? T('gc.ak.continue') : cur ? T('gc.ak.startK', { k: cur, ro: josa(String(cur), 'ro') }) : T('gc.ak.pickFirst');
+  R.check(d.next === wantNext && (d.nextDis === 'true') === !cur, `[${label}] dock button "${d.next}" aria-disabled ${d.nextDis} (expected "${wantNext}")`);
+  R.check(state.locked ? d.note === null : d.note === T('gc.ak.lockNote'), `[${label}] dock note "${d.note}"`);
+  R.check(d.back === (u > 0), `[${label}] [이전] ${d.back} on model ${m}`);
+  R.check(d.top === T('gc.ak.topModel', { u: u + 1, n }) + ' · ' + T('gc.ak.topChoice') && d.patientBtn, `[${label}] top bar "${d.top}" patient button ${d.patientBtn}`);
+  await checkScreen(R, label);
+}
+
+// a card click (mouse or key); the simulator keeps the pick and its changes (gc.js setPick)
+function simPick(rec, k) { if (rec.combo === k) return; if (rec.combo) rec.changes++; rec.combo = k; }
+async function openRx(R, k, label) {
+  const page = R.page;
+  await page.click(`details.gc-rx[data-rx="${k}"] > summary`);
+  await page.waitForSelector(`details.gc-rx[data-rx="${k}"][open]`);
+  const t = await page.evaluate((kk) => Array.from(document.querySelectorAll(`details.gc-rx[data-rx="${kk}"] table.gc-rx-t`)).map(tb => ({
+    th: Array.from(tb.querySelectorAll('th')).map(x => x.textContent), drug: (tb.querySelector('td b') || {}).textContent || null })), k);
+  return t;
+}
+async function runChoice(R, sess, u) {
+  const page = R.page, cfg = sess.cfg, key = sess.order[u], m = LET[u], out = outOf(key);
+  const label = `${sess.part} ${m} choice`, combo = cfg.choice[key];
+  if (!combo) throw new Error(`no choice planned for ${key}`);
+  const s0 = await S(page);
+  R.check(s0.screen === 'eval' && s0.c && s0.u === u && s0.stepIdx === sess.nBefore.length - 1 + sess.nBefore[u] , `[${label}] not on the choice step: ${JSON.stringify([s0.screen, s0.c, s0.u, s0.stepIdx])}`);
+  const rec = { combo: 0, changes: 0, opened: new Set() };
+  await checkChoice(R, sess, u, { picked: 0 }, label);
+  if (u === 0 || (cfg.shots && cfg.shots(u))) await shot(R, `choice_${sess.part}_${m}`, u === 0);
+  if (cfg.walkChoice && cfg.walkChoice(u)) await blocked(R, 'gc.err.pick', '[data-pick="1"]', null, label + ' walk');
+  // 「처방 자세히」: the table per drug (six rows in the screen order)
+  for (const k of (cfg.rx && cfg.rx(u, combo)) || []) {
+    const tables = await openRx(R, k, label);
+    const want = ['drug', 'dose', 'freq', 'decision', 'titration', 'cost'].map(x => T('gc.ak.rx.' + x));
+    const rx = out.combinations[k - 1].prescription;
+    R.check(tables.length === rx.length && tables.every((t, i) => JSON.stringify(t.th) === JSON.stringify(want) && t.drug === rx[i].drug),
+      `[${label}] 「처방 자세히」 ${k}: ${JSON.stringify(tables.map(t => [t.th.length, t.drug]))}`);
+    rec.opened.add(k);
+    if (k === combo || u % 2) await page.click(`details.gc-rx[data-rx="${k}"] > summary`);   // closing records nothing
+  }
+  if (cfg.keys && cfg.keys(u)) {
+    // arrow keys move the focus between the cards (wrapping) without picking; Enter / Space pick
+    const focusK = () => page.evaluate(() => { const a = document.activeElement; return a && a.getAttribute('data-pick'); });
+    const pressedK = () => page.$$eval('[data-pick][aria-pressed="true"]', els => els.map(e => e.getAttribute('data-pick')));
+    await page.focus('[data-pick="1"]');
+    const p0 = await pressedK();
+    await page.keyboard.press('ArrowRight'); const f1 = await focusK();
+    await page.keyboard.press('ArrowLeft'); const f2 = await focusK();
+    await page.keyboard.press('ArrowLeft'); const f3 = await focusK();
+    await page.keyboard.press('ArrowDown'); const f4 = await focusK();
+    R.check(f1 === '2' && f2 === '1' && f3 === '3' && f4 === '1', `[${label}] arrow keys moved the focus ${[f1, f2, f3, f4]} (expected 2,1,3,1)`);
+    R.check(JSON.stringify(await pressedK()) === JSON.stringify(p0), `[${label}] arrow keys changed the pick`);
+    await page.keyboard.press('ArrowLeft');   // → 3
+    await page.keyboard.press('Enter'); simPick(rec, 3);
+    R.check(JSON.stringify(await pressedK()) === '["3"]', `[${label}] Enter did not pick card 3`);
+    await page.keyboard.press('ArrowLeft');   // → 2
+    await page.keyboard.press(' '); simPick(rec, 2);
+    R.check(JSON.stringify(await pressedK()) === '["2"]', `[${label}] Space did not pick card 2`);
+  }
+  for (const k of (cfg.pre && cfg.pre(u, combo)) || []) { await page.click(`[data-pick="${k}"]`); simPick(rec, k); }
+  await page.click(`[data-pick="${combo}"]`); simPick(rec, combo);
+  await page.click(`[data-pick="${combo}"]`);   // the same card again changes nothing
+  const s1 = await S(page);
+  const pk = s1.picks[key] || {};
+  R.check(pk.combo === combo && pk.changes === rec.changes && JSON.stringify(pk.details_opened || []) === JSON.stringify([...rec.opened].sort()),
+    `[${label}] picks ${JSON.stringify(pk)} (expected combo ${combo} changes ${rec.changes} opened ${[...rec.opened]})`);
+  await checkChoice(R, sess, u, { picked: combo }, label + ' picked');
+  if (cfg.choiceResume && cfg.choiceResume(u)) {   // reload on the choice step after the pick: the pick comes back
+    await sleep(600);
+    await page.reload();
+    await page.waitForFunction(() => window.__GC_APP__ && window.__GC_APP__.state(), null, { timeout: 15000 });
+    await passResumeAsk(R, label + ' reload', { where: T('gc.resume.at.choice', { m }), line: akLine(sess, u + 1) });
+    const s2 = await S(page);
+    R.check(s2.c && s2.u === u && JSON.stringify(s2.picks[key]) === JSON.stringify(s1.picks[key]), `[${label}] pick after the reload ${JSON.stringify(s2.picks[key])}`);
+    await checkChoice(R, sess, u, { picked: combo }, label + ' resumed');
+  }
+  if (!R.check(s1.nSteps === 4 + sess.items.length, `[${label}] ${s1.nSteps} steps before the lock`)) return;
+  const nd = R.dialogs.length;
+  await clickNext(R, label);
+  R.check(R.dialogs.length === nd, `[${label}] the lock showed a dialog: ${JSON.stringify(R.dialogs.slice(nd))}`);
+  const s3 = await S(page), ch = s3.choices[key] || {};
+  R.check(ch.combo === combo && ch.changes === rec.changes && JSON.stringify(ch.details_opened) === JSON.stringify([...rec.opened].sort()) &&
+    isoOk(ch.chosen_at) && numOk(ch.choice_ms), `[${label}] choices[${key}] ${JSON.stringify(ch)}`);
+  const list = akItems(key, combo);
+  R.check(s3.nItems === sess.items.length + list.length && s3.itemId === list[0].id, `[${label}] after the lock: ${s3.nItems} judgments, on ${s3.itemId} (expected ${list[0].id})`);
+  sess.choice[key] = ch;
+  COVER.blocks.add(`${key}:C${combo}`);
+  list.forEach((it, i) => { sess.ord[it.id] = sess.items.length + i + 1; });
+  sess.items.push(...list);
+  sess.nBefore.push(sess.items.length);
+}
+
+// [이전] from the first judgment back to the locked choice: '고른 조합', the others muted, 「계속」 → the judgment again
+async function revisitChoice(R, sess, u, it) {
+  const page = R.page, key = sess.order[u], label = `${sess.part} ${LET[u]} revisit`;
+  const before = await S(page);
+  await clickBack(R, label);
+  const s = await S(page);
+  R.check(s.c && s.u === u, `[${label}] [이전] from the first judgment did not open the choice (${s.c} ${s.u})`);
+  await checkChoice(R, sess, u, { locked: sess.choice[key].combo }, label);
+  await shot(R, `choice_locked_${sess.part}_${LET[u]}`);
+  const other = [1, 2, 3].find(k => k !== sess.choice[key].combo);
+  // a muted card is disabled, the chosen one aria-disabled: clicks (forced) change nothing
+  await page.click(`[data-pick="${other}"]`, { force: true, timeout: 2000 }).catch(() => {});
+  await page.click(`[data-pick="${sess.choice[key].combo}"]`, { force: true, timeout: 2000 });
+  const s2 = await S(page);
+  R.check(JSON.stringify(s2.choices) === JSON.stringify(before.choices) && JSON.stringify(s2.picks) === JSON.stringify(before.picks) && s2.c,
+    `[${label}] the locked choice changed: ${JSON.stringify(s2.choices[key])}`);
+  await clickNext(R, label);
+  const s3 = await S(page);
+  R.check(s3.itemId === it.id, `[${label}] 「계속」 went to ${s3.itemId} (expected ${it.id})`);
+  sess.sim[it.id].visits++;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Judgment screen
+// ---------------------------------------------------------------------------------------------------------------------------
+async function itemInfo(page) {
+  return page.evaluate(() => {
+    const tx = (sel) => { const e = document.querySelector(sel); return e ? e.textContent : null; };
+    return {
+      pills: Array.from(document.querySelectorAll('#main .case-head .pill')).map(e => e.textContent), h1: tx('#gcTitle'),
+      h1sr: (document.querySelector('#gcTitle') || { className: '' }).className,
+      steps: Array.from(document.querySelectorAll('ol.gc-steps > li')).map(li => li.id),
+      s1h: tx('#gcS1h'), s2h: tx('#gcS2h'), s1cls: (document.querySelector('#gcStep1 > section') || { className: '' }).className,
+      mk: tx('#gcStep1 .gc-step-aside .mk'), line: tx('#gcStep1 .gc-ak-line'), cat: tx('#gcStep1 .gc-cat'), hint: tx('#gcStep1 .gc-mk-hint'),
+      sum: tx('#gcStep2 .gc-ak-sum'), elemT: tx('#gcStep2 .gc-ak-elem-t'), where: tx('#gcStep2 .gc-ak-where'),
+      raterVd: tx('#gcStep2 .gc-ak-rater-h .vd'), s2ok: (document.querySelector('#gcStep2 > section') || { className: '' }).className,
+      drugs: Array.from(document.querySelectorAll('#gcStep2 .gc-ak-ans .cc-drugs .drug b')).map(b => b.textContent),
+      qTag: tx('#gcQ1 .gc-q-tag'), ask: tx('#gcQ1h'),
+      srcAll: Array.from(document.querySelectorAll('#gcStep2 [data-ref].gc-src-all')).map(b => b.textContent),
+      srcChips: document.querySelectorAll('#gcStep2 .gc-src-chip').length,
+      kicker: tx('#dock .dock-kicker > span'), next: tx('#dock [data-act="next"]'), back: !!document.querySelector('#dock [data-act="back"]'),
+      top: document.getElementById('topbarProgress').textContent, patientBtn: !document.getElementById('patientBtn').hidden
+    };
+  });
+}
+async function checkItem(R, sess, u, it, k, n, label, review) {
+  const page = R.page, m = LET[u], a = it.audits[0], kind = auditKind(it), rv = it.rater.verdict, fin = it.final;
+  const d = await itemInfo(page);
+  const s = await S(page);
+  R.check(s.itemId === it.id && s.review === !!review, `[${label}] on ${s.itemId} review ${s.review} (expected ${it.id})`);
+  R.check(JSON.stringify(d.pills) === JSON.stringify([T('gc.ak.pillMC', { m, c: it.combo }), T('gc.ak.pillPtQ', { p: it.patient, q: it.question }), T('gc.ak.pillK', { k, n })]),
+    `[${label}] pills ${JSON.stringify(d.pills)}`);
+  R.check(d.h1 === T('gc.ak.itemH1', { m, c: it.combo, k, n, el: it.element }) && /\bsr-only\b/.test(d.h1sr), `[${label}] h1 "${d.h1}"`);
+  R.check(JSON.stringify(d.steps) === JSON.stringify(['gcStep1', 'gcStep2', 'gcQ1']), `[${label}] steps ${JSON.stringify(d.steps)} (audit first)`);
+  R.check(d.s1h === T('gc.step.sr', { n: 1 }) + T('gc.ak.s1') && d.s2h === T('gc.step.sr', { n: 2 }) + T(kind === 'ok' ? 'gc.ak.s2ok' : 'gc.ak.s2'),
+    `[${label}] step headings "${d.s1h}" / "${d.s2h}"`);
+  R.check(/gc-ak-audit/.test(d.s1cls) && new RegExp('\\b' + markKey(a.mark) + '\\b').test(d.s1cls) && d.mk === MARK[markKey(a.mark)] + ' ' + T(`gc.instrument.mark.${markKey(a.mark)}.label`),
+    `[${label}] audit mark "${d.mk}" (${d.s1cls})`);
+  const line = kind === 'major' ? TX('gc.ak.lineMajorHtml', { from: vLabel(rv) + T('gc.vd.struckSr'), to: vLabel(fin) })
+    : kind === 'minor' ? TX('gc.ak.lineMinorHtml', { vd: vLabel(rv), eun: josa(vLabel(rv), 'eun') })
+      : TX('gc.ak.lineOkHtml', { vd: vLabel(rv), gwa: josa(vLabel(rv), 'gwa') });
+  R.check(d.line === line, `[${label}] audit line "${d.line}" (expected "${line}")`);
+  R.check(a.category ? d.cat === T('gc.ak.type') + screenTerms(a.category) : d.cat === null, `[${label}] category "${d.cat}"`);
+  const expl = screenTerms(a.explanation || '').trim(), refs = (a.refs || []).length;
+  R.check((refs && expl) ? d.hint === T('gc.mk.hint') : d.hint === null, `[${label}] marker hint "${d.hint}"`);
+  const sum = kind === 'major' ? TX('gc.ak.sumMajorHtml', { r: vLabel(rv), a: vLabel(fin), ro: josa(vLabel(fin), 'ro') })
+    : kind === 'minor' ? (a.category ? TX('gc.ak.sumMinorHtml', { cat: screenTerms(a.category) }) : T('gc.ak.sumMinorNoCat')) : null;
+  R.check(d.sum === sum, `[${label}] conflict summary "${d.sum}" (expected "${sum}")`);
+  R.check(kind === 'ok' ? /\bok\b/.test(d.s2ok) : !/\bok\b/.test(d.s2ok), `[${label}] ② class ${d.s2ok} for ${kind}`);
+  R.check(d.elemT === `${it.element} · ${it.title}`, `[${label}] element "${d.elemT}"`);
+  R.check(String(d.where || '').startsWith(T('gc.ak.ansWhere', { m, c: it.combo, q: it.question })), `[${label}] answer location "${d.where}"`);
+  R.check(d.raterVd === vLabel(rv), `[${label}] AI 채점 verdict "${d.raterVd}"`);
+  R.check(JSON.stringify(d.drugs) === JSON.stringify(rxDrugs(it.unit, it.combo)), `[${label}] drugs ${JSON.stringify(d.drugs)}`);
+  R.check(d.qTag === T('gc.ak.qTag') && d.ask === T('gc.ak.ask') + '*', `[${label}] question "${d.qTag}" / "${d.ask}"`);
+  // ② 채점 항목: one guideline-source button (the chips are inside its pop-up), not a chip per source between 감점 기준 and the answer
+  const sm = G.sources && G.sources[it.element], hasSrc = !!(it.source && it.source.label && sm && it.source.quote);
+  R.check(hasSrc ? (JSON.stringify(d.srcAll) === JSON.stringify([T('gc.ak.srcBtn', { n: sm.items.length })]) && d.srcChips === 0) : !d.srcAll.length,
+    `[${label}] ② source button ${JSON.stringify(d.srcAll)}, chips ${d.srcChips}`);
+  R.check(d.kicker === T('gc.ak.kickerItem', { m, k, n }), `[${label}] dock kicker "${d.kicker}"`);
+  const next = review ? T('gc.dock.saveBack') : k < n ? T('gc.dock.next') : u < sess.order.length - 1 ? T('gc.ak.nextModel') : T('gc.ak.toFinal');
+  R.check(d.next === next && d.back === !review, `[${label}] dock "${d.next}" back ${d.back} (expected "${next}")`);
+  R.check(d.top === T('gc.ak.topModel', { u: u + 1, n: sess.order.length }) + ' · ' + T('gc.ak.topItem', { k, n }) && d.patientBtn, `[${label}] top bar "${d.top}"`);
+  await checkScreen(R, label);
+}
+
+// the question as the simulator expects it: pressed buttons, reasons (single choice), 기타 text, the explicit verdicts, the record line,
+// the app state and the dock
+async function checkQ(R, sess, it, label) {
+  const s = sess.sim[it.id], st = simState(it, s);
+  const d = await R.page.evaluate(() => {
+    const q = document.getElementById('gcQ1');
+    const bs = (a) => Array.from(q.querySelectorAll(`[${a}]`)).map(b => ({ id: b.getAttribute(a), p: b.getAttribute('aria-pressed'), t: (b.querySelector('b') || b).textContent }));
+    const tx = (sel) => { const e = q.querySelector(sel); return e ? e.textContent : null; };
+    const o = q.querySelector('#gcQ1o');
+    return { aka: bs('data-aka'), akr: bs('data-akr'), akv: bs('data-akv'), rK: tx('#gcQ1rK'), vK: tx('#gcQ1vK'), other: o ? o.value : null,
+      rec: tx('#gcAkRec'), hint: !!document.querySelector('#dock [data-act="to-q"]'),
+      nextDis: (document.querySelector('#dock [data-act="next"]') || { getAttribute: () => 'missing' }).getAttribute('aria-disabled') };
+  });
+  const j = (await S(R.page)).j || {};
+  R.check(JSON.stringify(d.aka.map(b => b.id + ':' + b.p)) === JSON.stringify(['1:' + (st.agree === true), '0:' + (st.agree === false)]), `[${label}] agree buttons ${JSON.stringify(d.aka)}`);
+  if (st.agree === false) {
+    R.check(d.rK === T('gc.ak.reasonsHead') + '*', `[${label}] reasons heading "${d.rK}"`);
+    R.check(JSON.stringify(d.akr.map(b => b.id)) === JSON.stringify(st.list.map(r => r.id)) && d.akr.every((b, i) => b.t === st.list[i].label),
+      `[${label}] reasons ${JSON.stringify(d.akr.map(b => b.id + ' ' + b.t))}`);
+    R.check(d.akr.filter(b => b.p === 'true').map(b => b.id).join() === st.code, `[${label}] pressed reasons ${d.akr.filter(b => b.p === 'true').map(b => b.id)} (expected ${st.code || 'none'})`);
+  } else R.check(!d.akr.length && d.rK === null, `[${label}] reasons shown while ${st.agree}`);
+  R.check(st.code === 'other' ? d.other === s.a_other : d.other === null, `[${label}] 기타 text ${JSON.stringify(d.other)}`);
+  if (st.needV) {
+    R.check(d.vK === T('gc.ak.verdictHead') + '*' && JSON.stringify(d.akv.map(b => b.id)) === JSON.stringify(VERDICT_IDS) &&
+      d.akv.every(b => b.t === vLabel(b.id)), `[${label}] explicit verdicts ${JSON.stringify(d.akv)}`);
+    R.check(d.akv.filter(b => b.p === 'true').map(b => b.id).join() === st.phys, `[${label}] pressed verdict ${d.akv.filter(b => b.p === 'true').map(b => b.id)} (expected ${st.phys || 'none'})`);
+  } else R.check(!d.akv.length && d.vK === null, `[${label}] explicit verdicts shown`);
+  R.check(st.phys ? d.rec === TX('gc.ak.recHtml', { vd: vLabel(st.phys), ro: josa(vLabel(st.phys), 'ro') }) : d.rec === null, `[${label}] record line "${d.rec}" (phys ${st.phys})`);
+  R.check(j.a_agree === s.a_agree && JSON.stringify(j.a_reasons) === JSON.stringify(s.a_reasons) && (j.a_other || '') === s.a_other &&
+    (j.ak_verdict || null) === s.ak_verdict && j.changes === s.changes,
+  `[${label}] state ${JSON.stringify([j.a_agree, j.a_reasons, j.a_other, j.ak_verdict, j.changes])} (expected ${JSON.stringify([s.a_agree, s.a_reasons, s.a_other, s.ak_verdict, s.changes])})`);
+  R.check(d.hint === !!st.gap && (d.nextDis === 'true') === !!st.gap, `[${label}] dock hint ${d.hint} / [다음] aria-disabled ${d.nextDis} with gap '${st.gap}'`);
+}
+
+async function doAct(R, sess, it, a, label) {
+  const page = R.page, s = sess.sim[it.id];
+  if (a[0] === 'gap') { await blocked(R, a[1], GAP[a[1]], T('gc.ak.hintQ'), label); return; }
+  if (a[0] === 'agree') { await page.click(`#gcQ1 [data-aka="${a[1] ? 1 : 0}"]`); simAgree(s, a[1]); }
+  else if (a[0] === 'reason') { await page.click(`#gcQ1 [data-akr="${a[1]}"]`); simReason(s, it, a[1]); }
+  else if (a[0] === 'text') { await page.fill('#gcQ1o', a[1]); s.a_other = a[1]; }
+  else if (a[0] === 'verdict') { await page.click(`#gcQ1 [data-akv="${a[1]}"]`); simVerdict(s, it, a[1]); }
+  await checkQ(R, sess, it, `${label} ${a.join(':')}`);
+}
+
+// reference pop-ups of a judgment: source chips, all sources, the audit's markers (① who = AI 감사), the AI 채점 markers (②)
+async function refButtons(page) {
+  return page.evaluate(() => {
+    const chips = Array.from(document.querySelectorAll('#main .gc-src-chip'));
+    return Array.from(document.querySelectorAll('#main [data-ref]')).map(b => ({
+      idx: b.getAttribute('data-ref'),
+      type: b.classList.contains('gc-src-chip') ? 'src' : b.classList.contains('gc-src-all') ? 'srcAll' : (b.getAttribute('data-kind') || 'other'),
+      where: b.closest('#gcStep1') ? 'audit' : b.closest('.gc-ak-rater') ? 'rater' : b.closest('.gc-ak-elem') ? 'elem' : '', chipK: chips.indexOf(b)
+    }));
+  });
+}
+async function openRefs(R, sess, u, it, mode, label) {
+  if (!mode || mode === 'none') return;
+  const btns = await refButtons(R.page);
+  if (!R.check(btns.length > 0, `[${label}] no reference buttons`)) return;
+  let pick;
+  if (mode === 'all') pick = btns;
+  else {   // one of each type × place
+    const seen = new Set(); pick = [];
+    btns.forEach(b => { const t = b.type + '@' + b.where; if (!seen.has(t)) { seen.add(t); pick.push(b); } });
+  }
+  for (const b of pick) await openOneRef(R, sess, u, it, b, label);
+}
+async function openOneRef(R, sess, u, it, b, label) {
+  const page = R.page, rec = sess.opened[it.id];
+  const how = ['escape', 'backdrop', 'button'][R.refN % 3];
+  R.refN++;
+  (R.refTypes = R.refTypes || new Set()).add(b.type + '@' + b.where);
+  const sel = `#main [data-ref="${b.idx}"]`;
+  await page.evaluate((s) => { const e = document.querySelector(s); if (e) e.setAttribute('data-e2e-opener', '1'); }, sel);
+  await page.click(sel);
+  await page.waitForSelector('#refDlg:not([hidden])', { timeout: 4000 });
+  await page.waitForFunction(() => ['refDlg', 'refBackdrop'].every(id => {
+    const e = document.getElementById(id);
+    return !e || !e.getAnimations || e.getAnimations().every(a => a.playState !== 'running' && !a.pending);
+  }), null, { timeout: 4000 }).catch(() => {});
+  await sleep(60);
+  rec.refs++;
+  if (b.type === 'src' || b.type === 'srcAll') rec.source = true;
+  const d = await page.evaluate(() => {
+    const dlg = document.getElementById('refDlg'), who = document.getElementById('refDlgWho'), a = document.activeElement, body = document.getElementById('refDlgBody');
+    return { role: dlg.getAttribute('role'), modal: dlg.getAttribute('aria-modal'), lab: dlg.getAttribute('aria-labelledby'),
+      nDlg: Array.from(document.querySelectorAll('[role="dialog"], dialog')).filter(x => !x.hidden && x.getClientRects().length).length,
+      title: document.getElementById('refDlgTitle').textContent, who: who.hidden ? null : who.textContent, active: a ? (a.id || a.className) : '',
+      inDlg: dlg.contains(a), text: dlg.innerText, sw: body.scrollWidth, cw: body.clientWidth, inert: document.getElementById('layout').inert };
+  });
+  const L = `${label} ref ${b.type}@${b.where}`;
+  R.check(d.role === 'dialog' && d.modal === 'true' && d.lab === 'refDlgTitle' && d.nDlg === 1 && d.inert === true, `[${L}] dialog ${JSON.stringify([d.role, d.modal, d.lab, d.nDlg, d.inert])}`);
+  R.check(d.inDlg && d.sw <= d.cw + 1, `[${L}] focus ${d.active} in dialog ${d.inDlg}, body ${d.sw}/${d.cw}`);
+  const bm = d.text.match(BLIND.re);
+  R.check(!bm, `[${L}] blinding: "${bm && bm[0]}" in the pop-up`);
+  if (b.type === 'src' || b.type === 'srcAll') {
+    R.check(d.title === T('gc.refdlg.srcTitle', { el: it.element }) && d.who === null, `[${L}] title "${d.title}" who "${d.who}"`);
+  } else {
+    const want = b.type === 'answer' ? T('gc.refdlg.t.answerM', { m: LET[u] }) : T('gc.refdlg.t.' + b.type);
+    const who = T('gc.refdlg.who', { who: b.where === 'audit' ? T('gc.audit.name') : T('gc.rater.who') });
+    R.check(d.title === want, `[${L}] title "${d.title}" (expected "${want}")`);
+    R.check(d.who === who && d.active === 'refDlgClose', `[${L}] who "${d.who}" (expected "${who}") focus ${d.active}`);
+  }
+  if (R.refN <= 3) await shot(R, `dlg_${b.type}`);
+  if (how === 'escape') await page.keyboard.press('Escape');
+  else if (how === 'button') await page.click('#refDlgClose');
+  else {
+    const pt = await page.evaluate(() => {
+      const c = [[innerWidth / 2, 6], [6, 6], [innerWidth - 6, 6], [6, innerHeight / 2], [innerWidth - 6, innerHeight / 2], [innerWidth / 2, innerHeight - 6]];
+      for (const [x, y] of c) { const e = document.elementFromPoint(x, y); if (e && e.id === 'refBackdrop') return [x, y]; }
+      return null;
+    });
+    if (R.check(!!pt, `[${L}] no backdrop area to click`)) await page.mouse.click(pt[0], pt[1]);
+    else await page.keyboard.press('Escape');
+  }
+  await page.waitForSelector('#refDlg', { state: 'hidden', timeout: 3000 }).catch(() => {});
+  const c = await page.evaluate(() => ({ hidden: document.getElementById('refDlg').hidden, bd: document.getElementById('refBackdrop').hidden,
+    inert: document.getElementById('layout').inert, back: !!document.activeElement && document.activeElement.getAttribute('data-e2e-opener') === '1' }));
+  R.check(c.hidden && c.bd && !c.inert, `[${L}] not closed by ${how}: ${JSON.stringify(c)}`);
+  R.check(c.back, `[${L}] focus did not return to the opener after ${how}`);
+  await page.evaluate(() => document.querySelectorAll('[data-e2e-opener]').forEach(e => e.removeAttribute('data-e2e-opener')));
+  const s = await S(page);
+  R.check(s.j.opened.refs === rec.refs && !!s.j.opened.source === rec.source, `[${L}] opened.refs ${s.j.opened.refs} / source ${s.j.opened.source} (expected ${rec.refs} / ${rec.source})`);
+}
+// 감점 기준 전체 보기 · 전체 답변 보기 · the patient drawer (opened.criterion / full_answer / patient)
+async function openExtras(R, sess, it, label) {
+  const page = R.page, rec = sess.opened[it.id];
+  const crit = await page.$('#gcStep2 [data-act="crit"]');
+  if (crit) {
+    await crit.click();
+    const c1 = await page.evaluate(() => ({ hidden: document.getElementById('gcCritRest').hidden, t: document.querySelector('[data-act="crit"]').textContent,
+      ex: document.querySelector('[data-act="crit"]').getAttribute('aria-expanded') }));
+    R.check(!c1.hidden && c1.t === T('gc.ak.critLess') && c1.ex === 'true', `[${label}] 감점 기준 전체 보기: ${JSON.stringify(c1)}`);
+    await page.click('#gcStep2 [data-act="crit"]');
+    const c2 = await page.evaluate(() => ({ hidden: document.getElementById('gcCritRest').hidden, t: document.querySelector('[data-act="crit"]').textContent }));
+    R.check(c2.hidden && c2.t === T('gc.ak.critAll'), `[${label}] 접기: ${JSON.stringify(c2)}`);
+    rec.criterion = true;
+  }
+  await page.click('#gcStep2 details[data-track="full_answer"] > summary');
+  rec.full_answer = true;
+  await page.click('#patientBtn');
+  await page.waitForSelector('#drawer:not([hidden])');
+  const t = await page.$eval('#drawerTitle', e => e.textContent);
+  R.check(t === T('gc.drawer.titleId', { id: it.patient }), `[${label}] drawer title "${t}"`);
+  await checkScreen(R, label + ' drawer');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#drawer', { state: 'hidden' });
+  rec.patient = true;
+  const s = await S(page), o = s.j.opened;
+  R.check(o.criterion === rec.criterion && o.full_answer === true && o.patient === true, `[${label}] opened ${JSON.stringify(o)}`);
+}
+
+// the restart question of a v7 session: '{M월 D일}에 시작한 Part A · 모델 u/4 · 판정 n건 완료'
+function akLine(sess, uNow) {
+  const done = Object.keys(sess.sim).filter(id => simState(ITEM[id], sess.sim[id]).gap === '').length;
+  const lab = PART(sess.part).label.ko.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`^\\d{1,2}월 \\d{1,2}일에 시작한 ${lab} · 모델 ${uNow}/${sess.order.length} · 판정 ${done}건 완료$`);
+}
+// '하던 검증이 있습니다' → 「이어서 하기」 (want = { line: RegExp, where }); false when the question did not come
+async function passResumeAsk(R, label, want, noClick) {
+  const page = R.page;
+  const shown = await page.waitForSelector('#resumeAsk', { timeout: 15000 }).then(() => true, () => false);
+  if (!R.check(shown, `[${label}] no restart question ('하던 검증이 있습니다')`)) return false;
+  const a = await page.evaluate(() => {
+    const tx = (sel) => { const e = document.querySelector(sel); return e ? e.textContent : null; };
+    return { asking: window.__GC_APP__.asking(), eyebrow: tx('#resumeAsk .eyebrow'), h1: tx('#resumeAsk h1'), line: tx('#resumeAsk .gc-resume-line'),
+      bt: tx('#resumeBtn .gc-resume-bt'), sub: tx('#resumeBtn .gc-btn-sub'), restart: tx('#restartBtn'), note: tx('#resumeAsk .gc-resume-note'),
+      dock: document.getElementById('dock').innerHTML.trim(), top: document.getElementById('topbarProgress').textContent,
+      focus: document.activeElement && document.activeElement.id, steps: !!document.querySelector('ol.gc-steps, .gc-picks'),
+      raw: localStorage.getItem('gc:state:v2') };
+  });
+  R.check(a.asking === true && a.eyebrow === T('gc.resume.eyebrow') && a.h1 === T('gc.resume.title') && a.restart === T('gc.resume.restart') && a.note === T('gc.resume.note'),
+    `[${label}] restart question texts ${JSON.stringify([a.asking, a.eyebrow, a.h1, a.restart, a.note])}`);
+  R.check(want.line.test(a.line || ''), `[${label}] restart question line "${a.line}" (expected ${want.line})`);
+  R.check(a.bt === T('gc.resume.btn') && a.sub === want.where, `[${label}] 「이어서 하기」 "${a.bt}" / "${a.sub}" (expected "${want.where}")`);
+  R.check(!/E2E 검증자/.test(a.line || ''), `[${label}] the evaluator's name on the restart question`);
+  R.check(!a.dock && !a.top && !a.steps && a.focus === 'resumeTitle', `[${label}] restart question: dock "${a.dock.slice(0, 40)}" top bar "${a.top}" session screen ${a.steps} focus ${a.focus}`);
+  await checkScreen(R, label + ' question');
+  await sleep(1300);
+  R.check((await lsGet(page, 'gc:state:v2')) === a.raw, `[${label}] the stored session changed while the restart question showed`);
+  if (!R.askShot) { R.askShot = true; await shot(R, label + ' question'); }
+  if (noClick) return true;
+  await page.click('#resumeBtn');
+  await page.waitForFunction(() => !window.__GC_APP__.asking(), null, { timeout: 5000 });
+  return true;
+}
+
+// reload in the middle of a judgment: the question → 「이어서 하기」 → the same judgment, the same answers (state and screen)
+async function resumeMidItem(R, sess, u, it, k, n, label) {
+  const page = R.page;
+  await sleep(600);   // '기타' text is saved 400 ms after typing
+  const before = await S(page), snap0 = await pressedSnapshot(page);
+  await page.reload();
+  await page.waitForFunction(() => window.__GC_APP__ && window.__GC_APP__.state(), null, { timeout: 15000 });
+  await passResumeAsk(R, label, { where: T('gc.resume.at.akItem', { m: LET[u], k }), line: akLine(sess, u + 1) });
+  sess.sim[it.id].visits++;
+  const after = await S(page), snap1 = await pressedSnapshot(page);
+  R.check(after.stepIdx === before.stepIdx && after.itemId === before.itemId, `[${label}] resumed on ${after.itemId}, not ${before.itemId}`);
+  R.check(after.session_id === before.session_id && after.resumes === before.resumes + 1, `[${label}] session ${after.session_id} resumes ${after.resumes}`);
+  const keys = ['a_agree', 'a_reasons', 'a_other', 'ak_verdict', 'changes', 'opened'];
+  const diff = keys.filter(x => JSON.stringify(before.j[x]) !== JSON.stringify(after.j[x]));
+  R.check(!diff.length, `[${label}] answers changed by the reload: ${diff.map(x => x + ' ' + JSON.stringify(before.j[x]) + '→' + JSON.stringify(after.j[x])).join('; ')}`);
+  R.check(JSON.stringify(snap0) === JSON.stringify(snap1), `[${label}] screen after the reload differs: ${JSON.stringify(snap0)} → ${JSON.stringify(snap1)}`);
+  await checkItem(R, sess, u, it, k, n, label + ' resumed');
+  await shot(R, label);
+}
+async function pressedSnapshot(page) {
+  return page.evaluate(() => ({
+    pressed: Array.from(document.querySelectorAll('#main [aria-pressed="true"]')).map(b => Array.from(b.attributes)
+      .filter(a => a.name.startsWith('data-')).map(a => a.name + '=' + a.value).join(',')).sort(),
+    other: Array.from(document.querySelectorAll('#main textarea.gc-other')).map(t => t.id + '=' + t.value).sort()
+  }));
+}
+
+async function runItem(R, sess, u, it, k, n) {
+  const page = R.page, cfg = sess.cfg, m = LET[u], label = `${sess.part} ${m}${k}`;
+  sess.k++;
+  const K = sess.k;
+  const s = sess.sim[it.id] = newSim();
+  s.visits = 1;
+  sess.opened[it.id] = { criterion: false, full_answer: false, patient: false, source: false, refs: 0 };
+  await checkItem(R, sess, u, it, k, n, label);
+  await checkQ(R, sess, it, label + ' start');
+  if (k === 1 && cfg.revisit && cfg.revisit(u)) await revisitChoice(R, sess, u, it);
+  if (cfg.shots && cfg.shots(u, k)) await shot(R, `item_${label}`, true);
+  if (cfg.refs) await openRefs(R, sess, u, it, cfg.refs(K), label);
+  if (cfg.extras && cfg.extras(K)) await openExtras(R, sess, it, label);
+  const plan = sess.planner(it, K);
+  const resumeHere = cfg.resumeAt && cfg.resumeAt.u === u && cfg.resumeAt.k === k;
+  for (const [i, a] of plan.acts.entries()) {
+    if (resumeHere && i === plan.acts.length - 1) await resumeMidItem(R, sess, u, it, k, n, label + ' reload');
+    await doAct(R, sess, it, a, label);
+  }
+  const st = simState(it, s);
+  R.check(st.gap === '', `[${label}] plan left a gap '${st.gap}'`);
+  sess.ans[it.id] = { final: plan.final, u, k, n };
+  COVER.pairs.add(`${st.kind}:${plan.final}`);
+  if (st.source === 'explicit') COVER.verdicts.add(st.phys);
+  COVER.items.add(it.id);
+  sess.sent[it.id] = (sess.sent[it.id] || 0) + 1;   // completed → one gc_judgment when it is left
+  // [이전] inside a model (from judgment k ≥ 2): the previous judgment with its answers, then forward again
+  if (cfg.backAt && cfg.backAt.u === u && cfg.backAt.k === k && k >= 2) {
+    const prev = sess.items[sess.ord[it.id] - 2];
+    const snapPrev = sess.sim[prev.id];
+    await clickBack(R, label + ' back');
+    snapPrev.visits++;
+    await checkItem(R, sess, u, prev, k - 1, n, label + ' back');
+    await checkQ(R, sess, prev, label + ' back answers');
+    await clickNext(R, label + ' back next');
+    s.visits++;
+    await checkItem(R, sess, u, it, k, n, label + ' again');
+    await checkQ(R, sess, it, label + ' again answers');
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// One Part: models (choice → judgments) → final → done
+// ---------------------------------------------------------------------------------------------------------------------------
+async function runPart(R, sess) {
+  const page = R.page, cfg = sess.cfg;
+  for (let u = 0; u < sess.order.length; u++) {
+    await runChoice(R, sess, u);
+    const list = sess.items.slice(sess.nBefore[u], sess.nBefore[u + 1]);
+    for (const [i, it] of list.entries()) {
+      await runItem(R, sess, u, it, i + 1, list.length);
+      if (cfg.onItemDone) await cfg.onItemDone(R, sess, u, i + 1, list.length);
+      await clickNext(R, `${sess.part} ${LET[u]}${i + 1} next`);
+    }
+  }
+  const s = await S(page);
+  R.check(s.screen === 'final', `after the last judgment: screen ${s.screen}`);
+  await finishPart(R, sess);
+}
+
+const agreeCounts = (sess) => {
+  let aA = 0, aD = 0, agree = 0;
+  sess.items.forEach(it => { const st = simState(it, sess.sim[it.id]); if (st.agree) aA++; else aD++; if (st.phys === it.final) agree++; });
+  return { aA, aD, agree, disagree: sess.items.length - agree };
+};
+async function checkFinal(R, sess, label) {
+  const page = R.page, c = agreeCounts(sess);
+  const d = await page.evaluate(() => ({
+    h1: (document.querySelector('#main h1') || {}).textContent, stats: Array.from(document.querySelectorAll('#main .stat')).map(x => [x.querySelector('b').textContent, x.querySelector('span').textContent]),
+    units: Array.from(document.querySelectorAll('.gc-recap > li.gc-recap-unit')).map(x => x.textContent),
+    rows: Array.from(document.querySelectorAll('.gc-recap > li.gc-recap-row')).map(x => ({ no: x.querySelector('.gc-r-no').textContent, t: x.querySelector('.gc-r-t').textContent,
+      res: (x.querySelector('.gc-res') || {}).textContent || null, pv: (x.querySelector('.gc-r-pv .vd') || {}).textContent || null,
+      aria: x.querySelector('[data-edit]').getAttribute('aria-label'), mk: (x.querySelector('.gc-r-t .mk') || {}).textContent || null })),
+    order: Array.from(document.querySelectorAll('.gc-recap > li')).map(x => x.classList.contains('gc-recap-unit') ? 'U' : 'R').join(''),
+    top: document.getElementById('topbarProgress').textContent, dock: document.getElementById('dock').innerHTML.trim()
+  }));
+  R.check(d.h1 === T('gc.fin.title', { n: sess.items.length }), `[${label}] final title "${d.h1}"`);
+  R.check(JSON.stringify(d.stats) === JSON.stringify([[`${c.aA} · ${c.aD}`, T('gc.stat.a')]]), `[${label}] stats ${JSON.stringify(d.stats)} (expected ${c.aA} · ${c.aD})`);
+  R.check(JSON.stringify(d.units) === JSON.stringify(sess.order.map((k, u) => T('gc.ak.recapModel', { m: LET[u], c: sess.choice[k].combo }))), `[${label}] recap models ${JSON.stringify(d.units)}`);
+  const wantOrder = sess.order.map((k, u) => 'U' + 'R'.repeat(sess.nBefore[u + 1] - sess.nBefore[u])).join('');
+  R.check(d.order === wantOrder, `[${label}] recap layout ${d.order} (expected ${wantOrder})`);
+  let bad = 0;
+  sess.items.forEach((it, x) => {
+    const r = d.rows[x] || {}, a = sess.ans[it.id], st = simState(it, sess.sim[it.id]);
+    const ok = r.no === String(a.k) && r.t === `${MARK[markKey(it.audits[0].mark)]} ${T(`gc.instrument.mark.${markKey(it.audits[0].mark)}.label`)} ${it.element} · ${it.title}` &&
+      r.res === `${T('gc.recap.a')} ${T(st.agree ? 'gc.instrument.agree' : 'gc.instrument.disagree')}` && r.pv === vLabel(st.phys) &&
+      r.aria === T('gc.ak.recapEditAria', { m: LET[a.u], k: a.k });
+    if (!ok && ++bad <= 3) R.fail(`[${label}] recap row ${x + 1} ${JSON.stringify(r)} for ${it.id} (k ${a.k}, ${st.agree}, ${st.phys})`);
+  });
+  if (!bad) R.ok();
+  R.check(d.top === T('gc.top.final') && !d.dock, `[${label}] top bar "${d.top}" dock "${d.dock.slice(0, 30)}"`);
+  await checkScreen(R, label);
+}
+
+async function finishPart(R, sess) {
+  const page = R.page, cfg = sess.cfg, label = `${sess.part} final`;
+  await checkFinal(R, sess, label);
+  await shot(R, `final_${sess.part}`, true);
+  if (cfg.finalReload) {
+    await page.reload();
+    await page.waitForFunction(() => window.__GC_APP__ && window.__GC_APP__.state(), null, { timeout: 15000 });
+    await passResumeAsk(R, label + ' reload', { where: T('gc.resume.at.final'), line: akLine(sess, sess.order.length) });
+    R.check((await S(page)).screen === 'final', `[${label}] not on the final screen after 「이어서 하기」`);
+    await checkFinal(R, sess, label + ' resumed');
+  }
+  if (cfg.recapEdit) await recapEdit(R, sess, 1, 1);
+  // submit: the end items first (the app ignores [제출] for 450 ms after a screen change — act like a person)
+  await sleep(520);
+  await page.click('#submitBtn');
+  await sleep(150);
+  R.check((await toastText(page)) === T('gc.err.endItems') && (await S(page)).screen === 'final', `[${label}] submit without the end items`);
+  const fields = await page.$$eval('#endItems .seg[data-field]', els => els.map(e => e.getAttribute('data-field')));
+  R.check(JSON.stringify(fields) === JSON.stringify(GC_CONFIG.END_ITEMS.map(f => f.id)), `[${label}] end items ${fields}`);
+  for (const [i, f] of fields.entries()) await page.click(`#endItems .seg[data-field="${f}"] button >> nth=${(i + 2) % 5}`);
+  await page.fill('#overallComment', `e2e 종합 의견 ${sess.part}`);
+  await sleep(450);
+  await page.click('#submitBtn');
+  await page.waitForFunction(() => window.__GC_APP__.state().screen === 'done', null, { timeout: 8000 });
+  await checkDone(R, sess);
+}
+
+// a [수정] from the final recap: model u's judgment k in review mode (no [이전], '저장하고 요약으로 →'); the answer changes
+async function recapEdit(R, sess, u, k) {
+  const page = R.page, it = sess.items[sess.nBefore[u] + k - 1], label = `${sess.part} recap edit ${LET[u]}${k}`;
+  const idx = await page.evaluate((id) => {
+    const A = window.__GC_APP__, s = A.state(), steps = A.steps();
+    return steps.findIndex(st => st.i >= 0 && window.GC_DATA.units[s.order[st.u]].items[st.i].id === id);
+  }, it.id);
+  await page.click(`[data-edit="${idx}"]`);
+  await page.waitForFunction(() => window.__GC_APP__.state().screen === 'eval', null, { timeout: 5000 });
+  const s = sess.sim[it.id];
+  s.visits++;
+  const n = sess.nBefore[u + 1] - sess.nBefore[u];
+  await checkItem(R, sess, u, it, k, n, label, true);
+  await checkQ(R, sess, it, label + ' answers');
+  const st = simState(it, s);
+  if (st.agree) {
+    await doAct(R, sess, it, ['agree', false], label);
+    const code = reasonList(it).map(r => r.id).find(x => x !== 'other');
+    if (simState(it, s).gap === 'reason') await doAct(R, sess, it, ['reason', code], label);
+  } else await doAct(R, sess, it, ['agree', true], label);
+  R.check(simState(it, s).gap === '', `[${label}] the edited answer is incomplete`);
+  sess.sent[it.id]++;
+  await clickNext(R, label);
+  R.check((await S(page)).screen === 'final', `[${label}] '저장하고 요약으로' did not return to the final screen`);
+  await checkFinal(R, sess, label + ' final');
+}
+
+async function checkDone(R, sess) {
+  const page = R.page, label = `${sess.part} done`, c = agreeCounts(sess);
+  if (BACKEND) await page.waitForFunction(() => { const s = window.__GC_APP__.state(); return !s.outbox.length && s.net.status === 'ok'; }, null, { timeout: 20000 }).catch(() => {});
+  await sleep(200);
+  const d = await page.evaluate(() => ({
+    status: (document.querySelector('#main .status-line') || {}).textContent, stats: Array.from(document.querySelectorAll('#main .stat b')).map(b => b.textContent),
+    next: Array.from(document.querySelectorAll('[data-next-part]')).map(b => [b.getAttribute('data-next-part'), b.textContent]),
+    dl: !!document.getElementById('dlBtn'), top: document.getElementById('topbarProgress').textContent
+  }));
+  R.check(d.status === T(BACKEND ? 'gc.done.ok' : 'gc.done.preview'), `[${label}] status "${d.status}"`);
+  R.check(d.stats[0] === `${sess.items.length} / ${sess.items.length}` && d.stats[1] === `${c.aA} · ${c.aD}` && d.stats.length === 3, `[${label}] stats ${JSON.stringify(d.stats)}`);
+  const others = PARTS.filter(p => p.id !== sess.part && !(sess.donePrev || []).includes(p.id));
+  R.check(JSON.stringify(d.next) === JSON.stringify(others.map(p => [p.id, T('gc.done.nextBtn', { part: p.label.ko }) + ' ' + minText(p)])), `[${label}] next Parts ${JSON.stringify(d.next)}`);
+  R.check(d.dl && d.top === T('gc.top.done'), `[${label}] download button ${d.dl} top bar "${d.top}"`);
+  await checkScreen(R, label);
+  await shot(R, `done_${sess.part}`);
+  const ob = await outboxOf(page);
+  if (!BACKEND) checkPayloads(R, sess, ob, label);
+  else R.check(!ob.length, `[${label}] ${ob.length} payloads still in the outbox`);
+  await checkDownload(R, sess);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Payloads
+// ---------------------------------------------------------------------------------------------------------------------------
+function expJudgment(sess, it) {
+  const s = sess.sim[it.id], st = simState(it, s), a = it.audits[0], o = sess.opened[it.id], ans = sess.ans[it.id];
+  return {
+    item_id: it.id, base_id: it.base_id || it.id, unit: it.unit, unit_order: ans.u + 1, item_order: sess.ord[it.id], patient: it.patient,
+    combo: it.combo, question: it.question, element: it.element, target_key: it.target_key || '', audit_mark: a.mark, audit_category: a.category || '',
+    rater_verdict: it.rater.verdict, audit_corrected: a.corrected || null, ai_final: it.final, audit_kind: st.kind, audit_agree: st.agree === true,
+    audit_reasons: st.code ? [st.code] : [], audit_reasons_ko: st.code ? [st.list.find(r => r.id === st.code).label] : [],
+    audit_other: st.code === 'other' ? String(s.a_other || '').trim() : '', phys_verdict: st.phys, verdict_source: st.source,
+    agree: !!st.phys && st.phys === it.final, kind: 'audit_check', cell: it.cell || '', stratum: it.stratum || '',
+    stratum_N: it.stratum_N == null ? null : it.stratum_N, stratum_n: it.stratum_n == null ? null : it.stratum_n, n_audits: 1,
+    changes: s.changes, visits: s.visits, ui_lang: 'ko', ui_langs: ['ko'], ui_lang_mixed: false,
+    opened: { criterion: o.criterion, full_answer: o.full_answer, patient: o.patient, source: o.source, refs: o.refs }
+  };
+}
+const ANSWER_KEYS = ['audit_agree', 'audit_reasons', 'audit_reasons_ko', 'audit_other', 'phys_verdict', 'verdict_source', 'agree', 'audit_kind'];
+function checkCommon(R, sess, p, tag) {
+  // the gc_start that asks the server for an order has no order yet (order / seq_source null); every other payload has the session's
+  const orderOk = (p.action === 'gc_start' && p.order == null && p.seq_source == null) || JSON.stringify(p.order) === JSON.stringify(sess.order);
+  const ok = p.kind === 'audit_check' && p.set_id === SET && p.instrument_version === AKV && p.app_version === GC_CONFIG.APP_VERSION &&
+    p.ui_lang === 'ko' && p.is_test === true && p.part === sess.part && p.session_id === sess.sessionId &&
+    orderOk && p.audit_pattern === undefined && Array.isArray(p.choices) && /^[0-9a-f-]{36}$/i.test(p.msg_id || '');
+  R.check(ok, `[${tag}] ${p.action} common fields ${JSON.stringify({ kind: p.kind, set_id: p.set_id, app: p.app_version, ui: p.ui_lang, test: p.is_test, part: p.part,
+    ap: p.audit_pattern, order: p.order, seq: p.seq_source, iv: p.instrument_version === AKV, choices: Array.isArray(p.choices), msg: p.msg_id })}`);
+  // every payload carries the choices made so far (models in order, each as locked)
+  const want = sess.order.filter(k => sess.choice[k]).map((k) => ({ unit: k, unit_order: sess.order.indexOf(k) + 1, ...sess.choice[k] }));
+  const got = (p.choices || []).map(c => ({ unit: c.unit, unit_order: c.unit_order, combo: c.combo, chosen_at: c.chosen_at, choice_ms: c.choice_ms, details_opened: c.details_opened, changes: c.changes }));
+  const prefix = want.slice(0, got.length).map(c => ({ unit: c.unit, unit_order: c.unit_order, combo: c.combo, chosen_at: c.chosen_at, choice_ms: c.choice_ms, details_opened: c.details_opened, changes: c.changes }));
+  R.check(JSON.stringify(got) === JSON.stringify(prefix), `[${tag}] ${p.action} choices ${JSON.stringify(got).slice(0, 300)} (expected a prefix of ${JSON.stringify(prefix).slice(0, 300)})`);
+  return got.length;
+}
+function checkJudgmentFull(R, sess, j, tag) {
+  const it = ITEM[j.item_id];
+  if (!R.check(!!it && sess.sim[it.id], `[${tag}] unknown judgment ${j.item_id}`)) return;
+  const e = expJudgment(sess, it), bad = [];
+  Object.keys(e).forEach(k => { if (JSON.stringify(j[k]) !== JSON.stringify(e[k])) bad.push(`${k} ${JSON.stringify(j[k])} ≠ ${JSON.stringify(e[k])}`); });
+  if (!isoOk(j.answered_at)) bad.push('answered_at ' + j.answered_at);
+  ['item_ms', 'active_ms', 'ttfd_ms'].forEach(k => { if (!numOk(j[k])) bad.push(`${k} ${j[k]}`); });
+  if ('rater_agree' in j || 'pre_audit_rater_agree' in j) bad.push('rater_agree present');
+  R.check(!bad.length, `[${tag}] judgment ${j.item_id}: ${bad.slice(0, 6).join('; ')}`);
+}
+function checkPayloads(R, sess, list, tag) {
+  const mine = list.filter(p => p.session_id === sess.sessionId);
+  const jud = mine.filter(p => p.action === 'gc_judgment'), fin = mine.filter(p => p.action === 'gc_finish');
+  mine.filter(p => p.action !== 'view').forEach(p => checkCommon(R, sess, p, tag));
+  // one gc_judgment per completed judgment, one more per later change; the last one has the final answer
+  const per = {};
+  jud.forEach(p => { (per[p.judgment.item_id] = per[p.judgment.item_id] || []).push(p); });
+  let bad = 0;
+  sess.items.forEach(it => {
+    const ps = per[it.id] || [], e = expJudgment(sess, it), last = ps[ps.length - 1];
+    const okN = ps.length === sess.sent[it.id];
+    const okLast = !!last && ANSWER_KEYS.every(k => JSON.stringify(last.judgment[k]) === JSON.stringify(e[k]));
+    const u = sess.ans[it.id].u;
+    const okCh = ps.every(p => (p.choices || []).length >= u + 1);
+    if (!(okN && okLast && okCh)) { if (++bad <= 4) R.fail(`[${tag}] gc_judgment for ${it.id}: ${ps.length} (expected ${sess.sent[it.id]}), last ${last && JSON.stringify(ANSWER_KEYS.map(k => last.judgment[k]))} vs ${JSON.stringify(ANSWER_KEYS.map(k => e[k]))}, choices ${ps.map(p => (p.choices || []).length)}`); else R.failed++; }
+    else R.ok();
+  });
+  R.check(Object.keys(per).every(id => sess.sim[id]), `[${tag}] gc_judgment for judgments outside the chosen combinations: ${Object.keys(per).filter(id => !sess.sim[id])}`);
+  if (!R.check(fin.length === 1, `[${tag}] ${fin.length} gc_finish payloads`)) return;
+  const f = fin[0];
+  R.check((f.choices || []).length === sess.order.length, `[${tag}] gc_finish choices ${(f.choices || []).length}`);
+  R.check(f.judgments.length === sess.items.length && JSON.stringify(f.judgments.map(j => j.item_id)) === JSON.stringify(sess.items.map(it => it.id)),
+    `[${tag}] gc_finish judgments ${f.judgments.length} (expected ${sess.items.length}, in the screen order)`);
+  f.judgments.forEach(j => checkJudgmentFull(R, sess, j, tag + ' finish'));
+  R.check(f.session && f.session.items_done === sess.items.length && f.overall_comment === `e2e 종합 의견 ${sess.part}` &&
+    GC_CONFIG.END_ITEMS.every(x => f.end_items[x.id] && f.end_items[x.id].value), `[${tag}] gc_finish session ${JSON.stringify(f.session && f.session.items_done)} end items ${JSON.stringify(f.end_items)}`);
+}
+
+async function checkDownload(R, sess) {
+  const page = R.page, label = `${sess.part} download`;
+  // the name the page asks for (headless Chromium replaces a download name with non-ASCII letters — the evaluator's name — by 'download')
+  await page.evaluate(() => {
+    if (window.__e2eDl) return;
+    window.__e2eDl = [];
+    const click = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () { if (this.download) window.__e2eDl.push(this.download); return click.apply(this, arguments); };
+  });
+  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }), page.click('#dlBtn')]);
+  const name = await page.evaluate(() => window.__e2eDl[window.__e2eDl.length - 1]);
+  const file = path.join(OUT, `${R.name}_${sess.part}_download.json`);
+  await dl.saveAs(file);
+  const text = fs.readFileSync(file, 'utf8');
+  let J = null;
+  try { J = JSON.parse(text); } catch (e) { R.fail(`[${label}] not JSON: ${e.message}`); return; }
+  R.check(name === `guideline-concordance_E2E 검증자_Part${sess.part}_${sess.sessionId.slice(0, 8)}.json`, `[${label}] file name ${name}`);
+  const blind = (k) => { const u = sess.order.indexOf(k); return `${G.units[k].patient}_답변${u + 1}`; };
+  R.check(J.kind === 'audit_check' && J.units_blinded === true && J.set_id === SET && J.instrument_version === AKV, `[${label}] kind ${J.kind} blinded ${J.units_blinded}`);
+  R.check(JSON.stringify((J.choices || []).map(c => [c.unit, c.unit_order, c.combo])) === JSON.stringify(sess.order.map((k, u) => [blind(k), u + 1, sess.choice[k].combo])),
+    `[${label}] choices ${JSON.stringify((J.choices || []).map(c => [c.unit, c.combo]))}`);
+  R.check(J.judgments.length === sess.items.length && J.judgments.every((j, x) => j.unit === blind(sess.items[x].unit) && j.item_id === sess.items[x].id.split(sess.items[x].unit).join(blind(sess.items[x].unit))),
+    `[${label}] judgments blinded: ${J.judgments.slice(0, 2).map(j => j.item_id + ' ' + j.unit)}`);
+  const raw = sess.order.filter(k => text.includes(k));
+  R.check(!raw.length, `[${label}] unit keys in the file: ${raw}`);
+  const bm = text.match(BLIND.re);
+  R.check(!bm, `[${label}] blinding: "${bm && bm[0]}" in the file`);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Chains (Part → done → continuation → Part)
+// ---------------------------------------------------------------------------------------------------------------------------
+async function continueTo(R, prev, next, o) {
+  const page = R.page;
+  await page.click(`[data-next-part="${next}"]`);
+  await page.waitForSelector('#evaluatorCard');
+  await sleep(150);
+  const info = await checkPicker(R, { selected: next, done: [prev.part], label: `continue ${next}` });
+  R.check(info.notices.some(t => t === T('gc.consent.inherited')) && info.notices.some(t => t.startsWith(TX('gc.intro.linkedPartHtml', { part: PART(next).label.ko }))),
+    `[continue ${next}] notices ${JSON.stringify(info.notices)}`);
+  R.check(!(await page.$('#evConsent')) && !(await page.$('[data-elig]')), `[continue ${next}] consent / eligibility asked again`);
+  await checkScreen(R, `continue ${next}`);
+  await page.click('#startBtn');
+  await page.waitForFunction(() => { const s = window.__GC_APP__.state(); return s && s.screen === 'eval'; }, null, { timeout: 20000 });
+  const sess = await sessionStarted(R, { part: next, planner: o.planner, cfg: o.cfg });
+  const s = await S(page);
+  R.check(s.linked === prev.sessionId && s.session_ordinal === 2 && JSON.stringify(s.done_parts) === JSON.stringify([prev.part]) && s.evaluator_id === prev.evaluatorId &&
+    s.consent && s.consent.inherited === true, `[continue ${next}] linked ${s.linked} ordinal ${s.session_ordinal} done ${s.done_parts} evaluator ${s.evaluator_id === prev.evaluatorId} consent ${JSON.stringify(s.consent)}`);
+  sess.donePrev = [prev.part];
+  return sess;
+}
+
+const every = (n) => (k) => (k - 1) % n === 0;
+const CFG_BASE = {
+  refs: (K) => (K === 1 ? 'all' : K % 6 === 2 ? 'kinds' : 'none'), extras: (K) => K === 1 || K % 13 === 0,
+  shots: (u, k) => (k === undefined ? u === 1 : u === 0 && k === 1)
+};
+const PLANS = {
+  'a-b-iphone': { A: { P051_claude: 1, P051_gpt: 2, P051_glm: 3, P051_deepseek: 3 }, B: { P011_claude: 1, P011_gpt: 3, P011_glm: 2, P011_deepseek: 2 } },
+  'b-a-desktop': { B: { P011_claude: 3, P011_gpt: 1, P011_glm: 1, P011_deepseek: 3 }, A: { P051_claude: 3, P051_gpt: 1, P051_glm: 2, P051_deepseek: 2 } },
+  'se-dark': { A: { P051_claude: 2, P051_gpt: 3, P051_glm: 1, P051_deepseek: 1 }, B: { P011_claude: 2, P011_gpt: 2, P011_glm: 3, P011_deepseek: 1 } },
+  'be-a-b': { A: { P051_claude: 3, P051_gpt: 2, P051_glm: 3, P051_deepseek: 1 }, B: { P011_claude: 1, P011_gpt: 2, P011_glm: 1, P011_deepseek: 1 } },
+  small: { A: { P051_claude: 2, P051_gpt: 3, P051_glm: 1, P051_deepseek: 1 }, B: { P011_claude: 2, P011_gpt: 2, P011_glm: 1, P011_deepseek: 1 } },
+  // at least 4 judgments in every model's chosen combination (the order of a preview / local session is random)
+  four: { A: { P051_claude: 1, P051_gpt: 2, P051_glm: 2, P051_deepseek: 3 }, B: { P011_claude: 1, P011_gpt: 3, P011_glm: 2, P011_deepseek: 2 } }
+};
+Object.entries(PLANS.four).forEach(([part, pl]) => Object.entries(pl).forEach(([k, c]) => {
+  if (akItems(k, c).length < 4) throw new Error(`PLANS.four.${part}: ${k} C${c} has ${akItems(k, c).length} judgments`);
+}));
+
+async function chain(browser, name, dev, ctxOpts, first, second, cfgs, o = {}) {
+  const R = makeRun(name);
+  await newPage(browser, R, dev, ctxOpts);
+  try {
+    const planner = makePlanner(o.offset || 0);
+    const s1 = await intro(R, { part: first, urlPart: o.urlPart, tour: o.tour, planner, cfg: { ...CFG_BASE, ...cfgs[first], choice: PLANS[name][first] } });
+    await runPart(R, s1);
+    if (o.restartDone) {   // ?restart=1 leaves a finished session (screen 'done') untouched
+      await R.page.goto(`${BASE}/gc/?${BACKEND ? 'test=1' : 'preview=' + SET}&restart=1&src=e2e`);
+      await R.page.waitForFunction(() => window.__GC_APP__ && window.__GC_APP__.state(), null, { timeout: 15000 });
+      await sleep(500);
+      const s = await S(R.page);
+      R.check(s.screen === 'done' && s.session_id === s1.sessionId && !s.asking, `[?restart=1 on done] screen ${s.screen} session ${s.session_id === s1.sessionId}`);
+      R.check((await toastText(R.page)) !== T('gc.toast.restarted') && !/restart=/.test(await R.page.evaluate(() => location.search)), `[?restart=1 on done] toast / address`);
+      R.check(!(await ssGet(R.page, 'gc:restart_of')), `[?restart=1 on done] gc:restart_of set`);
+    }
+    if (second) {
+      const s2 = await continueTo(R, s1, second, { planner, cfg: { ...CFG_BASE, ...cfgs[second], choice: PLANS[name][second] } });
+      await runPart(R, s2);
+    }
+    COVER.chains.add(name);
+  } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
+  await R.ctx.close();
+  return R;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Probes: iPad dark, English
+// ---------------------------------------------------------------------------------------------------------------------------
+async function runIpad(browser) {
+  const R = makeRun('ipad');
+  await newPage(browser, R, 'iPad (gen 7)', { theme: 'dark' });
+  try {
+    const sess = await intro(R, { part: 'A', urlPart: 'A', planner: makePlanner(1), cfg: { ...CFG_BASE, choice: PLANS.small.A, refs: () => 'kinds', extras: () => true, shots: () => true } });
+    await runChoice(R, sess, 0);
+    const it = sess.items[0];
+    await runItem(R, sess, 0, it, 1, sess.nBefore[1]);
+    await shot(R, 'ipad_item_answered', true);
+  } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
+  await R.ctx.close();
+  return R;
+}
+
+async function runEn(browser) {
+  const R = makeRun('en');
+  R.lang = 'en';
+  const page = await newPage(browser, R, 'desktop', { noLang: true });
+  try {
+    await page.goto(startUrl({ urlPart: 'A', lang: 'en' }));
+    await page.waitForSelector('#eligCard');
+    await page.click('[data-elig="yes"]');
+    await page.waitForSelector('#evaluatorCard');
+    const card = await page.$eval('.part-card[data-part="A"] .pc-sub', e => e.textContent);
+    R.check(card === TE('gc.ak.part.sub', { p: 'P051', u: 4 }), `[en] card sub "${card}"`);
+    await checkScreen(R, 'en intro');
+    await fillProfile(R);
+    await page.click('#startBtn');
+    await page.waitForFunction(() => { const s = window.__GC_APP__.state(); return s && s.screen === 'eval'; }, null, { timeout: 20000 });
+    const s0 = await S(page), key = s0.order[0];
+    const d = await choiceInfo(page);
+    R.check(JSON.stringify(d.pills) === JSON.stringify([TE('gc.ak.pill', { m: 'A', u: 1, n: 4 })]) && d.h1 === TE('gc.ak.h1', { m: 'A' }) &&
+      d.cardsH === TE('gc.ak.cardsTitle', { m: 'A', n: 3 }) && d.next === TE('gc.ak.pickFirst') && d.kicker === TE('gc.ak.kickerChoice', { m: 'A', u: 1, n: 4 }),
+    `[en] choice ${JSON.stringify([d.pills, d.h1, d.cardsH, d.next, d.kicker])}`);
+    R.check(d.top === TE('gc.ak.topModel', { u: 1, n: 4 }) + ' · ' + TE('gc.ak.topChoice'), `[en] top bar "${d.top}"`);
+    await checkScreen(R, 'en choice');
+    await shot(R, 'en_choice');
+    const combo = PLANS.small.A[key];
+    await page.click(`[data-pick="${combo}"]`);
+    const d2 = await choiceInfo(page);
+    R.check(d2.next === TE('gc.ak.startK', { k: combo, ro: '' }) && d2.note === TE('gc.ak.lockNote'), `[en] dock "${d2.next}" / "${d2.note}"`);
+    await clickNext(R, 'en lock');
+    // the first judgment with a CDSS-answer quote marker of the audit (most have one)
+    const list = akItems(key, combo);
+    let found = false;
+    for (let k = 1; k <= list.length && !found; k++) {
+      const it = list[k - 1];
+      const d3 = await itemInfo(page);
+      R.check(JSON.stringify(d3.pills) === JSON.stringify([TE('gc.ak.pillMC', { m: 'A', c: combo }), TE('gc.ak.pillPtQ', { p: it.patient, q: it.question }), TE('gc.ak.pillK', { k, n: list.length })]) &&
+        d3.ask === TE('gc.ak.ask') + '*' && d3.s1h === TE('gc.step.sr', { n: 1 }) + TE('gc.ak.s1'), `[en] judgment ${k}: ${JSON.stringify([d3.pills, d3.ask, d3.s1h])}`);
+      await checkScreen(R, `en judgment ${k}`);
+      const ans = await page.$('#gcStep1 .gc-refmk[data-kind="answer"]');
+      if (ans) {
+        found = true;
+        await ans.click();
+        await page.waitForSelector('#refDlg:not([hidden])');
+        await page.waitForFunction(() => ['refDlg', 'refBackdrop'].every(id => {   // the screenshot after the opening animation
+          const e = document.getElementById(id);
+          return !e || !e.getAnimations || e.getAnimations().every(a => a.playState !== 'running' && !a.pending);
+        }), null, { timeout: 4000 }).catch(() => {});
+        await sleep(60);
+        const t = await page.$eval('#refDlgTitle', e => e.textContent);
+        R.check(t === TE('gc.refdlg.t.answerM', { m: 'A' }), `[en] answer-quote title "${t}" (expected "${TE('gc.refdlg.t.answerM', { m: 'A' })}")`);
+        await shot(R, 'en_answer_quote');
+        await page.keyboard.press('Escape');
+        await page.waitForSelector('#refDlg', { state: 'hidden' });
+      }
+      await page.click('#gcQ1 [data-aka="1"]');
+      const rec = await page.$eval('#gcAkRec', e => e.textContent);
+      R.check(rec === strip(TE('gc.ak.recHtml', { vd: vLabel(auditKind(it) === 'major' ? it.final : it.rater.verdict, 'en'), ro: '' })), `[en] record line "${rec}"`);
+      if (!found && k < list.length) await clickNext(R, `en next ${k}`);
+    }
+    R.check(found, '[en] no answer-quote marker in model A\'s judgments');
+    // the restart question of a page that loads in English: the focus lands on its h1 once i18n.js shows the page
+    await sleep(700);
+    await page.goto(`${BASE}/gc/?preview=${SET}&lang=en&src=e2e`);
+    await page.waitForSelector('#resumeAsk', { timeout: 15000 });
+    await page.waitForFunction(() => !document.documentElement.classList.contains('i18n-pending'), null, { timeout: 5000 });
+    await sleep(400);
+    const fq = await page.evaluate(() => ({ focus: document.activeElement && document.activeElement.id, h1: (document.querySelector('#resumeAsk h1') || {}).textContent,
+      bt: (document.querySelector('#resumeBtn .gc-resume-bt') || {}).textContent }));
+    R.check(fq.focus === 'resumeTitle' && fq.h1 === TE('gc.resume.title') && fq.bt === TE('gc.resume.btn'), `[en] restart question: focus "${fq.focus}" h1 "${fq.h1}" button "${fq.bt}"`);
+    await checkScreen(R, 'en restart question');
+  } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
+  await R.ctx.close();
+  return R;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Restart (preview): (a) new page → question → resume; (c) ?resume=1; (b)/(e) 처음부터 다시 하기; (c) ?restart=1
+// ---------------------------------------------------------------------------------------------------------------------------
+async function startQuick(R, part, choice) {
+  return intro(R, { part, urlPart: part, planner: makePlanner(2), cfg: { choice, refs: () => 'none' } });
+}
+async function answerAgree(R, sess, u, it, k, n) {
+  const s = sess.sim[it.id] = sess.sim[it.id] || newSim();
+  if (!s.visits) s.visits = 1;
+  sess.opened[it.id] = sess.opened[it.id] || { criterion: false, full_answer: false, patient: false, source: false, refs: 0 };
+  await R.page.click('#gcQ1 [data-aka="1"]'); simAgree(s, true);
+  await checkQ(R, sess, it, `${sess.part} ${LET[u]}${k} agree`);
+}
+
+async function runRestart(browser) {
+  const R = makeRun('restart');
+  let page = await newPage(browser, R, 'desktop');
+  try {
+    const sess = await startQuick(R, 'A', PLANS.four.A);
+    const key = sess.order[0];
+    await runChoice(R, sess, 0);
+    const list = akItems(key, sess.choice[key].combo);
+    await answerAgree(R, sess, 0, list[0], 1, list.length);
+    await clickNext(R, 'restart A1 next');
+    // judgment 2: disagree without a reason, then the page is closed (interrupted)
+    const it2 = list[1];
+    sess.sim[it2.id] = newSim(); sess.sim[it2.id].visits = 1;
+    await page.click('#gcQ1 [data-aka="0"]'); simAgree(sess.sim[it2.id], false);
+    await sleep(700);
+    const raw0 = await lsGet(page, 'gc:state:v2');
+    await page.close();
+    // (a) a new page: the question → 「이어서 하기」 → the same judgment, the answers kept
+    page = R.page = watchPage(R, await R.ctx.newPage());
+    await page.goto(`${BASE}/gc/?preview=${SET}&src=e2e`);
+    await page.waitForFunction(() => window.__GC_APP__ && window.__GC_APP__.state(), null, { timeout: 15000 });
+    await passResumeAsk(R, '(a) new page', { where: T('gc.resume.at.akItem', { m: 'A', k: 2 }), line: akLine(sess, 1) });
+    sess.sim[it2.id].visits++;
+    const s1 = await S(page);
+    R.check(s1.itemId === it2.id && s1.j.a_agree === false && s1.session_id === sess.sessionId && !!raw0, `[(a)] resumed on ${s1.itemId} with a_agree ${s1.j && s1.j.a_agree}`);
+    await checkItem(R, sess, 0, it2, 2, list.length, '(a) resumed');
+    await checkQ(R, sess, it2, '(a) resumed answers');
+    const code = reasonList(it2).map(r => r.id).find(x => x !== 'other');
+    await doAct(R, sess, it2, ['reason', code], '(a)');
+    sess.ans[it2.id] = { u: 0, k: 2 };
+    await clickNext(R, '(a) next');
+    // (c) ?resume=1: no question, the resumed toast, the parameter removed (the others and the hash kept)
+    await page.goto(`${BASE}/gc/?preview=${SET}&resume=1&src=e2e#e2e`);
+    await page.waitForFunction(() => window.__GC_APP__ && window.__GC_APP__.state(), null, { timeout: 15000 });
+    await sleep(700);
+    const s2 = await S(page), loc = await page.evaluate(() => location.search + location.hash);
+    R.check(!s2.asking && !(await page.$('#resumeAsk')) && s2.session_id === sess.sessionId && s2.itemId === list[2].id, `[(c) ?resume=1] asking ${s2.asking} on ${s2.itemId}`);
+    R.check((await toastText(page)) === T('gc.toast.resumed'), `[(c) ?resume=1] toast "${await toastText(page)}"`);
+    R.check(loc === `?preview=${SET}&src=e2e#e2e`, `[(c) ?resume=1] address ${loc}`);
+    // (b)/(e) 「처음부터 다시 하기」: dismissed → nothing changes; accepted → the start screen (preview: nothing unsent, nothing sent)
+    await page.reload();
+    await page.waitForFunction(() => window.__GC_APP__ && window.__GC_APP__.state(), null, { timeout: 15000 });
+    await passResumeAsk(R, '(b) reload', { where: T('gc.resume.at.akItem', { m: 'A', k: 3 }), line: akLine(sess, 1) }, true);
+    const nd = R.dialogs.length;
+    R.dismissNext = true;
+    await page.click('#restartBtn');
+    await sleep(300);
+    const s3 = await S(page);
+    R.check(R.dialogs.length === nd + 1 && R.dialogs[nd].type === 'confirm' && R.dialogs[nd].msg === T('gc.confirm.restart'), `[(b)] confirm ${JSON.stringify(R.dialogs.slice(nd))}`);
+    R.check(s3 && s3.asking && s3.session_id === sess.sessionId && !!(await lsGet(page, 'gc:state:v2')), `[(b) dismissed] the session changed`);
+    await page.click('#restartBtn');
+    await page.waitForSelector('#eligCard', { timeout: 8000 });
+    const st = await page.evaluate(() => ({ s: !!window.__GC_APP__.state(), raw: localStorage.getItem('gc:state:v2'), unsent: localStorage.getItem('gc:state:v2:unsent'),
+      of: sessionStorage.getItem('gc:restart_of'), ev: sessionStorage.getItem('gc:restart_ev'), pf: sessionStorage.getItem('gc:restart_pf') }));
+    R.check(R.dialogs.length === nd + 2 && R.dialogs[nd + 1].msg === T('gc.confirm.restart'), `[(e)] confirm (preview: no unsent line) ${JSON.stringify(R.dialogs[nd + 1])}`);
+    R.check(!st.s && st.raw === null && st.unsent === null && !st.of && !st.ev, `[(b)] after the restart: ${JSON.stringify({ ...st, pf: undefined })}`);
+    const pf = JSON.parse(st.pf || 'null');
+    R.check(pf && pf.name === 'E2E 검증자' && pf.part === 'A', `[(b)] gc:restart_pf ${st.pf}`);
+    await checkScreen(R, '(b) start screen');
+    await page.click('[data-elig="yes"]');
+    await page.waitForSelector('#evaluatorCard');
+    const pre = await page.evaluate(() => ({ name: document.getElementById('evName').value,
+      fields: Array.from(document.querySelectorAll('#profileFields .seg[data-field]')).map(s => (s.querySelector('[aria-checked="true"]') || {}).textContent || ''),
+      consent: document.getElementById('evConsent') ? document.getElementById('evConsent').checked : null }));
+    R.check(pre.name === 'E2E 검증자' && pre.fields.every(Boolean) && pre.consent === false, `[(b)] prefilled ${JSON.stringify(pre)}`);
+    await checkPicker(R, { selected: 'A', label: '(b) prefilled Part' });
+    await shot(R, 'restart_prefilled');
+    await page.check('#evConsent');
+    await page.click('#startBtn');
+    await page.waitForFunction(() => { const s = window.__GC_APP__.state(); return s && s.screen === 'eval'; }, null, { timeout: 20000 });
+    const s4 = await S(page);
+    R.check(s4.session_id !== sess.sessionId && s4.preview && !(s4.entry || {}).restart_of && s4.evaluator_id !== sess.evaluatorId,
+      `[(e)] new preview session: restart_of ${(s4.entry || {}).restart_of} evaluator ${s4.evaluator_id === sess.evaluatorId ? 'same' : 'new'}`);
+    R.check(!(await ssGet(page, 'gc:restart_pf')) && !(await ssGet(page, 'gc:restart_of')), `[(e)] restart info left in sessionStorage`);
+    // (c) ?restart=1 on a session in progress: the start screen without asking + toast, the parameter removed
+    await page.goto(`${BASE}/gc/?preview=${SET}&restart=1&src=e2e`);
+    await page.waitForSelector('#eligCard', { timeout: 15000 });
+    await sleep(500);
+    const t5 = await toastText(page), loc5 = await page.evaluate(() => location.search);
+    R.check(t5 === T('gc.toast.restarted') && loc5 === `?preview=${SET}&src=e2e` && (await lsGet(page, 'gc:state:v2')) === null && !(await page.$('#resumeAsk')),
+      `[(c) ?restart=1] toast "${t5}" address ${loc5}`);
+    await checkScreen(R, '(c) ?restart=1');
+  } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
+  await R.ctx.close();
+  return R;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Two tabs (preview): (d) takeover, (f) ?restart=1 in another tab
+// ---------------------------------------------------------------------------------------------------------------------------
+async function staleShown(page, ms) {
+  return page.waitForSelector('#main [data-act="takeover"]', { timeout: ms || 8000 }).then(() => true, () => false);
+}
+async function runTabs(browser) {
+  const R = makeRun('tabs');
+  const p1 = await newPage(browser, R, 'desktop');
+  try {
+    const sess = await startQuick(R, 'B', PLANS.four.B);
+    await runChoice(R, sess, 0);
+    const it = sess.items[0];
+    await answerAgree(R, sess, 0, it, 1, sess.nBefore[1]);
+    // a second tab shows the question; the first tab keeps saving → the second tab stops (multi-tab protection)
+    const p2 = watchPage(R, await R.ctx.newPage());
+    R.page = p2;
+    await p2.goto(`${BASE}/gc/?preview=${SET}&src=e2e`);
+    // it shows the restart question first; when the first tab saves before the question is drawn (a busy machine) it stops at once —
+    // either way it must stop
+    const asked = await p2.waitForSelector('#resumeAsk, #main [data-act="takeover"]', { timeout: 10000 }).then(() => true, () => false);
+    R.check(asked, '[tabs] the second tab showed neither the restart question nor the stopped screen');
+    if (!(await p2.$('#resumeAsk')) && !(await p2.$('#main [data-act="takeover"]'))) R.note('second tab: nothing shown yet');
+    R.check(await staleShown(p2, 8000), '[tabs] the second tab showing the question did not stop while the first tab was active');
+    const st2 = await p2.evaluate(() => ({ t: (document.querySelector('#main h1') || {}).textContent, b: (document.querySelector('[data-act="takeover"]') || {}).textContent }));
+    R.check(st2.t === T('gc.stale.title') && st2.b === T('gc.stale.btn'), `[tabs] stale screen ${JSON.stringify(st2)}`);
+    await checkScreen(R, 'tab 2 stale');
+    // (d) 「이 탭에서 이어서 하기」: reloads without asking again (resumed toast); the first tab stops
+    await p2.click('[data-act="takeover"]');
+    await p2.waitForFunction(() => window.__GC_APP__ && window.__GC_APP__.state() && !window.__GC_APP__.asking(), null, { timeout: 15000 });
+    await sleep(600);
+    const s2 = await S(p2);
+    R.check(!s2.asking && !(await p2.$('#resumeAsk')) && s2.itemId === it.id && s2.j.a_agree === true, `[tabs (d)] takeover: asking ${s2.asking} item ${s2.itemId} a_agree ${s2.j && s2.j.a_agree}`);
+    R.check((await toastText(p2)) === T('gc.toast.resumed'), `[tabs (d)] toast "${await toastText(p2)}"`);
+    R.page = p1;
+    R.check(await staleShown(p1, 8000), '[tabs (d)] the first tab did not stop after the takeover');
+    // (f) ?restart=1 in a third tab: the session is cleared, the active tab stops
+    const p3 = watchPage(R, await R.ctx.newPage());
+    R.page = p3;
+    await p3.goto(`${BASE}/gc/?preview=${SET}&restart=1&src=e2e`);
+    await p3.waitForSelector('#eligCard', { timeout: 15000 });
+    await sleep(400);
+    R.check((await toastText(p3)) === T('gc.toast.restarted') && (await lsGet(p3, 'gc:state:v2')) === null, `[tabs (f)] ?restart=1: toast "${await toastText(p3)}"`);
+    R.page = p2;
+    R.check(await staleShown(p2, 8000), '[tabs (f)] the active tab did not stop after ?restart=1 in another tab');
+  } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
+  await R.ctx.close();
+  return R;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Short drives for the state runs: a session to its done screen without the screen checks (plan[key] or combination 1, agree on
+// every judgment, the end items)
+// ---------------------------------------------------------------------------------------------------------------------------
+async function quickFinish(R, plan, label) {
+  const page = R.page;
+  for (let n = 0; n < 200; n++) {
+    const s = await S(page);
+    if (s.screen === 'final') break;
+    if (s.c) { await page.click(`[data-pick="${(plan && plan[s.order[s.u]]) || 1}"]`); await clickNext(R, `${label} pick ${s.u + 1}`); continue; }
+    await page.click('#gcQ1 [data-aka="1"]');
+    await clickNext(R, `${label} judgment ${s.k}`);
+  }
+  const fields = await page.$$eval('#endItems .seg[data-field]', els => els.map(e => e.getAttribute('data-field')));
+  for (const [i, f] of fields.entries()) await page.click(`#endItems .seg[data-field="${f}"] button >> nth=${(i + 2) % 5}`);
+  await sleep(520);
+  await page.click('#submitBtn');
+  await page.waitForFunction(() => window.__GC_APP__.state().screen === 'done', null, { timeout: 8000 });
+}
+const doneNext = (page) => page.$$eval('[data-next-part]', els => els.map(b => b.getAttribute('data-next-part')));
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Back/forward cache (preview; its own browser with the cache on — Playwright turns it off by default): session X, then
+// /gc/?restart=1 in the same tab and session Y, then Back → the cached X page stops ('이 기기에 저장된 검증이 바뀌었습니다') and does
+// not write X over Y; 「지금 상태 열기」 opens Y without asking.
+// ---------------------------------------------------------------------------------------------------------------------------
+async function runBfcache() {
+  const R = makeRun('bfcache');
+  let bb = null;
+  try { bb = await chromium.launch({ channel: 'chromium', ignoreDefaultArgs: ['--disable-back-forward-cache'] }); }
+  catch (e) { R.note(`full Chromium not available (${e.message.split('\n')[0]}); the headless shell has no back/forward cache`); bb = await chromium.launch({ ignoreDefaultArgs: ['--disable-back-forward-cache'] }); }
+  const page = await newPage(bb, R, 'desktop');
+  try {
+    const sx = await startQuick(R, 'A', PLANS.four.A);
+    await runChoice(R, sx, 0);
+    const lx = akItems(sx.order[0], sx.choice[sx.order[0]].combo);
+    await answerAgree(R, sx, 0, lx[0], 1, lx.length);
+    await clickNext(R, 'bfcache X 1');
+    await sleep(700);
+    await page.evaluate(() => { window.__e2eDoc = 'X'; });
+    // the same tab: ?restart=1 → session Y (the name and Part prefilled from X), one judgment
+    await page.goto(`${BASE}/gc/?preview=${SET}&restart=1&src=e2e`);
+    await page.waitForSelector('#eligCard', { timeout: 15000 });
+    await page.click('[data-elig="yes"]');
+    await page.waitForSelector('#evaluatorCard');
+    R.check((await page.$eval('#evName', e => e.value)) === 'E2E 검증자', '[bfcache] the start screen after ?restart=1 is not prefilled');
+    await page.check('#evConsent');
+    await page.click('#startBtn');
+    await page.waitForFunction(() => { const s = window.__GC_APP__.state(); return s && s.screen === 'eval'; }, null, { timeout: 20000 });
+    const y0 = await S(page);
+    R.check(y0.session_id !== sx.sessionId && y0.part === 'A', `[bfcache] session Y ${y0.session_id === sx.sessionId ? 'is X' : 'new'} Part ${y0.part}`);
+    await page.click('[data-pick="2"]');
+    await clickNext(R, 'bfcache Y pick');
+    await page.click('#gcQ1 [data-aka="1"]');
+    await clickNext(R, 'bfcache Y 1');
+    await sleep(900);
+    const y1 = await S(page);
+    const yJ = await page.evaluate(() => Object.keys(window.__GC_APP__.state().judgments || {}).length);
+    // Back → the X page
+    await page.goBack({ waitUntil: 'commit' });
+    await sleep(2500);
+    const b = await page.evaluate(() => {
+      const st = JSON.parse(localStorage.getItem('gc:state:v2') || 'null'), A = window.__GC_APP__, s = A && A.state();
+      const tx = (sel) => { const e = document.querySelector(sel); return e ? e.textContent : null; };
+      return { doc: window.__e2eDoc || null, stored: st && st.session_id, storedJ: st ? Object.keys(st.judgments || {}).length : 0, shown: s && s.session_id,
+        card: !!document.getElementById('staleCard'), h1: tx('#staleCard h1'), btn: tx('#staleCard [data-act="takeover"]'), dock: document.getElementById('dock').innerHTML.trim() };
+    });
+    R.check(b.stored === y0.session_id && yJ >= 1 && b.storedJ === yJ, `[bfcache] stored after Back: ${b.stored === y0.session_id ? 'Y' : b.stored === sx.sessionId ? 'X' : b.stored} with ${b.storedJ} judgments (Y had ${yJ})`);
+    if (b.doc === 'X') {
+      R.check(b.shown === sx.sessionId && b.card && b.h1 === T('gc.stale.goneTitle') && b.btn === T('gc.stale.goneBtn') && !b.dock,
+        `[bfcache] the cached X page: ${JSON.stringify({ shown: b.shown === sx.sessionId ? 'X' : b.shown, card: b.card, h1: b.h1, btn: b.btn })}`);
+      await checkScreen(R, 'bfcache stopped');
+      await shot(R, 'bfcache_stopped');
+      await sleep(1200);   // the stopped page writes nothing (its timers keep running)
+      R.check(JSON.parse((await lsGet(page, 'gc:state:v2')) || 'null').session_id === y0.session_id, '[bfcache] the stopped X page wrote X over Y');
+      // 「지금 상태 열기」 → Y without the restart question (resumed toast)
+      await page.click('#staleCard [data-act="takeover"]');
+      await page.waitForFunction(() => window.__GC_APP__ && window.__GC_APP__.state() && !window.__GC_APP__.asking(), null, { timeout: 15000 });
+      await sleep(600);
+      const s2 = await S(page);
+      R.check(s2.session_id === y0.session_id && s2.stepIdx === y1.stepIdx && !(await page.$('#resumeAsk')), `[bfcache] 「지금 상태 열기」 opened ${s2.session_id === y0.session_id ? 'Y' : s2.session_id} at step ${s2.stepIdx} (expected ${y1.stepIdx})`);
+      R.check((await toastText(page)) === T('gc.toast.resumed'), `[bfcache] toast "${await toastText(page)}"`);
+    } else {
+      R.note('this browser did not restore the page from the back/forward cache: checked a fresh load instead');
+      R.check(b.shown === y0.session_id && !!(await page.$('#resumeAsk')), `[bfcache] fresh load after Back shows ${b.shown === y0.session_id ? 'Y' : b.shown}`);
+    }
+  } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
+  await R.ctx.close();
+  await bb.close();
+  return R;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// 「처음부터 다시 하기」 in a continuation (preview): Part A done → Part B → restart → the start screen marks A done and preselects B
+// (another name: every Part can be chosen; the same name again: A done); the new session is linked to A, ordinal 2; its done
+// screen offers no other Part.
+// ---------------------------------------------------------------------------------------------------------------------------
+async function runContRestart(browser) {
+  const R = makeRun('cont-restart');
+  const page = await newPage(browser, R, 'iPhone 13');
+  try {
+    const sa = await startQuick(R, 'A', PLANS.small.A);
+    await quickFinish(R, PLANS.small.A, 'cont A');
+    R.check(JSON.stringify(await doneNext(page)) === '["B"]', `[cont-restart] Part A done screen offers ${JSON.stringify(await doneNext(page))}`);
+    await page.click('[data-next-part="B"]');
+    await page.waitForSelector('#evaluatorCard');
+    await page.click('#startBtn');
+    await page.waitForFunction(() => { const s = window.__GC_APP__.state(); return s && s.screen === 'eval' && s.part === 'B'; }, null, { timeout: 20000 });
+    const b0 = await S(page);
+    R.check(b0.linked === sa.sessionId && b0.session_ordinal === 2 && JSON.stringify(b0.done_parts) === '["A"]', `[cont-restart] continuation: linked ${b0.linked === sa.sessionId} ordinal ${b0.session_ordinal} done ${b0.done_parts}`);
+    await page.click('[data-pick="1"]');
+    await clickNext(R, 'cont B pick');
+    await page.click('#gcQ1 [data-aka="1"]');
+    await clickNext(R, 'cont B 1');
+    await sleep(700);
+    await page.reload();
+    await page.waitForSelector('#resumeAsk', { timeout: 15000 });
+    await page.click('#restartBtn');
+    await page.waitForSelector('#eligCard', { timeout: 8000 });
+    const pf = JSON.parse((await ssGet(page, 'gc:restart_pf')) || 'null') || {};
+    R.check(pf.preview === true && pf.part === 'B' && pf.cont && pf.cont.linked === sa.sessionId && JSON.stringify(pf.cont.done_parts) === '["A"]' && pf.cont.set_id === SET,
+      `[cont-restart] gc:restart_pf ${JSON.stringify({ preview: pf.preview, part: pf.part, cont: pf.cont && { linked: pf.cont.linked === sa.sessionId, done: pf.cont.done_parts, set: pf.cont.set_id } })}`);
+    await page.click('[data-elig="yes"]');
+    await page.waitForSelector('#evaluatorCard');
+    await sleep(150);
+    R.check((await page.$eval('#evName', e => e.value)) === 'E2E 검증자', '[cont-restart] name not prefilled');
+    await checkPicker(R, { selected: 'B', done: ['A'], label: 'cont-restart start' });
+    await checkScreen(R, 'cont-restart start');
+    await shot(R, 'cont_restart_start');
+    // another name (another physician on this device): every Part can be chosen; the same name again: A done
+    await page.fill('#evName', 'E2E 다른 검증자');
+    await sleep(150);
+    await checkPicker(R, { selected: 'B', done: [], label: 'cont-restart other name' });
+    await page.fill('#evName', 'e2e  검증자');   // the same physician (spaces and case ignored, like the server's evaluator code)
+    await sleep(150);
+    await checkPicker(R, { selected: 'B', done: ['A'], label: 'cont-restart same name' });
+    await page.check('#evConsent');
+    await page.click('#startBtn');
+    await page.waitForFunction(() => { const s = window.__GC_APP__.state(); return s && s.screen === 'eval'; }, null, { timeout: 20000 });
+    const b1 = await S(page);
+    R.check(b1.session_id !== b0.session_id && b1.part === 'B' && b1.linked === sa.sessionId && b1.session_ordinal === 2 && JSON.stringify(b1.done_parts) === '["A"]' && b1.preview,
+      `[cont-restart] new session: Part ${b1.part} linked ${b1.linked === sa.sessionId} ordinal ${b1.session_ordinal} done ${b1.done_parts}`);
+    R.check(!(await ssGet(page, 'gc:restart_pf')), '[cont-restart] the restart info stayed in sessionStorage');
+    await quickFinish(R, null, 'cont B2');
+    R.check(JSON.stringify(await doneNext(page)) === '[]', `[cont-restart] the done screen of the restarted Part B offers ${JSON.stringify(await doneNext(page))}`);
+    const ob = await outboxOf(page);
+    R.check(ob.length > 0 && ob.every(p => p.session_ordinal === 2 && p.linked_session_id === sa.sessionId), `[cont-restart] payloads: ordinal ${[...new Set(ob.map(p => p.session_ordinal))]} linked ${[...new Set(ob.map(p => p.linked_session_id === sa.sessionId))]}`);
+    await checkScreen(R, 'cont-restart done');
+  } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
+  await R.ctx.close();
+  return R;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Preview links and a real session's restart (the web app stubbed for the real test session): ?preview=v7&restart=1 keeps the
+// real session (the restart question about it); 「처음부터 다시 하기」 there drops it, but the preview start screen is not prefilled
+// with it and a preview session started there leaves its restart info for the next real session, which then has restart_of and
+// the same evaluator id.
+// ---------------------------------------------------------------------------------------------------------------------------
+async function runPreviewGuard(browser) {
+  const R = makeRun('preview-guard');
+  R.allowSend = true;
+  const page = await newPage(browser, R, 'desktop');
+  try {
+    await R.ctx.route(u => /\/gc-exec$/.test(u.pathname), route => route.fulfill({ status: 200, contentType: 'application/json',
+      body: JSON.stringify({ ok: true, seq_index: 0, backend: BACKEND_V9 }) }));
+    await page.goto(`${BASE}/gc/?test=1&reset=1&part=A&src=e2e`);
+    await page.waitForSelector('#eligCard');
+    await page.click('[data-elig="yes"]');
+    await page.waitForSelector('#evaluatorCard');
+    await fillProfile(R);
+    await page.click('#startBtn');
+    await page.waitForFunction(() => { const s = window.__GC_APP__.state(); return s && s.screen === 'eval'; }, null, { timeout: 20000 });
+    const r0 = await S(page);
+    R.check(!r0.preview && r0.is_test, `[guard] real test session: preview ${r0.preview}`);
+    await page.click('[data-pick="1"]');
+    await clickNext(R, 'guard pick');
+    await page.click('#gcQ1 [data-aka="1"]');
+    await clickNext(R, 'guard 1');
+    await sleep(700);
+    // (1) ?preview=v7&restart=1: the real session is not dropped — the restart question about it
+    await page.goto(`${BASE}/gc/?preview=${SET}&restart=1&src=e2e`);
+    await page.waitForSelector('#resumeAsk', { timeout: 15000 });
+    await sleep(400);
+    const g1 = await page.evaluate(() => ({ st: JSON.parse(localStorage.getItem('gc:state:v2') || 'null'), of: sessionStorage.getItem('gc:restart_of'),
+      toast: document.getElementById('toast').hidden ? '' : document.getElementById('toast').textContent }));
+    R.check(g1.st && g1.st.session_id === r0.session_id && !g1.st.preview && !g1.of && g1.toast !== T('gc.toast.restarted'),
+      `[guard (1)] ?preview=&restart=1 on a real session: stored ${g1.st && g1.st.session_id === r0.session_id} restart_of ${g1.of} toast "${g1.toast}"`);
+    // (2) 「처음부터 다시 하기」 on the preview link: the real session is dropped; the preview start screen is not prefilled with it
+    await page.click('#restartBtn');
+    await page.waitForSelector('#eligCard', { timeout: 8000 });
+    const g2 = await page.evaluate(() => ({ st: localStorage.getItem('gc:state:v2'), of: sessionStorage.getItem('gc:restart_of'), ev: sessionStorage.getItem('gc:restart_ev'),
+      pf: JSON.parse(sessionStorage.getItem('gc:restart_pf') || 'null'), banner: document.getElementById('testBanner').hidden ? '' : document.getElementById('testBanner').textContent }));
+    R.check(g2.st === null && g2.of === r0.session_id && g2.ev === r0.evaluator_id && g2.pf && !g2.pf.preview && g2.banner === T('gc.banner.preview'),
+      `[guard (2)] after the restart: ${JSON.stringify({ st: g2.st, of: g2.of === r0.session_id, ev: g2.ev === r0.evaluator_id, pf: !!g2.pf, banner: g2.banner })}`);
+    await page.click('[data-elig="yes"]');
+    await page.waitForSelector('#evaluatorCard');
+    R.check((await page.$eval('#evName', e => e.value)) === '', '[guard (2)] the preview start screen is prefilled with the real session');
+    await page.fill('#evName', 'E2E 미리 보기');
+    const fields = await page.$$eval('#profileFields .seg[data-field]', els => els.map(e => e.getAttribute('data-field')));
+    for (const [i, f] of fields.entries()) await page.click(`#profileFields .seg[data-field="${f}"] button >> nth=${i % 3}`);
+    await page.click('.part-card[data-part="B"]');
+    await page.check('#evConsent');
+    const np = R.posts.length;
+    await page.click('#startBtn');
+    await page.waitForFunction(() => { const s = window.__GC_APP__.state(); return s && s.screen === 'eval'; }, null, { timeout: 20000 });
+    const p0 = await S(page);
+    R.check(p0.preview && !(p0.entry || {}).restart_of && p0.evaluator_id !== r0.evaluator_id, `[guard (2)] preview session: restart_of ${(p0.entry || {}).restart_of} evaluator ${p0.evaluator_id === r0.evaluator_id ? 'the real one' : 'new'}`);
+    R.check((await ssGet(page, 'gc:restart_of')) === r0.session_id && !!(await ssGet(page, 'gc:restart_pf')), '[guard (2)] the preview session used up the real session\'s restart info');
+    await page.click('[data-pick="1"]');
+    await clickNext(R, 'guard preview pick');
+    await sleep(500);
+    R.check(!R.posts.slice(np).length, `[guard (2)] the preview session sent ${R.posts.slice(np).map(p => p.action)}`);
+    // (3) a real link: the preview session is set aside; the start screen is prefilled from the real session; the next real session
+    //     has restart_of = the dropped real session and the same evaluator id
+    await page.goto(`${BASE}/gc/?test=1&src=e2e`);
+    await page.waitForSelector('#eligCard', { timeout: 15000 });
+    await page.click('[data-elig="yes"]');
+    await page.waitForSelector('#evaluatorCard');
+    R.check((await page.$eval('#evName', e => e.value)) === 'E2E 검증자', '[guard (3)] the real start screen is not prefilled');
+    await checkPicker(R, { selected: 'A', label: 'guard (3) prefilled Part' });
+    await page.check('#evConsent');
+    const np3 = R.posts.length;
+    await page.click('#startBtn');
+    await page.waitForFunction(() => { const s = window.__GC_APP__.state(); return s && s.screen === 'eval'; }, null, { timeout: 20000 });
+    const r1 = await S(page);
+    const pst = JSON.parse((await lsGet(page, 'gc:preview:state:v2')) || 'null');
+    R.check(!r1.preview && (r1.entry || {}).restart_of === r0.session_id && r1.evaluator_id === r0.evaluator_id, `[guard (3)] real session: restart_of ${(r1.entry || {}).restart_of === r0.session_id} evaluator ${r1.evaluator_id === r0.evaluator_id}`);
+    const st3 = R.posts.slice(np3).find(p => p.action === 'gc_start');
+    R.check(st3 && st3.entry && st3.entry.restart_of === r0.session_id, `[guard (3)] gc_start entry ${st3 && JSON.stringify(st3.entry)}`);
+    R.check(pst && pst.session_id === p0.session_id, `[guard (3)] the preview session is not set aside in gc:preview:state:v2`);
+    R.check(!(await ssGet(page, 'gc:restart_of')), '[guard (3)] the restart info stayed after the real session started');
+  } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
+  await R.ctx.close();
+  return R;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// A session of the live site (set v6, site gc-v6.1)
+// ---------------------------------------------------------------------------------------------------------------------------
+async function liveStart(R, q) {   // the live code: start Part A, answer judgments 1–2 (agree / agree), stop on judgment 3
+  const page = R.page, L = liveFiles();
+  R.liveRoute = await useLive(R.ctx);
+  await page.goto(`${BASE}/gc/?${q}&reset=1&part=A&src=e2e`);
+  await page.waitForSelector('#eligCard');
+  const v = await page.evaluate(() => window.__GC_APP__.version);
+  R.check(v === L.ver && /gc-v6/.test(v), `[live] the page runs ${v} (expected ${L.ver})`);
+  await page.click('[data-elig="yes"]');
+  await page.waitForSelector('#evaluatorCard');
+  await fillProfile(R);
+  await page.click('#startBtn');
+  await page.waitForFunction(() => { const s = window.__GC_APP__.state(); return s && s.screen === 'eval' && s.order; }, null, { timeout: 20000 });
+  const s0 = await S(page);
+  R.check(s0.set_id === 'v6' && s0.gcSet === 'v6' && s0.part === 'A', `[live] session set ${s0.set_id} Part ${s0.part}`);
+  await clickNext(R, 'live group 1');
+  for (let k = 1; k <= 2; k++) {
+    await page.click('#gcQ1 [data-q1="1"]');
+    await page.waitForSelector('#gcQ2 [data-q2="1"]');
+    await page.click('#gcQ2 [data-q2="1"]');
+    await clickNext(R, `live ${k}`);
+  }
+  await sleep(700);
+  const s = await S(page);
+  R.check(s.k === 3 && s.i >= 0, `[live] on judgment ${s.k}`);
+  return s;
+}
+const v6Line = (done) => new RegExp(`^\\d{1,2}월 \\d{1,2}일에 시작한 ${D6.gc.parts.find(p => p.id === 'A').label.ko} · 판정 ${done}/36 완료$`);
+async function v6Resumed(R, s0, label) {
+  const page = R.page, s = await S(page);
+  R.check(s.session_id === s0.session_id && s.set_id === 'v6' && s.gcSet === 'v6' && s.itemId === s0.itemId && s.g === 1, `[${label}] resumed ${s.session_id === s0.session_id} set ${s.set_id}/${s.gcSet} on ${s.itemId} group ${s.g}`);
+  const top = await page.$eval('#topbarProgress', e => e.textContent);
+  R.check(top === T('gc.top.grp', { g: 1, n: 3 }) + ' · ' + T('gc.top.item', { k: 3, total: 36 }), `[${label}] top bar "${top}"`);
+  const done = await page.evaluate(() => { const st = window.__GC_APP__.state(); return Object.values(st.judgments).filter(j => j.r_agree === true && j.a_agree === true).length; });
+  R.check(done === 2, `[${label}] ${done} answered judgments kept`);
+  await checkScreen(R, label);
+  await shot(R, label);
+}
+async function v6AnswerOne(R, label) {
+  const page = R.page;
+  await page.click('#gcQ1 [data-q1="1"]');
+  await page.waitForSelector('#gcQ2 [data-q2="1"]');
+  await page.click('#gcQ2 [data-q2="1"]');
+  await clickNext(R, label);
+  const s = await S(page);
+  R.check(s.k === 4 && s.set_id === 'v6', `[${label}] on judgment ${s.k} of set ${s.set_id}`);
+}
+async function restartToV7(R, q, label) {   // reload → 「처음부터 다시 하기」 → (reload) → the v7 start screen, prefilled
+  const page = R.page;
+  await page.reload();
+  await page.waitForSelector('#resumeAsk', { timeout: 15000 });
+  const nd = R.dialogs.length;
+  await page.click('#restartBtn');
+  await page.waitForFunction(() => window.GC_DATA && window.GC_DATA.set_id === 'v7' && document.getElementById('eligCard'), null, { timeout: 20000 });
+  R.check(R.dialogs.length === nd + 1 && R.dialogs[nd].msg.startsWith(T('gc.confirm.restart')), `[${label}] confirm ${JSON.stringify(R.dialogs.slice(nd))}`);
+  R.check((await lsGet(page, 'gc:state:v2')) === null, `[${label}] gc:state:v2 kept`);
+  await page.click('[data-elig="yes"]');
+  await page.waitForSelector('#evaluatorCard');
+  const name = await page.$eval('#evName', e => e.value);
+  R.check(name === 'E2E 검증자', `[${label}] name "${name}"`);
+  await checkPicker(R, { selected: 'A', label: label + ' v7 start' });
+  await checkScreen(R, label + ' v7 start');
+  await page.check('#evConsent');
+  await page.click('#startBtn');
+  await page.waitForFunction(() => { const s = window.__GC_APP__.state(); return s && s.screen === 'eval'; }, null, { timeout: 20000 });
+  const s = await S(page);
+  R.check(s.set_id === SET && s.c && s.part === 'A', `[${label}] new session set ${s.set_id} choice ${s.c}`);
+  return s;
+}
+
+async function runLiveV6(browser) {
+  const R = makeRun('live-v6');
+  const page = await newPage(browser, R, 'desktop');
+  try {
+    const s0 = await liveStart(R, 'preview=v6');
+    await R.ctx.unroute(R.liveRoute);
+    await page.goto(`${BASE}/gc/?preview=${SET}&src=e2e`);
+    await page.waitForFunction(() => window.__GC_APP__ && window.__GC_APP__.state && window.__GC_APP__.asking, null, { timeout: 15000 });
+    R.check((await page.evaluate(() => window.__GC_APP__.version)) === GC_CONFIG.APP_VERSION, '[live-v6] the working tree is not served');
+    await passResumeAsk(R, 'live-v6', { where: T('gc.resume.at.item', { n: 3 }), line: v6Line(2) });
+    await v6Resumed(R, s0, 'live-v6 resumed');
+    await v6AnswerOne(R, 'live-v6 judgment 3');
+    const s = await restartToV7(R, `preview=${SET}`, 'live-v6 restart');
+    R.check(s.preview && !(s.entry || {}).restart_of, `[live-v6] preview session with restart_of ${(s.entry || {}).restart_of}`);
+  } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
+  await R.ctx.close();
+  return R;
+}
+
+// (d) a parked session of an archived set: 'unpark' resumes it without asking. The GC web app is stubbed (backend v9 answers).
+async function runUnpark(browser) {
+  const R = makeRun('unpark');
+  R.allowSend = true;
+  const page = await newPage(browser, R, 'iPhone 13');
+  try {
+    await R.ctx.route(u => /\/gc-exec$/.test(u.pathname), route => route.fulfill({ status: 200, contentType: 'application/json',
+      body: JSON.stringify({ ok: true, seq_index: 0, backend: BACKEND_V9 }) }));
+    const s0 = await liveStart(R, 'test=1');
+    await R.ctx.unroute(R.liveRoute);
+    await page.goto(`${BASE}/gc/?test=1&part=B&src=e2e`);
+    await page.waitForSelector('#parkedCard', { timeout: 15000 });
+    const p = await page.evaluate(() => ({ key: document.querySelector('#parkedCard [data-act="unpark"]').getAttribute('data-key'),
+      bt: document.querySelector('#parkedCard [data-act="unpark"]').textContent, raw: localStorage.getItem('gc:state:v2'), asking: window.__GC_APP__.asking(),
+      parked_of: (window.__GC_APP__.state() || {}).entry }));
+    R.check(p.key === 'gc:parked:v2:' + s0.session_id && p.bt === T('gc.parked.btn') && p.raw === null && !p.asking, `[unpark] parked card ${JSON.stringify(p)}`);
+    await checkScreen(R, 'unpark start');
+    await shot(R, 'unpark_parked');
+    await page.click('#parkedCard [data-act="unpark"]');
+    await page.waitForFunction(() => window.GC_DATA && window.GC_DATA.set_id === 'v6' && window.__GC_APP__.state(), null, { timeout: 20000 });
+    await sleep(600);
+    const s = await S(page);
+    R.check(!s.asking && !(await page.$('#resumeAsk')), `[unpark] the restart question after 'unpark'`);
+    R.check((await toastText(page)) === T('gc.toast.resumed'), `[unpark] toast "${await toastText(page)}"`);
+    await v6Resumed(R, s0, 'unpark resumed');
+  } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
+  await R.ctx.close();
+  return R;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Backend mode
+// ---------------------------------------------------------------------------------------------------------------------------
+const cellVal = (v) => (v === 'TRUE' || v === 'true' ? true : v === 'FALSE' || v === 'false' ? false : v);
+const tableOf = (sheets, name) => { const rows = sheets[name] || []; const h = rows[0] || []; return rows.slice(1).map(r => Object.fromEntries(h.map((k, i) => [k, cellVal(r[i])]))); };
+async function getJson(u) { const r = await fetch(u); return r.json(); }
+const sheetsNow = async () => { const sh = await getJson(BASE + '/__sheets?app=gc'); return { sh, SESS: tableOf(sh, 'GC_Sessions'), CH: tableOf(sh, 'GC_Choices'), JUD: tableOf(sh, 'GC_Judgments'), RAW: tableOf(sh, 'GC_Raw') }; };
+const choicesStr = (sess, upTo) => sess.order.slice(0, upTo).map((k, u) => `${u + 1}:${k}=C${sess.choice[k].combo}`).join(' > ');
+const blank = (v) => v === '' || v === null || v === undefined;
+
+function checkSheetsSession(R, sess, D, tag) {
+  const n = sess.items.length, c = agreeCounts(sess);
+  const row = D.SESS.find(r => r.SessionId === sess.sessionId);
+  if (!R.check(!!row, `[${tag}] no GC_Sessions row`)) return;
+  R.check(row.Kind === 'audit_check' && row.SetId === SET && row.IsTest === true && row.InstrumentVersion === AKV && row.Part === sess.part,
+    `[${tag}] GC_Sessions Kind ${row.Kind} SetId ${row.SetId} IsTest ${row.IsTest} Instrument ${row.InstrumentVersion}`);
+  R.check(row.Status === 'completed' && Number(row.ItemsDone) === n && Number(row.ItemsTotal) === n, `[${tag}] Status ${row.Status} ItemsDone ${row.ItemsDone}/${row.ItemsTotal} (expected ${n})`);
+  R.check(row.SeqSource === 'server' && Number(row.SequenceIndex) === sess.seq && row.Order === sess.order.join(' > '),
+    `[${tag}] SeqSource "${row.SeqSource}" SequenceIndex ${row.SequenceIndex} Order "${row.Order}"`);
+  R.check(row.Choices === choicesStr(sess, 4) && Number(row.ChoicesN) === 4, `[${tag}] Choices "${row.Choices}" ChoicesN ${row.ChoicesN}`);
+  R.check(Number(row.AgreeN) === c.agree && Number(row.DisagreeN) === c.disagree && Number(row.AuditAgreeN) === c.aA && Number(row.AuditDisagreeN) === c.aD &&
+    Number(row.RaterAgreeN || 0) === 0, `[${tag}] AgreeN ${row.AgreeN}/${row.DisagreeN} AuditAgreeN ${row.AuditAgreeN}/${row.AuditDisagreeN} (expected ${c.agree}/${c.disagree} ${c.aA}/${c.aD})`);
+  R.check(blank(row.RestartOf) === !sess.restartOf && (!sess.restartOf || row.RestartOf === sess.restartOf), `[${tag}] RestartOf "${row.RestartOf}"`);
+  R.check(row.EvaluatorId === sess.evaluatorId && (sess.linked ? row.LinkedSessionId === sess.linked : blank(row.LinkedSessionId)), `[${tag}] EvaluatorId / LinkedSessionId ${row.LinkedSessionId}`);
+  const ch = D.CH.filter(r => r.SessionId === sess.sessionId);
+  R.check(ch.length === 4, `[${tag}] ${ch.length} GC_Choices rows`);
+  sess.order.forEach((k, u) => {
+    const r = ch.find(x => x.UnitKey === k), c0 = sess.choice[k];
+    if (!R.check(!!r, `[${tag}] no GC_Choices row for ${k}`)) return;
+    R.check(Number(r.UnitOrder) === u + 1 && Number(r.ChosenCombo) === c0.combo && r.CdssFirst === (c0.combo === 1) && String(r.DetailsOpened) === c0.details_opened.join(';') &&
+      Number(r.PickChanges) === c0.changes && Number(r.ItemsInCombo) === akItems(k, c0.combo).length && r.PatientId === G.units[k].patient && r.Model === G.units[k].model &&
+      r.Part === sess.part && r.SetId === SET && r.IsTest === true && r.BackendVersion === BACKEND_V9 && Number(r.SequenceIndex) === sess.seq && typeof r.ChoiceSec === 'number' && r.ChosenAt === c0.chosen_at,
+    `[${tag}] GC_Choices ${k}: ${JSON.stringify(r).slice(0, 400)}`);
+  });
+  const jud = D.JUD.filter(r => r.SessionId === sess.sessionId);
+  R.check(jud.length === n && new Set(jud.map(r => r.ItemId)).size === n, `[${tag}] ${jud.length} GC_Judgments rows (${new Set(jud.map(r => r.ItemId)).size} items; expected ${n})`);
+  let bad = 0;
+  jud.forEach(r => {
+    const it = ITEM[r.ItemId];
+    if (!it || !sess.sim[it.id]) { if (++bad <= 5) R.fail(`[${tag}] unknown GC_Judgments item ${r.ItemId}`); return; }
+    const e = expJudgment(sess, it), w = (it.stratum_N && it.stratum_n) ? Math.round(it.stratum_N / it.stratum_n * 10000) / 10000 : '';
+    const errs = [];
+    const eq = (k, v) => { if (String(r[k]) !== String(v)) errs.push(`${k} ${JSON.stringify(r[k])} ≠ ${JSON.stringify(v)}`); };
+    eq('Kind', 'audit_check'); eq('RaterAgree', ''); eq('AuditKind', e.audit_kind); eq('AuditAgree', e.audit_agree);
+    eq('AuditReasonCodes', e.audit_reasons.join(';')); eq('AuditReasons', e.audit_reasons_ko.join('; ')); eq('AuditOther', e.audit_other);
+    eq('PhysVerdict', e.phys_verdict); eq('PhysVerdict_code', VERDICT_IDS.indexOf(e.phys_verdict) + 1); eq('VerdictSource', e.verdict_source);
+    eq('Agree', e.phys_verdict === it.final); eq('AgreeWithRater', e.phys_verdict === it.rater.verdict); eq('AgreeWithAIFinal', e.phys_verdict === it.final);
+    eq('AIFinal', it.final); eq('RaterVerdict', it.rater.verdict); eq('AuditMark', it.audits[0].mark); eq('Combo', it.combo); eq('UnitKey', it.unit);
+    eq('ItemOrder', e.item_order); eq('UnitOrder', e.unit_order); eq('Stratum', it.stratum || ''); eq('StratumN', it.stratum_N == null ? '' : it.stratum_N);
+    eq('StratumSampled', it.stratum_n == null ? '' : it.stratum_n); eq('SampleWeight', w); eq('ClientMismatch', ''); eq('SetId', SET); eq('Changes', e.changes);
+    eq('OpenedSource', e.opened.source); eq('NAudits', 1);
+    if (errs.length) { if (++bad <= 5) R.fail(`[${tag}] GC_Judgments ${r.ItemId}: ${errs.slice(0, 6).join('; ')}`); else R.failed++; } else R.ok();
+  });
+}
+
+async function runBeAB(browser) {
+  const R = makeRun('be-a-b');
+  await newPage(browser, R, 'desktop');
+  const sessions = [];
+  try {
+    const planner = makePlanner(3);
+    const cfgA = { ...CFG_BASE, choice: PLANS['be-a-b'].A, walkChoice: (u) => u === 0, rx: (u) => (u === 1 ? [1, 3] : []), pre: (u, c) => (u === 2 ? [c === 1 ? 2 : 1] : []) };
+    // mid-session sheet checks: ItemsTotal blank before a choice, then the sum of the chosen combinations
+    cfgA.onItemDone = async (R2, sess, u, k) => {
+      if (k !== 1 || u > 1) return;
+      await R2.page.waitForFunction(() => !window.__GC_APP__.state().outbox.length, null, { timeout: 10000 }).catch(() => {});
+      const D = await sheetsNow(), row = D.SESS.find(r => r.SessionId === sess.sessionId) || {};
+      R2.check(Number(row.ItemsTotal) === sess.nBefore[u + 1] && Number(row.ChoicesN) === u + 1 && row.Choices === choicesStr(sess, u + 1) && row.Status !== 'completed',
+        `[be A mid ${LET[u]}] GC_Sessions ItemsTotal ${row.ItemsTotal} ChoicesN ${row.ChoicesN} Choices "${row.Choices}" (expected ${sess.nBefore[u + 1]})`);
+    };
+    const s1 = await intro(R, { part: 'A', urlPart: 'A', planner, cfg: cfgA });
+    {
+      await sleep(500);
+      const D = await sheetsNow(), row = D.SESS.find(r => r.SessionId === s1.sessionId) || {};
+      // the order request carries no seq_source: SeqSource is written by the next payload ('server')
+      R.check(row.Kind === 'audit_check' && blank(row.ItemsTotal) && Number(row.ChoicesN) === 0 && blank(row.Choices) && blank(row.SeqSource) &&
+        Number(row.SequenceIndex) === s1.seq, `[be A start] GC_Sessions ItemsTotal "${row.ItemsTotal}" ChoicesN ${row.ChoicesN} SeqSource "${row.SeqSource}" SequenceIndex ${row.SequenceIndex}`);
+    }
+    await runPart(R, s1);
+    sessions.push(s1);
+    const s2 = await continueTo(R, s1, 'B', { planner, cfg: { ...CFG_BASE, choice: PLANS['be-a-b'].B, recapEdit: true, backAt: { u: 1, k: 2 } } });
+    await runPart(R, s2);
+    sessions.push(s2);
+    COVER.chains.add('be-a-b');
+  } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
+  await R.ctx.close();
+  const D = await sheetsNow();
+  sessions.forEach(sess => {
+    checkSheetsSession(R, sess, D, `sheets ${sess.part}`);
+    checkPayloads(R, sess, R.posts, `posts ${sess.part}`);
+    // the lock is sent at once: a gc_progress with the model's choice before its first judgment
+    sess.order.forEach((k, u) => {
+      const iLock = R.posts.findIndex(p => p.session_id === sess.sessionId && p.action === 'gc_progress' && (p.choices || []).some(c => c.unit === k));
+      const iFirst = R.posts.findIndex(p => p.session_id === sess.sessionId && p.action === 'gc_judgment' && p.judgment.unit === k);
+      R.check(iLock >= 0 && iLock < iFirst, `[posts ${sess.part}] the choice of model ${LET[u]} was not sent before its first judgment (${iLock} / ${iFirst})`);
+    });
+  });
+  fs.writeFileSync(path.join(OUT, 'backend_sheets_counts.json'), JSON.stringify(Object.fromEntries(Object.entries(D.sh).map(([k, v]) => [k, v.length])), null, 1));
+  return R;
+}
+
+// answers sent while offline → 처음부터 다시 하기 → gc:state:v2:unsent → delivered once; restart_of; ?restart=1
+async function runBeRestart(browser) {
+  const R = makeRun('be-restart');
+  const page = await newPage(browser, R, 'desktop');
+  const isExec = (u) => /\/gc-exec$/.test(u.pathname);
+  try {
+    const sess = await startQuick(R, 'A', PLANS.four.A);
+    await runChoice(R, sess, 0);
+    const key = sess.order[0], list = sess.items.slice(0, sess.nBefore[1]);
+    for (let k = 1; k <= 2; k++) { await answerAgree(R, sess, 0, list[k - 1], k, list.length); await clickNext(R, `be-restart ${k}`); }
+    await page.waitForFunction(() => !window.__GC_APP__.state().outbox.length, null, { timeout: 10000 });
+    R.ignoreConsole = /gc-exec|ERR_FAILED|Failed to load resource|Failed to fetch/i;
+    await R.ctx.route(isExec, route => route.abort());
+    for (let k = 3; k <= 4; k++) { await answerAgree(R, sess, 0, list[k - 1], k, list.length); await clickNext(R, `be-restart ${k} offline`); }
+    await sleep(800);
+    const ob = await outboxOf(page);
+    R.check(ob.length === 2 && ob.every(p => p.action === 'gc_judgment'), `[be-restart] outbox while offline: ${ob.map(p => p.action)}`);
+    await page.reload();
+    await page.waitForSelector('#resumeAsk', { timeout: 15000 });
+    const nd = R.dialogs.length;
+    await page.click('#restartBtn');
+    await page.waitForSelector('#eligCard', { timeout: 8000 });
+    R.check(R.dialogs[nd] && R.dialogs[nd].msg === T('gc.confirm.restart') + '\n' + T('gc.confirm.restartUnsent', { n: 2 }), `[be-restart] confirm "${R.dialogs[nd] && R.dialogs[nd].msg}"`);
+    const un = JSON.parse((await lsGet(page, 'gc:state:v2:unsent')) || '[]');
+    R.check(un.length === 2 && JSON.stringify(un.map(p => p.msg_id)) === JSON.stringify(ob.map(p => p.msg_id)) && (await lsGet(page, 'gc:state:v2')) === null,
+      `[be-restart] gc:state:v2:unsent ${un.length} (expected the 2 unsent answers)`);
+    R.check((await ssGet(page, 'gc:restart_of')) === sess.sessionId && (await ssGet(page, 'gc:restart_ev')) === sess.evaluatorId, `[be-restart] restart info in sessionStorage`);
+    // back online in two tabs at once (the 'online' event reaches every tab; the second tab shows the start screen): delivered once
+    const page2 = watchPage(R, await R.ctx.newPage());
+    await page2.goto(`${BASE}/gc/?test=1&src=e2e`);
+    await page2.waitForSelector('#eligCard', { timeout: 15000 });
+    await R.ctx.unroute(isExec);
+    await Promise.all([page, page2].map(p => p.evaluate(() => window.dispatchEvent(new Event('online')))));
+    await page.waitForFunction(() => localStorage.getItem('gc:state:v2:unsent') === null, null, { timeout: 15000 }).catch(() => {});
+    R.check((await lsGet(page, 'gc:state:v2:unsent')) === null, `[be-restart] unsent answers not delivered`);
+    await sleep(1500);   // a second POST of the same answer, if any, has arrived by now
+    await page2.close();
+    let D = await sheetsNow();
+    ob.forEach(p => R.check(D.RAW.filter(r => r.MsgId === p.msg_id).length === 1, `[be-restart] GC_Raw has ${D.RAW.filter(r => r.MsgId === p.msg_id).length} rows for ${p.msg_id}`));
+    const jud = D.JUD.filter(r => r.SessionId === sess.sessionId);
+    R.check(jud.length === 4 && new Set(jud.map(r => r.ItemId)).size === 4 && list.slice(0, 4).every(it => jud.some(r => r.ItemId === it.id && r.AuditAgree === true)),
+      `[be-restart] GC_Judgments of the restarted session: ${jud.length} rows`);
+    // the next session: restart_of = the old id, the same evaluator id
+    await page.click('[data-elig="yes"]');
+    await page.waitForSelector('#evaluatorCard');
+    await page.check('#evConsent');
+    const np = R.posts.length;
+    await page.click('#startBtn');
+    await page.waitForFunction(() => { const s = window.__GC_APP__.state(); return s && s.screen === 'eval'; }, null, { timeout: 20000 });
+    const s2 = await S(page);
+    const start = R.posts.slice(np).find(p => p.action === 'gc_start');
+    R.check(s2.entry && s2.entry.restart_of === sess.sessionId && s2.evaluator_id === sess.evaluatorId, `[be-restart] new session entry.restart_of ${s2.entry && s2.entry.restart_of} evaluator ${s2.evaluator_id === sess.evaluatorId}`);
+    R.check(start && start.entry.restart_of === sess.sessionId && start.evaluator_id === sess.evaluatorId, `[be-restart] gc_start entry ${start && JSON.stringify(start.entry)}`);
+    await sleep(500);
+    D = await sheetsNow();
+    const r2 = D.SESS.find(r => r.SessionId === s2.session_id) || {};
+    R.check(r2.RestartOf === sess.sessionId && r2.EvaluatorId === sess.evaluatorId, `[be-restart] GC_Sessions RestartOf "${r2.RestartOf}" EvaluatorId ${r2.EvaluatorId === sess.evaluatorId}`);
+    // ?restart=1 → the start screen; the next session's restart_of = the second session
+    await page.goto(`${BASE}/gc/?test=1&restart=1&src=e2e`);
+    await page.waitForSelector('#eligCard', { timeout: 15000 });
+    await sleep(400);
+    R.check((await toastText(page)) === T('gc.toast.restarted') && (await ssGet(page, 'gc:restart_of')) === s2.session_id, `[be-restart ?restart=1] toast / restart_of`);
+    await page.click('[data-elig="yes"]');
+    await page.waitForSelector('#evaluatorCard');
+    await page.check('#evConsent');
+    await page.click('#startBtn');
+    await page.waitForFunction(() => { const s = window.__GC_APP__.state(); return s && s.screen === 'eval'; }, null, { timeout: 20000 });
+    const s3 = await S(page);
+    R.check(s3.entry.restart_of === s2.session_id && s3.evaluator_id === sess.evaluatorId, `[be-restart ?restart=1] restart_of ${s3.entry.restart_of}`);
+  } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
+  await R.ctx.close();
+  return R;
+}
+
+// 「처음부터 다시 하기」 while the boot flush of the same answers is still in flight (slow server): every answer is POSTed once
+async function runBeInflight(browser) {
+  const R = makeRun('be-inflight');
+  const page = await newPage(browser, R, 'desktop');
+  const isExec = (u) => /\/gc-exec$/.test(u.pathname);
+  try {
+    const sess = await startQuick(R, 'B', PLANS.four.B);
+    await runChoice(R, sess, 0);
+    const list = sess.items.slice(0, sess.nBefore[1]);
+    await page.waitForFunction(() => !window.__GC_APP__.state().outbox.length, null, { timeout: 10000 });
+    R.ignoreConsole = /gc-exec|ERR_FAILED|Failed to load resource|Failed to fetch/i;
+    await R.ctx.route(isExec, route => route.abort());
+    for (let k = 1; k <= 2; k++) { await answerAgree(R, sess, 0, list[k - 1], k, list.length); await clickNext(R, `be-inflight ${k} offline`); }
+    await sleep(800);
+    const ob = await outboxOf(page);
+    R.check(ob.length === 2 && ob.every(p => p.action === 'gc_judgment'), `[be-inflight] outbox while offline: ${ob.map(p => p.action)}`);
+    await R.ctx.unroute(isExec);
+    await R.ctx.route(isExec, async route => { await sleep(4000); try { await route.continue(); } catch (_) {} });
+    const np = R.posts.length;
+    await page.reload();
+    await page.waitForSelector('#resumeAsk', { timeout: 15000 });
+    for (let w = 0; w < 30 && !R.posts.slice(np).some(p => p.msg_id === ob[0].msg_id); w++) await sleep(50);
+    const inflight = R.posts.slice(np).filter(p => p.msg_id === ob[0].msg_id).length;
+    await page.click('#restartBtn');
+    await page.waitForSelector('#eligCard', { timeout: 8000 });
+    R.check(inflight === 1, `[be-inflight] the first answer was not on its way when 「처음부터 다시 하기」 was pressed (${inflight} POSTs)`);
+    await page.waitForFunction(() => localStorage.getItem('gc:state:v2:unsent') === null, null, { timeout: 30000 }).catch(() => {});
+    R.check((await lsGet(page, 'gc:state:v2:unsent')) === null, '[be-inflight] unsent answers not delivered');
+    await sleep(5000);   // a second POST of the same answer, if any, has arrived by now
+    const sent = ob.map(p => R.posts.slice(np).filter(x => x.msg_id === p.msg_id).length);
+    R.check(sent.every(n => n === 1), `[be-inflight] POSTs per answer ${JSON.stringify(sent)} (expected 1 each)`);
+    const D = await sheetsNow();
+    const raw = ob.map(p => D.RAW.filter(r => r.MsgId === p.msg_id).length);
+    R.check(raw.every(n => n === 1), `[be-inflight] GC_Raw rows per answer ${JSON.stringify(raw)}`);
+    R.check(D.JUD.filter(r => r.SessionId === sess.sessionId).length === 2, `[be-inflight] GC_Judgments rows ${D.JUD.filter(r => r.SessionId === sess.sessionId).length}`);
+  } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
+  await R.ctx.close();
+  return R;
+}
+
+async function runBeLiveV6(browser) {
+  const R = makeRun('be-live-v6');
+  const page = await newPage(browser, R, 'desktop');
+  try {
+    const s0 = await liveStart(R, 'test=1');
+    await R.ctx.unroute(R.liveRoute);
+    await page.waitForTimeout(300);
+    await page.goto(`${BASE}/gc/?test=1&src=e2e`);
+    await page.waitForFunction(() => window.__GC_APP__ && window.__GC_APP__.asking, null, { timeout: 15000 });
+    await passResumeAsk(R, 'be-live-v6', { where: T('gc.resume.at.item', { n: 3 }), line: v6Line(2) });
+    await v6Resumed(R, s0, 'be-live-v6 resumed');
+    await v6AnswerOne(R, 'be-live-v6 judgment 3');
+    await page.waitForFunction(() => !window.__GC_APP__.state().outbox.length, null, { timeout: 10000 }).catch(() => {});
+    let D = await sheetsNow();
+    const jud = D.JUD.filter(r => r.SessionId === s0.session_id);
+    R.check(jud.length === 3 && jud.every(r => r.SetId === 'v6' && r.Kind === 'main' && blank(r.ClientMismatch) && r.RaterAgree === true && r.AuditAgree === true),
+      `[be-live-v6] v6 rows ${JSON.stringify(jud.map(r => [r.SetId, r.Kind, r.ClientMismatch, r.RaterAgree]))}`);
+    const row0 = D.SESS.find(r => r.SessionId === s0.session_id) || {};
+    R.check(row0.SetId === 'v6' && row0.Kind === 'main' && Number(row0.ItemsDone) === 3 && Number(row0.ItemsTotal) === 36, `[be-live-v6] v6 GC_Sessions ${row0.SetId} ${row0.Kind} ${row0.ItemsDone}/${row0.ItemsTotal}`);
+    const np = R.posts.length;
+    const s = await restartToV7(R, 'test=1', 'be-live-v6 restart');
+    const start = R.posts.slice(np).find(p => p.action === 'gc_start');
+    R.check(s.entry.restart_of === s0.session_id && s.evaluator_id === s0.evaluator_id && start && start.entry.restart_of === s0.session_id,
+      `[be-live-v6] v7 session restart_of ${s.entry.restart_of} evaluator ${s.evaluator_id === s0.evaluator_id}`);
+    await sleep(500);
+    D = await sheetsNow();
+    const r2 = D.SESS.find(r => r.SessionId === s.session_id) || {};
+    R.check(r2.RestartOf === s0.session_id && r2.EvaluatorId === s0.evaluator_id && r2.Kind === 'audit_check' && r2.SetId === SET, `[be-live-v6] GC_Sessions of the v7 session: RestartOf "${r2.RestartOf}" Kind ${r2.Kind}`);
+  } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
+  await R.ctx.close();
+  return R;
+}
+
+// the safety net against the deployed backend v8 (answers without `backend`, audit_check payloads not stored)
+async function runBeSafety(browser) {
+  const R = makeRun('be-safety');
+  const page = await newPage(browser, R, 'desktop');
+  R.ignoreConsole = /gc-exec/i;
+  try {
+    const sim = await getJson(BASE + '/__gcbackend?v=8');
+    R.check(sim.v === 8 && /gc-backend-v8/.test(sim.backend), `[be-safety] mock flag ${JSON.stringify(sim)}`);
+    const sess = await startQuick(R, 'B', PLANS.four.B);
+    let s = await S(page);
+    R.check(s.seq_source === 'local' && s.net.last_error === T('gc.net.oldBackend'), `[be-safety] gc_start against v8: seq_source ${s.seq_source} last_error "${s.net.last_error}"`);
+    await runChoice(R, sess, 0);
+    const list = sess.items;
+    for (let k = 1; k <= 2; k++) { await answerAgree(R, sess, 0, list[k - 1], k, list.length); await clickNext(R, `be-safety ${k}`); }
+    await sleep(1200);
+    const ob = await outboxOf(page);
+    s = await S(page);
+    R.check(JSON.stringify(ob.map(p => p.action)) === JSON.stringify(['gc_start', 'gc_progress', 'gc_judgment', 'gc_judgment']) && s.net.status === 'fail' && s.net.last_error === T('gc.net.oldBackend'),
+      `[be-safety] outbox ${ob.map(p => p.action)} net ${JSON.stringify(s.net)}`);
+    let D = await sheetsNow();
+    R.check(!D.SESS.some(r => r.SessionId === sess.sessionId) && !D.JUD.some(r => r.SessionId === sess.sessionId) && !D.CH.some(r => r.SessionId === sess.sessionId) &&
+      !D.RAW.some(r => r.SessionId === sess.sessionId), `[be-safety] rows stored by the v8 simulation`);
+    // the v8 mock saw: the order request (a gc_start that is not kept — the site falls back to a local order and queues a new
+    // gc_start), then on every try the first payload in the outbox (flush() stops at the first failure; the others wait behind it)
+    const dropped = (await getJson(BASE + '/__gcbackend')).dropped.filter(d => d.session_id === sess.sessionId);
+    const lost = dropped.filter(d => !ob.some(p => p.msg_id === d.msg_id));
+    R.check(dropped.length >= 2 && lost.length === 1 && lost[0].action === 'gc_start' && dropped[0].msg_id === lost[0].msg_id &&
+      dropped.slice(1).every(d => d.msg_id === ob[0].msg_id), `[be-safety] the v8 mock saw ${JSON.stringify(dropped.map(d => d.action + ':' + d.msg_id.slice(0, 4)))} (outbox ${JSON.stringify(ob.map(p => p.action + ':' + p.msg_id.slice(0, 4)))})`);
+    // back to v9: delivered once from the outbox
+    await getJson(BASE + '/__gcbackend?v=9');
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await page.waitForFunction(() => !window.__GC_APP__.state().outbox.length, null, { timeout: 15000 }).catch(() => {});
+    s = await S(page);
+    R.check(s.outbox === 0 && s.net.status === 'ok' && !s.net.last_error, `[be-safety] after v9: outbox ${s.outbox} net ${JSON.stringify(s.net)}`);
+    D = await sheetsNow();
+    ob.forEach(p => R.check(D.RAW.filter(r => r.MsgId === p.msg_id).length === 1, `[be-safety] GC_Raw rows for ${p.action} ${p.msg_id}: ${D.RAW.filter(r => r.MsgId === p.msg_id).length}`));
+    const row = D.SESS.find(r => r.SessionId === sess.sessionId) || {};
+    R.check(row.SeqSource === 'local' && Number(row.ChoicesN) === 1 && D.CH.filter(r => r.SessionId === sess.sessionId).length === 1 &&
+      D.JUD.filter(r => r.SessionId === sess.sessionId).length === 2, `[be-safety] rows after v9: GC_Sessions ${row.SeqSource} ChoicesN ${row.ChoicesN}`);
+    // v8 again: a restart keeps the unsent answer in gc:state:v2:unsent until v9
+    await getJson(BASE + '/__gcbackend?v=8');
+    await answerAgree(R, sess, 0, list[2], 3, list.length);
+    await clickNext(R, 'be-safety 3');
+    await sleep(1000);
+    const ob2 = await outboxOf(page);
+    R.check(ob2.length === 1 && ob2[0].action === 'gc_judgment', `[be-safety] outbox ${ob2.map(p => p.action)}`);
+    await page.reload();
+    await page.waitForSelector('#resumeAsk', { timeout: 15000 });
+    const nd = R.dialogs.length;
+    await page.click('#restartBtn');
+    await page.waitForSelector('#eligCard', { timeout: 8000 });
+    R.check(R.dialogs[nd] && R.dialogs[nd].msg === T('gc.confirm.restart') + '\n' + T('gc.confirm.restartUnsent', { n: 1 }), `[be-safety] confirm "${R.dialogs[nd] && R.dialogs[nd].msg}"`);
+    await sleep(1500);
+    const un = JSON.parse((await lsGet(page, 'gc:state:v2:unsent')) || '[]');
+    R.check(un.length === 1 && un[0].msg_id === ob2[0].msg_id, `[be-safety] gc:state:v2:unsent while v8: ${un.length}`);
+    await getJson(BASE + '/__gcbackend?v=9');
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await page.waitForFunction(() => localStorage.getItem('gc:state:v2:unsent') === null, null, { timeout: 15000 }).catch(() => {});
+    R.check((await lsGet(page, 'gc:state:v2:unsent')) === null, `[be-safety] unsent answer not delivered after v9`);
+    D = await sheetsNow();
+    R.check(D.RAW.filter(r => r.MsgId === ob2[0].msg_id).length === 1 && D.JUD.filter(r => r.SessionId === sess.sessionId).length === 3,
+      `[be-safety] the unsent answer: GC_Raw ${D.RAW.filter(r => r.MsgId === ob2[0].msg_id).length} GC_Judgments ${D.JUD.filter(r => r.SessionId === sess.sessionId).length}`);
+  } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
+  finally { try { await getJson(BASE + '/__gcbackend?v=9'); } catch (_) {} }
+  await R.ctx.close();
+  return R;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+(async () => {
+  const t0 = Date.now();
+  if (BACKEND) {   // real sessions run on the server's active GC set: meaningful only while that is v7
+    let act = null;
+    try { act = await getJson(BASE + '/cases/active.json'); } catch (e) { console.error(`cannot read ${BASE}/cases/active.json: ${e.message}`); process.exit(1); }
+    const gs = act.gc_set || act.set;
+    if (gs !== SET) { console.log(`SKIPPED: --backend needs a mock whose cases/active.json gc_set is ${SET} (this server: ${gs}).`); process.exit(0); }
+    const sim = await getJson(BASE + '/__gcbackend').catch(() => null);
+    if (!sim || sim.v === undefined) { console.error('the mock has no /__gcbackend flag (tools/mock_gas_server.js of the working tree is needed)'); process.exit(1); }
+  }
+  console.log(`GC v7 e2e — ${BACKEND ? 'backend' : 'preview'} mode, ${BASE}, live ${LIVE_REV}, screenshots → ${OUT}`);
+  const browser = await chromium.launch();
+  const base = { walkChoice: (u) => u === 0 };
+  const RUNS = BACKEND ? {
+    'be-a-b': () => runBeAB(browser), 'be-restart': () => runBeRestart(browser), 'be-inflight': () => runBeInflight(browser), 'be-live-v6': () => runBeLiveV6(browser)
+  } : {
+    'a-b-iphone': () => chain(browser, 'a-b-iphone', 'iPhone 13', {}, 'A', 'B', {
+      A: { ...base, keys: (u) => u === 0, rx: (u, c) => (u === 0 ? [1, 2] : u === 2 ? [c] : []), pre: (u, c) => (u === 3 ? [c === 1 ? 2 : 1] : []),
+        resumeAt: { u: 1, k: 2 }, revisit: (u) => u === 0, backAt: { u: 2, k: 2 }, recapEdit: true },
+      B: { rx: (u) => (u === 1 ? [2] : []) }
+    }, { urlPart: 'A', tour: true, restartDone: true, offset: 0 }),
+    'b-a-desktop': () => chain(browser, 'b-a-desktop', 'desktop', {}, 'B', 'A', {
+      B: { ...base, rx: (u, c) => (u === 2 ? [1, 2, 3] : []), choiceResume: (u) => u === 2, revisit: (u) => u === 3, backAt: { u: 0, k: 2 }, keys: (u) => u === 1 },
+      A: { pre: (u, c) => (u === 1 ? [c === 3 ? 1 : 3] : []) }
+    }, { urlPart: 'B', offset: 1 }),
+    'se-dark': () => chain(browser, 'se-dark', 'iPhone SE', { colorScheme: 'dark' }, 'A', 'B', {
+      A: { ...base, rx: (u) => (u === 0 ? [3] : []), revisit: (u) => u === 1 },
+      B: { finalReload: true, recapEdit: true, backAt: { u: 3, k: 2 } }
+    }, { urlPart: 'A', offset: 2 }),
+    ipad: () => runIpad(browser),
+    en: () => runEn(browser),
+    restart: () => runRestart(browser),
+    tabs: () => runTabs(browser),
+    bfcache: () => runBfcache(),
+    'cont-restart': () => runContRestart(browser),
+    'preview-guard': () => runPreviewGuard(browser),
+    'live-v6': () => runLiveV6(browser),
+    unpark: () => runUnpark(browser)
+  };
+  const known = Object.keys(RUNS).concat(BACKEND ? ['be-safety'] : []);
+  const unknown = (ONLY || []).filter(n => !known.includes(n));
+  if (unknown.length) {   // a mistyped name must not end as "0 passed, 0 failed"
+    console.error(`unknown run(s) for ${BACKEND ? 'backend' : 'preview'} mode: ${unknown.join(', ')} (runs: ${known.join(', ')})`);
+    await browser.close();
+    process.exit(1);
+  }
+  let names = Object.keys(RUNS).filter(n => !ONLY || ONLY.includes(n));
+  if (QUICK && !ONLY) names = names.filter(n => ['a-b-iphone', 'restart', 'be-a-b', 'be-restart'].includes(n));
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(JOBS, names.length) }, async () => {
+    while (i < names.length) {
+      const n = names[i++];
+      const t = Date.now();
+      console.log(`▶ ${n}`);
+      const R = await RUNS[n]();
+      console.log(`■ ${n}: ${R.passed} passed, ${R.failed} failed (${Math.round((Date.now() - t) / 1000)} s)`);
+    }
+  }));
+  // the old-backend simulation changes the mock for every session: alone, after the other runs
+  if (BACKEND && (!ONLY || ONLY.includes('be-safety'))) {
+    console.log('▶ be-safety');
+    const t = Date.now(), R = await runBeSafety(browser);
+    console.log(`■ be-safety: ${R.passed} passed, ${R.failed} failed (${Math.round((Date.now() - t) / 1000)} s)`);
+  }
+  await browser.close();
+  // coverage over the three preview chains: every combination of every model, every judgment, every reason, three explicit verdicts
+  if (!BACKEND && ['a-b-iphone', 'b-a-desktop', 'se-dark'].every(n => COVER.chains.has(n))) {
+    const R = makeRun('coverage');
+    const blocks = [];
+    Object.keys(G.units).forEach(k => [1, 2, 3].forEach(c => { if (!COVER.blocks.has(`${k}:C${c}`)) blocks.push(`${k}:C${c}`); }));
+    R.check(!blocks.length, `combinations never chosen: ${blocks.join(', ')}`);
+    const items = Object.keys(ITEM).filter(id => !COVER.items.has(id));
+    R.check(!items.length, `${items.length} judgments never answered: ${items.slice(0, 5).join(', ')}`);
+    const pairs = [];
+    Object.entries(GC_CONFIG.AUDIT_REASONS).forEach(([kind, list]) => ['agree'].concat(list.map(r => r.id)).forEach(c => { if (!COVER.pairs.has(`${kind}:${c}`)) pairs.push(`${kind}:${c}`); }));
+    R.check(!pairs.length, `answers never given: ${pairs.join(', ')}`);
+    R.check(VERDICT_IDS.every(v => COVER.verdicts.has(v)), `explicit verdicts never chosen: ${VERDICT_IDS.filter(v => !COVER.verdicts.has(v))}`);
+    console.log(`coverage: ${COVER.blocks.size} combinations, ${COVER.items.size} judgments, ${COVER.pairs.size} kind × answer pairs, explicit verdicts ${[...COVER.verdicts]}`);
+  }
+  console.log('\n==== summary ====');
+  let P = 0, F = 0;
+  RESULTS.forEach(R => {
+    P += R.passed; F += R.failed;
+    console.log(`${R.name}: ${R.passed} passed, ${R.failed} failed`);
+    R.fails.slice(0, 40).forEach(m => console.log('   ✗ ' + m));
+    if (R.fails.length > 40) console.log(`   … ${R.fails.length - 40} more`);
+    R.notes.slice(0, 5).forEach(m => console.log('   note: ' + m));
+    if (R.refN) console.log(`   reference pop-ups opened: ${R.refN} (types: ${Array.from(R.refTypes || []).join(', ')})`);
+  });
+  console.log(`\nTOTAL ${P} passed, ${F} failed — ${Math.round((Date.now() - t0) / 1000)} s`);
+  process.exit(F ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

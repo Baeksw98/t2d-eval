@@ -2,6 +2,11 @@
 /**
  * End-to-end test of the GC track screens of a track set (default v6): the two pilot Parts — RC 'AI Rater 비교 검증'
  * (kind rater_compare) and AC 'AI Audit 비교 검증' (kind audit_compare) — and the two main Parts A (P051) and B (P011).
+ * Since 2026-12-05 the active GC set is v7 (audit_check; tools/e2e_gc_v7.js) and v6 is archived: its sessions in progress finish on v6.
+ * This test keeps checking v6 through preview links (?preview=v6), with the pilot gate opened by page.route (assets/features.js ships
+ * gc_pilot: false since v7). Every reload of a session in progress passes the restart question of site gc-v7.0 ('하던 검증이
+ * 있습니다': title, the session line, where 「이어서 하기」 resumes) and continues with 「이어서 하기」; the app's own reloads (load-fail
+ * 'try again') do not ask. 'starting' expects the start screen of the ACTIVE GC set (cases/active.json gc_set).
  *
  *   node tools/mock_gas_server.js 8801 &
  *   node tools/e2e_gc_tracks.js [baseUrl=http://localhost:8801] [outDir] [--jobs=3] [--only=run,run] [--quick] [--set=v6]
@@ -58,7 +63,8 @@
  *   Done screen: the JSON download is parsed and every judgment checked (kind, base_id, left_identity, pref_position → pref
  *   identity, r1_correct / r2_correct, audit_order, agree / agree2, audit_* by identity, phys_verdict, reasons, opened, instrument
  *   version per kind (main6 / rc6 / ac6), set_id, ui_lang, audit_pattern).
- * Backend mode (--backend; the server's repository must have cases/active.json gc_set = the track set): normal ?test=1 sessions
+ * Backend mode (--backend; the server's repository must have cases/active.json gc_set = the track set, else the run prints SKIPPED —
+ *   a real v6 session against backend v9 is covered by tools/e2e_gc_v7.js 'live-v6'): normal ?test=1 sessions
  *   (RC with the server's side pattern, AC with ?apattern=1, Part A), then /__sheets?app=gc: GC_Sessions.Kind, GC_Pilot (one row per
  *   item: identities, judges, preference, physician verdict, correctness flags, reasons, AuditOrder, empty ClientMismatch),
  *   GC_Judgments (main rows only), /__gcsummary?tests=1 → GC_PilotSummary counts.
@@ -86,6 +92,8 @@ fs.mkdirSync(OUT, { recursive: true });
 
 const ROOT = path.join(__dirname, '..');
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+// the GC set new evaluators get (cases/active.json gc_set, default = set): a plain /gc/ link opens it
+const ACTIVE_GC = (() => { const a = JSON.parse(fs.readFileSync(path.join(ROOT, 'cases', 'active.json'), 'utf8')); return a.gc_set || a.set; })();
 
 // Known site bugs (expected failures): id → short description. A check that hits a bug calls R.xfail(id, …); an id listed here
 // is reported as an expected failure, any other id as a failure. Empty: the four bugs this test found on 2026-12-04 (CDSS-answer
@@ -115,6 +123,7 @@ const T = (key, vars) => {
 const TX = (key, vars) => T(key, vars).replace(/<[^>]+>/g, '');   // the text of an *Html key as the page shows it
 const G = loadWindowScript(`gc/data/sets/${SET}/gc_items.js`).GC_DATA;
 const DESIGN = loadWindowScript(`data/sets/${SET}/design.js`).T2D_DESIGN;
+const ACT_DESIGN = loadWindowScript('data/design.js').T2D_DESIGN;   // the active sets (CA set + the GC set's Parts)
 const CADATA = loadWindowScript(`data/sets/${SET}/cases.js`).T2D_DATA;
 const MAN = JSON.parse(fs.readFileSync(path.join(ROOT, 'cases', 'sets', SET + '.json'), 'utf8'));
 const PER_BLOCK = ((MAN.gc || {}).sampling || {}).per_block || 0;   // judgments per answer × combination (= per answer in a combination group)
@@ -187,8 +196,10 @@ const FIELD_WORD = { guideline_text: '가이드라인 원문', guideline_quote: 
 const AFTER = { '를': '을', '가': '이', '는': '은', '와': '과', '로': '으로' };
 const screenTerms = (s) => String(s == null ? '' : s).replace(/Rater(는|가)?/g, (_, p) => 'AI 채점' + (p === '는' ? '은' : p === '가' ? '이' : ''))
   .replace(/(guideline_text(?: 원문)?|guideline_quote|deduct_if)(를|가|는|와|로)?/g, (_, f, p) => FIELD_WORD[f.split(' ')[0]] + (p ? AFTER[p] : ''))
-  .replace(/(항목(?:의)?\s+(?:전체\s+)?)source(?![A-Za-z_])/g, '$1가이드라인 출처');   // the rubric item's 'source' field
-const FIELD_RE = /guideline_text|guideline_quote|deduct_if|항목(?:의)?\s+(?:전체\s+)?source(?![A-Za-z_])/;   // never visible (screenTerms)
+  .replace(/(항목(?:의)?\s+(?:전체\s+)?)source(?![A-Za-z_])/g, '$1가이드라인 출처')   // the rubric item's 'source' field
+  .replace(/(^|[^A-Za-z_])where(?=[가-힣])/g, '$1출처 표시');   // the audit's 'where' field (v7) → 출처 표시
+const questionText = (s) => String(s == null ? '' : s).replace(/\s*\((?=[^()]*[a-z]+_[a-z_]*(?=[가-힣]))[^()]*\)\s*$/, '');   // gc.js questionText: no exam instruction with field names
+const FIELD_RE = /guideline_text|guideline_quote|deduct_if|항목(?:의)?\s+(?:전체\s+)?source(?![A-Za-z_])|(?:^|[^A-Za-z_])where(?=[가-힣])|next_visit/;   // never visible (screenTerms)
 const ws = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
 const normQ = (s) => String(s || '').replace(/[‘’“”'"「」『』]/g, '').replace(/\s+/g, '').toLowerCase();
 const pairCols = (vw) => ((vw >= 720 && vw < 1024) || vw >= 1180 ? 2 : 1);
@@ -278,14 +289,13 @@ async function newPage(browser, R, dev, o = {}) {
   await ctx.addInitScript((theme) => {
     try { localStorage.setItem('t2d:lang', 'ko'); if (theme) localStorage.setItem('t2d:theme', theme); } catch (_) {}
   }, o.theme || null);
-  // the pilot gate: assets/features.js as served, or with gc_pilot: false while R.gate.pilot is false
+  // the pilot gate: assets/features.js with gc_pilot: true while R.gate.pilot is true (the file ships gc_pilot: false since set v7,
+  // which has no pilot Parts), gc_pilot: false once a run closes it
   await ctx.route('**/assets/features.js*', async (route) => {
     const res = await route.fetch();
-    let body = await res.text();
-    if (!R.gate.pilot) {
-      body = body.replace(/gc_pilot:\s*true/, 'gc_pilot: false');
-      if (!/gc_pilot:\s*false/.test(body)) R.fail('could not close the pilot gate in assets/features.js');
-    }
+    const want = R.gate.pilot ? 'true' : 'false';
+    let body = (await res.text()).replace(/gc_pilot:\s*(true|false)/, 'gc_pilot: ' + want);
+    if (!new RegExp('gc_pilot:\\s*' + want).test(body)) R.fail(`could not ${R.gate.pilot ? 'open' : 'close'} the pilot gate in assets/features.js`);
     await route.fulfill({ response: res, body, headers: { ...res.headers(), 'content-type': 'text/javascript; charset=utf-8' } });
   });
   const page = await ctx.newPage();
@@ -899,21 +909,69 @@ async function pressedSnapshot(page) {
     steps: Array.from(document.querySelectorAll('ol.gc-steps > li')).map(li => li.id)
   }));
 }
-// reload mid-item: the same item, the same answers (state and screen), the resume toast; optionally with the pilot gate closed
+// site gc-v7.0: a page that finds a session in progress (eval / final) first asks '하던 검증이 있습니다' — eyebrow, title, the session
+// line ('M월 D일에 시작한 <Part> · 판정 done/total 완료', never the evaluator's name), 「이어서 하기」 with where it resumes,
+// 「처음부터 다시 하기」 and the note; no dock, no progress in the top bar, focus on the title, nothing saved while it shows.
+// 「이어서 하기」 then shows the session as it was (no resume toast: that is for the resumes that do not ask).
+// want = { where: the sub-line, done, total, part: the session's Part id } — returns false when the question did not come
+async function passResumeAsk(R, label, want) {
+  const page = R.page;
+  const shown = await page.waitForSelector('#resumeAsk', { timeout: 15000 }).then(() => true, () => false);
+  if (!R.check(shown, `[${label}] no restart question ('하던 검증이 있습니다') after the reload`)) return false;
+  const q = () => page.evaluate(() => {
+    const tx = (sel) => { const e = document.querySelector(sel); return e ? e.textContent : null; };
+    return { asking: window.__GC_APP__.asking(), eyebrow: tx('#resumeAsk .eyebrow'), h1: tx('#resumeAsk h1'), line: tx('#resumeAsk .gc-resume-line'),
+      bt: tx('#resumeBtn .gc-resume-bt'), sub: tx('#resumeBtn .gc-btn-sub'), restart: tx('#restartBtn'), note: tx('#resumeAsk .gc-resume-note'),
+      dock: document.getElementById('dock').innerHTML.trim(), top: document.getElementById('topbarProgress').textContent,
+      focus: document.activeElement && document.activeElement.id, steps: !!document.querySelector('ol.gc-steps, .gc-picks'),
+      raw: localStorage.getItem('gc:state:v2') };
+  });
+  const a = await q();
+  const p = PART(want.part), plab = want.plab || (p ? (typeof p.label === 'object' ? p.label.ko : p.label) : want.part);
+  const lineRe = new RegExp(`^\\d{1,2}월 \\d{1,2}일에 시작한 ${plab.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} · 판정 ${want.done}/${want.total} 완료$`);
+  R.check(a.asking === true && a.eyebrow === T('gc.resume.eyebrow') && a.h1 === T('gc.resume.title') && a.restart === T('gc.resume.restart') && a.note === T('gc.resume.note'),
+    `[${label}] restart question texts ${JSON.stringify([a.asking, a.eyebrow, a.h1, a.restart, a.note])}`);
+  R.check(lineRe.test(a.line || ''), `[${label}] restart question line "${a.line}" (expected ${lineRe})`);
+  R.check(a.bt === T('gc.resume.btn') && a.sub === want.where, `[${label}] 「이어서 하기」 "${a.bt}" / "${a.sub}" (expected "${want.where}")`);
+  R.check(!/E2E 검증자/.test(a.line || ''), `[${label}] the evaluator's name on the restart question`);
+  R.check(!a.dock && !a.top && !a.steps && a.focus === 'resumeTitle', `[${label}] restart question: dock "${a.dock.slice(0, 40)}" top bar "${a.top}" session screen ${a.steps} focus ${a.focus}`);
+  await checkScreen(R, label + ' question');
+  await sleep(700);
+  R.check((await page.evaluate(() => localStorage.getItem('gc:state:v2'))) === a.raw, `[${label}] the stored session changed while the restart question showed`);
+  if (R.shotN < 400 && !R.askShot) { R.askShot = true; await shot(R, label + ' question'); }
+  await sleep(150);
+  await page.click('#resumeBtn');
+  await page.waitForFunction(() => !window.__GC_APP__.asking(), null, { timeout: 5000 });
+  return true;
+}
+// the restart question's resume point for the current step (gc.js resumeWhere) and the judgments complete so far, read before a reload
+async function askWant(R) {
+  const page = R.page, s = await S(page);
+  const nextOn = await page.evaluate(() => { const b = document.querySelector('#dock [data-act="next"]'); return !!b && b.getAttribute('aria-disabled') !== 'true'; });
+  let where;
+  if (s.screen === 'final') where = T('gc.resume.at.final');
+  else if (s.i >= 0) where = T('gc.resume.at.item', { n: s.k });
+  else if (s.g) where = T('gc.resume.at.group', { g: (await page.evaluate(() => { const A = window.__GC_APP__, st = A.state(), steps = A.steps(); return steps.slice(0, st.stepIdx + 1).filter(x => x.i < 0 && x.g).length; })) });
+  else where = T('gc.resume.at.unit', { n: s.u + 1 });
+  // every judgment before this one is complete in these runs; this one counts when [다음] is enabled
+  const done = s.screen === 'final' ? s.nItems : (s.i >= 0 ? s.k - 1 + (nextOn ? 1 : 0) : s.k);
+  return { where, done, total: s.nItems, part: s.part };
+}
+
+// reload mid-item: the restart question → 「이어서 하기」 → the same item, the same answers (state and screen); optionally with the
+// pilot gate closed
 async function resumeCheck(R, label, closeGate) {
   const page = R.page;
   await sleep(600);   // 'other' text is saved 400 ms after typing
-  const before = await S(page), snap0 = await pressedSnapshot(page);
+  const before = await S(page), snap0 = await pressedSnapshot(page), want = await askWant(R);
   if (closeGate) R.gate.pilot = false;
   await page.reload();
   await page.waitForFunction(() => { const s = window.__GC_APP__ && window.__GC_APP__.state(); return s && s.screen === 'eval'; }, null, { timeout: 15000 });
-  await page.waitForFunction(() => !document.getElementById('toast').hidden, null, { timeout: 3000 }).catch(() => {});
-  const toast = await page.$eval('#toast', e => (e.hidden ? '' : e.textContent));
+  await passResumeAsk(R, label, want);
   const after = await S(page), snap1 = await pressedSnapshot(page);
   if (closeGate) R.check(await page.evaluate(() => window.T2D_FEATURES && window.T2D_FEATURES.gc_pilot === false), `[${label}] the pilot gate is not closed after the reload`);
   R.check(after.stepIdx === before.stepIdx && after.itemId === before.itemId, `[${label}] resumed on ${after.itemId} (step ${after.stepIdx}), not ${before.itemId} (step ${before.stepIdx})`);
   R.check(after.session_id === before.session_id && after.resumes === before.resumes + 1, `[${label}] session ${after.session_id} resumes ${after.resumes}`);
-  R.check(toast === T('gc.toast.resumed'), `[${label}] resume toast "${toast}"`);
   const keys = ['r_agree', 'r_verdict', 'r_reasons', 'r_other', 'rc_verdict', 'pref', 'pref_reasons', 'pref_other', 'a_agree', 'a_reasons', 'a_other', 'a2_agree', 'a2_reasons', 'a2_other', 'revealed', 'revealed2'];
   const diff = keys.filter(k => JSON.stringify(before.j[k]) !== JSON.stringify(after.j[k]));
   R.check(!diff.length, `[${label}] answers changed by the reload: ${diff.map(k => k + ' ' + JSON.stringify(before.j[k]) + '→' + JSON.stringify(after.j[k])).join('; ')}`);
@@ -1644,14 +1702,22 @@ async function runLoadFail(browser) {
     const s1 = await S(page);
     R.check(s1.session_id === s0.session_id && s1.set_id === OLD && s1.gcSet === OLD && s1.stepIdx === s0.stepIdx && s1.itemId === s0.itemId,
       `[loadfail retry] session ${s1.session_id} set ${s1.set_id}/${s1.gcSet} step ${s1.stepIdx} item ${s1.itemId} (expected ${s0.session_id} ${OLD} ${s0.stepIdx} ${s0.itemId})`);
+    // 'try again' is the app's own reload (gc:resume_once): it resumes without the restart question, with the resume toast
+    await page.waitForFunction(() => !document.getElementById('toast').hidden, null, { timeout: 3000 }).catch(() => {});
+    const r1 = await page.evaluate(() => ({ asking: window.__GC_APP__.asking(), ask: !!document.getElementById('resumeAsk'),
+      toast: document.getElementById('toast').hidden ? '' : document.getElementById('toast').textContent, once: sessionStorage.getItem('gc:resume_once') }));
+    R.check(!r1.asking && !r1.ask && r1.toast === T('gc.toast.resumed') && !r1.once, `[loadfail retry] asked again after 'try again': ${JSON.stringify(r1)}`);
     await checkScreen(R, 'loadfail resumed');
     // 3) a blip: only the first request fails → the page retries by itself (a new address) and resumes without the 'try again' screen
     let first = true, hits2 = 0;
     const blipUrls = [];
     const blip = (route) => { hits2++; blipUrls.push(route.request().url()); if (first) { first = false; return route.abort('failed'); } return route.continue(); };
     await R.ctx.route(`**/gc/data/sets/${OLD}/gc_items.js*`, blip);
+    const want3 = await askWant(R);
     await page.reload();
     await waitEval();
+    // a reload by the person: the restart question (an archived-set session too), then 「이어서 하기」
+    await passResumeAsk(R, 'loadfail blip', Object.assign(want3, { plab: 'Part A' }));
     const s2 = await S(page);
     R.check(s2.session_id === s0.session_id && s2.gcSet === OLD && s2.itemId === s0.itemId && hits2 === 2 && !(await page.$('#loadFailCard')),
       `[loadfail blip] session ${s2.session_id} data ${s2.gcSet} item ${s2.itemId}, ${hits2} requests (expected 2)`);
@@ -1717,9 +1783,10 @@ async function runPreviewSep(browser) {
     R.check(!k1.parked.length && k1.dr === null, `[sep real link] parked ${JSON.stringify(k1.parked)} draft ${k1.dr}`);
     R.check(r1.bannerHidden === true, '[sep real link] a test/preview banner on the real start screen');
     await checkScreen(R, 'sep real link');
-    // 3) the preview link again: the same preview session on the same step; the set-aside copy is gone
+    // 3) the preview link again: the same preview session on the same step (after the restart question); the set-aside copy is gone
     await page.goto(`${BASE}/gc/?preview=${SET}&src=e2e-sep`);
     await page.waitForFunction(() => { const s = window.__GC_APP__ && window.__GC_APP__.state(); return s && s.screen === 'eval'; }, null, { timeout: 20000 });
+    await passResumeAsk(R, 'sep back', { where: T('gc.resume.at.item', { n: 1 }), done: 0, total: partItems(PART('RC')), part: 'RC' });
     const s2 = await S(page), k2 = await keys();
     R.check(s2.session_id === s0.session_id && s2.stepIdx === s0.stepIdx && s2.preview === true,
       `[sep back] session ${s2.session_id} step ${s2.stepIdx} preview ${s2.preview} (expected ${s0.session_id} ${s0.stepIdx})`);
@@ -1827,13 +1894,16 @@ async function runStarting(browser) {
     await page.waitForSelector('#evaluatorCard');
     const r3 = await page.evaluate(() => ({ set: window.GC_DATA.set_id, lf: !!document.getElementById('loadFailCard'), state: window.__GC_APP__.state(),
       parts: Array.from(document.querySelectorAll('[data-part]')).map(e => e.getAttribute('data-part')) }));
-    R.check(r3.set === SET && !r3.lf && r3.state === null && !k3.st && !k3.dr, `[starting v3] data ${r3.set} loadfail ${r3.lf} stored ${!!k3.st} draft ${!!k3.dr}`);
-    R.check(r3.parts.includes('A') && r3.parts.includes('B'), `[starting v3] Parts on the start screen ${JSON.stringify(r3.parts)} (expected the active set's)`);
-    // 3) a stopped continuation of the archived set with an unsent answer, then a link to another Part: parked (kept), not dropped
+    const actParts = (ACT_DESIGN.gc ? ACT_DESIGN.gc.parts : []).map(p => p.id);
+    R.check(r3.set === ACTIVE_GC && !r3.lf && r3.state === null && !k3.st && !k3.dr, `[starting v3] data ${r3.set} (expected the active GC set ${ACTIVE_GC}) loadfail ${r3.lf} stored ${!!k3.st} draft ${!!k3.dr}`);
+    R.check(JSON.stringify(r3.parts) === JSON.stringify(actParts), `[starting v3] Parts on the start screen ${JSON.stringify(r3.parts)} (expected the active set's ${JSON.stringify(actParts)})`);
+    // 3) a stopped continuation of the archived set with an unsent answer, then a link to another Part of the active set: parked
+    //    (kept), not dropped
     const st4 = stopped(v3, { is_test: true, session_id: 'e2e-v3-cont', linked_session_id: 'e2e-v3-first', outbox: [{ msg_id: 'e2e-unsent-3', action: 'gc_judgment' }] });
     delete st4.preview;
     await put(st4);
-    await page.goto(`${BASE}/gc/?part=RC&src=e2e-starting`);
+    const linkPart = actParts.find(id => id !== st4.part);
+    await page.goto(`${BASE}/gc/?part=${linkPart}&src=e2e-starting`);
     await page.waitForSelector('#eligCard');
     const k4 = await keys();
     R.check(!k4.st && JSON.stringify(k4.parked) === '["gc:parked:v2:e2e-v3-cont"]' && !!(await page.$('#parkedCard')),
@@ -2002,6 +2072,16 @@ async function runBackend(browser) {
 // ---------------------------------------------------------------------------------------------------------------------------
 (async () => {
   const t0 = Date.now();
+  if (BACKEND) {   // real sessions run on the server's active GC set: meaningful only while that is the track set
+    let act = null;
+    try { act = await getJson(BASE + '/cases/active.json'); } catch (e) { console.error(`cannot read ${BASE}/cases/active.json: ${e.message}`); process.exit(1); }
+    const gs = act.gc_set || act.set;
+    if (gs !== SET) {
+      console.log(`SKIPPED: --backend needs a mock whose cases/active.json gc_set is ${SET} (this server: ${gs}). New sessions there run ` +
+        `set ${gs}; a v6 session in progress against the current backend is covered by tools/e2e_gc_v7.js (run live-v6).`);
+      process.exit(0);
+    }
+  }
   console.log(`GC tracks e2e — ${BACKEND ? 'backend' : 'preview'} mode, set ${SET}, ${BASE}, screenshots → ${OUT}`);
   const browser = await chromium.launch();
   const RUNS = BACKEND ? { backend: () => runBackend(browser) } : {

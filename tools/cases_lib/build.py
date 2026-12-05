@@ -187,7 +187,9 @@ def build_set(sid, models, problems, cases_dir=CASES):
     gc_design = None
     blind_units = []
     if man['gc'] is not None and man['gc'].get('tracks'):
-        res = _build_gc_tracks(b, man, models, src_base, problems, where, sid, cases_dir)
+        # audit_check Parts (v7~): each CDSS answer's number of drug combinations (the physician picks one of them)
+        n_combos = {key: len(o.get('combinations') or []) for key, o in outputs.items()}
+        res = _build_gc_tracks(b, man, models, src_base, problems, where, sid, cases_dir, n_combos)
         if res is None:
             return None
         gc_design, blind_units = res
@@ -294,9 +296,14 @@ def _num(x):
     return int(x) if float(x).is_integer() else x
 
 
-def _build_gc_tracks(b, man, models, src_base, problems, where, sid, cases_dir):
+def _build_gc_tracks(b, man, models, src_base, problems, where, sid, cases_dir, n_combos=None):
     """GC of a tracks set (v6~, cases_lib/tracks.py). Sets b.gc_data / b.gc_backend; returns (gc_design, units for the blinding
-    check) or None on error."""
+    check) or None on error. n_combos {answer: number of drug combinations} = the CA outputs' (audit_check Parts, v7~).
+
+    A Part of kind audit_check (v7~) has no fixed number of judgments: it depends on the combination the physician picks for
+    each CDSS answer. Its 'items' = the judgments of all combinations in the data, 'items_range' = [fewest, most] judgments of a
+    session, and its minutes = design.audit_check_minutes (one choice per CDSS answer × gc.minutes_per_choice + judgments ×
+    minutes_per_item, each end rounded to 5 minutes)."""
     gc = man['gc']
     units3, where_unit = {}, {}
     for f in resolve(man['sources']['gc'], src_base, problems, where, 'gc'):
@@ -325,7 +332,7 @@ def _build_gc_tracks(b, man, models, src_base, problems, where, sid, cases_dir):
         expert_sources = (d or {}).get('elements') or {}
     if len(problems.errors):
         return None
-    res = tracks.build(man, models, units3, rc_units, expert_sources, problems, where)
+    res = tracks.build(man, models, units3, rc_units, expert_sources, problems, where, n_combos=n_combos)
     if res is None:
         return None
     gc_units, parts, backend_units, sources, stats = res
@@ -337,25 +344,36 @@ def _build_gc_tracks(b, man, models, src_base, problems, where, sid, cases_dir):
     if gc.get('verdict_style'):
         b.gc_data['verdict_style'] = gc['verdict_style']
     for p in parts:
-        p['minutes'] = design.gc_minutes(p['items'], p['minutes_per_item'])
+        if p['kind'] == 'audit_check':
+            p['minutes'] = design.audit_check_minutes(p['items_range'][0], p['items_range'][1], p['choices'],
+                                                      p['minutes_per_item'], gc['minutes_per_choice'])
+        else:
+            p['minutes'] = design.gc_minutes(p['items'], p['minutes_per_item'])
+
+    def with_range(d, p):   # audit_check Parts only: the [fewest, most] judgments of a session (other kinds unchanged)
+        if p['kind'] == 'audit_check':
+            d['items_range'] = p['items_range']
+        return d
     b.gc_backend = {
         'set_id': sid, 'data_version': gdv, 'scope': b.gc_data['scope'], 'tracks': True, 'judges': gc['judges'],
-        'parts': [{'id': p['id'], 'kind': p['kind'], 'judges': p['judges'], 'sequences': p['sequences'], 'items': p['items'],
-                   'minutes': p['minutes']} for p in parts],
+        'parts': [with_range({'id': p['id'], 'kind': p['kind'], 'judges': p['judges'], 'sequences': p['sequences'],
+                              'items': p['items'], 'minutes': p['minutes']}, p) for p in parts],
         'units': backend_units,
     }
     size = len(backend_json(b.gc_backend))
     if size >= GC_CACHE_MAX_CHARS:
         problems.warn(where, 'GC 백엔드용 gc/data/sets/%s.json 이 %d자입니다 — Apps Script 캐시 한도(%d자) 이상 [gc-json-large]' % (
             sid, size, GC_CACHE_MAX_CHARS))
-    mains = [p['minutes'] for p in parts if p['kind'] == 'main'] or [p['minutes'] for p in parts]
+    mains = [p['minutes'] for p in parts if not p['pilot']] or [p['minutes'] for p in parts]
     gc_design = {
         'per_session': gc['per_session'], 'minutes_per_item': gc['minutes_per_item'], 'tracks': True,
         # landing / QR pages: the main evaluation's times (the comparison Parts are for the senior reviewers only)
         'minutes': [min(m[0] for m in mains), max(m[1] for m in mains)] if mains else None,
-        'parts': [{'id': p['id'], 'kind': p['kind'], 'pilot': p['pilot'], 'label': p['label'], 'sequences': p['sequences'],
-                   'items': p['items'], 'minutes': p['minutes']} for p in parts],
+        'parts': [with_range({'id': p['id'], 'kind': p['kind'], 'pilot': p['pilot'], 'label': p['label'],
+                              'sequences': p['sequences'], 'items': p['items'], 'minutes': p['minutes']}, p) for p in parts],
     }
+    if gc.get('minutes_per_choice') is not None:
+        gc_design['minutes_per_choice'] = gc['minutes_per_choice']
     b.notes.append('GC 가이드라인 reference %d건 중 %d건을 출처 원문에서 찾았습니다 (못 찾은 %d건은 출처 표시만)' % (
         stats['found'] + stats['not_found'], stats['found'], stats['not_found']))
     blind = [{'model': u['model'], 'run': u['run'], 'items': u['items'], 'lines': u['_lines'], 'where': u['_where']}
@@ -374,6 +392,11 @@ def summary_lines(b):
         g = d['gc']
         out.append('  GC data_version %s · 세션당 %d건 · 판정당 %s분' % (d['gc_data_version'], g['per_session'], g['minutes_per_item']))
         for p in g['parts']:
+            if p.get('items_range'):   # audit_check: the number of judgments depends on the chosen combinations
+                out.append('    Part %-3s 판정 %2d건 (조합 선택에 따라 세션당 %d–%d건) · 약 %d–%d분 · %s' % (
+                    p['id'], p['items'], p['items_range'][0], p['items_range'][1], p['minutes'][0], p['minutes'][1],
+                    '  |  '.join(' → '.join(s) for s in p['sequences'])))
+                continue
             out.append('    Part %-3s 판정 %2d건 · 약 %d–%d분 · %s' % (p['id'], p['items'], p['minutes'][0], p['minutes'][1],
                                                          '  |  '.join(' → '.join(s) for s in p['sequences'])))
     else:

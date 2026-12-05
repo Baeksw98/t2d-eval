@@ -43,7 +43,7 @@
  * iPhone 13 landscape, and a Phase 1 item (combo 0, injected into the data in the browser only; nothing is sent).
  * Every screen: no horizontal scroll, no model names on the page (tools/blinding_regex.js). Whole run: no console errors.
  * When the active GC set is a tracks set (GC_DATA.tracks, set v6~) the suite prints SKIPPED and exits 0: tools/e2e_gc_tracks.js
- * covers those sets.
+ * covers set v6, tools/e2e_gc_v7.js the audit_check set v7.
  * Backend (GC spreadsheet via /__sheets?app=gc): GC_Sessions / GC_Judgments rows are checked field by field against what was
  * entered (both questions, reasons, '기타' text, pre-audit answer, conflict note, timing, Opened*, Eval_*, End_*), then
  * /__gcsummary builds the GC summary and GC_Adjudication / GC_Concordance are re-derived independently from GC_Judgments +
@@ -96,7 +96,11 @@ if (GC_DATA.tracks) {
   // covered by tools/e2e_gc_tracks.js (preview mode + --backend); this suite drives the one-kind instruments of sets v1–v5.
   // The rubric-field-name check of this suite (FIELD_RE) therefore runs only while gc_set is a set v1–v5 (e.g. a worktree built with
   // gc_set = v3 or v5); tools/test_gc.js applies gc.js screenTerms to the texts of every archived set in any case.
-  console.log('SKIPPED: the active GC set ' + ACTIVE_SET + ' is a tracks set — run tools/e2e_gc_tracks.js instead (see its header).');
+  // set v7~ (Part kind audit_check: per-model combination choice + audit-objection judgments) has its own suite
+  let ak = false;   // the Part kinds are in the set's design.js (gc_items.js has none)
+  try { ak = ((loadWindowScript('data/sets/' + ACTIVE_SET + '/design.js').T2D_DESIGN || {}).gc || {}).parts.some(p => p && p.kind === 'audit_check'); } catch (_) {}
+  console.log('SKIPPED: the active GC set ' + ACTIVE_SET + ' is a tracks set — run ' +
+    (ak ? 'tools/e2e_gc_v7.js (and tools/e2e_gc_tracks.js for the archived set v6)' : 'tools/e2e_gc_tracks.js') + ' instead (see its header).');
   process.exit(0);
 }
 // Parts as the page reads them: window.T2D_DESIGN of the GC track's set (the page loads data/sets/<set>/design.js —
@@ -146,8 +150,10 @@ if (INSTRUMENT.length > 120) throw new Error(`instrument version is ${INSTRUMENT
 const FIELD_WORD = { guideline_text: '가이드라인 원문', 'guideline_text 원문': '가이드라인 원문', guideline_quote: '가이드라인 인용', deduct_if: '감점 기준' };
 const screenTerms = (s) => String(s == null ? '' : s).replace(/Rater(는|가)?/g, (_, p) => 'AI 채점' + (p === '는' ? '은' : p === '가' ? '이' : ''))
   .replace(/(guideline_text 원문|guideline_text|guideline_quote|deduct_if)(를|가|는|와|로)?/g, (_, f, p) => FIELD_WORD[f] + ({ '를': '을', '가': '이', '는': '은', '와': '과', '로': '으로' }[p] || ''))
-  .replace(/(항목(?:의)?\s+(?:전체\s+)?)source(?![A-Za-z_])/g, '$1가이드라인 출처');   // the rubric item's 'source' field → 가이드라인 출처
-const FIELD_RE = /guideline_text|guideline_quote|deduct_if|항목(?:의)?\s+(?:전체\s+)?source(?![A-Za-z_])/;   // a field name the screen must not show
+  .replace(/(항목(?:의)?\s+(?:전체\s+)?)source(?![A-Za-z_])/g, '$1가이드라인 출처')   // the rubric item's 'source' field → 가이드라인 출처
+  .replace(/(^|[^A-Za-z_])where(?=[가-힣])/g, '$1출처 표시');   // the audit's 'where' field (v7) → 출처 표시
+const questionText = (s) => String(s == null ? '' : s).replace(/\s*\((?=[^()]*[a-z]+_[a-z_]*(?=[가-힣]))[^()]*\)\s*$/, '');   // gc.js questionText: no exam instruction with field names
+const FIELD_RE = /guideline_text|guideline_quote|deduct_if|항목(?:의)?\s+(?:전체\s+)?source(?![A-Za-z_])|(?:^|[^A-Za-z_])where(?=[가-힣])|next_visit/;   // a field name the screen must not show
 // answers of the same combination (or Phase 1) — other than the item's own — that contain a ②/③ quote, in answer order
 const ALL_Q = ['2.1', '2.2', '2.3', '3.1', '3.2', '3.3', '3.4', '3.5', '3.6', '3.7', '3.8', '4.1', '4.2', '4.3', '5.1', '5.2', '5.3', '5.4'];
 function answerText(it, q) {
@@ -405,7 +411,7 @@ async function checkItemBefore(page, kind, it) {
   if (d.field) bad.push(`internal field name "${d.field}" visible (the screen calls it 가이드라인 원문 / 가이드라인 인용 / 감점 기준)`);
   if (d.navyPill) bad.push("duplicate '판정 N / M' pill in the case head");
   if (d.vkey) bad.push('충족/감점 legend in the 채점 항목 card');
-  if (it.question_text && (d.qk.indexOf(T('gc.ans.qtextK')) !== 0 || d.qtext.indexOf(T('gc.ans.quote', { q: it.question_text.replace(/\s+/g, ' ').trim() })) < 0)) bad.push(`rubric question not labelled/quoted: "${d.qtext}"`);
+  if (it.question_text && (d.qk.indexOf(T('gc.ans.qtextK')) !== 0 || d.qtext.indexOf(T('gc.ans.quote', { q: questionText(it.question_text).replace(/\s+/g, ' ').trim() })) < 0)) bad.push(`rubric question not labelled/quoted: "${d.qtext}"`);
   if (d.raterMini[0] !== T('gc.rater.reason')) bad.push(`② first label "${d.raterMini[0]}" (expected ${T('gc.rater.reason')})`);
   const wantCited = expectedCited(it, 0);
   if (d.cited.join(',') !== wantCited.join(',')) bad.push(`① cited other answers [${d.cited}] ≠ expected [${wantCited}]`);

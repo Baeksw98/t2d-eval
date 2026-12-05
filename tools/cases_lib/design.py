@@ -170,6 +170,20 @@ def gc_minutes(n_items, per_item):
     return [lo, lo + 5]
 
 
+def round5(x):
+    """The nearest multiple of 5; exactly halfway rounds up (27.5 → 30, 47.5 → 50, 52 → 50)."""
+    return int(math.floor(x / 5.0 + 0.5 + 1e-9)) * 5
+
+
+def audit_check_minutes(n_min, n_max, choices, per_item, per_choice):
+    """Time of a Part of kind audit_check (set v7~): one combination choice per CDSS answer plus the chosen combinations'
+    judgments, whose number depends on the choices (n_min … n_max over all choices) →
+    [round5(choices × per_choice + n_min × per_item), round5(choices × per_choice + n_max × per_item)]."""
+    lo = round5(choices * per_choice + n_min * per_item)
+    hi = round5(choices * per_choice + n_max * per_item)
+    return [max(lo, 5), max(hi, 5)]
+
+
 def balance_report(groups):
     """{unit: count over the groups' first sequences} — every unit should appear equally often."""
     cnt = {}
