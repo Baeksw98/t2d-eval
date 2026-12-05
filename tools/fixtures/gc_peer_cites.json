@@ -43,6 +43,17 @@
     { "text": "조합 3의 4.1 답에는 혈압 확인이 없습니다.", "combo": 1, "want": [[3, "Q3.8-15", "조합 3"]], "note": "review (debatable, kept): 조합 3 = combination 3 (its judgment of this element shows that answer)" },
     { "text": "조합 2의 Q3.8 기준", "combo": 1, "want": [], "note": "'조합 2의 Q…' without a full element id: no cite" },
     { "text": "Q4.2-14에서 감점되는 같은 누락입니다.", "combo": 2, "element": "Q4.2-11", "want": [[2, "Q4.2-14", "Q4.2-14"]], "note": "another element" },
-    { "text": "조합 1의 Q4.2-11과 같습니다.", "combo": 1, "element": "Q4.2-11", "want": [], "note": "itself, named with its combination" }
+    { "text": "조합 1의 Q4.2-11과 같습니다.", "combo": 1, "element": "Q4.2-11", "want": [], "note": "itself, named with its combination" },
+    { "text": "조합 1과 2가지 약제가 같습니다.", "combo": 3, "want": [[1, "Q3.8-15", "조합 1"]], "note": "'2가지' = a count, not combination 2 (data review N1)" },
+    { "text": "조합 2와 1가지 차이가 있습니다.", "combo": 3, "want": [[2, "Q3.8-15", "조합 2"]], "note": "'1가지' = a count" },
+    { "text": "조합 1과 2 mg 차이입니다.", "combo": 3, "want": [[1, "Q3.8-15", "조합 1"]], "note": "'2 mg' = a dose: after a space only a list word goes on" },
+    { "text": "조합 1과 2 단계 차이입니다.", "combo": 3, "want": [[1, "Q3.8-15", "조합 1"]], "note": "'2 단계' = a count" },
+    { "text": "조합 1과 2이내 범위입니다.", "combo": 3, "want": [[1, "Q3.8-15", "조합 1"]], "note": "'2이내' = a count (이내 is not the particle 이)" },
+    { "text": "조합 1, 2주 뒤 재평가가 같습니다.", "combo": 3, "want": [[1, "Q3.8-15", "조합 1"]], "note": "'2주' = a duration: the ',' continuation is checked too" },
+    { "text": "조합 1과 2가 같은 문구입니다.", "combo": 3, "want": [[1, "Q3.8-15", "조합 1과 2"], [2, "Q3.8-15", "조합 1과 2"]], "note": "가 = a particle (not 가지)" },
+    { "text": "조합 1과 2는 Met으로 판정했습니다.", "combo": 3, "want": [[1, "Q3.8-15", "조합 1과 2"], [2, "Q3.8-15", "조합 1과 2"]] },
+    { "text": "조합 1과 2와 3은 같은 문구입니다.", "combo": 2, "want": [[1, "Q3.8-15", "조합 1과 2와 3"], [3, "Q3.8-15", "조합 1과 2와 3"]], "note": "three joined; its own combination skipped" },
+    { "text": "조합 1, 2 및 3은 같은 문구입니다.", "combo": 2, "want": [[1, "Q3.8-15", "조합 1, 2 및 3"], [3, "Q3.8-15", "조합 1, 2 및 3"]], "note": "', ' then ' 및 '" },
+    { "text": "조합 1·3 모두 Not met입니다.", "combo": 2, "want": [[1, "Q3.8-15", "조합 1·3"], [3, "Q3.8-15", "조합 1·3"]], "note": "a space and a list word (모두)" }
   ]
 }

@@ -1174,8 +1174,9 @@ async function runItem(R, sess, u, it, k, n) {
 // the cite parser of tools/cases_lib/peers.py (ported: the same regular expression, order and de-duplication; the 'peer-rules' run
 // checks it on the shared cases tools/fixtures/gc_peer_cites.json) — run on the DISPLAYED text, it says where each cite is; the page
 // reads the text with its own copy (gc.js peerCites, checked by tools/test_gc.js)
-const CITE_N = '[1-9](?![.0-9])', CITE_AND = '\\s*(?:와|과|및)\\s*', CITE_AFTER = '(?=[\\s은는이가의도에을를,·)]|$)';
-const CITE_LIST = `${CITE_N}(?:\\s*[·,]\\s*${CITE_N}|${CITE_AND}${CITE_N}${CITE_AFTER})*`;
+const CITE_N = '[1-9](?![.0-9])', CITE_AND = '\\s*(?:와|과|및)\\s*',
+  CITE_NEXT = '(?=[은는의도에을를와과,·)]|이(?!상|하|내)|가(?!지)|\\s+(?:모두|둘|각각|역시|또한|사이|간|중|및|와|과)|\\s*$)';
+const CITE_LIST = `${CITE_N}(?:(?:\\s*[·,]\\s*|${CITE_AND})${CITE_N}${CITE_NEXT})*`;
 const CITE_EL = 'Q[0-9]\\.[0-9]+-[0-9]+', CITE_ELS = `${CITE_EL}(?:(?:\\s*[·,]\\s*|${CITE_AND})${CITE_EL})*`;
 const CITE_RE = `조합\\s*(?<l1>${CITE_LIST})\\s*의\\s*(?<e1>${CITE_ELS})|(?<e2>${CITE_EL})\\s*\\(\\s*조합\\s*(?<l2>${CITE_LIST})\\s*\\)` +
   `|(?<e3>${CITE_EL})|조합\\s*(?<l4>${CITE_LIST})`;

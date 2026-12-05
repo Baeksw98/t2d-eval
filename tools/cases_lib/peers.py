@@ -10,9 +10,12 @@ refuses a cite of a judgment the Part documents do not have ([missing-peer], tra
 
 Cites (cites(); the rules the golden list of 2026-12-05 was made with, extended by orchestrator decision D4b — the v7 output is
 unchanged). A combination number k is one digit 1–9 NOT followed by '.' or a digit ('같은 조합 3.1이' = answer 3.1 of the same
-combination, not combination 3; '조합 12' = no combination); a combination list = k with continuations '·' / ',' + k'
-('조합 2·3', '조합 1, 3') or '과' / '와' / '및' + k' when a particle, a space or a list mark follows k' ('조합 1과 3은' = 1 and 3,
-'조합 1과 2개' = 1 only). Element ids are 'Q3.8-11'. Read left to right, at each place the first that fits:
+combination, not combination 3; '조합 12' = no combination); a combination list = k with continuations '·' / ',' / '과' /
+'와' / '및' + k' ('조합 2·3', '조합 1, 3', '조합 1과 3은', '조합 1 및 3', '조합 1과 2와 3'), each only when k' is followed by a
+particle (은 는 의 도 에 을 를 와 과, 이 but not 이상 / 이하 / 이내, 가 but not 가지), a list mark (',' '·' ')'), the end of the text
+or a space and a list word (모두 둘 각각 역시 또한 사이 간 중 및 와 과): a count or a unit after k' is not a combination
+('조합 1과 2개', '조합 1과 2가지', '조합 1과 2 mg', '조합 1, 2주 뒤' = combination 1 only). Element ids are 'Q3.8-11'. Read left
+to right, at each place the first that fits:
   1. '조합 <list>의 <elements>' (spaces optional; elements joined by '·' / ',' / '과' / '와' / '및': '조합 2의 Q3.8-11',
      '조합 2·3의 Q3.8-11', '조합 1과 3의 Q3.8-11', '조합 2의 Q3.8-11·Q3.8-13') → every (combination of the list, element);
   2. '<element>(조합 <list>)' (spaces optional) → (each combination of the list, that element) — no separate cite of the
@@ -31,8 +34,11 @@ import re
 # for a few control / byte-order-mark characters that no text here contains; tools/fixtures/gc_peer_cites.json tests all three)
 _N = r'[1-9](?![.0-9])'                             # a combination number (not 'k.x' = an answer, not '12')
 _AND = r'\s*(?:와|과|및)\s*'                         # '조합 1과 3' / '조합 2와 3' / '조합 1 및 3'
-_AFTER_AND = r'(?=[\s은는이가의도에을를,·)]|$)'        # … only when a particle, a space or a list mark follows ('조합 1과 2개' = 1)
-_LIST = _N + r'(?:\s*[·,]\s*' + _N + r'|' + _AND + _N + _AFTER_AND + r')*'
+# what must follow a continuation k' of a list: a particle, a list mark, the end of the text, or a space and a list word — so a
+# count or a unit is not a combination ('조합 1과 2개' / '2가지' / '2 mg' / '조합 1, 2주' = 1 only; data review N1, 2026-12-05),
+# while '조합 1과 2와 3은' / '조합 1, 2 및 3' / '조합 1·3 모두' go on. The first number k is not checked (as before).
+_NEXT = r'(?=[은는의도에을를와과,·)]|이(?!상|하|내)|가(?!지)|\s+(?:모두|둘|각각|역시|또한|사이|간|중|및|와|과)|\s*$)'
+_LIST = _N + r'(?:(?:\s*[·,]\s*|' + _AND + r')' + _N + _NEXT + r')*'
 _EL = r'Q[0-9]\.[0-9]+-[0-9]+'
 _ELS = _EL + r'(?:(?:\s*[·,]\s*|' + _AND + r')' + _EL + r')*'
 CITE_RE = re.compile(

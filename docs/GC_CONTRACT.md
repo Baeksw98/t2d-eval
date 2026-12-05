@@ -147,8 +147,12 @@ checked. Display only (orchestrator decision D4, 2026-12-05; the PI may veto it)
 - **Cites** (`tools/cases_lib/peers.py` `cites`; the shown audit's `explanation` and the AI Rater's `reason`; rules extended by
   orchestrator decision D4b after the data review, the v7 output unchanged). A combination number k = one digit 1–9 not followed by
   `.` or a digit (「같은 조합 3.1이」 = answer 3.1 of the same combination, not combination 3; 「조합 12」 = none); a combination list =
-  k + continuations `·` / `,` + k' (「조합 2·3」, 「조합 1, 3」) or 과 / 와 / 및 + k' when a particle, a space or a list mark follows
-  k' (「조합 1과 3은」 = 1 and 3, 「조합 1과 2개」 = 1). Element ids `Q3.8-11`. Read left to right, at each place the first that fits:
+  k + continuations `·` / `,` / 과 / 와 / 및 + k' (「조합 2·3」, 「조합 1, 3」, 「조합 1과 3은」, 「조합 1, 2 및 3」, 「조합 1과 2와 3」),
+  each only when k' is followed by a particle (은 는 의 도 에 을 를 와 과; 이 but not 이상 / 이하 / 이내; 가 but not 가지), a list mark
+  (`,` `·` `)`), the end of the text, or a space and a list word (모두 둘 각각 역시 또한 사이 간 중 및 와 과) — a count or a unit after
+  k' is not a combination (「조합 1과 2개」, 「조합 1과 2가지」, 「조합 1과 2 mg」, 「조합 1, 2주 뒤」 = 1; data review N1 — on all 5,383
+  texts of the Part documents and the v1–v6 archives the cites are the same as before). Element ids `Q3.8-11`. Read left to right,
+  at each place the first that fits:
   1. 「조합 <list>의 <elements>」 (spaces optional; elements joined by `·` / `,` / 과 / 와 / 및) → every (combination of the list,
      element): 「조합 2의 Q3.8-11」, 「조합 2·3의 Q3.8-11」, 「조합 1과 3의 Q3.8-11」, 「조합 2의 Q3.8-11·Q3.8-13」;
   2. 「<element>(조합 <list>)」 → (each combination of the list, that element) — no separate cite of the own element there;

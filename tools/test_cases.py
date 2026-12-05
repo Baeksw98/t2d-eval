@@ -1352,7 +1352,8 @@ if b7:
     bad_pc7 = [(t, c, e, got, want) for t, c, e, want in PEER_CASES7
                for got in [[(x['combo'], x['element'], x['cite']) for x in peers7.cites(t, c, e)]] if got != want]
     ok('peers.cites: %d texts of tools/fixtures/gc_peer_cites.json (조합 3.1 ≠ 조합 3; lists 「조합 2·3」 / 「조합 1, 3」 / 「조합 1과 3」 / '
-       '「조합 1(…)·조합 3(…)」, 「조합 1과 2개」 = 1; 「조합 k의 Q…」, 「조합 2·3의 Q…」, 「조합 2의 Q…·Q…」, 「Q…(조합 k)」 = element cites; '
+       '「조합 1(…)·조합 3(…)」, 「조합 1과 2와 3」; a count or unit is no combination: 「조합 1과 2개 / 2가지 / 2 mg」, 「조합 1, 2주」 = 1; '
+       '「조합 k의 Q…」, 「조합 2·3의 Q…」, 「조합 2의 Q…·Q…」, 「Q…(조합 k)」 = element cites; '
        'its own judgment skipped; de-duplicated; text order)' % len(PEER_CASES7), not bad_pc7, bad_pc7[:3])
     REVIEW7 = ['조합 2·3의 Q3.8-11', '조합 2의 Q3.8-11·Q3.8-13', 'Q3.8-11(조합 2)', 'Q3.8-11의 감점 기준', '조합 1과 3은', '조합 3의 4.1 답에는']
     ok('peers.cites cases: the six wordings of the 2026-12-05 data review are among them (decision D4b)',
