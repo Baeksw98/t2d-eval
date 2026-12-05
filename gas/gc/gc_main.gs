@@ -49,7 +49,9 @@
  *      ③ [배포] → [배포 관리] → 지금 쓰는 배포(2026-12-05 에 만든 v8 배포, 사이트 gc/gc-config.js ENDPOINT 의 URL)의 ✏️(수정)
  *      ④ 버전: '새 버전' → [배포]   ※ [새 배포]는 누르지 마세요 — 웹 앱 URL 이 바뀌어 사이트가 응답을 보내지 못합니다.
  *         같은 배포 · 같은 웹 앱 URL 이라 사이트 설정은 바꾸지 않아도 됩니다.
- *      ⑤ 웹 앱 URL(…/exec)을 브라우저 주소창에 열어 "backend":"2026-12-05.gc-backend-v9" 가 보이는지 확인
+ *      ⑤ 웹 앱 URL(…/exec)을 브라우저 주소창에 열어 "backend":"2026-12-06.gc-backend-v9.1" 이 보이는지 확인
+ *    (v9.1 = v9 + 요약 규칙: 「처음부터 다시 하기」의 대체는 같은 전문의일 때만 · [0] 의 기기 수 = DeviceId 수, 2026-12-06.
+ *     v9 를 아직 붙여 넣지 않았으므로 v8 → v9.1 한 번이면 됩니다)
  *    setup 은 GC_Sessions 오른쪽 끝에 Choices · ChoicesN · RestartOf, GC_Judgments 오른쪽 끝에 Kind · VerdictSource 열만 덧붙이고,
  *    조합 선택 시트 GC_Choices 를 만듭니다. 기존 응답 · 열 위치는 그대로입니다.
  *    ⚠️ v9 를 먼저 붙여 넣고, 그다음에 사이트를 세트 v7 로 바꾸세요. 사이트는 세트 v7 의 답을 응답에 "backend" 가 v9 이상일 때만
@@ -79,7 +81,7 @@
 // GC 응답 스프레드시트 ID. 비워 두면 setup 이 새 스프레드시트를 만들고 그 ID 를 스크립트 속성(GC_SPREADSHEET_ID)에 저장합니다.
 var GC_SPREADSHEET_ID = "";
 var GC_SPREADSHEET_NAME = '가이드라인 부합도 검증 (GC) 응답';
-var GC_BACKEND_VERSION = '2026-12-05.gc-backend-v9';
+var GC_BACKEND_VERSION = '2026-12-06.gc-backend-v9.1';
 
 // ============================================================
 // HTTP ENTRY POINTS

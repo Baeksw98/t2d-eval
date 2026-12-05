@@ -56,10 +56,16 @@
   // 미리 보기 세션은 미리 보기 링크로만 이어서 한다 (미리 보기가 아닌 링크로 열면 옮겨 둠 — separatePreview)
   var PREVIEW_SET = (function () { var v = String(params.get('preview') || ''); return /^[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$/.test(v) ? v : ''; })();
   var URL_TEST = params.get('test') === '1' || !!PREVIEW_SET;
+  // 처음부터 다시 한 뒤의 정보 (이 기기 — localStorage: 같은 기기의 모든 탭·창·카카오톡 인앱 창이 함께 씀). 종류마다 하나 — 실제 세션 /
+  //   미리 보기 세션 (섞지 않음: 미리 보기 페이지는 실제 기록을 읽지도·쓰지도·지우지도 않고, 그 반대도 같음). 다음 세션이 그 종류로 시작될 때
+  //   (startSession) 또는 7일이 지나면 지운다. { at, of: 지운 세션 id, ev: 검증자 id, pf: 시작 화면 정보 } — 아래 "하던 검증" 참고
+  var RESTART_KEY = 'gc:restart:v2', PREVIEW_RESTART_KEY = 'gc:preview:restart:v2';
+  var RESTART_TTL_MS = 7 * 24 * 3600 * 1000;
   if (params.get('reset') === '1') {
     try {
       localStorage.removeItem(STORE_KEY); localStorage.removeItem(DRAFT_KEY);
       localStorage.removeItem(PREVIEW_STATE_KEY); localStorage.removeItem(PREVIEW_DRAFT_KEY);
+      localStorage.removeItem(RESTART_KEY); localStorage.removeItem(PREVIEW_RESTART_KEY);
     } catch (_) {}
     var keep = new URLSearchParams(location.search); keep.delete('reset');   // src·site·wave·test·part 는 유지
     history.replaceState(null, '', location.pathname + (keep.toString() ? '?' + keep.toString() : ''));
@@ -69,7 +75,6 @@
   //   gc:resume_once (sessionStorage) = 앱이 스스로 다시 불러오기 직전에 남기는 그 세션 id — 그 한 번은 묻지 않는다.
   var UNSENT_KEY = STORE_KEY + ':unsent';   // 처음부터 다시 할 때 아직 보내지 못한 답을 옮겨 두는 곳 (flushUnsent 가 하나씩 보냄)
   var RESUME_ONCE_SS = 'gc:resume_once';
-  var RESTART_OF_SS = 'gc:restart_of', RESTART_EV_SS = 'gc:restart_ev', RESTART_PF_SS = 'gc:restart_pf';
   var URL_RESUME = params.get('resume') === '1';
   var URL_RESTART = params.get('restart') === '1';
   if (params.has('resume') || params.has('restart')) {
@@ -156,6 +161,13 @@
     return validParts(CFG.PARTS) ? CFG.PARTS : [];
   }
   var PARTS = resolveParts();
+  // 활성 세트의 Part (부팅 전 — ensureSet 이 보관된 세트의 자료로 바꾸기 전에 남겨 둠): 이전 세트의 세션을 마친 화면이 새 방식의
+  //   검증을 고르게 할 때 (renderDone, 결정 D1). n = 판정 수 (audit_check 는 0 — 시간만)
+  var ACTIVE_PARTS = (function () {
+    try {
+      return PARTS.map(function (p) { return { p: p, n: partKind(p) === 'audit_check' ? 0 : partItemCount(p) }; });
+    } catch (_) { return []; }
+  })();
   function partById(id) { for (var i = 0; i < PARTS.length; i++) if (PARTS[i].id === id) return PARTS[i]; return null; }
   function partLabel(p) { return p ? pick(p.label) : ''; }
   function visibleParts() { return PARTS.filter(partVisible); }
@@ -448,8 +460,31 @@
     (target.sent_ids || []).forEach(function (id) { have[id] = 1; });
     items.forEach(function (x) { if (x && x.msg_id && !have[x.msg_id]) { target.outbox.push(x); have[x.msg_id] = 1; } });
   }
-  // 하던 검증을 묻는 동안(askResume)은 아무것도 저장하지 않는다 (이어서 하기를 고르면 그때부터)
+  // 다른 탭(페이지)이 이미 보낸 응답(stored.sent_ids)은 이 탭의 보관함에서도 뺀다 (같은 응답을 다시 보내지 않게)
+  function dropDelivered(target, sentIds) {
+    if (!sentIds || !sentIds.length || !target.outbox) return;
+    var sent = {}, have = {};
+    sentIds.forEach(function (id) { sent[id] = 1; });
+    target.outbox = target.outbox.filter(function (x) { return !(x && sent[x.msg_id]); });
+    (target.sent_ids || []).forEach(function (id) { have[id] = 1; });
+    target.sent_ids = (target.sent_ids || []).concat(sentIds.filter(function (id) { return !have[id]; })).slice(-300);
+  }
+  // 하던 검증을 묻는 동안(askResume)은 저장하지 않는다 (이어서 하기를 고르면 그때부터). 단, 그동안 보낸 응답만은 저장소의 세션에
+  //   반영한다 (persistSent — 보관함에서 빼고 sent_ids 에 넣음; rev·writer 는 그대로 두어 다른 탭이 멈추지 않음). 그러지 않으면 다음에
+  //   열 때(또는 처음부터 다시 하기로 보관함에 옮길 때) 이미 보낸 응답을 다시 보낸다
   var askResume = false;
+  function persistSent(sess) {
+    if (!sess || sess !== S || staleTab) return;
+    try {
+      var stored = readStored();
+      if (!stored || stored.v !== 2 || stored.session_id !== sess.session_id) return;
+      var n0 = (stored.outbox || []).length, k0 = (stored.sent_ids || []).length;
+      if (!stored.outbox) stored.outbox = [];
+      dropDelivered(stored, sess.sent_ids || []);
+      if (stored.outbox.length === n0 && (stored.sent_ids || []).length === k0) return;
+      localStorage.setItem(STORE_KEY, JSON.stringify(stored));
+    } catch (_) {}
+  }
   // 이 페이지가 이미 쓰거나 읽은 세션(lastRev > 0)이 저장소에서 지워졌거나 다른 세션으로 바뀌었는지: 다른 페이지가 처음부터 다시
   //   하기(?restart=1 · 「처음부터 다시 하기」)나 새 세션 시작으로 바꾼 것 — 뒤로 가기 캐시(bfcache)에서 되살아난 페이지가 그 위에 옛
   //   세션을 쓰면 새 세션(과 그 미전송 응답)이 사라진다. 이 페이지가 스스로 바꿀 때(restartFresh · restart(nextPart))는 lastRev = 0
@@ -471,7 +506,7 @@
         becomeStale();
         return;
       }
-      if (same) mergeOutbox(S, stored.outbox);
+      if (same) { dropDelivered(S, stored.sent_ids); mergeOutbox(S, stored.outbox); }
       S.rev = Math.max(S.rev || 0, same ? (stored.rev || 0) : 0) + 1;
       S.writer = TAB_ID;
       localStorage.setItem(STORE_KEY, JSON.stringify(S));
@@ -484,23 +519,70 @@
     if (staleTab) return;
     staleTab = true;
     staleGone = !!gone;
+    if (gone) handOver();
     closeRef();
     closeDrawer();
     render();
   }
+  // 이 페이지의 세션이 저장소에서 지워졌거나 다른 세션으로 바뀌었을 때: 이 페이지의 메모리에만 있는 보내지 못한 응답을 잃지 않도록
+  //   넘겨준다 — 그 세션이 보관(gc:parked:v2:<id>)되었으면 그 보관본에, 아니면 gc:state:v2:unsent (msg_id 로 중복 없이; 이 탭이 이미
+  //   보낸 것은 빼고). 서버로 보내지 않는 세션(미리 보기 · 서버 주소 없음)은 넘기지 않는다
+  function handOver() {
+    if (!S || !online(S)) return;
+    var sent = sentSet(S.sent_ids);
+    var ob = (S.outbox || []).filter(function (x) { return x && x.msg_id && !sent[x.msg_id]; });
+    if (!ob.length) return;
+    try {
+      var pk = PARK_PREFIX + String(S.session_id || 'unknown'), praw = localStorage.getItem(pk), ps = praw ? JSON.parse(praw) : null;
+      if (ps && ps.v === 2 && ps.session_id === S.session_id) {
+        if (!ps.outbox) ps.outbox = [];
+        mergeOutbox(ps, ob);
+        localStorage.setItem(pk, JSON.stringify(ps));
+        return;
+      }
+    } catch (_) {}
+    writeUnsent(mergeUnsent(readUnsent(), ob));
+  }
   window.addEventListener('storage', function (e) {
     if (e.key !== STORE_KEY || staleTab || !S) return;
-    if (e.newValue === null) { becomeStale(true); return; }
     try {
-      var o = JSON.parse(e.newValue);
-      if (!o || !o.writer || o.writer === TAB_ID) return;
+      var o = e.newValue === null ? null : JSON.parse(e.newValue);
+      // 지워졌거나 다른 세션이 저장됨(다른 탭의 처음부터 다시 하기 · 새 세션 시작): 지금 저장된 것을 다시 읽어 확인한 뒤 멈춘다
+      //   (그 사이에 이 세션이 다시 저장되었으면 늦게 온 이전 이벤트이므로 무시)
+      if (!o || o.session_id !== S.session_id) {
+        var now0 = readStored();
+        if (!now0 || now0.session_id !== S.session_id) becomeStale(true);
+        return;
+      }
+      // 하던 검증을 묻는 동안: 같은 세션을 다른 탭이 저장해도 멈추지 않는다 (이어서 하기 · 처음부터 다시 하기를 고를 때 다시 읽음).
+      //   단 다른 탭(창)이 이 세션을 '이어서 하기'로 연 경우(metrics.resumes 가 늘어남)는 그곳에서 계속하는 것이므로 이 탭은 멈춘다
+      //   (다른 탭에서 진행 중 · 「이 탭에서 이어서 하기」 — 예전과 같음)
+      if (askResume) {
+        if (((o.metrics || {}).resumes || 0) > ((S.metrics || {}).resumes || 0)) becomeStale();
+        return;
+      }
+      if (!o.writer || o.writer === TAB_ID) return;
       // 이미 읽었거나 덮어쓴 이전 기록에 대한 늦은 이벤트(새로고침·새 탭 직후)는 무시
-      if (o.session_id === S.session_id && (o.rev || 0) <= lastRev) return;
+      if ((o.rev || 0) <= lastRev) return;
       var cur = readStored();
       if (cur && cur.writer === TAB_ID) return;
       becomeStale();
     } catch (_) {}
   });
+  // 확인 창(window.confirm)이 떠 있던 동안 다른 탭(창)이 바꾼 저장소는 창이 닫힌 직후에는 이 페이지에서 아직 옛 값으로 읽힌다 (Chromium:
+  //   바뀐 값과 그 storage 이벤트가 수십 ms 뒤에 함께 도착 — 다음 작업(setTimeout 0)으로는 부족함, 결과 robust-F1). 확인 뒤의 동작은
+  //   그 이벤트가 다 도착한 뒤에: 최소 300 ms, 그리고 마지막 storage 이벤트 뒤 150 ms 동안 조용할 때 (최대 2 초). 그사이 도착한 이벤트는
+  //   위의 리스너가 처리한다 (이 세션이 지워졌거나 다른 세션이면 이 탭은 멈춤 → fn 은 staleTab 을 보고 아무것도 하지 않음)
+  var lastStorageEvt = 0;
+  window.addEventListener('storage', function () { lastStorageEvt = Date.now(); }, true);
+  function afterDialog(fn) {
+    var t0 = Date.now();
+    (function wait() {
+      var now = Date.now();
+      if (now - t0 >= 2000 || (now - t0 >= 300 && now - lastStorageEvt >= 150)) { fn(); return; }
+      setTimeout(wait, 50);
+    })();
+  }
   function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(save, 400); }
 
   // Intro draft (before a session exists)
@@ -514,7 +596,7 @@
   function loadDraft() {
     try {
       var d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
-      if (!d || !d.linked) return null;
+      if (!d || !d.linked || archivedDraft(d)) return null;   // 이전 세트의 초안은 실제 링크에서 쓰지 않음 (결정 D6)
       var base = emptyDraft();
       if (!d.set_id) d.set_id = 'v1';             // set_id 가 없는 이전 초안 = 세트 v1
       var oldDraft = !Array.isArray(d.missing);   // v1 페이지가 저장한 초안: missing 이 없음 → 아래에서 다시 계산
@@ -929,7 +1011,9 @@
       becomeStale(gone);
     }
   });
-  setInterval(function () { tick(); saveSoon(); }, 1000);
+  // 1초마다 시간을 세고 저장 — 숨은 탭(다른 탭 뒤 · 최소화)은 타이머로 저장하지 않는다 (시간은 메모리에서 세고, 다시 보일 때 ·
+  //   pagehide 때 저장). 숨은 탭이 계속 저장하면 그 세션을 새 탭에서 열었을 때 묻는 화면 대신 '다른 탭에서 진행 중'이 된다
+  setInterval(function () { tick(); if (!document.hidden) saveSoon(); }, 1000);
 
   // ---------------------------------------------------------------------------
   // Network: outbox with idempotent upserts on the server
@@ -1032,9 +1116,20 @@
 
   // 바뀐 세션(처음부터 다시 하기 · 다음 Part)이 보내던 응답이 다 간 뒤: 옮겨 둔 사본(보관함 · 다음 세션의 보관함 · 이어서 하기 초안)은
   //   이미 보냈으므로 지운다 (서버는 같은 응답을 덮어쓰므로 두 번 가도 값은 같지만 GC_Raw 에 행이 늘어남)
-  function forgetCopies(id) {
+  //   (멈춘 탭이 넘겨준 사본: 보관함 · 그 세션의 보관본 gc:parked:v2:<id> 도)
+  function forgetCopies(id, sess) {
     var not = function (x) { return !x || x.msg_id !== id; };
-    writeUnsent(readUnsent().filter(not));
+    var q = readUnsent(), q2 = q.filter(not);
+    if (q2.length !== q.length) writeUnsent(q2);
+    if (sess && sess.session_id) {
+      try {
+        var pk = PARK_PREFIX + String(sess.session_id), praw = localStorage.getItem(pk), ps = praw ? JSON.parse(praw) : null;
+        if (ps && ps.v === 2 && (ps.outbox || []).some(function (x) { return !not(x); })) {
+          ps.outbox = ps.outbox.filter(not);
+          localStorage.setItem(pk, JSON.stringify(ps));
+        }
+      } catch (_) {}
+    }
     if (S && S.outbox) { var n0 = S.outbox.length; S.outbox = S.outbox.filter(not); if (S.outbox.length !== n0) save(); }
     else if (!S && draft && draft.pending) { draft.pending = draft.pending.filter(not); saveDraft(); }
   }
@@ -1043,18 +1138,34 @@
   function flush() {
     var sess = S;
     if (flushing || staleTab || !sess || !online(sess) || !sess.outbox || !sess.outbox.length) return Promise.resolve();
+    // 하던 검증을 묻는 화면은 부팅 때 한 번만 보낸다 (그 뒤 'online' · 30초마다는 보내지 않음): 같은 세션을 다른 탭이 이어서 하는
+    //   중이면 그 탭도 같은 응답을 보내므로 (네트워크가 돌아오면 'online' 은 모든 탭에 동시에 옴) 두 번 가지 않게. 남은 응답은
+    //   이어서 하기(그때 보냄) · 처음부터 다시 하기(보관함으로)를 고르면 보낸다
+    if (askResume && booted) return Promise.resolve();
     flushing = true;
     sess.net.status = 'sending';
     if (sess.screen === 'done') render();
     var loop = function () {
-      // 처음부터 다시 하기 · 다음 Part 로 바뀐 세션: 남은 응답은 옮겨진 곳(보관함 gc:state:v2:unsent · 다음 세션)에서 보낸다
-      if (sess !== S || !sess.outbox.length) return Promise.resolve();
+      // 처음부터 다시 하기 · 다음 Part 로 바뀐 세션 · 멈춘 탭: 남은 응답은 옮겨진 곳(보관함 gc:state:v2:unsent · 다음 세션 · 지금 저장된
+      //   세션)에서 보낸다
+      if (sess !== S || staleTab || !sess.outbox.length) return Promise.resolve();
       var item = sess.outbox[0];
+      // 이 기기의 다른 탭(같은 세션)이 이미 보낸 응답(보낸 기록 gc:state:v2:sent): 다시 보내지 않고 보낸 것으로 처리
+      if (item && item.msg_id && sentSet()[item.msg_id]) {
+        var k0 = sess.outbox.indexOf(item);
+        if (k0 >= 0) sess.outbox.splice(k0, 1);
+        sess.sent_ids = (sess.sent_ids || []).concat([item.msg_id]).slice(-300);
+        if (sess === S && !staleTab) { if (askResume) persistSent(sess); else save(); }
+        return loop();
+      }
       return postJSON(item).then(function () {
         var k = sess.outbox.indexOf(item);
         if (k >= 0) sess.outbox.splice(k, 1);
         sess.sent_ids = (sess.sent_ids || []).concat([item.msg_id]).slice(-300);
-        if (sess === S) save(); else forgetCopies(item.msg_id);
+        noteSent(item.msg_id);
+        // 하던 검증을 묻는 동안은 보낸 것만 저장소에 반영 (persistSent). 바뀐 세션 · 멈춘 탭이면 옮겨 둔 사본을 지운다
+        if (sess === S && !staleTab) { if (askResume) persistSent(sess); else save(); }
+        else forgetCopies(item.msg_id, sess);
         return loop();
       });
     };
@@ -1099,6 +1210,26 @@
       return true;
     } catch (_) { return false; }
   }
+  // 이 기기에서 이미 보낸 응답의 msg_id (모든 탭, 최근 500개 — gc:state:v2:sent): 멈춘 탭이 넘겨주거나(handOver) 지운 세션에서
+  //   보관함으로 옮길 때(dropSession) 다른 탭이 이미 보낸 것은 빼려고 (같은 응답을 두 번 보내지 않게)
+  var SENT_KEY = STORE_KEY + ':sent', SENT_MAX = 500;
+  function readSent() {
+    try { var a = JSON.parse(localStorage.getItem(SENT_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (_) { return []; }
+  }
+  function noteSent(id) {
+    if (!id) return;
+    try {
+      var a = readSent();
+      if (a.indexOf(id) >= 0) return;
+      a.push(String(id));
+      localStorage.setItem(SENT_KEY, JSON.stringify(a.slice(-SENT_MAX)));
+    } catch (_) {}
+  }
+  function sentSet(extra) {
+    var m = {};
+    readSent().concat(extra || []).forEach(function (id) { m[id] = 1; });
+    return m;
+  }
   // 여러 탭이 같은 보관함을 동시에 보내지 않도록 짧은 잠금 (gc:state:v2:unsent:lock = { tab, until }; 탭이 닫히면 45초 뒤 풀림)
   var UNSENT_LOCK_KEY = UNSENT_KEY + ':lock', UNSENT_LOCK_MS = 45000;
   function lockUnsent() {
@@ -1126,6 +1257,7 @@
       if (!list.length || staleTab || (!webLocks && !lockUnsent())) return Promise.resolve();
       var item = list[0];
       return postJSON(item).then(function () {
+        noteSent(item.msg_id);
         writeUnsent(readUnsent().filter(function (x) { return x.msg_id !== item.msg_id; }));
         return loop();
       });
@@ -1401,6 +1533,24 @@
       }
       return;
     }
+    // 이 시작 화면을 연 뒤 다른 탭(창)이 이 기기에 다른 세션을 저장했으면 덮어쓰지 않는다 (그 세션과 보내지 못한 응답이 사라지지 않게):
+    //   마치지 않은 세션 → 다시 불러와 '하던 검증이 있습니다'로 묻는다 · 마친 세션의 보내지 못한 응답 → 보관함(gc:state:v2:unsent) ·
+    //   실제 링크에 저장된 미리 보기 세션 → 미리 보기 자리로 (separatePreview 와 같음)
+    var other = readStored();
+    if (other && other.v === 2) {
+      try {
+        if (other.preview && !PREVIEW_SET) {
+          localStorage.setItem(PREVIEW_STATE_KEY, JSON.stringify(other));
+        } else if (other.screen === 'eval' || other.screen === 'final' || (other.screen === 'starting' && !nothingToKeep(other))) {
+          location.reload();
+          return;
+        } else if (other.screen === 'done' && online(other)) {
+          var sent0 = sentSet(other.sent_ids);
+          var ob0 = (other.outbox || []).filter(function (x) { return x && x.msg_id && !sent0[x.msg_id]; });
+          if (ob0.length && !writeUnsent(mergeUnsent(readUnsent(), ob0))) { toast(t('gc.err.restart'), 5000); return; }
+        }
+      } catch (_) { toast(t('gc.err.restart'), 5000); return; }
+    }
     tick();
     starting = true;
     // 처음부터 다시 한 두 번째 Part (restartDraft 의 restart_cont, 같은 이름): 앞 세션에 이어진 세션으로
@@ -1408,17 +1558,15 @@
     if (draft.restart_cont && !rc) draft.done_parts = [];
     S = newState(buildEvaluator(), draft.part, draft.linked || (rc ? rc.linked : null));
     S.done_parts = (draft.done_parts || []).slice();
-    // 처음부터 다시 한 뒤의 첫 세션 (restartFresh · ?restart=1): entry.restart_of = 이전 세션 id, 검증자 id = 이전 값
-    //   (이름을 다른 사람으로 바꿨으면 검증자 id 는 새로 — 같은 기기의 다른 선생님). 쓴 뒤 지움. 미리 보기 세션은 이 정보를 쓰지 않고,
-    //   실제 세션을 지운 정보(다음 실제 세션이 씀)는 지우지도 않는다 — 미리 보기 세션을 지운 정보(pf.preview)만 지움
-    var rs = restartInfo();
+    // 처음부터 다시 한 뒤의 첫 세션 (restartFresh · ?restart=1 — 이 기기의 어느 탭·창에서든): entry.restart_of = 이전 세션 id,
+    //   검증자 id = 이전 값 (이름을 다른 사람으로 바꿨으면 검증자 id 는 새로 — 같은 기기의 다른 선생님). 새 방식으로 새로 시작
+    //   (결정 D1 · D6: of 없음)은 검증자 id 만. 이 종류(실제 / 미리 보기)의 기록은 읽은 뒤 바로 지운다 (다음 세션이 다시 쓰지 않게 —
+    //   먼저 시작한 탭이 씀). 미리 보기 세션은 미리 보기 기록만 지우고(restart_of · 검증자 id 는 쓰지 않음), 실제 기록은 건드리지 않는다
+    var rs = takeRestartInfo(!!S.preview);
     S.evaluator_id = draft.evaluator_id || (!S.preview && rs.ev && rs.sameName(S.evaluator.name) ? rs.ev : '') || uuid();
     S.device_id = DEVICE_ID; S.visit_id = VISIT_ID;
     S.entry = JSON.parse(JSON.stringify(ENTRY));   // 이 세션의 접속 정보 (사본: restart_of 는 이 세션에만)
-    if (!S.preview) {
-      if (rs.of) S.entry.restart_of = rs.of;
-      clearRestartInfo();
-    } else if (rs.pf && rs.pf.preview) clearRestartInfo();
+    if (!S.preview && rs.of) S.entry.restart_of = rs.of;
     S.consent = { version: CFG.CONSENT_VERSION || '', at: draft.consent_at || nowIso(), inherited: !!draft.consent_inherited };
     S.session_ordinal = S.done_parts.length + 1;
     S.prev_patients = (draft.prev_patients && draft.prev_patients.length ? draft.prev_patients : rc ? rc.prev_patients : []).slice();
@@ -3379,7 +3527,7 @@
         '<p class="sub">' + esc(t('gc.intro.sub')) + '</p>' +
         '<p class="desc">' + esc(t(akOnly ? 'gc.ak.intro.desc' : 'gc.intro.descT')) + '</p>' +
       '</section>' +
-      parkedHTML() +
+      parkedHTML() + changedHTML() +
       (linked ? '<p class="notice info">' + (lp ? t('gc.intro.linkedPartHtml', { part: esc(partLabel(lp)) }) : esc(t('gc.intro.linkedAny'))) +
         esc(t('gc.intro.linkedReuse')) +
         (names.length ? t('gc.intro.linkedMissingHtml', { names: esc(names.join(', ')) }) : '') + '</p>' : '') +
@@ -3465,7 +3613,7 @@
         '<p class="sub">' + esc(t('gc.intro.sub')) + '</p>' +
         '<p class="desc">' + esc(t(multi ? 'gc.intro.descN' : 'gc.intro.desc')) + '</p>' +
       '</section>' +
-      parkedHTML() +
+      parkedHTML() + changedHTML() +
       (linked ? '<p class="notice info">' + (lp ? t('gc.intro.linkedPartHtml', { part: esc(partLabel(lp)) }) : esc(t('gc.intro.linkedAny'))) +
         esc(t('gc.intro.linkedReuse')) +
         (names.length ? t('gc.intro.linkedMissingHtml', { names: esc(names.join(', ')) }) : '') + '</p>' : '') +
@@ -3961,8 +4109,11 @@
     var showDl = !CFG.ENDPOINT || showRetry || S.is_test;
     var done = (S.done_parts || []).concat([S.part]);
     var part = partById(S.part);
+    // 이 페이지의 세트(실제 링크 = 활성 세트, 미리 보기 링크 = 미리 보기 세트)가 아닌 세트의 세션(예: 세트 v7 이 열린 뒤의 v6 세션):
+    //   그 세트의 다른 Part 로 이어서 하지 않고, 새 방식의 검증을 처음부터 (결정 D1 — methodChangedHTML)
+    var foreign = String(S.set_id || 'v1') !== pageSet();
     // 트랙 세트: 같은 묶음(사전 검증 / 본평가)의 공개된 다른 검증만
-    var others = PARTS.filter(function (p) { return done.indexOf(p.id) < 0 && (!isTracks() || (partVisible(p) && partGroup(p) === partGroup(part))); });
+    var others = foreign ? [] : PARTS.filter(function (p) { return done.indexOf(p.id) < 0 && (!isTracks() || (partVisible(p) && partGroup(p) === partGroup(part))); });
     elMain.innerHTML =
       '<section class="card hero"><span class="eyebrow">' + esc(t('gc.done.eyebrow')) + '</span><h1>' + esc(t('gc.done.title')) + '</h1>' +
         '<p class="desc">' + t('gc.done.descHtml', { name: '<span data-ugc>' + esc(S.evaluator.name) + '</span>', part: esc(partLabel(part) || S.part || ''), n: c.done }) + '</p></section>' +
@@ -3985,24 +4136,89 @@
           return '<button type="button" class="btn btn-accent" data-next-part="' + esc(p.id) + '">' + esc(t('gc.done.nextBtn', { part: partLabel(p) })) +
             ' <span class="gc-btn-sub">' + esc(ak ? minutesRange(0, p) : t('gc.done.nextSub', { n: n, min: minutesRange(n, p) })) + '</span></button>';
         }).join('') + '</div></section>' : '') +
+      (foreign ? methodChangedHTML() : '') +
       '<section class="card"><p class="small muted">' + esc(t('gc.done.newHelp')) + '</p>' +
         '<button type="button" class="btn btn-ghost" id="newBtn" data-act="new" style="margin-top:10px">' + esc(t('gc.done.newBtn')) + '</button></section>';
     elDock.innerHTML = '';
   }
+  // 이 페이지의 세트: 미리 보기 링크면 그 세트, 아니면 활성 세트
+  function pageSet() { return PREVIEW_SET || ACTIVE_SET; }
+  // 이전 세트의 세션을 마친 화면 (결정 D1): 이 페이지 세트의 공개된 Part 를 새 검증으로 (Part 이름 + 시간). 활성 세트가 아닌 미리 보기
+  //   세트는 Part 를 알 수 없으므로 버튼 하나 (미리 보기 시작 화면에서 고름)
+  function methodChangedHTML() {
+    var ps = pageSet() === ACTIVE_SET ? ACTIVE_PARTS.filter(function (x) { return partVisible(x.p); }) : [];
+    return '<section class="card gc-next gc-changed" id="methodCard"><h2 class="section-title">' + esc(t('gc.done.changedTitle')) + '</h2>' +
+      '<p class="small muted">' + esc(t('gc.done.changedHelp')) + '</p>' +
+      '<div class="btn-row" style="margin-top:10px">' +
+      (ps.length ? ps.map(function (x) {
+        return '<button type="button" class="btn btn-accent" data-method-part="' + esc(x.p.id) + '">' + esc(t('gc.done.changedBtn', { part: partLabel(x.p) })) +
+          ' <span class="gc-btn-sub">' + esc(x.n ? t('gc.done.nextSub', { n: x.n, min: minutesRange(x.n, x.p) }) : minutesRange(0, x.p)) + '</span></button>';
+      }).join('') : '<button type="button" class="btn btn-accent" data-method-part="">' + esc(t('gc.done.changedAny')) + '</button>') +
+      '</div></section>';
+  }
+  // 이 페이지를 떠나는 중 (새 방식 검증으로 이동 · 다시 불러오기 직전, 보내던 응답을 기다리는 동안): 화면을 다시 그리지 않는다
+  var leaving = false;
+  // 이전 세트의 마친 세션 → 새 방식의 검증 (결정 D1): 보내지 못한 응답은 보관함으로, 저장된 세션은 지우고(같은 세션일 때만), 이름·검증자
+  //   정보·검증자 id 는 이 기기의 기록으로 넘겨(restart_of 없음, pf.changed) 고른 Part 의 링크(/gc/?part=<id>, 다른 값은 유지)로 연다 →
+  //   그 시작 화면은 미리 채워지고 참여 자격·동의는 다시 묻는다. 새 세션은 이전 세션과 잇지 않는다 (SessionOrdinal 1)
+  function startNewMethod(partId) {
+    if (!S || S.screen !== 'done' || staleTab || leaving) return;
+    var cur = readStored();
+    if (!cur || cur.v !== 2 || cur.session_id !== S.session_id) { becomeStale(true); return; }
+    var old = S;
+    if (!dropSession(old)) { toast(t('gc.err.new'), 5000); return; }
+    var ev = old.evaluator || {};
+    writeRestartRec(!!PREVIEW_SET, { of: '', ev: String(old.evaluator_id || ''),
+      pf: { name: String(ev.name || ''), fields: ev.fields || {}, part: String(partId || ''), set_id: String(old.set_id || 'v1'), changed: true } });
+    var q = new URLSearchParams(location.search);
+    ['part', 'resume', 'restart', 'reset'].forEach(function (k) { q.delete(k); });
+    if (partId) q.set('part', partId);
+    leaveAfterFlush(function () { location.assign(location.pathname + (q.toString() ? '?' + q.toString() : '')); });
+  }
+  // 지운 세션이 응답을 보내는 중이었으면 그것이 끝난 뒤에 떠난다 (보관함으로 옮긴 사본은 forgetCopies 가 지움 — 같은 응답을 두 번 보내지 않게)
+  function leaveAfterFlush(go) {
+    var inFlight = flushRun;
+    leaving = true;
+    Array.prototype.forEach.call(elMain.querySelectorAll('button'), function (b) { b.disabled = true; });
+    S = null; STEPS = []; ORD = {}; flushing = false; lastRev = 0; askResume = false;
+    (inFlight || Promise.resolve()).then(go, go);
+  }
 
   function restart(nextPart) {
-    if (!S) return;
-    var unsent = (S.outbox || []).slice(), sendable = online(S);
+    if (!S || leaving || staleTab) return;
     if (!nextPart) {
-      if (unsent.length && sendable) {
-        if (!window.confirm(t('gc.confirm.unsent'))) return;
-      } else if (!window.confirm(t('gc.confirm.new'))) return;
+      // 「새 검증 시작」(다른 선생님): 보내지 못한 답은 지우지 않고 보관함(gc:state:v2:unsent)으로 옮겨 연결되면 보낸다 (결정 D7)
+      var nAns = online(S) ? unsentAnswers(S.outbox) : 0;
+      if (restarting || !window.confirm(nAns ? t('gc.confirm.unsent', { n: nAns }) : t('gc.confirm.new'))) return;
+      // 확인 창이 떠 있던 동안 다른 탭이 바꾼 저장소는 창이 닫힌 직후에는 옛 값으로 읽힐 수 있다(Chromium) → 그 변경이 도착한 뒤에
+      //   다시 읽어 확인하고 진행 (afterDialog)
+      var sid = S.session_id;
+      restarting = true;
+      afterDialog(function () { restarting = false; if (S && S.session_id === sid && !staleTab && !leaving) restartNow(null); });
+      return;
     }
+    restartNow(nextPart);
+  }
+  function restartNow(nextPart) {
+    var unsent = (S.outbox || []).slice(), sendable = online(S);
+    // 이 화면을 연 뒤 다른 탭(창)이 이 기기에 다른 세션을 저장했으면 지우지 않고 멈춘다 (여러 탭 보호)
+    var cur = readStored();
+    if (!cur || cur.v !== 2 || cur.session_id !== S.session_id) { becomeStale(true); return; }
     var prev = S;
-    try { localStorage.removeItem(STORE_KEY); } catch (_) {}
+    if (!nextPart) {
+      if (!dropSession(prev)) { toast(t('gc.err.new'), 5000); return; }
+    } else {
+      dropDelivered(prev, cur.sent_ids); mergeOutbox(prev, cur.outbox);   // 다른 탭이 이 세션에 더 쌓은 응답도 다음 Part 로 (보낸 것은 빼고)
+      unsent = (prev.outbox || []).slice();
+      try { localStorage.removeItem(STORE_KEY); } catch (_) {}
+    }
     // 보관된(이전) 세트로 진행하던 세션이 끝난 뒤 새 검증자는 활성 세트로: 새로 불러온다
     // 미리 보기 링크(?preview=)로 열었는데 이 기기의 다른 세트 세션이었으면: 다시 불러와 미리 보기 세트로
-    if (!nextPart && (setOf(G, DATA) !== ACTIVE_SET || (PREVIEW_SET && PREVIEW_SET !== setOf(G, DATA)))) { S = null; location.reload(); return; }
+    if (!nextPart && (setOf(G, DATA) !== ACTIVE_SET || (PREVIEW_SET && PREVIEW_SET !== setOf(G, DATA)))) {
+      leaveAfterFlush(function () { location.reload(); });
+      return;
+    }
+    var inFlight = flushRun;
     S = null;
     STEPS = [];
     flushing = false;
@@ -4030,66 +4246,110 @@
     window.scrollTo(0, 0);
     if (nextPart && $('evaluatorCard')) $('evaluatorCard').scrollIntoView({ block: 'start' });
     focusTop();
+    // 새 검증 시작: 보관함으로 옮긴 응답은 지운 세션이 보내던 것이 끝난 뒤에 보낸다 (같은 응답을 두 번 보내지 않게)
+    if (!nextPart) { if (inFlight) inFlight.then(flushUnsent, flushUnsent); else flushUnsent(); }
   }
 
   // ---------------------------------------------------------------------------
   // 하던 검증: 이어서 하기 / 처음부터 다시 하기 (모든 세트 · 미리 보기 포함; docs/GC_CONTRACT.md "Restart (처음부터 다시)")
-  //   부팅 때 진행 중인 세션(eval/final)이 있으면 먼저 묻는다 (askResume — 묻는 동안 저장·진행 기록·시간 측정 없음; 보관함 전송은 함).
-  //   sessionStorage (이 탭에만, 창을 닫으면 사라짐):
-  //     gc:restart_of / gc:restart_ev = 처음부터 다시 한 세션 id · 검증자 id → 그 뒤 처음 시작하는 세션의 entry.restart_of · evaluator_id
-  //       (같은 이름일 때만 — 이름을 바꾼 다른 선생님은 새 id; 미리 보기 세션은 남기지 않음). 쓴 뒤 지움 (clearRestartInfo)
-  //     gc:restart_pf = { name, fields, part } → 시작 화면을 미리 채움 (참여 자격·동의는 다시 묻는다)
-  //     gc:resume_once = 앱이 스스로 다시 불러오기 직전(이 탭에서 계속 · 다시 시도 · 이전 검증 되돌리기)에 남기는 세션 id → 그 한 번은 묻지 않음
+  //   부팅 때 진행 중인 세션(eval/final)이 있으면 먼저 묻는다 (askResume — 묻는 동안 저장·진행 기록·시간 측정 없음; 보관함 전송은 하고,
+  //   보낸 것만 저장소에 반영 — persistSent).
+  //   localStorage (이 기기의 모든 탭·창이 함께 씀 — 카카오톡은 링크마다 새 인앱 창을 열므로 sessionStorage 로는 이어지지 않음),
+  //   종류마다 하나 — 실제 gc:restart:v2 / 미리 보기 gc:preview:restart:v2 (이 페이지의 종류 = ?preview= 여부; 다른 종류는 읽지도 쓰지도 않음):
+  //     { at, of, ev, pf } — of / ev = 처음부터 다시 한 세션 id · 검증자 id → 그 뒤 이 기기에서 처음 시작하는 그 종류의 세션의
+  //       entry.restart_of · evaluator_id (검증자 id 는 같은 이름일 때만 — 이름을 바꾼 다른 선생님은 새 id; 미리 보기 세션은 쓰지 않음).
+  //       pf = { name, fields, part, set_id, cont?, changed? } → 시작 화면을 미리 채움 (참여 자격·동의는 다시 묻는다). changed = 새 방식의
+  //       검증으로 새로 시작 (결정 D1 · D6 — of 없음, 시작 화면에 '검증 방식이 바뀌었습니다'). 시작할 때 읽고 바로 지운다 (takeRestartInfo —
+  //       먼저 시작한 탭이 씀). 7일이 지난 기록은 쓰지 않고 지운다.
+  //   sessionStorage gc:resume_once = 앱이 스스로 다시 불러오기 직전(이 탭에서 계속 · 다시 시도 · 이전 검증 되돌리기)에 남기는 세션 id →
+  //     그 한 번은 묻지 않음 (이 탭의 다시 불러오기에만 해당)
   // ---------------------------------------------------------------------------
   function ssGet(k) { try { return sessionStorage.getItem(k) || ''; } catch (_) { return ''; } }
   function ssSet(k, v) { try { if (v) sessionStorage.setItem(k, v); else sessionStorage.removeItem(k); } catch (_) {} }
-  function restartInfo() {
-    var pf = null;
-    try { pf = JSON.parse(ssGet(RESTART_PF_SS) || 'null'); } catch (_) { pf = null; }
-    if (!pf || typeof pf !== 'object') pf = null;
+  function restartKey(preview) { return preview ? PREVIEW_RESTART_KEY : RESTART_KEY; }
+  function readRestartRec(preview) {
+    var k = restartKey(preview);
+    try {
+      var r = JSON.parse(localStorage.getItem(k) || 'null');
+      if (!r || typeof r !== 'object') return null;
+      var at = Number(r.at);
+      if (!(at > 0) || Math.abs(Date.now() - at) > RESTART_TTL_MS) { localStorage.removeItem(k); return null; }   // 7일이 지남
+      return r;
+    } catch (_) { return null; }
+  }
+  function writeRestartRec(preview, rec) {
+    rec.at = Date.now();
+    try { localStorage.setItem(restartKey(preview), JSON.stringify(rec)); return true; } catch (_) { return false; }
+  }
+  function clearRestartRec(preview) { try { localStorage.removeItem(restartKey(preview)); } catch (_) {} }
+  // preview 를 주지 않으면 이 페이지의 종류 (미리 보기 링크 = 미리 보기)
+  function restartInfo(preview) {
+    var r = readRestartRec(preview === undefined ? !!PREVIEW_SET : !!preview) || {};
+    var pf = r.pf && typeof r.pf === 'object' ? r.pf : null;
     return {
-      of: ssGet(RESTART_OF_SS), ev: ssGet(RESTART_EV_SS), pf: pf,
+      of: String(r.of || ''), ev: String(r.ev || ''), pf: pf,
       sameName: function (name) { return !!pf && sameEvName(pf.name, name); }
     };
+  }
+  // 새 세션을 시작할 때: 그 종류의 기록을 읽고 바로 지운다 (다른 탭·다음 세션이 다시 쓰지 않게)
+  function takeRestartInfo(preview) {
+    var rs = restartInfo(preview);
+    clearRestartRec(preview);
+    return rs;
   }
   // 같은 검증자 이름인지: 서버의 검증자 코드와 같은 기준 (공백 무시 · 대소문자 무시 — gas gc.gs 의 EvaluatorCode)
   function sameEvName(a, b) {
     var norm = function (x) { return String(x || '').replace(/\s+/g, '').toLowerCase(); };
     return !!norm(a) && norm(a) === norm(b);
   }
-  function clearRestartInfo() { ssSet(RESTART_OF_SS, ''); ssSet(RESTART_EV_SS, ''); ssSet(RESTART_PF_SS, ''); }
   function markResumeOnce() { var s0 = readStored(); ssSet(RESUME_ONCE_SS, s0 && s0.session_id ? String(s0.session_id) : ''); }
-  // 저장된 세션(old = 진행 상태 객체)을 이 기기에서 지운다: 보내지 못한 응답은 gc:state:v2:unsent 로 옮기고(서버로 보내는 세션만),
-  //   이전 세션 id · 검증자 id · 시작 화면 정보를 이 탭에 남긴다. 옮기거나 지우지 못하면 false (아무것도 바꾸지 않음)
+  // 저장된 세션(old = 진행 상태 객체)을 이 기기에서 지운다 — 지우기 직전에 저장소를 다시 읽어 같은 세션일 때만 (그 사이에 다른 탭이
+  //   다른 세션을 저장했거나 지웠으면 아무것도 하지 않음). 보내지 못한 응답(이 페이지의 것 + 저장된 것, 이미 보낸 것은 빼고)은
+  //   gc:state:v2:unsent 로 옮긴다 (서버로 보내는 세션만). 옮기거나 지우지 못하면 false — 옮긴 보관함도 되돌려 아무것도 바꾸지 않는다
+  //   (같은 응답이 보관함과 세션에 둘 다 남아 두 번 가지 않게)
   function dropSession(old) {
+    var moved = false, prevQ = null;
     try {
-      var ob = (old.outbox || []).filter(function (x) { return x && x.msg_id; });
-      if (online(old) && ob.length && !writeUnsent(mergeUnsent(readUnsent(), ob))) return false;
+      var raw = localStorage.getItem(STORE_KEY), cur = raw ? JSON.parse(raw) : null;
+      if (!cur || cur.v !== 2 || cur.session_id !== old.session_id) return false;
+      var sent = sentSet((old.sent_ids || []).concat(cur.sent_ids || []));
+      var ob = mergeUnsent([], (old.outbox || []).concat(cur.outbox || [])).filter(function (x) { return !sent[x.msg_id]; });
+      if (online(old) && ob.length) {
+        prevQ = localStorage.getItem(UNSENT_KEY);
+        if (!writeUnsent(mergeUnsent(readUnsent(), ob))) return false;
+        moved = true;
+      }
       localStorage.removeItem(STORE_KEY);
-    } catch (_) { return false; }
-    ssSet(RESTART_OF_SS, old.preview ? '' : String(old.session_id || ''));
-    ssSet(RESTART_EV_SS, old.preview ? '' : String(old.evaluator_id || ''));
-    var ev = old.evaluator || {}, pf = { name: String(ev.name || ''), fields: ev.fields || {}, part: String(old.part || '') };
-    if (old.preview) pf.preview = true;   // 미리 보기 세션을 지운 정보: 미리 보기 시작 화면에서만 씀 (restartDraft)
+    } catch (_) {
+      if (moved) { try { if (prevQ === null) localStorage.removeItem(UNSENT_KEY); else localStorage.setItem(UNSENT_KEY, prevQ); } catch (_) {} }
+      return false;
+    }
+    ssSet(RESUME_ONCE_SS, '');
+    return true;
+  }
+  // 처음부터 다시 한 세션의 기록 (그 세션의 종류로): 이전 세션 id · 검증자 id · 시작 화면 정보
+  function noteRestart(old) {
+    var ev = old.evaluator || {};
+    var pf = { name: String(ev.name || ''), fields: ev.fields || {}, part: String(old.part || ''), set_id: String(old.set_id || 'v1') };
     // 이어서 하던 Part(앞 Part 를 마친 두 번째 세션)였으면: 마친 Part · 앞 세션 연결 · 앞에서 본 환자·답변 (같은 세트 · 같은 이름일 때 다시 씀)
     if (old.linked_session_id && (old.done_parts || []).length) {
       pf.cont = { set_id: String(old.set_id || 'v1'), linked: String(old.linked_session_id), done_parts: old.done_parts.slice(),
         prev_patients: (old.prev_patients || []).slice(), prev_outs: (old.prev_outs || []).slice() };
     }
-    try { sessionStorage.setItem(RESTART_PF_SS, JSON.stringify(pf)); } catch (_) {}
-    ssSet(RESUME_ONCE_SS, '');
-    return true;
+    writeRestartRec(!!old.preview, { of: old.preview ? '' : String(old.session_id || ''), ev: old.preview ? '' : String(old.evaluator_id || ''), pf: pf });
   }
   // 처음부터 다시 한 뒤의 시작 화면: 이전 이름·검증자 정보(고칠 수 있음) + 링크에 Part 가 없으면 이전 Part (활성 세트에 보이면)
   //   이어서 하던 두 번째 Part 였으면(pf.cont, 지금 세트와 같은 세트): 마친 Part 는 시작 화면에 '완료'로 (고를 수 없음), 새 세션은 앞 세션에
   //   이어진 세션(LinkedSessionId · SessionOrdinal 2 · 앞에서 본 환자) — 이름을 다른 사람으로 바꾸면 이 정보는 쓰지 않는다 (syncRestartCont).
-  //   참여 자격·동의는 다시 묻는다 (draft.linked 는 비워 둠 — 이어서 하기 시작 화면이 아님)
+  //   참여 자격·동의는 다시 묻는다 (draft.linked 는 비워 둠 — 이어서 하기 시작 화면이 아님). 기록은 이 페이지 종류의 것만 (restartInfo).
+  //   새 방식으로 새로 시작(pf.changed) 또는 다른 세트의 세션을 지운 기록이면 '검증 방식이 바뀌었습니다' 알림 (draft.method_changed)
   function restartDraft() {
     var d = emptyDraft(), pf = restartInfo().pf;
-    if (!pf || !!pf.preview !== !!PREVIEW_SET) return d;   // 미리 보기 세션의 정보는 미리 보기 링크에서만, 실제 세션의 정보는 실제 링크에서만
+    if (!pf) return d;
     d.name = String(pf.name || '').slice(0, 40);
     var fs = pf.fields && typeof pf.fields === 'object' ? pf.fields : {};
     PROFILE.forEach(function (f) { if (fs[f.id] != null && fs[f.id] !== '') d.fields[f.id] = String(fs[f.id]); });
+    if (pf.changed || (pf.set_id && String(pf.set_id) !== setOf(G, DATA))) d.method_changed = true;
     var c = pf.cont && typeof pf.cont === 'object' ? pf.cont : null;
     if (c && String(c.set_id || 'v1') === setOf(G, DATA) && Array.isArray(c.done_parts) && c.linked) {
       d.restart_cont = { name: String(pf.name || ''), linked: String(c.linked),
@@ -4114,25 +4374,29 @@
     if (f) f.outerHTML = partPickerHTML();
   }
   // '하던 검증이 있습니다': 언제 시작한 어느 Part 를 어디까지 했는지 (검증자 이름은 보이지 않음 — 같은 기기의 다른 선생님일 수 있음)
+  //   '판정 n건 완료' = 확정한 판정([다음]으로 넘겨 보냈거나 보낼 응답) — 화면에서 답만 고르고 넘기지 않은 판정은 세지 않는다
+  //   (처음부터 다시 하면 그 답은 남지 않으므로). 다른 세트의 세션(세트가 바뀐 뒤)이면 단추 위에 '검증 방식이 바뀌었습니다' 한 줄 (결정 D2)
   function renderResumeAsk() {
-    var p = partById(S.part), d = new Date(S.started_at || S.created_at || ''), c = counts();
+    var p = partById(S.part), d = new Date(S.started_at || S.created_at || ''), c = counts(), doneN = itemsDone();
     var when = isNaN(d.getTime()) ? '' : t('gc.parked.date', { m: d.getMonth() + 1, d: d.getDate() });
     var part = esc(partLabel(p) || S.part || ''), line;
     if (isAKSess()) {
       var uNow = S.screen === 'final' ? nUnits() : curStep().u + 1;
-      line = t(when ? 'gc.resume.lineAkHtml' : 'gc.resume.lineAkNdHtml', { when: esc(when), part: part, u: uNow, n: nUnits(), done: c.done });
-    } else line = t(when ? 'gc.resume.lineHtml' : 'gc.resume.lineNdHtml', { when: esc(when), part: part, done: c.done, total: c.total });
+      line = t(when ? 'gc.resume.lineAkHtml' : 'gc.resume.lineAkNdHtml', { when: esc(when), part: part, l: modelLetter(uNow - 1), u: uNow, n: nUnits(), done: doneN });
+    } else line = t(when ? 'gc.resume.lineHtml' : 'gc.resume.lineNdHtml', { when: esc(when), part: part, done: doneN, total: c.total });
+    var changed = String(S.set_id || 'v1') !== pageSet();
     elMain.innerHTML =
       '<section class="card gc-resume" id="resumeAsk" aria-labelledby="resumeTitle">' +
         '<span class="eyebrow">' + esc(t('gc.resume.eyebrow')) + '</span>' +
         '<h1 class="gc-h1" id="resumeTitle">' + esc(t('gc.resume.title')) + '</h1>' +
         '<p class="lead gc-resume-line">' + line + '</p>' +
+        (changed ? '<p class="notice info gc-resume-changed" id="resumeChanged">' + esc(t('gc.resume.changed')) + '</p>' : '') +
         '<div class="gc-resume-acts">' +
           '<button type="button" class="btn btn-primary btn-block" id="resumeBtn" data-act="resume">' +
             '<span class="gc-resume-bt">' + esc(t('gc.resume.btn')) + '</span><span class="gc-btn-sub">' + esc(resumeWhere()) + '</span></button>' +
           '<button type="button" class="btn btn-ghost btn-block" id="restartBtn" data-act="restart-fresh">' + esc(t('gc.resume.restart')) + '</button>' +
         '</div>' +
-        '<p class="small muted gc-resume-note">' + esc(t('gc.resume.note')) + '</p>' +
+        '<p class="small muted gc-resume-note">' + esc(t(S.preview ? 'gc.resume.notePreview' : 'gc.resume.note')) + '</p>' +
       '</section>';
     elDock.innerHTML = '';
   }
@@ -4148,8 +4412,24 @@
   }
   // 「이어서 하기」(또는 묻지 않고 이어서: ?resume=1 · gc:resume_once) = 예전 부팅의 이어서 하기와 같음
   function resumeSession(auto) {
-    if (!S) return;
+    if (!S || staleTab || leaving) return;
     tick();   // 묻는 동안의 시간은 세지 않는다 (T.last 만 지금으로)
+    var waitFlush = null;
+    if (askResume) {
+      // 묻는 동안 다른 탭(예: 뒤에 열려 있던 탭)이 이 세션을 더 진행했으면 그 상태로 이어서 한다 (이 탭이 이어받음 — 다른 탭은 멈춤).
+      //   그 사이 지워졌거나 다른 세션으로 바뀌었으면 멈춘다
+      var st0 = readStored();
+      if (!st0 || st0.v !== 2 || st0.session_id !== S.session_id) { becomeStale(true); return; }
+      if ((st0.rev || 0) > lastRev && st0.writer !== TAB_ID) {
+        dropDelivered(st0, S.sent_ids || []);
+        if (!st0.outbox) st0.outbox = [];
+        mergeOutbox(st0, S.outbox);
+        if (!st0.ui_langs) st0.ui_langs = [st0.ui_lang_start || 'ko'];
+        waitFlush = flushRun;   // 묻는 동안 보내던 응답이 끝난 뒤에 새 상태의 보관함을 보낸다 (같은 응답을 두 번 보내지 않게)
+        S = st0; lastRev = S.rev || 0;
+        buildSteps();
+      }
+    }
     askResume = false;
     S.metrics.resumes += 1;
     S.device.last_resume = deviceInfo();
@@ -4159,30 +4439,49 @@
     if (S && S.screen === 'eval' && curItem()) { var jc = jm(curItem()); jc.visits += 1; noteLang(jc); }
     if (S) { noteLang(S); save(); }
     if (!auto) { window.scrollTo(0, 0); focusTop(); }
-    flush();
+    if (waitFlush) { var go = function () { flushing = false; flush(); }; waitFlush.then(go, go); } else flush();
   }
   // 「처음부터 다시 하기」: 확인 → 보내지 못한 응답은 따로 보관(gc:state:v2:unsent) → 이 기기의 진행 상태를 지움 → 시작 화면
-  //   (보관된 세트의 세션이었거나 미리 보기 링크와 맞지 않으면 다시 불러와 그 세트로). 다른 탭이 이 기기에 다른 세션을 저장했으면
-  //   지우지 않고 이 탭을 멈춘다 (여러 탭 보호)
+  //   (보관된 세트의 세션이었거나 미리 보기 링크와 맞지 않으면 다시 불러와 그 세트로 — 보내던 응답이 끝난 뒤에). 다른 탭이 이 기기에
+  //   다른 세션을 저장했거나 지웠으면 지우지 않고 이 탭을 멈춘다 (여러 탭 보호). 확인 창이 떠 있던 동안 다른 탭이 바꾼 저장소는 같은
+  //   작업 안에서는 옛 값으로 읽힐 수 있으므로(Chromium) 확인 뒤의 확인·지우기는 다음 작업에서 한다
+  var restarting = false;
   function restartFresh() {
-    if (!S || !askResume || staleTab) return;
+    if (!S || !askResume || staleTab || restarting || leaving) return;
     var sameStored = function () {
       var st0 = readStored();
       if (!st0 || st0.v !== 2 || st0.session_id !== S.session_id) { becomeStale(true); return false; }
+      dropDelivered(S, st0.sent_ids);
       mergeOutbox(S, st0.outbox);   // 다른 탭이 이 세션에 더 쌓은 응답 (이미 보낸 것은 빼고)
       return true;
     };
     if (!sameStored()) return;
     var n = online(S) ? unsentAnswers(S.outbox) : 0;
     if (!window.confirm(t('gc.confirm.restart') + (n ? '\n' + t('gc.confirm.restartUnsent', { n: n }) : ''))) return;
-    if (!sameStored()) return;   // 확인 창이 떠 있는 동안 다른 탭이 바꿨을 수 있음
+    restarting = true;
+    var sid = S.session_id;
+    // 확인 창이 떠 있는 동안 다른 탭이 바꿨을 수 있음: 그 변경이 이 페이지에 도착한 뒤에 다시 읽어 확인 (afterDialog — 바로 읽으면
+    //   옛 값이 보여 다른 탭이 새로 시작한 세션을 지울 수 있었다)
+    afterDialog(function () {
+      restarting = false;
+      if (!S || S.session_id !== sid || !askResume || staleTab || leaving) return;
+      if (!sameStored()) return;
+      restartNowFresh();
+    });
+  }
+  function restartNowFresh() {
     var old = S;
-    if (!dropSession(old)) { toast(t('gc.err.restart'), 5000); return; }
-    askResume = false;
+    if (!dropSession(old)) {
+      var c0 = readStored();
+      if (!c0 || c0.session_id !== old.session_id) becomeStale(true); else toast(t('gc.err.restart'), 5000);
+      return;
+    }
+    noteRestart(old);
     var reload = setOf(G, DATA) !== ACTIVE_SET || (PREVIEW_SET && PREVIEW_SET !== setOf(G, DATA));
+    if (reload) { leaveAfterFlush(function () { location.reload(); }); return; }
+    askResume = false;
     var inFlight = flushRun;   // 지운 세션의 응답을 보내는 중이었으면 그것이 끝난 뒤에 보관함을 보낸다 (같은 응답을 두 번 보내지 않게)
     S = null; STEPS = []; ORD = {}; flushing = false; lastRev = 0;
-    if (reload) { location.reload(); return; }
     draft = restartDraft();
     T.last = performance.now();
     render();
@@ -4205,9 +4504,11 @@
     var label = '', pct = 0, showPatient = false, html = '';
     if (staleTab || askResume) { label = ''; }   // 하던 검증을 묻는 화면: 진행 표시 없음
     else if (S && S.screen === 'eval' && S.order && isAKSess()) {
-      // audit_check: '모델 2/4 · 조합 고르기' · '모델 2/4 · 판정 3/5' (판정 수는 조합을 고른 뒤에야 정해지므로 진행 막대 = 모델 단위)
+      // audit_check: '모델 B · 2/4 · 조합 고르기' · '모델 B · 2/4 · 판정 3/5' — 모델은 화면(알약 · 버튼)과 같은 글자로 (결정 D3).
+      //   판정 수는 조합을 고른 뒤에야 정해지므로 진행 막대 = 모델 단위. 아주 좁은 영어 화면은 '2/4 · '만 숨긴다 (styles.css .tp-unit)
       var sa = curStep(), pa = sa.c ? null : akPos(sa.u, sa.i);
-      html = '<span class="tp-unit">' + esc(t('gc.ak.topModel', { u: sa.u + 1, n: nUnits() })) + ' · </span>' +
+      html = '<span class="tp-model">' + esc(t('gc.ak.topModel', { l: modelLetter(sa.u) })) + ' · </span>' +
+        '<span class="tp-unit">' + esc((sa.u + 1) + '/' + nUnits()) + ' · </span>' +
         esc(sa.c ? t('gc.ak.topChoice') : t('gc.ak.topItem', { k: pa.k, n: pa.n }));
       pct = (sa.u + (pa ? pa.k / (pa.n + 1) : 0)) / nUnits() * 100;
       showPatient = true;
@@ -4247,6 +4548,7 @@
   }
 
   function render() {
+    if (leaving) return;   // 새 검증으로 이동 · 다시 불러오기 직전 (보내던 응답을 기다리는 동안)
     var testMode = (S ? S.is_test : (URL_TEST || !CFG.ENDPOINT));
     elTestBanner.hidden = !testMode;
     var preview = S ? !!S.preview : !!PREVIEW_SET;
@@ -4341,6 +4643,7 @@
     if (b.getAttribute('role') === 'radio' && b.parentNode.hasAttribute('data-field')) { pickSeg(b); return; }
     if (b.hasAttribute('data-edit')) { editFromFinal(Number(b.getAttribute('data-edit'))); return; }
     if (b.hasAttribute('data-next-part')) { restart(b.getAttribute('data-next-part')); return; }
+    if (b.hasAttribute('data-method-part')) { startNewMethod(b.getAttribute('data-method-part')); return; }
     if (b.hasAttribute('data-q1')) { setQ1(b.getAttribute('data-q1') === '1'); return; }
     if (b.hasAttribute('data-q1v')) { setQ1Verdict(b.getAttribute('data-q1v')); return; }
     if (b.hasAttribute('data-q1r')) { toggleReason(1, b.getAttribute('data-q1r')); return; }
@@ -4536,9 +4839,36 @@
       // 순서 배정 도중 멈춘 첫 검증('starting', 보관할 것 없음)은 세션이 아니다 → 그 세트를 불러오지 않는다 (load() 가 지움)
       if (s && s.v === 2 && !(s.screen === 'starting' && nothingToKeep(s))) return String(s.set_id || 'v1');
       var d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
-      if (d && d.linked) return String(d.set_id || 'v1');
+      if (d && d.linked && !archivedDraft(d)) return String(d.set_id || 'v1');
     } catch (_) {}
     return null;
+  }
+  // 실제 링크에서 이전 세트의 '다른 Part 이어서 하기' 초안: 그 세트로 이어서 하지 않는다 (결정 D6 — retireArchived 가 정리하고,
+  //   정리하지 못했으면 그대로 두되 쓰지 않음 → 활성 세트의 시작 화면). 미리 보기 링크는 실제 초안을 건드리지 않는다 (예전과 같음)
+  function archivedDraft(d) {
+    return !PREVIEW_SET && !!d && !!d.linked && !d.preview && String(d.set_id || 'v1') !== ACTIVE_SET;
+  }
+  // ---- 이전 세트의 이어서 하기 (결정 D6): 세트가 바뀐 뒤(예: v6 → v7) 실제 링크(/gc/ · ?part= · ?resume=1 · ?restart=1 · 첫 화면)로 열면 ----
+  //   ① 순서 배정 도중 멈춘 이전 세트의 시작('starting')은 먼저 초안으로 (settleStarting — 보관할 것이 없으면 지우기만)
+  //   ② 이전 세트의 '다른 Part 이어서 하기' 초안: 앞 Part 에서 못 보낸 응답(pending)은 보관함(gc:state:v2:unsent)으로 옮기고(지우지 않음 —
+  //      flushUnsent 가 한 번 보냄), 초안은 지운다. 이름·검증자 정보·검증자 id 는 이 기기의 기록(pf.changed, restart_of 없음)으로 넘겨
+  //      활성 세트의 시작 화면을 미리 채우고 '검증 방식이 바뀌었습니다'를 보인다 (참여 자격·동의는 다시; 링크의 Part 만 미리 고름;
+  //      앞 세션과 잇지 않음 — SessionOrdinal 1). 옮기지 못하면 아무것도 바꾸지 않는다 (archivedDraft 가 그 초안을 쓰지 않게 함)
+  //   미리 보기 링크는 실제 초안을 건드리지 않는다. 활성 세트의 초안은 예전과 같다.
+  function retireArchived() {
+    if (PREVIEW_SET) return;
+    try {
+      var s = readStored();
+      if (s && s.v === 2 && s.screen === 'starting' && !s.preview && String(s.set_id || 'v1') !== ACTIVE_SET) settleStarting(s);
+      var d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
+      if (!archivedDraft(d)) return;
+      var sent = sentSet();
+      var ob = (d.pending || []).filter(function (x) { return x && typeof x === 'object' && x.msg_id && !sent[x.msg_id]; });
+      if (CFG.ENDPOINT && ob.length && !writeUnsent(mergeUnsent(readUnsent(), ob))) return;
+      localStorage.removeItem(DRAFT_KEY);
+      writeRestartRec(false, { of: '', ev: String(d.evaluator_id || ''),
+        pf: { name: String(d.name || ''), fields: d.fields && typeof d.fields === 'object' ? d.fields : {}, part: '', set_id: String(d.set_id || 'v1'), changed: true } });
+    } catch (_) {}
   }
   // 보관할 것이 없는 상태: 순서 배정 전에 멈춘 첫 검증('starting', 이어서 하기 아님 — 보낼 응답 없음) · 마쳤고 보낼 응답이 없는 세션
   function nothingToKeep(s) {
@@ -4583,13 +4913,16 @@
         if (!finished) localStorage.setItem(PARK_PREFIX + String(s.session_id || 'unknown'), raw);   // 실패하면 아래는 실행되지 않음
         localStorage.removeItem(STORE_KEY);
         if (!finished) ENTRY.parked_of = String(s.session_id || '');   // 새 세션의 entry (GC_Raw 에만 남음)
+        // 마친 이전 세트의 세션(보낼 것 없음 — 지움): 마친 화면에서 새 방식을 고른 것과 같이 이름·검증자 정보·검증자 id 를 넘긴다 (결정 D1)
+        else if (s.screen === 'done' && !s.preview) {
+          var ev0 = s.evaluator || {};
+          writeRestartRec(false, { of: '', ev: String(s.evaluator_id || ''),
+            pf: { name: String(ev0.name || ''), fields: ev0.fields || {}, part: '', set_id: String(s.set_id || 'v1'), changed: true } });
+        }
       } catch (_) {}
-      return;
     }
-    try {   // 세션 없이 이전 세트의 '다른 Part 이어서 하기' 초안만 있으면: 응답이 아닌 시작 화면 초안이므로 지운다 (같은 Part 면 그대로)
-      var d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
-      if (d && d.linked && String(d.set_id || 'v1') !== ACTIVE_SET && d.part !== URL_PART) localStorage.removeItem(DRAFT_KEY);
-    } catch (_) {}
+    // 세션 없이 이전 세트의 '다른 Part 이어서 하기' 초안만 있던 경우는 retireArchived 가 먼저 정리한다 (못 보낸 응답은 보관함으로 —
+    //   예전에는 여기서 초안과 함께 지웠다)
   }
   function parkedSessions() {
     var out = [];
@@ -4598,7 +4931,7 @@
         var k = localStorage.key(i);
         if (!k || k.indexOf(PARK_PREFIX) !== 0) continue;
         var s = JSON.parse(localStorage.getItem(k) || 'null');
-        if (s && s.v === 2) out.push({ key: k, part: String(s.part || ''), at: String(s.created_at || ''), unsent: (s.outbox || []).length });
+        if (s && s.v === 2) out.push({ key: k, part: String(s.part || ''), at: String(s.created_at || ''), unsent: (s.outbox || []).length, set: String(s.set_id || 'v1') });
       }
     } catch (_) {}
     return out.sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; });   // 최근 것 먼저
@@ -4610,10 +4943,17 @@
     if (!ps.length) return '';
     var p = ps[0], d = new Date(p.at);
     var when = isNaN(d.getTime()) ? '' : t('gc.parked.started', { when: t('gc.parked.date', { m: d.getMonth() + 1, d: d.getDate() }) });
-    var what = [when, /^[A-Z]$/.test(p.part) ? 'Part ' + p.part : ''].filter(Boolean).join(' · ');
+    // 이 페이지와 다른 세트(예전 방식)의 세션이면 '예전 방식 Part A' — 이번 세트의 'Part A' 와 헷갈리지 않게
+    var pl = /^[A-Z]$/.test(p.part) ? (p.set !== pageSet() ? t('gc.parked.oldPart', { p: p.part }) : 'Part ' + p.part) : '';
+    var what = [when, pl].filter(Boolean).join(' · ');
     return '<div class="notice info gc-parked" id="parkedCard"><p>' + esc(t('gc.parked.text', { what: what ? t('gc.parked.what', { x: what }) : '' })) +
       (p.unsent ? ' ' + esc(t('gc.parked.unsent', { n: p.unsent })) : '') + '</p>' +
       '<button type="button" class="btn btn-ghost" data-act="unpark" data-key="' + esc(p.key) + '">' + esc(t('gc.parked.btn')) + '</button></div>';
+  }
+  // 새 방식의 검증을 처음부터 (결정 D1 · D6 — 이전 세트의 세션을 마친 화면에서 고름 · 이전 세트의 이어서 하기 초안 · 이전 세트의 세션을
+  //   처음부터 다시 함): 시작 화면에 '검증 방식이 바뀌었습니다' (이름·검증자 정보는 미리 채움, 참여 자격·동의는 다시)
+  function changedHTML() {
+    return (!S && !draft.linked && draft.method_changed) ? '<p class="notice info gc-changed-note" id="changedNote">' + esc(t('gc.intro.changed')) + '</p>' : '';
   }
   function unpark(key) {
     if (S || !key || key.indexOf(PARK_PREFIX) !== 0) return;
@@ -4670,10 +5010,11 @@
     // 미리 보기 링크의 ?restart=1 은 미리 보기 세션만, 실제 링크는 실제 세션만 (미리 보기 링크로 실제 세션을 조용히 지우지 않음 —
     //   그 세션은 '하던 검증이 있습니다'로 묻는다)
     if (!!s0.preview !== !!PREVIEW_SET) return;
-    if (dropSession(s0)) RESTARTED_NOW = true;
+    if (dropSession(s0)) { noteRestart(s0); RESTARTED_NOW = true; }
   }
   function ensureSet(cb) {
     separatePreview();
+    retireArchived();    // 이전 세트의 이어서 하기 초안 · 멈춘 시작 (결정 D6) — 세트를 불러오기 전에
     restartFromLink();   // ?restart=1: 세트를 불러오기 전에 (보관된 세트의 세션도)
     parkForLink();
     var saved = savedSetId();

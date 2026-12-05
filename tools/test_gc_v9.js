@@ -18,6 +18,10 @@
  *      judgments are left out of [7-2]–[7-5] with a note but kept in GC_Adjudication), the restart in [1] (own column, not a
  *      drop-out) and [2] (the restarted session's corrected profile), v7 judgments kept out of [4] / [4-2] / [4-3], codebook rows
  *      for every new column, the GC_Choices sheet and the [7-x] tables; no [7-x] block when the active set is not audit_check
+ *   5) backend v9.1 (2026-12-06): a RestartOf replaces only a session of the same physician (same EvaluatorId; EvaluatorCode when one
+ *      row has none — decision D5): [1] keeps another physician's dropped session as a drop-out (status, completion denominator, note
+ *      with the count), [2] reads that physician's own first session, 「이어서 검증한 세션」 leaves replaced sessions out; [0] 동명이인
+ *      counts devices as distinct DeviceIds and says 같은 기기 / 다른 기기 from them (EF10)
  * Run by tools/test_summary.js (so also by tools/test_gc.js). No network. Prints PASS/FAIL lines; exit 1 on failure.
  */
 'use strict';
@@ -38,7 +42,7 @@ const V7 = setJson('v7');
 const PART7 = {};
 V7.parts.forEach(p => { PART7[p.id] = p; });
 const INDEX_URL = 'https://eval.asclep.org/gc/data/sets/index.json';
-const BACKEND = '2026-12-05.gc-backend-v9';
+const BACKEND = '2026-12-06.gc-backend-v9.1';   // v9.1 = v9 + summary rules (restart replacement, [0] devices)
 const BACKEND_V8 = '2026-12-04.gc-backend-v8';
 const APP7 = '2026-12-05.gc-v7.0';
 const INSTR7 = 'GC physician validation v7 (per CDSS model: physician picks one of three regimens; per judgment: AI audit first, ' +
@@ -1182,6 +1186,111 @@ function wantRow(C, ph, m, a, itemOrder) {
   const S7 = read(e7.SS, 'GC_Summary') || [];
   ok('active v7, no responses: summary builds, [7-1]–[7-5] present with n 0', !err && ['[7-1]', '[7-2]', '[7-3]', '[7-4]', '[7-5]'].every(k => S7.some(r => String(r[0]).startsWith(k))) &&
     blockRows(sec7(S7, '[7-1]', '[7-2]')).every(r => r[3] === 0), err);
+})();
+
+// =====================================================================
+// 5) Backend v9.1: a RestartOf replaces only a session of the same physician (decision D5) · [0] device counts (EF10)
+// =====================================================================
+(function restartPhysicians() {
+  const env = makeEnv();
+  const C = env.ctx;
+  let tick = 0;
+  const T = () => iso(5000000 + 1000 * (++tick));
+  // a session: models 1..n chose combination 1, `limit` judgments answered (agree), finished or not
+  const run = (ph, o) => {
+    o = o || {};
+    start7(env, ph);
+    ph.order.slice(0, o.models || 4).forEach(u => choose(ph, u, 1, { at: T() }));
+    sessionItems(ph).slice(0, o.limit || 999).forEach((m, k) => judge(env, ph, m, { agree: true, at: T() }, k + 1));
+    if (o.finish) env.post(base7(ph, 'gc_finish', { judgments: [], session: { started_at: iso(0), finished_at: T(), total_active_ms: 600000, total_wall_ms: 900000 } }));
+  };
+  // (b) physician 1 stops Part A (another profile); on the same device another physician presses 처음부터 다시 하기, types another name
+  //     (new evaluator id) and finishes — the device's record still names physician 1's session (RestartOf, the raw link).
+  //     Physician 1 later finishes Part B on the same device (their first session's profile is the one [2] reads)
+  const P1a = physician('가나다', 'A', { fields: { board_years: '5년 미만', setting: '병원·의원', ai_freq: '거의 매일' }, codes: { board_years: 1, setting: 3, ai_freq: 5 } });
+  run(P1a, { models: 1, limit: 2 });
+  const Q = physician('다른의사', 'A', { dev: P1a.dev, restartOf: P1a.sid });
+  run(Q, { finish: true });
+  const P1b = physician('가나다', 'B', { evId: P1a.evId, dev: P1a.dev });
+  run(P1b, { models: 2, finish: true });
+  // (a) the same physician restarts a continuation (Part B after Part A): replaced, as in backend v9
+  const R0 = physician('라마바', 'A');
+  run(R0, { models: 2, finish: true });
+  const R1 = physician('라마바', 'B', { evId: R0.evId, dev: R0.dev, ordinal: 2, linked: R0.sid });
+  run(R1, { models: 1, limit: 2 });
+  const R2 = physician('라마바', 'B', { evId: R0.evId, dev: R0.dev, ordinal: 2, linked: R0.sid, restartOf: R1.sid });
+  run(R2, { models: 2, finish: true });
+  // fallback without an EvaluatorId on one row: the same EvaluatorCode (same name) = replaced; another name = not replaced
+  const S1 = physician('사아자', 'A', { evId: '' });
+  run(S1, { models: 1, limit: 2 });
+  const S2 = physician('사 아자', 'A', { dev: S1.dev, restartOf: S1.sid });   // spaces ignored by the pseudonym code
+  run(S2, { models: 2, finish: true });
+  const S3 = physician('차카타', 'B', { evId: '' });
+  run(S3, { models: 1, limit: 2 });
+  const S4 = physician('파하가', 'B', { dev: S3.dev, restartOf: S3.sid });
+  run(S4, { models: 2, finish: true });
+
+  const SS = objs(env.SS, 'GC_Sessions');
+  const sOf = ph => SS.find(x => x.SessionId === ph.sid) || {};
+  ok('D5 world: RestartOf stored as the raw link whatever the name (Q → P1a, R2 → R1, S2 → S1, S4 → S3)',
+    sOf(Q).RestartOf === P1a.sid && sOf(R2).RestartOf === R1.sid && sOf(S2).RestartOf === S1.sid && sOf(S4).RestartOf === S3.sid,
+    JSON.stringify([sOf(Q).RestartOf, sOf(R2).RestartOf, sOf(S2).RestartOf, sOf(S4).RestartOf]));
+  ok('D5 world: the dropped sessions are in_progress (P1a, R1, S1, S3), the others completed',
+    [P1a, R1, S1, S3].every(ph => sOf(ph).Status === 'in_progress') && [Q, P1b, R0, R2, S2, S4].every(ph => sOf(ph).Status === 'completed'),
+    JSON.stringify(SS.map(x => [x.EvaluatorName, x.Status])));
+  ok('D5 world: Q has another EvaluatorCode and EvaluatorId than P1a; S2 the same EvaluatorCode as S1 (S1 without EvaluatorId)',
+    sOf(Q).EvaluatorCode !== sOf(P1a).EvaluatorCode && sOf(Q).EvaluatorId !== sOf(P1a).EvaluatorId &&
+    sOf(S1).EvaluatorId === '' && sOf(S2).EvaluatorCode === sOf(S1).EvaluatorCode && sOf(S4).EvaluatorCode !== sOf(S3).EvaluatorCode);
+
+  C.buildGcSummary(false);
+  const S = read(env.SS, 'GC_Summary') || [];
+  const b1 = sec7(S, '[1] 참여 흐름', '[2]');
+  const h1 = b1[1] || [], r1 = (b1.slice(2).find(r => r[0] === '전체')) || [];
+  const repCol = h1.indexOf('처음부터 다시 하기로 대체된 세션');
+  // 10 sessions; replaced = R1 (same EvaluatorId) and S1 (same EvaluatorCode, no EvaluatorId); P1a and S3 keep their status
+  ok('[1] 전체 (D5): 10 sessions, 시작만 0, 진행 중 2 (P1a, S3 = drop-outs), 완료 6, 완료율 6 ÷ 8 = 0.75, 대체된 세션 2 (R1, S1)',
+    repCol > 0 && r1[3] === 10 && r1[4] === 0 && r1[5] === 2 && r1[6] === 6 && r1[8] === 0.75 && r1[repCol] === 2, JSON.stringify([h1, r1]));
+  ok('[1] note: 다른 전문의가 처음부터 다시 하기로 이어받은 세션 2개는 대체로 보지 않고 원래 상태로 셉니다',
+    b1.some(r => /다른 전문의가 처음부터 다시 하기로 이어받은 세션 2개는 대체로 보지 않고 원래 상태로 셉니다/.test(String(r[0]))), JSON.stringify(b1.map(r => r[0])));
+  ok('[1] note on the replaced sessions names the same-physician rule and the continuation count',
+    b1.some(r => /두 세션이 같은 전문의 — 같은 EvaluatorId, 어느 한쪽에 없으면 같은 EvaluatorCode — 일 때만/.test(String(r[0])) && /「이어서 검증한 세션」에서도 뺍니다/.test(String(r[0]))));
+  const cont = b1.find(r => /^이어서 검증한 세션/.test(String(r[0]))) || [];
+  eq('[1] 이어서 검증한 세션 = 1 (R2; R1 was replaced by R2)', cont[1], 1);
+  // (c) [2]: physician 1's profile = their first session's (P1a is not replaced by another physician's restart)
+  const b2 = sec7(S, '[2] 검증자 특성', '[3]');
+  const by2 = b2.filter(r => r[1] !== '' && r[1] !== undefined).map(r => [r[1], r[2]]);
+  ok('[2] (D5): board_years 5년 미만 n 1 (physician 1 from P1a, not from P1b) and 10–19년 n 5',
+    by2.some(x => x[0] === '5년 미만' && x[1] === 1) && by2.some(x => x[0] === '10–19년' && x[1] === 5), JSON.stringify(b2.slice(0, 8)));
+  eq('[0] (D5): 참여 전문의 수 = 6 (가나다, 다른의사, 라마바, 사아자, 차카타, 파하가)', (S.find(r => String(r[0]).startsWith('참여 전문의 수')) || [])[1], 6);
+  // (the previous v9 rule replaced every RestartOf target: 진행 중 0, 완료율 1, 대체된 세션 4, 이어서 검증한 세션 2, 5년 미만 n 0)
+
+  // ---- EF10: [0] '동명이인 의심' counts devices as distinct DeviceIds ----
+  const e2 = makeEnv();
+  const run2 = ph => {   // every session answers the same judgment (P051_claude combination 1, first item)
+    start7(e2, ph);
+    choose(ph, 'P051_claude', 1, { at: T() });
+    e2.post(base7(ph, 'gc_judgment', { judgment: acJ(ph, comboItems('P051_claude', 1)[0], { agree: true, at: T() }, 1) }));
+  };
+  // one device, two evaluator ids, same profile, the same judgment again (a restart continued without the device's record)
+  const T1 = physician('한기기', 'A', { dev: 'dev-one' }), T2 = physician('한기기', 'A', { dev: 'dev-one' });
+  // two devices, two evaluator ids, same profile, the same judgment again
+  const U1 = physician('두기기', 'A', { dev: 'dev-u1' }), U2 = physician('두기기', 'A', { dev: 'dev-u2' });
+  // one device, two evaluator ids, different profiles → split
+  const V1 = physician('나눔', 'A', { dev: 'dev-v' }),
+    V2 = physician('나눔', 'A', { dev: 'dev-v', fields: { board_years: '5년 미만', setting: '병원·의원', ai_freq: '거의 매일' }, codes: { board_years: 1, setting: 3, ai_freq: 5 } });
+  [T1, T2, U1, U2, V1, V2].forEach(run2);
+  e2.ctx.buildGcSummary(false);
+  const S0 = read(e2.SS, 'GC_Summary') || [];
+  const f = S0.find(r => String(r[0]).startsWith('동명이인 의심')) || [];
+  const code = ph => (objs(e2.SS, 'GC_Sessions').find(x => x.SessionId === ph.sid) || {}).EvaluatorCode;
+  eq('[0] 동명이인 의심 = 3 codes', f[1], 3);
+  ok('[0] (EF10) one DeviceId: 검증자 ID 2개 · 기기 1개, … 같은 판정을 같은 기기에서 다시 함 → 1명으로 집계',
+    String(f[2]).includes(code(T1) + ': 검증자 ID 2개 · 기기 1개, 전문의 정보는 같고 같은 판정을 같은 기기에서 다시 함 → 1명으로 집계 (최신 판정)'), f[2]);
+  ok('[0] (EF10) two DeviceIds: 검증자 ID 2개 · 기기 2개, … 다른 기기에서 다시 함',
+    String(f[2]).includes(code(U1) + ': 검증자 ID 2개 · 기기 2개, 전문의 정보는 같고 같은 판정을 다른 기기에서 다시 함 → 1명으로 집계 (최신 판정)'), f[2]);
+  ok('[0] (EF10) split rule unchanged: different profiles on one device → 검증자 ID 2개 · 기기 1개, 따로 집계',
+    String(f[2]).includes(code(V1) + ': 검증자 ID 2개 · 기기 1개, 전문의 정보(Eval_*)가 서로 다름 → 따로 집계 (' + code(V1) + '-1 …)'), f[2]);
+  eq('[0] (EF10) 참여 전문의 수 = 4 (한기기, 두기기, 나눔 × 2)', (S0.find(r => String(r[0]).startsWith('참여 전문의 수')) || [])[1], 4);
 })();
 
 console.log(`\n${passes} passed, ${failures} failed`);

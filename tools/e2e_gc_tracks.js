@@ -35,8 +35,10 @@
  *                  the same step; the same for a continuation draft of a preview session (gc:preview:draft:v2); ?reset=1 clears both
  *   starting       a start stopped while the order was assigned (screen 'starting'): a continuation comes back as its draft with
  *                  the previous Part's unsent answers (then sent with the new session); a first session of the archived set v3 is
- *                  dropped and the ACTIVE set's start screen opens; a stopped continuation of an archived set is parked by a link
- *                  to another Part; unpark() parks a session another tab stored meanwhile instead of overwriting it
+ *                  dropped and the ACTIVE set's start screen opens; a stopped continuation of an archived set opened by a link to
+ *                  another Part is retired (decision D6: its unsent answer queued, no draft, nothing parked, the method-changed
+ *                  notice, name prefilled, the link's Part preselected); an unfinished archived session is parked by such a link
+ *                  ('예전 방식 Part A'); unpark() parks a session another tab stored meanwhile instead of overwriting it
  *   enmarkers      English UI (?lang=en), AC first judgment: marker groups lang="en", English marker names, a Korean hidden
  *                  source label lang="ko" (none on an English one); loadfail also checks that the retry asks for a new address (?r=)
  * Combination groups (every Part): exactly 3 group intros (pill, '판정 a–b / 36' range, h1/lead/dock without any count, regimens in
@@ -929,8 +931,11 @@ async function passResumeAsk(R, label, want) {
   const a = await q();
   const p = PART(want.part), plab = want.plab || (p ? (typeof p.label === 'object' ? p.label.ko : p.label) : want.part);
   const lineRe = new RegExp(`^\\d{1,2}월 \\d{1,2}일에 시작한 ${plab.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} · 판정 ${want.done}/${want.total} 완료$`);
-  R.check(a.asking === true && a.eyebrow === T('gc.resume.eyebrow') && a.h1 === T('gc.resume.title') && a.restart === T('gc.resume.restart') && a.note === T('gc.resume.note'),
-    `[${label}] restart question texts ${JSON.stringify([a.asking, a.eyebrow, a.h1, a.restart, a.note])}`);
+  // the note: a preview session (?preview=, nothing is ever sent) says so instead of 'answers already sent are kept' (review EF3)
+  const isPreview = !!(JSON.parse(a.raw || '{}') || {}).preview;
+  R.check(a.asking === true && a.eyebrow === T('gc.resume.eyebrow') && a.h1 === T('gc.resume.title') && a.restart === T('gc.resume.restart') &&
+    a.note === T(isPreview ? 'gc.resume.notePreview' : 'gc.resume.note'),
+    `[${label}] restart question texts ${JSON.stringify([a.asking, a.eyebrow, a.h1, a.restart, a.note, isPreview])}`);
   R.check(lineRe.test(a.line || ''), `[${label}] restart question line "${a.line}" (expected ${lineRe})`);
   R.check(a.bt === T('gc.resume.btn') && a.sub === want.where, `[${label}] 「이어서 하기」 "${a.bt}" / "${a.sub}" (expected "${want.where}")`);
   R.check(!/E2E 검증자/.test(a.line || ''), `[${label}] the evaluator's name on the restart question`);
@@ -1897,8 +1902,10 @@ async function runStarting(browser) {
     const actParts = (ACT_DESIGN.gc ? ACT_DESIGN.gc.parts : []).map(p => p.id);
     R.check(r3.set === ACTIVE_GC && !r3.lf && r3.state === null && !k3.st && !k3.dr, `[starting v3] data ${r3.set} (expected the active GC set ${ACTIVE_GC}) loadfail ${r3.lf} stored ${!!k3.st} draft ${!!k3.dr}`);
     R.check(JSON.stringify(r3.parts) === JSON.stringify(actParts), `[starting v3] Parts on the start screen ${JSON.stringify(r3.parts)} (expected the active set's ${JSON.stringify(actParts)})`);
-    // 3) a stopped continuation of the archived set with an unsent answer, then a link to another Part of the active set: parked
-    //    (kept), not dropped
+    // 3) a stopped continuation of the archived set with an unsent answer, then a link to another Part of the active set: decision D6 —
+    //    not continued into the old set and not parked: the unsent answer goes to the unsent queue (sent from there, never dropped), the
+    //    stopped start is cleared, and the active set's start screen says that the validation method changed (name prefilled, the
+    //    link's Part preselected, eligibility and consent asked again)
     const st4 = stopped(v3, { is_test: true, session_id: 'e2e-v3-cont', linked_session_id: 'e2e-v3-first', outbox: [{ msg_id: 'e2e-unsent-3', action: 'gc_judgment' }] });
     delete st4.preview;
     await put(st4);
@@ -1906,20 +1913,48 @@ async function runStarting(browser) {
     await page.goto(`${BASE}/gc/?part=${linkPart}&src=e2e-starting`);
     await page.waitForSelector('#eligCard');
     const k4 = await keys();
-    R.check(!k4.st && JSON.stringify(k4.parked) === '["gc:parked:v2:e2e-v3-cont"]' && !!(await page.$('#parkedCard')),
-      `[starting parked] stored ${!!k4.st} parked ${JSON.stringify(k4.parked)} card ${!!(await page.$('#parkedCard'))}`);
-    // 4) meanwhile another tab stores an unfinished session; '이전 검증 이어서 하기' here parks that session instead of overwriting it
+    let queued4 = false;
+    for (let w = 0; w < 25 && !queued4; w++) {
+      const un = await page.evaluate(() => { try { return JSON.parse(localStorage.getItem('gc:state:v2:unsent') || '[]').map(p => p.msg_id); } catch (_) { return []; } });
+      queued4 = un.includes('e2e-unsent-3') || R.posts.some(p => p.msg_id === 'e2e-unsent-3');
+      if (!queued4) await sleep(200);
+    }
+    const note4 = await page.$eval('#changedNote', e => e.textContent).catch(() => null);
+    R.check(!k4.st && !k4.dr && JSON.stringify(k4.parked) === '[]' && !(await page.$('#parkedCard')),
+      `[starting archived cont, D6] stored ${!!k4.st} draft ${!!k4.dr} parked ${JSON.stringify(k4.parked)} card ${!!(await page.$('#parkedCard'))}`);
+    R.check(queued4, '[starting archived cont, D6] the unsent answer of the stopped start is neither queued nor sent');
+    R.check(note4 === T('gc.intro.changed'), `[starting archived cont, D6] method-changed notice "${note4}"`);
+    await page.click('[data-elig="yes"]');
+    await page.waitForSelector('#evaluatorCard');
+    const f4 = await page.evaluate(() => ({ name: (document.getElementById('evName') || {}).value || '', set: window.GC_DATA.set_id, state: window.__GC_APP__.state(),
+      pressed: Array.from(document.querySelectorAll('[data-part][aria-pressed="true"]')).map(e => e.getAttribute('data-part')),
+      consent: !!(document.getElementById('evConsent') || {}).checked }));
+    R.check(f4.name === v3.evaluator.name && f4.set === ACTIVE_GC && f4.state === null && JSON.stringify(f4.pressed) === JSON.stringify([linkPart]) && !f4.consent,
+      `[starting archived cont, D6] start screen ${JSON.stringify(f4)} (expected the name "${v3.evaluator.name}", set ${ACTIVE_GC}, Part ${linkPart}, consent asked again)`);
+    // 4) an unfinished session of the archived set (eval, with an unsent answer), then a link to another Part of the active set: parked
+    //    (kept), not dropped; the notice names its Part as the previous method's (EF8)
+    const st5 = Object.assign(JSON.parse(JSON.stringify(v3)), { is_test: true, session_id: 'e2e-v3-eval', outbox: [{ msg_id: 'e2e-unsent-4', action: 'gc_judgment' }] });
+    delete st5.preview;
+    await put(st5);
+    await page.goto(`${BASE}/gc/?part=${linkPart}&src=e2e-starting`);
+    await page.waitForSelector('#eligCard');
+    const k5p = await keys();
+    const card5 = await page.$eval('#parkedCard p', e => e.textContent).catch(() => '');
+    R.check(!k5p.st && JSON.stringify(k5p.parked) === '["gc:parked:v2:e2e-v3-eval"]' && !!card5,
+      `[starting parked] stored ${!!k5p.st} parked ${JSON.stringify(k5p.parked)} card ${!!card5}`);
+    R.check(card5.includes(T('gc.parked.oldPart', { p: st5.part })), `[starting parked] the notice does not name the previous method: "${card5}"`);
+    // 5) meanwhile another tab stores an unfinished session; '이전 검증 이어서 하기' here parks that session instead of overwriting it
     const other = Object.assign(JSON.parse(JSON.stringify(v3)), { session_id: 'e2e-other-tab', is_test: true });
     delete other.preview;
     await put(other, true);
     await Promise.all([page.waitForNavigation(), page.click('#parkedCard [data-act="unpark"]')]);
-    await page.waitForSelector('#evaluatorCard');
-    const k5 = await keys(), d5 = k5.dr ? JSON.parse(k5.dr) : null;
+    await page.waitForFunction(() => { const s = window.__GC_APP__ && window.__GC_APP__.state(); return s && s.screen === 'eval'; }, null, { timeout: 20000 });
+    const k5 = await keys();
     const otherKept = await page.evaluate(() => localStorage.getItem('gc:parked:v2:e2e-other-tab'));
     R.check(otherKept === JSON.stringify(other) && JSON.stringify(k5.parked) === '["gc:parked:v2:e2e-other-tab"]', `[unpark] parked ${JSON.stringify(k5.parked)}, other tab's session kept unchanged ${otherKept === JSON.stringify(other)}`);
-    // the unparked stopped continuation opens as its continuation draft on its own set
-    R.check(!k5.st && !!d5 && d5.linked === 'e2e-v3-first' && d5.set_id === 'v3' && JSON.stringify((d5.pending || []).map(x => x.msg_id)) === '["e2e-unsent-3"]' &&
-      (await page.evaluate(() => window.GC_DATA.set_id)) === 'v3', `[unpark] draft ${String(k5.dr).slice(0, 200)}`);
+    // the unparked session resumes on its own set without the question (the app's own reload: gc:resume_once)
+    const r5 = await page.evaluate(() => ({ set: window.GC_DATA.set_id, sid: window.__GC_APP__.state().session_id, ask: !!document.getElementById('resumeAsk') }));
+    R.check(!!k5.st && r5.set === 'v3' && r5.sid === 'e2e-v3-eval' && !r5.ask, `[unpark] resumed ${JSON.stringify(r5)}`);
   } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
   await R.ctx.close();
   return R;

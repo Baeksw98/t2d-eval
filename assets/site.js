@@ -14,6 +14,14 @@
  *    GC in progress (eval/final) gets the same two actions (site gc-v7.0): 이어서 하기 → gc/?resume=1 (resumes without gc.js's
  *    '하던 검증이 있습니다' question) and 처음부터 다시 → gc/?restart=1 (gc.js clears the session without asking; a finished session
  *    is kept). Without a GC item, a non-empty GC unsent queue gets an item → gc/ (opening /gc/ sends it). #pcCaRestart stays CA-only.
+ *    The active GC set = data/design.js gc_set_id (written when the GC set differs from the CA set), else its set_id; without
+ *    design.js no set is compared (as before). A GC state of another (archived) set — e.g. a v6 session after the switch to v7:
+ *      - eval/final: 이어서 하기 → plain gc/ (no ?resume=1), so /gc/ asks the question with the 'method changed' line (decision D8);
+ *        처음부터 다시 stays gc/?restart=1.
+ *      - a next-Part continuation draft (gc:draft:v2 with .linked) or a continuation start that stopped while its order was assigned
+ *        ('starting' with linked_session_id): never 'Part B 준비됨' — one item 'the validation has changed · you can start the new
+ *        evaluation' → gc/ (decision D6: gc.js moves its unsent answers to the queue, clears it and opens the active set's start screen).
+ *    Preview sessions and drafts (?preview=, .preview — never sent to the server) are not listed: they continue only on preview links.
  * 3) About: highlights the current section in the sticky table of contents. On phones details[data-mobile-closed]
  *    (open in the HTML) start closed; a link into a closed block opens it.
  * 4) Entry referrer: keeps the external origin of this visit ('' = direct) in sessionStorage 't2d:entry_ref', because
@@ -110,6 +118,9 @@
   }
 
   // ---- 2) resume banner ----
+  // the active GC set ('' without data/design.js → no set comparison)
+  var GC_SET = DESIGN ? String(DESIGN.gc_set_id || DESIGN.set_id || '') : '';
+  function oldGcSet(x) { return !!GC_SET && String((x && x.set_id) || 'v1') !== GC_SET; }
   function read(key) {
     try { var raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : null; } catch (_) { return null; }
   }
@@ -144,32 +155,43 @@
       }
     }
     var gs = read(GC_KEY);
+    if (gs && gs.preview) gs = null;   // a preview session continues only on a preview link (gc.js moves it aside on a real one)
     var gcActive = false;
+    // the validation has changed (decision D6): a next-Part continuation of an archived set is not continued → the new evaluation
+    var changedItem = function () {
+      return { track: 'gc', href: 'gc/', title: t('site.resume.gc.changed.t'), sub: [t('site.resume.gc.changed.s')],
+        btn: t('site.resume.btn.new'), icon: 'i-resume', bare: true };
+    };
     if (gs && gs.v === 2) {
       var p = letter(gs.part) ? 'Part ' + letter(gs.part) : '';
       var gUnsent = (gs.outbox && gs.outbox.length) || 0;
+      // a session of an archived set: 이어서 하기 opens /gc/'s question with the 'method changed' line (decision D8)
+      var resumeHref = oldGcSet(gs) ? 'gc/' : 'gc/?resume=1';
       if (gs.screen === 'eval') {
         gcActive = true;
-        out.push({ track: 'gc', href: 'gc/?resume=1', title: t('site.resume.gc.eval.t'),
+        out.push({ track: 'gc', href: resumeHref, title: t('site.resume.gc.eval.t'),
           sub: [p, t('site.resume.inprog')], btn: t('site.resume.btn'), icon: 'i-resume', test: gs.is_test,
           restart: 'gc/?restart=1' });
       } else if (gs.screen === 'final') {
         gcActive = true;
-        out.push({ track: 'gc', href: 'gc/?resume=1', title: t('site.resume.gc.final.t'),
+        out.push({ track: 'gc', href: resumeHref, title: t('site.resume.gc.final.t'),
           sub: [p, t('site.resume.gc.final.s')], btn: t('site.resume.btn'), icon: 'i-resume', test: gs.is_test,
           restart: 'gc/?restart=1' });
       } else if (gs.screen === 'done' && gUnsent) {
         gcActive = true;
         out.push({ track: 'gc', href: 'gc/', title: t('site.resume.gc.unsent.t'),
           sub: [p, t('site.resume.gc.unsent.s')], btn: t('site.resume.btn.send'), icon: 'i-send', test: gs.is_test });
+      } else if (gs.screen === 'starting' && gs.linked_session_id && oldGcSet(gs)) {
+        gcActive = true;   // a continuation start of an archived set that stopped while its order was assigned
+        out.push(changedItem());
       }
     }
     if (!gcActive) {
       var d = read(GC_DRAFT_KEY);
-      if (d && d.linked) {
+      if (d && d.linked && !d.preview) {
         gcActive = true;
         var dp = letter(d.part);
-        out.push({ track: 'gc', href: 'gc/', title: t('site.resume.gc.draft.t'),
+        out.push(oldGcSet(d) ? changedItem() : { track: 'gc', href: 'gc/', title: t('site.resume.gc.draft.t'),
           sub: [dp ? t('site.resume.gc.draft.part', { p: dp }) : t('site.resume.gc.draft.next'), t('site.resume.gc.draft.s')],
           btn: t('site.resume.btn'), icon: 'i-resume' });
       }
@@ -192,7 +214,7 @@
     if (caRestartHint) caRestartHint.hidden = !items.some(function (r) { return r.track === 'ca' && r.restart; });
     if (!items.length) { zone.hidden = true; zone.innerHTML = ''; return; }
     zone.innerHTML = '<h2 class="sr-only">' + esc(t('site.resume.h')) + '</h2>' + items.map(function (r) {
-      var sub = r.sub.filter(Boolean).join(' · ') + (r.test ? ' · ' + t('site.resume.test') : '') + ' — ' + t('site.resume.saved');
+      var sub = r.sub.filter(Boolean).join(' · ') + (r.test ? ' · ' + t('site.resume.test') : '') + (r.bare ? '' : ' — ' + t('site.resume.saved'));
       return '<div class="resume ' + r.track + '">' +
         '<span class="r-icon" aria-hidden="true"><svg class="ic"><use href="assets/icons.svg#' + r.icon + '"/></svg></span>' +
         '<div><h3 class="r-title">' + esc(r.title) + '</h3><p>' + esc(sub) + '</p></div>' +

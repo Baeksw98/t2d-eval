@@ -298,7 +298,7 @@ const PART_UNITS = {};
 GC_CONFIG.PARTS.forEach(p => { PART_UNITS[p.id] = p.sequences[0].slice(); });
 const partItems = part => PART_UNITS[part].reduce((a, k) => a.concat(GC_DATA.units[k].items.map(it => it.id)), []);
 const uuid = () => crypto.randomUUID();
-const BACKEND_NOW = '2026-12-05.gc-backend-v9';
+const BACKEND_NOW = '2026-12-06.gc-backend-v9.1';
 const T0 = Date.parse('2026-11-20T01:00:00Z');
 const iso = ms => new Date(T0 + ms).toISOString();
 
@@ -1077,8 +1077,9 @@ const endItems = (a, b) => ({
     ok('split codes shown as G001-1 in comments', /G001-1: 감점이 맞음/.test(String(a.Comments)), a.Comments);
     const f = sumRow(env.SS, '동명이인 의심');
     eq('GC_Summary [0] 동명이인 의심 = 2 codes', f[1], 2);
-    ok('GC_Summary [0] says which code was split and which was merged', /G001: 기기 2개, 전문의 정보\(Eval_\*\)가 서로 다름 → 따로 집계/.test(String(f[2])) &&
-      /G002: 기기 2개, 전문의 정보는 같고 같은 판정을 다른 기기에서 다시 함 → 1명으로 집계/.test(String(f[2])), f[2]);
+    // 기기 = 서로 다른 DeviceId 수, 검증자 ID = EvaluatorId 수 (백엔드 v9.1~)
+    ok('GC_Summary [0] says which code was split and which was merged', /G001: 검증자 ID 2개 · 기기 2개, 전문의 정보\(Eval_\*\)가 서로 다름 → 따로 집계/.test(String(f[2])) &&
+      /G002: 검증자 ID 2개 · 기기 2개, 전문의 정보는 같고 같은 판정을 다른 기기에서 다시 함 → 1명으로 집계/.test(String(f[2])), f[2]);
     eq('participating physicians = 3', sumRow(env.SS, '참여 전문의 수')[1], 3);
   }
 
@@ -2893,7 +2894,8 @@ function makeV2() {
 
   // safety net: an audit_check answer counts as delivered only when the response names gc-backend-v9 or later
   [[undefined, false], ['', false], ['2026-12-04.gc-backend-v8', false], ['gc-backend-v7', false], ['2026-12-04.ca-backend-v9', false],
-    ['gc-backend-v', false], ['2026-12-05.gc-backend-v9', true], ['2027-01-10.gc-backend-v10', true], ['gc-backend-v12', true]]
+    ['gc-backend-v', false], ['2026-12-05.gc-backend-v9', true], ['2026-12-06.gc-backend-v9.1', true], ['2027-01-10.gc-backend-v10', true],
+    ['gc-backend-v12', true]]
     .forEach(([v, want]) => eq(`ak7 safety net: backendOk(${JSON.stringify(v)})`, F.backendOk(v), want));
   const bv = (CODE_REAL.match(/var GC_BACKEND_VERSION = '([^']+)'/) || [])[1];
   ok('ak7 safety net: the built backend (gas/GcCode.gs ' + bv + ') is accepted', !!bv && F.backendOk(bv));
@@ -2916,6 +2918,57 @@ function makeV2() {
   box.localStorage.fail = true;
   ok('unsent: a failing write reports false (the restart then keeps the session)', F.writeUnsent([{ msg_id: 'q' }]) === false);
   box.localStorage.fail = false;
+
+  // dropSession (「처음부터 다시 하기」 · ?restart=1 · 새 검증 시작 · D1): the stored session's unsent answers move to the queue (minus
+  //   what this device already sent — the sent ring gc:state:v2:sent), then the session is removed. If the removal fails, the queue is
+  //   put back as it was (review finding robust-F8: otherwise the answers stay both in the session and in the queue → sent twice)
+  (function () {
+    const st = {};
+    const lsx = {
+      failRemove: '',
+      getItem(k) { return Object.prototype.hasOwnProperty.call(st, k) ? st[k] : null; },
+      setItem(k, v) { st[k] = String(v); },
+      removeItem(k) { if (k === this.failRemove) throw new Error('blocked'); delete st[k]; }
+    };
+    const dbox = { localStorage: lsx, sessionStorage: { setItem() {}, removeItem() {} }, CFG: { ENDPOINT: 'https://x' }, S: null, PREVIEW_SET: '' };
+    vm.runInNewContext([
+      "var STORE_KEY = 'gc:state:v2', UNSENT_KEY = STORE_KEY + ':unsent', SENT_KEY = STORE_KEY + ':sent', RESUME_ONCE_SS = 'gc:resume_once';",
+      fn('online'), fn('mergeUnsent'), fn('readUnsent'), fn('writeUnsent'), fn('readSent'), fn('sentSet'), fn('ssSet'), fn('dropSession'),
+      'this.drop = dropSession;'
+    ].join('\n'), dbox);
+    const sess = (id, outbox, extra) => Object.assign({ v: 2, session_id: id, screen: 'eval', outbox: outbox.map(m => ({ msg_id: m, action: 'gc_judgment' })) }, extra || {});
+    const qIds = () => JSON.parse(st['gc:state:v2:unsent'] || '[]').map(x => x.msg_id).join(',');
+    const reset = (stored, queue, sent) => {
+      Object.keys(st).forEach(k => delete st[k]);
+      if (stored) st['gc:state:v2'] = JSON.stringify(stored);
+      if (queue) st['gc:state:v2:unsent'] = JSON.stringify(queue.map(m => ({ msg_id: m })));
+      if (sent) st['gc:state:v2:sent'] = JSON.stringify(sent);
+      lsx.failRemove = '';
+    };
+    // normal: the page's and the stored outbox merged, what the sent ring holds dropped, the session removed
+    const a = sess('s1', ['m1', 'm2'], { sent_ids: [] });
+    reset(sess('s1', ['m2', 'm3']), ['q0'], ['m3']);
+    ok('dropSession: moves the unsent answers (minus the sent ring) to the queue and removes the session',
+      dbox.drop(a) === true && qIds() === 'q0,m1,m2' && !('gc:state:v2' in st), qIds());
+    // the removal fails: the queue is restored exactly, the session stays, false
+    reset(sess('s1', ['m1']), ['q0']);
+    lsx.failRemove = 'gc:state:v2';
+    const before = st['gc:state:v2:unsent'];
+    ok('dropSession: a failed removal puts the queue back as it was and keeps the session (robust-F8)',
+      dbox.drop(sess('s1', ['m1', 'm9'])) === false && st['gc:state:v2:unsent'] === before && 'gc:state:v2' in st, qIds());
+    reset(sess('s1', ['m1']), null);
+    lsx.failRemove = 'gc:state:v2';
+    ok('dropSession: a failed removal with an empty queue leaves no queue behind (robust-F8)',
+      dbox.drop(sess('s1', ['m1'])) === false && !('gc:state:v2:unsent' in st) && 'gc:state:v2' in st, JSON.stringify(Object.keys(st)));
+    // another session stored meanwhile (another tab): nothing changes
+    reset(sess('s2', ['x1']), ['q0']);
+    ok('dropSession: another stored session → false, nothing moved or removed',
+      dbox.drop(sess('s1', ['m1'])) === false && qIds() === 'q0' && JSON.parse(st['gc:state:v2']).session_id === 's2');
+    // a preview session never sends: nothing goes to the queue, the session is removed
+    reset(sess('p1', ['m1'], { preview: true }), null);
+    ok('dropSession: a preview session → nothing queued, the session removed',
+      dbox.drop(sess('p1', ['m1'], { preview: true })) === true && !('gc:state:v2:unsent' in st) && !('gc:state:v2' in st));
+  })();
 
   // Korean particles: after the reading of the last character (digits as read: 1 일 · 2 이 · 3 삼 · 6 육 · 0 영)
   [['1', 'ro', '로'], ['2', 'ro', '로'], ['3', 'ro', '으로'], ['6', 'ro', '으로'], ['10', 'ro', '으로'], ['Met (−1)', 'ro', '로'],

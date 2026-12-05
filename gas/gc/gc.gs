@@ -890,9 +890,17 @@ function gc_load_(ss, includeTests) {
   gc_loadSets_(G);
 
   // 「처음부터 다시 하기」로 대체된 세션 (다른 세션의 RestartOf, 백엔드 v9~): [1] 의 진행 중 · 완료율에서 빼고, [2] 의 전문의 특성은
-  // 대체한 세션의 답을 먼저 씀 (시작 화면에서 고칠 수 있음)
-  var replaced = {};
-  G.sessions.forEach(function (s) { var r = sm_str_(s.row && s.row.RestartOf); if (r && r !== s.id) replaced[r] = 1; });
+  // 대체한 세션의 답을 먼저 씀 (시작 화면에서 고칠 수 있음). 대체 = 두 세션이 같은 전문의일 때만 (백엔드 v9.1~, 결정 D5): 같은
+  // EvaluatorId (어느 한쪽에 없으면 같은 EvaluatorCode). 같은 기기에서 다른 전문의가 이어받은 경우(이름을 바꿔 시작 — 새 검증자 id)는
+  // 대체가 아니다 → 원래 세션은 원래 상태(시작만 · 진행 중 = 중도 이탈, 완료율 분모)로 세고 [1] 에 그 수를 노트로 (G.crossRestarts)
+  var replaced = {}, crossOld = {};
+  G.sessions.forEach(function (s) {
+    var r = sm_str_(s.row && s.row.RestartOf);
+    if (!r || r === s.id) return;
+    var old = sm_has_(G.sessBy, r) ? G.sessBy[r] : null;
+    if (old && !gc_samePhys_(old, s)) crossOld[r] = 1; else replaced[r] = 1;
+  });
+  G.crossRestarts = Object.keys(crossOld).filter(function (id) { return !sm_has_(replaced, id); });
   G.sessions.forEach(function (s) {
     s.replaced = sm_has_(replaced, s.id);
     s.pilot = /^pilot/i.test(sm_str_(s.row && s.row.Wave));
@@ -981,9 +989,11 @@ function gc_profileSig_(row) {
  * 동명이인 의심: 가명 코드는 정규화한 성명만으로 정해지므로(같은 사람의 Part A·B 를 기기가 달라도 잇기 위해),
  * 한 코드에 EvaluatorId(기기에서 만든 전문의 ID)가 둘 이상이면 확인한다.
  *  - 전문의 정보(Eval_*)가 서로 다름 → 다른 사람으로 보고 EvaluatorId 별로 따로 센다 (G001-1, G001-2 …, 처음 나온 순서)
- *  - 정보는 같고 같은 판정을 다른 기기에서 다시 함 → 같은 사람으로 보고(최신 판정만) 표시만 한다
+ *  - 정보는 같고 같은 판정을 다시 함 → 같은 사람으로 보고(최신 판정만) 표시만 한다
  *  - 정보가 같고 판정이 겹치지 않음(예: Part A 는 휴대폰, Part B 는 PC) → 정상, 표시하지 않음
- * 결과 { sub: {code\u0001evId: 'G001-1'}, flagged: [{code, n, split, why}] } → GC_Summary [0]
+ * 기기 수 = 그 코드의 세션들의 서로 다른 DeviceId 수 (GC_Sessions.DeviceId; 백엔드 v9.1~ — 전에는 EvaluatorId 수를 '기기'로 적었음).
+ * '다른 기기에서' 는 DeviceId 가 둘 이상일 때만 (한 기기에서 검증자 id 가 둘이면 '같은 기기에서').
+ * 결과 { sub: {code\u0001evId: 'G001-1'}, flagged: [{code, n, ids, devs, split, why}] } → GC_Summary [0]
  */
 function gc_sameName_(G, includeTests) {
   var by = {}, order = [];
@@ -997,8 +1007,10 @@ function gc_sameName_(G, includeTests) {
     });
     Object.keys(pairs).forEach(function (e) {
       var c = pairs[e];
-      if (!sm_has_(by, c)) { by[c] = { ids: {}, list: [] }; order.push(c); }
+      if (!sm_has_(by, c)) { by[c] = { ids: {}, list: [], devs: {} }; order.push(c); }
       var g = by[c];
+      var dv = sm_str_(s.row && s.row.DeviceId);
+      if (dv) g.devs[dv] = 1;
       if (!sm_has_(g.ids, e)) { g.ids[e] = { evId: e, prof: '', items: {} }; g.list.push(g.ids[e]); }
       var x = g.ids[e];
       if (!x.prof) x.prof = gc_profileSig_(s.row);
@@ -1012,11 +1024,13 @@ function gc_sameName_(G, includeTests) {
     var profs = sm_uniq_(g.list.map(function (x) { return x.prof; }).filter(function (p) { return p !== ''; }));
     var seen = {}, overlap = false;
     g.list.forEach(function (x) { Object.keys(x.items).forEach(function (it) { if (seen[it]) overlap = true; seen[it] = 1; }); });
+    var devs = Object.keys(g.devs).length;
     if (profs.length >= 2) {
       g.list.forEach(function (x, i) { out.sub[c + '\u0001' + x.evId] = c + '-' + (i + 1); });
-      out.flagged.push({ code: c, n: g.list.length, split: true, why: '전문의 정보(Eval_*)가 서로 다름' });
+      out.flagged.push({ code: c, n: g.list.length, ids: g.list.length, devs: devs, split: true, why: '전문의 정보(Eval_*)가 서로 다름' });
     } else if (overlap) {
-      out.flagged.push({ code: c, n: g.list.length, split: false, why: '전문의 정보는 같고 같은 판정을 다른 기기에서 다시 함' });
+      out.flagged.push({ code: c, n: g.list.length, ids: g.list.length, devs: devs, split: false,
+        why: '전문의 정보는 같고 같은 판정을 ' + (devs >= 2 ? '다른 기기에서 ' : devs === 1 ? '같은 기기에서 ' : '') + '다시 함' });
     }
   });
   return out;
@@ -1098,6 +1112,13 @@ function gc_addSess_(G, id, row, jrow) {
   G.sessBy[id] = s;
   G.sessions.push(s);
   return s;
+}
+
+/** 두 세션이 같은 전문의인가 (「처음부터 다시 하기」의 대체 판단, 백엔드 v9.1~): 둘 다 EvaluatorId 가 있으면 그것으로,
+ *  어느 한쪽에 없으면 EvaluatorCode 로 (둘 다 비면 같다고 보지 않음) */
+function gc_samePhys_(a, b) {
+  if (a.evId && b.evId) return a.evId === b.evId;
+  return !!a.code && a.code === b.code;
 }
 
 /** 세션 Part 의 종류 (트랙 세트 v6~): GC_Sessions.Kind → 그 세트 자료의 parts[].kind (없으면 main) → '' (트랙 세트가 아님) */
@@ -1289,7 +1310,9 @@ function gc_s0_(o, G) {
   }
   o.add(['동명이인 의심 (같은 EvaluatorCode 에 EvaluatorId 2개 이상)', G.same.flagged.length,
     G.same.flagged.map(function (f) {
-      return f.code + ': 기기 ' + f.n + '개, ' + f.why + (f.split ? ' → 따로 집계 (' + f.code + '-1 …)' : ' → 1명으로 집계 (최신 판정)');
+      // 기기 = 서로 다른 DeviceId 수 (백엔드 v9.1~), 검증자 ID = EvaluatorId 수
+      return f.code + ': 검증자 ID ' + f.ids + '개' + (f.devs ? ' · 기기 ' + f.devs + '개' : '') + ', ' + f.why +
+        (f.split ? ' → 따로 집계 (' + f.code + '-1 …)' : ' → 1명으로 집계 (최신 판정)');
     }).join(' / ') || '없음']);
   o.add(['사이트 자료가 서버와 어긋난 판정 행 (GC_Judgments.ClientMismatch)', G.mismatchRows,
     G.mismatchRows ? '사이트 화면 자료와 서버가 읽은 세트 자료(gc/data/sets/<세트>.json)가 다릅니다 — python3 tools/build_cases.py 로 다시 만들어 올리세요 (집계는 서버 AIFinal 기준)' : '']);
@@ -1329,8 +1352,12 @@ function gc_s1_(o, G) {
   o.note('방문 = Visits 시트(GC 사이트 소개 화면 조회). Part 는 소개 화면 이후에 고르므로 Part 별 방문 수는 없습니다(링크로 미리 지정한 Part 는 Visits.TypeParam).');
   o.note('참여 자격 질문에서 "아니요"를 고른 방문자는 서버에 기록되지 않습니다(자격/비자격 수는 집계 불가).');
   o.note('화면 언어 = 세션을 시작한 언어(UiLangStart, 없으면 UiLang, 둘 다 없으면 ko).');
-  if (anyRep) o.note('처음부터 다시 하기로 대체된 세션 = 다른 세션의 RestartOf 인 세션(전문의가 지우고 다시 시작함). 중도 포기가 아니므로 시작만 · 진행 중에서 빼고 ' +
-    '완료율의 분모(시작)에서도 뺍니다. 그 세션에서 보낸 판정은 그대로 남고, 같은 판정은 나중 답을 씁니다(전문의 × 판정 최신 1건).');
+  if (anyRep) o.note('처음부터 다시 하기로 대체된 세션 = 다른 세션의 RestartOf 인 세션(전문의가 지우고 다시 시작함; 두 세션이 같은 전문의 — ' +
+    '같은 EvaluatorId, 어느 한쪽에 없으면 같은 EvaluatorCode — 일 때만). 중도 포기가 아니므로 시작만 · 진행 중에서 빼고 ' +
+    '완료율의 분모(시작)와 아래 「이어서 검증한 세션」에서도 뺍니다. 그 세션에서 보낸 판정은 그대로 남고, 같은 판정은 나중 답을 씁니다(전문의 × 판정 최신 1건).');
+  var nCross = (G.crossRestarts || []).filter(function (id) { return G.pool.some(function (s) { return s.id === id; }); }).length;
+  if (nCross) o.note('다른 전문의가 처음부터 다시 하기로 이어받은 세션 ' + nCross + '개는 대체로 보지 않고 원래 상태로 셉니다 ' +
+    '(같은 기기에서 다른 이름으로 시작 — 그 세션의 RestartOf 는 GC_Sessions 에 그대로 남음; 백엔드 v9.1~).');
   if (G.excludedPilotSessions) o.note('이 표의 세션에는 파일럿 세션(Wave=pilot) ' + G.excludedPilotSessions + '개가 포함됩니다. 판정 집계([2]–[8])에서는 제외합니다.');
   if (G.pilotPartSessions) o.note('사전 검증 Part(AI Rater · AI Audit 비교) 세션 ' + G.pilotPartSessions + '개는 이 표에 없습니다 — GC_PilotSummary [P-1].');
   o.gap();
@@ -1348,7 +1375,8 @@ function gc_s1_(o, G) {
     var sid = k.split('\u0001')[1];
     return Object.keys(parts[k]).length >= Math.max(nParts[sid] || 2, 2);
   }).map(function (k) { return k.split('\u0001')[0]; })).length]);
-  o.add(['이어서 검증한 세션 (SessionOrdinal = 2 또는 LinkedSessionId)', G.pool.filter(function (s) { return s.ordinal === 2 || s.linked !== ''; }).length]);
+  // 처음부터 다시 하기로 대체된 세션은 빼고 (다시 시작한 두 번째 Part 가 두 번 세지지 않게; 대체가 없으면 백엔드 v8 과 같음)
+  o.add(['이어서 검증한 세션 (SessionOrdinal = 2 또는 LinkedSessionId)', G.pool.filter(function (s) { return !s.replaced && (s.ordinal === 2 || s.linked !== ''); }).length]);
   o.add(['서버 대신 기기에서 순서 배정한 세션 (SeqSource = local)', G.pool.filter(function (s) { return sm_str_(s.row && s.row.SeqSource).toLowerCase() === 'local'; }).length]);
   o.gap();
 }

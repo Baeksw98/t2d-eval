@@ -1,7 +1,10 @@
 // Site page tests — landing (/), About (/about/), QR hub (/qr/, /qr/main|ca|gc/):
 //   legacy root redirects, '이어서 하기' banner (reads CA/GC localStorage; CA and GC in progress also offer 처음부터 다시 →
 //   ca/?restart=1 · gc/?restart=1, GC continue = gc/?resume=1 (site gc-v7.0); unsent queues of cleared sessions
-//   't2d-ca:…:unsent' / 'gc:state:v2:unsent' → an 'open and send' item), src·site·wave carried into links,
+//   't2d-ca:…:unsent' / 'gc:state:v2:unsent' → an 'open and send' item; a GC state of another set than the active GC set
+//   (data/design.js gc_set_id || set_id): eval/final continue → plain gc/ (decision D8, /gc/ asks with the 'method changed' line),
+//   a continuation draft / a stopped continuation start → 'the validation has changed · you can start the new evaluation' → gc/
+//   (decision D6, never 'Part B 준비됨'); preview sessions and drafts are not listed), src·site·wave carried into links,
 //   About is standalone (no links into /ca/ or /gc/), KO/EN (switch persists across pages, ?lang=, no Hangul visible in English,
 //   KO dictionary = the Korean written in the HTML, EN/KO key coverage), theme (persists across pages), no console errors,
 //   active case set (data/design.js: landing times, About set line, QR times/Types follow it; without it the v1 HTML text).
@@ -19,6 +22,8 @@ const ACT_MIN = {
   gc: !ACT.gc ? [10, 25] : (ACT.gc.minutes || [Math.min(...ACT.gc.parts.map(p => p.minutes[0])), Math.max(...ACT.gc.parts.map(p => p.minutes[1]))])
 };
 const ACT_NP = new Set(ACT.units.map(u => u.patient)).size, ACT_NM = new Set(ACT.units.map(u => u.model)).size;
+// the active GC set (assets/site.js compares a stored GC state's set_id with it) and a set that is not active (an archived one)
+const GCSET = String(ACT.gc_set_id || ACT.set_id), OLDSET = GCSET === 'v6' ? 'v3' : 'v6';
 const base = (process.argv[2] || 'http://127.0.0.1:8931').replace(/\/$/, '');
 const shots = process.argv[3];
 let fail = 0;
@@ -164,10 +169,29 @@ const SITE_PAGES = ['/', '/about/', '/qr/', '/qr/main/', '/qr/ca/', '/qr/gc/'];
     ['ca-orphans', { [CA + ':unsent']: [{ msg_id: 'm1', action: 'case' }] }, ['전송되지 않은 임상 수용성 평가 응답이 있습니다']],
     ['ca-orphans-empty', { [CA + ':unsent']: [] }, []],
     ['ca-intro', { [CA]: { v: 1, screen: 'intro', study_type: 'A', outbox: [] } }, []],
-    ['gc-eval', { 'gc:state:v2': { v: 2, screen: 'eval', part: 'A', outbox: [] } }, ['진행 중인 가이드라인 부합도 검증이 있습니다', 'Part A']],
-    ['gc-draft', { 'gc:draft:v2': { linked: 'sess', part: 'B', done_parts: ['A'] } }, ['가이드라인 부합도 검증을 이어서 할 수 있습니다', 'Part B 준비됨']],
+    ['gc-eval', { 'gc:state:v2': { v: 2, screen: 'eval', part: 'A', set_id: GCSET, outbox: [] } }, ['진행 중인 가이드라인 부합도 검증이 있습니다', 'Part A']],
+    ['gc-draft', { 'gc:draft:v2': { linked: 'sess', part: 'B', done_parts: ['A'], set_id: GCSET } }, ['가이드라인 부합도 검증을 이어서 할 수 있습니다', 'Part B 준비됨']],
     ['gc-draft-unlinked', { 'gc:draft:v2': { part: 'B' } }, []],
-    ['gc-final', { 'gc:state:v2': { v: 2, screen: 'final', part: 'A', outbox: [] } }, ['가이드라인 부합도 검증 제출만 남았습니다', 'Part A']],
+    ['gc-final', { 'gc:state:v2': { v: 2, screen: 'final', part: 'A', set_id: GCSET, outbox: [] } }, ['가이드라인 부합도 검증 제출만 남았습니다', 'Part A']],
+    // a GC state of an archived set (e.g. v6 after the switch to v7): continue → plain gc/ (decision D8: /gc/ asks, with the 'method
+    //   changed' line), start over stays gc/?restart=1; a continuation draft or a stopped continuation start is never continued
+    //   (decision D6): one item 'the validation has changed' → gc/ (no 'saved' suffix)
+    ['gc-eval-old', { 'gc:state:v2': { v: 2, screen: 'eval', part: 'A', set_id: OLDSET, outbox: [] } }, ['진행 중인 가이드라인 부합도 검증이 있습니다', 'Part A']],
+    ['gc-final-old', { 'gc:state:v2': { v: 2, screen: 'final', part: 'B', set_id: OLDSET, outbox: [] } }, ['가이드라인 부합도 검증 제출만 남았습니다', 'Part B']],
+    ['gc-eval-noset', { 'gc:state:v2': { v: 2, screen: 'eval', part: 'A', outbox: [] } }, ['진행 중인 가이드라인 부합도 검증이 있습니다']],   // no set_id = v1 (archived)
+    ['gc-draft-old', { 'gc:draft:v2': { linked: 'sess', part: 'B', done_parts: ['A'], set_id: OLDSET, pending: [{ msg_id: 'm1', action: 'gc_finish' }] } },
+      ['가이드라인 부합도 검증 방식이 바뀌었습니다', '새 검증을 시작할 수 있습니다', '새 검증 시작하기']],
+    ['gc-draft-old-en', { 't2d:lang': 'en', 'gc:draft:v2': { linked: 'sess', part: 'B', done_parts: ['A'], set_id: OLDSET } },
+      ['The guideline concordance validation has changed', 'You can start the new evaluation', 'Start the new evaluation']],
+    ['gc-starting-old', { 'gc:state:v2': { v: 2, screen: 'starting', part: 'B', set_id: OLDSET, linked_session_id: 'sess', outbox: [{ msg_id: 'm1', action: 'gc_finish' }] } },
+      ['가이드라인 부합도 검증 방식이 바뀌었습니다', '새 검증을 시작할 수 있습니다']],
+    ['gc-starting-old-first', { 'gc:state:v2': { v: 2, screen: 'starting', part: 'A', set_id: OLDSET, outbox: [] } }, []],
+    ['gc-draft-old-orphans', { 'gc:draft:v2': { linked: 'sess', part: 'B', done_parts: ['A'], set_id: OLDSET }, 'gc:state:v2:unsent': [{ msg_id: 'm2', action: 'gc_judgment' }] },
+      ['가이드라인 부합도 검증 방식이 바뀌었습니다']],
+    // preview sessions and drafts (never sent; gc.js continues them only on preview links) are not listed
+    ['gc-preview-eval', { 'gc:state:v2': { v: 2, screen: 'eval', part: 'A', set_id: GCSET, preview: true, outbox: [] } }, []],
+    ['gc-preview-final-old', { 'gc:state:v2': { v: 2, screen: 'final', part: 'A', set_id: OLDSET, preview: true, outbox: [] } }, []],
+    ['gc-preview-draft', { 'gc:draft:v2': { linked: 'sess', part: 'B', done_parts: ['A'], set_id: GCSET, preview: true } }, []],
     ['gc-done-unsent', { 'gc:state:v2': { v: 2, screen: 'done', part: 'A', outbox: [{ msg_id: 1 }] } }, ['전송되지 않은 가이드라인 부합도 검증 응답이 있습니다']],
     ['gc-done-sent', { 'gc:state:v2': { v: 2, screen: 'done', part: 'A', outbox: [] } }, []],
     // answers of a GC session cleared by 처음부터 다시 (gc/gc.js UNSENT_KEY): an item → gc/ (opening /gc/ sends them)
@@ -175,11 +199,13 @@ const SITE_PAGES = ['/', '/about/', '/qr/', '/qr/main/', '/qr/ca/', '/qr/gc/'];
     ['gc-orphans-empty', { 'gc:state:v2:unsent': [] }, []],
     ['gc-orphans-done', { 'gc:state:v2': { v: 2, screen: 'done', part: 'A', outbox: [] }, 'gc:state:v2:unsent': [{ msg_id: 'm1', action: 'judgment' }] }, ['전송되지 않은 가이드라인 부합도 검증 응답이 있습니다']],
     // a GC session in progress / a continuation draft takes precedence (one GC item; opening /gc/ sends the queue anyway)
-    ['gc-orphans-eval', { 'gc:state:v2': { v: 2, screen: 'eval', part: 'B', outbox: [] }, 'gc:state:v2:unsent': [{ msg_id: 'm1', action: 'judgment' }] }, ['진행 중인 가이드라인 부합도 검증이 있습니다', 'Part B']],
-    ['gc-orphans-draft', { 'gc:draft:v2': { linked: 'sess', part: 'B', done_parts: ['A'] }, 'gc:state:v2:unsent': [{ msg_id: 'm1', action: 'judgment' }] }, ['가이드라인 부합도 검증을 이어서 할 수 있습니다']],
+    ['gc-orphans-eval', { 'gc:state:v2': { v: 2, screen: 'eval', part: 'B', set_id: GCSET, outbox: [] }, 'gc:state:v2:unsent': [{ msg_id: 'm1', action: 'judgment' }] }, ['진행 중인 가이드라인 부합도 검증이 있습니다', 'Part B']],
+    ['gc-orphans-draft', { 'gc:draft:v2': { linked: 'sess', part: 'B', done_parts: ['A'], set_id: GCSET }, 'gc:state:v2:unsent': [{ msg_id: 'm1', action: 'judgment' }] }, ['가이드라인 부합도 검증을 이어서 할 수 있습니다']],
+    ['gc-orphans-preview', { 'gc:state:v2': { v: 2, screen: 'eval', part: 'B', set_id: GCSET, preview: true, outbox: [] }, 'gc:state:v2:unsent': [{ msg_id: 'm1', action: 'judgment' }] },
+      ['전송되지 않은 가이드라인 부합도 검증 응답이 있습니다']],
     ['both-orphans', { [CA + ':unsent']: [{ msg_id: 'm1', action: 'case' }], 'gc:state:v2:unsent': [{ msg_id: 'm2', action: 'judgment' }] }, ['전송되지 않은 임상 수용성 평가 응답이 있습니다', '전송되지 않은 가이드라인 부합도 검증 응답이 있습니다']],
-    ['both', { [CA]: { v: 1, screen: 'case', study_type: 'B', order: ['x', 'y'], caseIdx: 0, outbox: [], is_test: true }, 'gc:state:v2': { v: 2, screen: 'final', part: 'B', outbox: [] } }, ['케이스 1/2', '테스트 응답', '가이드라인 부합도 검증 제출만 남았습니다']],
-    ['both-en', { 't2d:lang': 'en', [CA]: { v: 1, screen: 'case', study_type: 'B', order: ['x', 'y'], caseIdx: 0, outbox: [], is_test: true }, 'gc:state:v2': { v: 2, screen: 'final', part: 'B', outbox: [] } },
+    ['both', { [CA]: { v: 1, screen: 'case', study_type: 'B', order: ['x', 'y'], caseIdx: 0, outbox: [], is_test: true }, 'gc:state:v2': { v: 2, screen: 'final', part: 'B', set_id: GCSET, outbox: [] } }, ['케이스 1/2', '테스트 응답', '가이드라인 부합도 검증 제출만 남았습니다']],
+    ['both-en', { 't2d:lang': 'en', [CA]: { v: 1, screen: 'case', study_type: 'B', order: ['x', 'y'], caseIdx: 0, outbox: [], is_test: true }, 'gc:state:v2': { v: 2, screen: 'final', part: 'B', set_id: GCSET, outbox: [] } },
       ['You have a clinical acceptability assessment in progress', 'Case 1 of 2 in progress', 'test response', 'Your guideline concordance validation only needs submitting']],
     // one-question instrument (gc:state:v1 / gc:draft:v1, before 2026-12-01): never resumed into the two questions → no banner
     ['gc-old-eval', { 'gc:state:v1': { v: 1, screen: 'eval', part: 'A', outbox: [] } }, []],
@@ -190,10 +216,18 @@ const SITE_PAGES = ['/', '/about/', '/qr/', '/qr/main/', '/qr/ca/', '/qr/gc/'];
   const HREF = {
     'ca-case': ['/ca/?src=qr'], 'ca-final': ['/ca/?src=qr'], 'ca-done-unsent': ['/ca/?src=qr'], 'ca-orphans': ['/ca/?src=qr'],
     'gc-eval': ['/gc/?resume=1&src=qr'], 'gc-final': ['/gc/?resume=1&src=qr'], 'gc-draft': ['/gc/?src=qr'], 'gc-done-unsent': ['/gc/?src=qr'],
+    'gc-eval-old': ['/gc/?src=qr'], 'gc-final-old': ['/gc/?src=qr'], 'gc-eval-noset': ['/gc/?src=qr'],
+    'gc-draft-old': ['/gc/?src=qr'], 'gc-draft-old-en': ['/gc/?src=qr'], 'gc-starting-old': ['/gc/?src=qr'], 'gc-draft-old-orphans': ['/gc/?src=qr'],
     'gc-orphans': ['/gc/?src=qr'], 'gc-orphans-done': ['/gc/?src=qr'], 'gc-orphans-eval': ['/gc/?resume=1&src=qr'], 'gc-orphans-draft': ['/gc/?src=qr'],
+    'gc-orphans-preview': ['/gc/?src=qr'],
     'both-orphans': ['/ca/?src=qr', '/gc/?src=qr'], both: ['/ca/?src=qr', '/gc/?resume=1&src=qr'], 'both-en': ['/ca/?src=qr', '/gc/?resume=1&src=qr'] };
-  const RESTART = { 'ca-case': ['ca'], 'ca-final': ['ca'], 'gc-eval': ['gc'], 'gc-final': ['gc'], 'gc-orphans-eval': ['gc'], both: ['ca', 'gc'], 'both-en': ['ca', 'gc'] };
-  const NO_UNSENT = new Set(['gc-eval', 'gc-final', 'gc-draft', 'gc-orphans-eval', 'gc-orphans-draft', 'both', 'both-en']);   // no 'not sent' item
+  const RESTART = { 'ca-case': ['ca'], 'ca-final': ['ca'], 'gc-eval': ['gc'], 'gc-final': ['gc'], 'gc-orphans-eval': ['gc'], both: ['ca', 'gc'], 'both-en': ['ca', 'gc'],
+    'gc-eval-old': ['gc'], 'gc-final-old': ['gc'], 'gc-eval-noset': ['gc'] };
+  const NO_UNSENT = new Set(['gc-eval', 'gc-final', 'gc-draft', 'gc-orphans-eval', 'gc-orphans-draft', 'both', 'both-en',
+    'gc-eval-old', 'gc-final-old', 'gc-draft-old', 'gc-draft-old-en', 'gc-starting-old', 'gc-draft-old-orphans']);   // no 'not sent' item
+  // text that must not appear: the old set's continuation ('Part B 준비됨') and the 'saved' suffix on the 'validation has changed' item
+  const ABSENT = { 'gc-draft-old': ['Part B 준비됨', '이어서 할 수 있습니다', '저장되어'], 'gc-starting-old': ['Part B', '저장되어'],
+    'gc-draft-old-orphans': ['Part B 준비됨'], 'gc-draft-old-en': ['Part B ready', 'saved'] };
   for (const [name, seed, want] of scen) {
     for (const w of (name === 'both' ? [390, 1440] : [390])) {
       const c = await mk({ seed, w });
@@ -208,6 +242,7 @@ const SITE_PAGES = ['/', '/about/', '/qr/', '/qr/main/', '/qr/ca/', '/qr/gc/'];
         const hrefs = await p.$$eval('#resume a:not([data-restart])', as => as.map(a => a.getAttribute('href')));
         ok(JSON.stringify(hrefs) === JSON.stringify(HREF[name] || []), `${name}: banner links ${hrefs.join(', ')}`);
         if (NO_UNSENT.has(name)) ok(!/전송되지 않은|not been sent/.test(txt), `${name}: no 'not sent' item`);
+        (ABSENT[name] || []).forEach(x => ok(!txt.includes(x), `${name}: banner does not say "${x}"`));
       }
       // CA in progress (case/final) and GC in progress (eval/final): a second action 처음부터 다시 → /ca|gc/?restart=1;
       // only the CA one makes the CA card say that it starts over (the card always links to /ca/?restart=1)
@@ -230,14 +265,16 @@ const SITE_PAGES = ['/', '/about/', '/qr/', '/qr/main/', '/qr/ca/', '/qr/gc/'];
     }
   }
 
-  // --- the GC banner's two actions navigate to gc/?resume=1 and gc/?restart=1 (gc.js then resumes / restarts without asking) ---
-  for (const [sel, want] of [['#resume .resume.gc a:not([data-restart])', '?resume=1&src=qr'], ['#resume .resume.gc a[data-restart]', '?restart=1&src=qr']]) {
-    const c = await mk({ seed: { 'gc:state:v2': { v: 2, screen: 'eval', part: 'A', outbox: [] } } });
+  // --- the GC banner's two actions navigate to gc/?resume=1 and gc/?restart=1 (gc.js then resumes / restarts without asking);
+  //     for a session of an archived set the continue action is plain gc/ (gc.js asks, with the 'method changed' line — decision D8) ---
+  for (const [set, sel, want] of [[GCSET, '#resume .resume.gc a:not([data-restart])', '?resume=1&src=qr'], [GCSET, '#resume .resume.gc a[data-restart]', '?restart=1&src=qr'],
+    [OLDSET, '#resume .resume.gc a:not([data-restart])', '?src=qr'], [OLDSET, '#resume .resume.gc a[data-restart]', '?restart=1&src=qr']]) {
+    const c = await mk({ seed: { 'gc:state:v2': { v: 2, screen: 'eval', part: 'A', set_id: set, outbox: [] } } });
     const p = await c.newPage();
     await p.goto(base + '/?src=qr', { waitUntil: 'networkidle' });
     await Promise.all([p.waitForURL(u => new URL(u).pathname === '/gc/'), p.click(sel)]);
     const u = new URL(p.url());
-    ok(u.pathname === '/gc/' && u.search === want, `GC banner ${want.startsWith('?resume') ? '이어서 하기' : '처음부터 다시'} → ${u.pathname}${u.search}`);
+    ok(u.pathname === '/gc/' && u.search === want, `GC banner (set ${set}) ${sel.includes(':not') ? '이어서 하기' : '처음부터 다시'} → ${u.pathname}${u.search}`);
     await c.close();
   }
 

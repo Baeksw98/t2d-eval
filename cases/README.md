@@ -162,10 +162,11 @@ python3 tools/build_cases.py
 - 트랙 세트(v6~: AI Rater·AI Audit 비교 검증)를 GC 에 처음 쓸 때 한 번: GC `gc-backend-v8`(v6·v7 포함; 새 시트 `GC_Pilot`·`GC_PilotSummary`,
   `GC_Sessions.Kind`). **붙여 넣고 `setup()` → 새 버전 배포 → 웹 앱 GET 으로 `gc-backend-v8` 확인 → 그다음에 `gc_set` 을 v6 으로.** 순서가 바뀌면
   비교 검증 답이 본평가 시트(`GC_Judgments`)에 섞여 들어갑니다.
-- AI 감사 확인 세트(v7~: 모델마다 조합 고르기)를 GC 에 처음 쓸 때 한 번: GC `gc-backend-v9`(새 시트 `GC_Choices`, `GC_Sessions` 의
-  `Choices`·`ChoicesN`·`RestartOf`, `GC_Judgments` 의 `Kind`·`VerdictSource`, 요약 [7-1]–[7-5], 모든 응답에 `backend`).
-  **붙여 넣고 `setup()` → [배포 관리] → 지금 쓰는 배포의 ✏️ → '새 버전'(새 배포가 아님 — 웹 앱 URL 유지) → 웹 앱 GET 으로 `gc-backend-v9`
-  확인 → 그다음에 `gc_set` 을 v7 로.** 순서가 바뀌면 사이트가 v7 의 답을 보낸 것으로 치지 않고 평가자 기기에 남겨 두었다가 v9 가 배포된
+- AI 감사 확인 세트(v7~: 모델마다 조합 고르기)를 GC 에 처음 쓸 때 한 번: GC `gc-backend-v9.1`(= v9 + 요약 규칙 두 가지; 새 시트 `GC_Choices`, `GC_Sessions` 의
+  `Choices`·`ChoicesN`·`RestartOf`, `GC_Judgments` 의 `Kind`·`VerdictSource`, 요약 [7-1]–[7-5], 모든 응답에 `backend`; v9.1: 「처음부터 다시 하기」의
+  대체는 같은 전문의일 때만, [0] 의 기기 수 = DeviceId 수).
+  **붙여 넣고 `setup()` → [배포 관리] → 지금 쓰는 배포의 ✏️ → '새 버전'(새 배포가 아님 — 웹 앱 URL 유지) → 웹 앱 GET 으로
+  `2026-12-06.gc-backend-v9.1` 확인 → 그다음에 `gc_set` 을 v7 로.** 순서가 바뀌면 사이트가 v7 의 답을 보낸 것으로 치지 않고 평가자 기기에 남겨 두었다가 v9 가 배포된
   뒤 다시 보냅니다(응답 지연).
 
 ---
@@ -269,7 +270,7 @@ AI 감사 확인 세트(`audit_check`, v7~): `[mixed-kinds]` audit_check 와 다
     (조합 고르기 2.5분 × 4 + 판정 1.5분 × 건수). ✗ 32건은 모두 들어갑니다.
   - 화면 미리 보기: `/gc/?preview=v7`. 하던 세션을 다시 열면 「이어서 하기」 / 「처음부터 다시 하기」를 묻습니다(모든 세트;
     `?resume=1` · `?restart=1`).
-  - 여는 순서: **GC 백엔드 v9 를 붙여 넣고**(지금 쓰는 배포의 새 버전 — URL 그대로) `setup()` → 웹 앱 GET 으로 `gc-backend-v9` 확인 →
+  - 여는 순서: **GC 백엔드 v9.1 을 붙여 넣고**(지금 쓰는 배포의 새 버전 — URL 그대로) `setup()` → 웹 앱 GET 으로 `2026-12-06.gc-backend-v9.1` 확인 →
     `sets/v7.json` 에 `"status": "frozen"` → 빌드 → 테스트 → 연구책임자 확인 뒤 배포 → v6 세션이 진행 중인 평가자는 `/gc/` 를 다시 열고
     「처음부터 다시 하기」. (`active.json` 의 `gc_set` = `v7`, og:description 시간, `qr/gc-*`·`qr/main-*` 은 이미 바꿈.)
 - 분석: 응답 시트의 `SetId` 열로 세트를 구분합니다. CA 요약을 v4 만으로 보려면 스크립트 속성 `SUMMARY_SET` = `v4`.
