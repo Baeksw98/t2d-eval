@@ -34,17 +34,24 @@
   // v2 = 두 질문 문항(2026-12-01). 이전 문항(gc:state:v1 / gc:draft:v1)의 진행 상태는 새 문항으로 이어 가지 않으며, 지우지도 않는다.
   var STORE_KEY = 'gc:state:v2';
   var DRAFT_KEY = 'gc:draft:v2';     // 다른 Part 이어서 하기 시작 화면(세션 시작 전)만 보관
+  // 미리 보기 세션·그 초안을 미리 보기가 아닌 링크로 열었을 때 옮겨 두는 곳 (separatePreview; 미리 보기 링크로 다시 열면 되돌림)
+  var PREVIEW_STATE_KEY = 'gc:preview:state:v2';
+  var PREVIEW_DRAFT_KEY = 'gc:preview:draft:v2';
   var IDLE_MS = 180000;              // 3분 이상 조작이 없으면 idle 로 분류
   var START_TIMEOUT_MS = 15000;      // 순서 배정 요청 대기 한도 (Apps Script 첫 호출 지연 고려)
   var POST_TIMEOUT_MS = 30000;
   var NAV_LOCK_MS = 450;             // 화면 전환 직후 연속 탭으로 판정을 건너뛰지 않도록
 
   var params = new URLSearchParams(location.search);
-  // 미리 보기 (?preview=<세트 id>): 그 세트로 새 세션을 이 기기에서만 진행 — 테스트 모드, 네트워크 전송 없음 (저장된 진행 상태가 있으면 그 세션이 우선)
+  // 미리 보기 (?preview=<세트 id>): 그 세트로 새 세션을 이 기기에서만 진행 — 테스트 모드, 네트워크 전송 없음 (저장된 진행 상태가 있으면 그 세션이 우선).
+  // 미리 보기 세션은 미리 보기 링크로만 이어서 한다 (미리 보기가 아닌 링크로 열면 옮겨 둠 — separatePreview)
   var PREVIEW_SET = (function () { var v = String(params.get('preview') || ''); return /^[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$/.test(v) ? v : ''; })();
   var URL_TEST = params.get('test') === '1' || !!PREVIEW_SET;
   if (params.get('reset') === '1') {
-    try { localStorage.removeItem(STORE_KEY); localStorage.removeItem(DRAFT_KEY); } catch (_) {}
+    try {
+      localStorage.removeItem(STORE_KEY); localStorage.removeItem(DRAFT_KEY);
+      localStorage.removeItem(PREVIEW_STATE_KEY); localStorage.removeItem(PREVIEW_DRAFT_KEY);
+    } catch (_) {}
     var keep = new URLSearchParams(location.search); keep.delete('reset');   // src·site·wave·test·part 는 유지
     history.replaceState(null, '', location.pathname + (keep.toString() ? '?' + keep.toString() : ''));
   }
@@ -122,7 +129,9 @@
   function resolveParts() {
     var d = window.T2D_DESIGN, fromDesign = d && d.gc && d.gc.parts;
     if (validParts(fromDesign) && (!d.set_id || d.set_id === setOf(G, DATA))) return fromDesign;
-    return CFG.PARTS;
+    // gc-config.js 의 기본 Part = 세트 v1 의 Part: 불러온 자료에 맞을 때만. 맞지 않으면 Part 없음 (없는 답변으로 시작하지 않는다;
+    // 이전 세트는 ensureSet 이 design.js 까지 다시 시도한 뒤 '다시 시도' 화면, 저장된 세션은 그대로)
+    return validParts(CFG.PARTS) ? CFG.PARTS : [];
   }
   var PARTS = resolveParts();
   function partById(id) { for (var i = 0; i < PARTS.length; i++) if (PARTS[i].id === id) return PARTS[i]; return null; }
@@ -390,6 +399,7 @@
       if (!raw) return null;
       var s = JSON.parse(raw);
       if (!s || s.v !== 2) return null;
+      if (s.screen === 'starting') { settleStarting(s); return null; }
       // 지금 불러온 세트 자료가 그 세션의 세트가 아니면 그 자료로 열지 않는다 (ensureSet 이 그 세트를 불러오지 못한 경우)
       // (세트 id 꼴이 아니면 불러올 세트가 없으므로 '다시 시도' 화면 대신 새로 시작)
       var sid = String(s.set_id || 'v1');
@@ -459,7 +469,7 @@
   function emptyDraft() {
     return {
       eligible: '', name: '', fields: {}, missing: [], part: URL_PART, consent: false, consent_at: null, consent_inherited: false,
-      linked: null, done_parts: [], evaluator_id: null, prev_patients: [], pending: [], introBucket: emptyBucket(),
+      linked: null, done_parts: [], evaluator_id: null, prev_patients: [], prev_outs: [], pending: [], introBucket: emptyBucket(),
       set_id: setOf(G, DATA)   // 이어서 하기 초안의 세트 (없는 이전 초안 = v1)
     };
   }
@@ -1126,6 +1136,7 @@
     S.consent = { version: CFG.CONSENT_VERSION || '', at: draft.consent_at || nowIso(), inherited: !!draft.consent_inherited };
     S.session_ordinal = S.done_parts.length + 1;
     S.prev_patients = (draft.prev_patients || []).slice();
+    S.prev_outs = (draft.prev_outs || []).slice();   // 앞 Part 에서 본 CDSS 답변 (seenNote: 같은 답변이면 '다른 답변'이라 하지 않음)
     S.outbox = (draft.pending || []).slice();   // 앞 Part 에서 아직 못 보낸 응답은 이어서 보냄
     S.metrics.intro = draft.introBucket;
     S.metrics.active_ms += draft.introBucket.active_ms;
@@ -2329,7 +2340,8 @@
   }
   // 판정 사유·감사 의견 안의 근거 표시 (트랙 세트, PI 2026-12-05): reference 목록 대신, 사유의 문장 끝에 작은 표시를 달고
   //   누르면 그 근거의 팝업이 열린다. reference 를 어느 문장에 다는지: 문장과 reference(인용·출처 표시)가 함께 쓰는 낱말
-  //   (숫자·영문 낱말·한글 두 글자 묶음)이 가장 많은 문장, 그런 문장이 하나로 정해지지 않으면 마지막 문장 (화면 표시만).
+  //   (숫자·영문 낱말·한글 두 글자 묶음)이 가장 많은 문장 (2개 이상일 때만; 최고 점수가 같은 문장이 여럿이면 그중 뒤의 문장),
+  //   아니면 마지막 문장 (화면 표시만).
   function splitSents(text) {
     var out = [], st = 0, s = String(text || '');
     for (var k = 0; k < s.length; k++) {
@@ -2374,7 +2386,7 @@
       var shown = per[k] > 1 ? t('gc.mk.nth', { k: lab, n: nth[n] }) : lab;
       var full = isGuideRef(x) ? (guideRefLabel(x, item) || x.label || '') : (trEvidenceLabel(x.label) || screenTerms(x.label || ''));
       return refBtnHTML({ type: 'ref', x: x, item: item, out: out, who: who || '' },
-        '<span class="gc-mk-k">' + esc(shown) + '</span><span class="sr-only ev-src">' + esc(full) + '</span>',
+        '<span class="gc-mk-k">' + esc(shown) + '</span><span class="sr-only ev-src"' + (uiLang() === 'en' && langOf(full) === 'ko' ? ' lang="ko"' : '') + '>' + esc(full) + '</span>',
         'gc-refmk k-' + k, ' data-kind="' + k + '" title="' + esc(t('gc.mk.title', { src: full })) + '"');
     });
   }
@@ -2973,11 +2985,22 @@
     elDock.innerHTML = '';
   }
 
-  function seenNote(patient, u) {
+  // keys = 이 화면의 CDSS 답변 (답변 안내 = 그 답변 하나, 조합 묶음 안내 = 세션의 답변들)
+  function seenNote(patient, u, keys) {
     for (var i = 0; i < u; i++) if (G.units[S.order[i]].patient === patient) {
       return '<p class="notice info">' + t('gc.seen.unitHtml', { n: i + 1 }) + '</p>';
     }
     if ((S.prev_patients || []).indexOf(patient) >= 0) {
+      // 앞 Part 에서 본 답변과 같은 답변이면 '다른 CDSS 답변'이라고 하지 않는다 (사전 검증 RC ↔ AC: 같은 환자·같은 답변).
+      // prev_outs 가 없는 이전 세션 = 예전 문구
+      var prev = S.prev_outs, mine = (keys || []).filter(function (k) { return G.units[k] && G.units[k].patient === patient; }).map(outKey);
+      var same = prev ? mine.filter(function (o) { return prev.indexOf(o) >= 0; }).length : 0;
+      if (same && same === mine.length) {
+        // 답변 번호(제시 순서)도 같은지: 바로 앞 Part 에서 본 순서(prev_outs 의 끝)와 비교 — Part 마다 순서를 따로 배정하므로 대개 다르다
+        var sameNo = prev.slice(-mine.length).join('|') === mine.join('|');
+        return '<p class="notice info">' + t(sameNo ? 'gc.seen.prevSameNoHtml' : 'gc.seen.prevSameHtml') + '</p>';
+      }
+      if (same) return '<p class="notice info">' + t('gc.seen.prevSomeHtml') + '</p>';
       return '<p class="notice info">' + t('gc.seen.prevHtml') + '</p>';
     }
     return '';
@@ -2995,7 +3018,7 @@
         '<span class="pill">' + esc(t('gc.unit.range', { a: nBefore + 1, b: nBefore + items.length, total: totalItems() })) + '</span></div>' +
       '<h1 class="gc-h1">' + esc(t('gc.unit.h1', { n: st.u + 1, k: items.length })) + '</h1>' +
       '<p class="lead">' + t('gc.unit.leadHtml', { p: esc(out.patient), k: items.length }) + '</p>' +
-      seenNote(out.patient, st.u) +
+      seenNote(out.patient, st.u, [key]) +
       '<section class="card tight gc-howto"><p class="gc-howto-k">' + t(kind === 'rater_compare' ? 'gc.unit.howtoRcHtml' : kind === 'audit_compare' ? 'gc.unit.howtoAcHtml'
         : multiAud() ? 'gc.unit.howtoNHtml' : 'gc.unit.howtoHtml') + '</p>' + readOrderHTML(kind) + '</section>' +
       srcNoteHTML() +
@@ -3037,7 +3060,7 @@
         '<span class="pill">' + esc(t('gc.unit.range', { a: a, b: b, total: totalItems() })) + '</span></div>' +
       '<h1 class="gc-h1">' + esc(t('gc.grp.h1', { g: gi })) + '</h1>' +
       '<p class="lead">' + t('gc.grp.leadHtml', { p: esc(out0.patient), u: nAns }) + '</p>' +
-      (gi === 1 ? seenNote(out0.patient, 0) +
+      (gi === 1 ? seenNote(out0.patient, 0, S.order) +
         '<section class="card tight gc-howto"><p class="gc-howto-k">' + t(kind === 'rater_compare' ? 'gc.unit.howtoRcHtml' : kind === 'audit_compare' ? 'gc.unit.howtoAcHtml'
           : multiAud() ? 'gc.unit.howtoNHtml' : 'gc.unit.howtoHtml') + '</p>' + readOrderHTML(kind) + '</section>' + srcNoteHTML() : '') +
       '<h2 class="section-title" style="margin-top:20px">' + esc(t('gc.grp.regimens')) + '</h2>' +
@@ -3309,9 +3332,11 @@
       draft.part = nextPart;
       draft.consent = true; draft.consent_at = (prev.consent || {}).at || nowIso(); draft.consent_inherited = true;
       draft.linked = prev.session_id;
+      if (prev.preview) draft.preview = true;   // 미리 보기 세션의 초안: 미리 보기 링크로만 이어서 함 (separatePreview)
       draft.done_parts = (prev.done_parts || []).concat([prev.part]);
       draft.evaluator_id = prev.evaluator_id || null;
       draft.prev_patients = (prev.prev_patients || []).concat(prev.order.map(function (k) { return G.units[k].patient; }));
+      draft.prev_outs = (prev.prev_outs || []).concat(prev.order.map(outKey));
       draft.pending = sendable ? unsent : [];   // 못 보낸 응답은 다음 Part 세션의 보관함으로 옮겨 계속 전송
       saveDraft();
     }
@@ -3584,7 +3609,8 @@
   //  1) 언어 런타임·사전이 없으면(이전 HTML 이 캐시된 경우 등) 먼저 불러온다.
   //  2) 저장된 진행 상태(없으면 이어서 하기 초안)의 케이스 세트(set_id, 없으면 v1)가 활성 세트와 다르면
   //     data/sets/<id>/gc_items.js · ../data/sets/<id>/cases.js · design.js 를 불러와 그 세트로 이어서 진행한다
-  //     (보관본이 없으면 활성 세트 그대로). 보통은 둘 다 필요 없어 바로(동기) 시작한다.
+  //     (불러오지 못하면 두 번 더 시도한 뒤 '다시 시도' 화면 — 저장된 상태는 그대로; 미리 보기만이면 활성 세트로).
+  //     보통은 둘 다 필요 없어 바로(동기) 시작한다.
   // ---------------------------------------------------------------------------
   function loadScript(src, cb) {
     var el = document.createElement('script');
@@ -3609,11 +3635,37 @@
   function savedSetId() {
     try {
       var s = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
-      if (s && s.v === 2) return String(s.set_id || 'v1');
+      // 순서 배정 도중 멈춘 첫 검증('starting', 보관할 것 없음)은 세션이 아니다 → 그 세트를 불러오지 않는다 (load() 가 지움)
+      if (s && s.v === 2 && !(s.screen === 'starting' && nothingToKeep(s))) return String(s.set_id || 'v1');
       var d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
       if (d && d.linked) return String(d.set_id || 'v1');
     } catch (_) {}
     return null;
+  }
+  // 보관할 것이 없는 상태: 순서 배정 전에 멈춘 첫 검증('starting', 이어서 하기 아님 — 보낼 응답 없음) · 마쳤고 보낼 응답이 없는 세션
+  function nothingToKeep(s) {
+    var unsent = (s.outbox || []).length;
+    return (s.screen === 'starting' && !s.linked_session_id && !unsent) || (s.screen === 'done' && !unsent);
+  }
+  // 순서 배정('starting', 서버 응답을 기다리는 몇 초) 도중 창이 닫힌 상태: 세션은 시작되지 않았으므로 지운다. 다음 Part 이어서 하기였으면
+  // 그 초안(검증자 정보·동의·앞 Part 에서 못 보낸 응답)을 되살려 이어서 하기 시작 화면부터 다시 (예전에는 상태만 지워 못 보낸 응답과
+  // 이어서 하기 정보가 사라졌다). 첫 검증은 보낼 응답이 없으므로 지우기만 → 시작 화면부터. load() 에서 (세트 확인보다 먼저)
+  function settleStarting(s) {
+    try {
+      if (!nothingToKeep(s)) {
+        var ev = s.evaluator || {}, c = s.consent || {};
+        var d = {
+          eligible: 'yes', name: String(ev.name || ''), fields: ev.fields || {}, part: s.part || '',
+          consent: true, consent_at: c.at || null, consent_inherited: !!c.inherited,
+          linked: s.linked_session_id || s.session_id, done_parts: s.done_parts || [], evaluator_id: s.evaluator_id || null,
+          prev_patients: s.prev_patients || [], prev_outs: s.prev_outs || [], pending: s.outbox || [],
+          set_id: String(s.set_id || 'v1')
+        };
+        if (s.preview) d.preview = true;
+        localStorage.setItem(DRAFT_KEY, JSON.stringify(d));   // 실패하면 아래는 실행되지 않음 (상태를 지우지 않는다)
+      }
+      localStorage.removeItem(STORE_KEY);
+    } catch (_) {}
   }
   // ---- 이전 세트의 세션 보관: 세트가 바뀐 뒤(예: v3 → v6) 링크가 활성 세트의 다른 검증을 고른 경우 ----
   // 이 기기에 이전 세트의 세션이 남아 있는데 링크가 활성 세트의 다른 Part 를 고르면(?part=RC 등), 그 세션을 지우지 않고
@@ -3627,7 +3679,7 @@
     try { raw = localStorage.getItem(STORE_KEY); s = raw ? JSON.parse(raw) : null; } catch (_) { return; }
     if (s && s.v === 2) {
       if (String(s.set_id || 'v1') === ACTIVE_SET) return;
-      var finished = s.screen === 'starting' || (s.screen === 'done' && !(s.outbox || []).length);
+      var finished = nothingToKeep(s);
       if (!finished && s.part === URL_PART) return;
       try {
         if (!finished) localStorage.setItem(PARK_PREFIX + String(s.session_id || 'unknown'), raw);   // 실패하면 아래는 실행되지 않음
@@ -3670,7 +3722,15 @@
     var raw = null;
     try { raw = localStorage.getItem(key); } catch (_) {}
     if (!raw) { render(); return; }
-    try { localStorage.setItem(STORE_KEY, raw); localStorage.removeItem(key); } catch (_) { return; }
+    try {
+      // 이 시작 화면을 연 뒤 다른 탭(창)이 이 기기에 세션을 저장했으면 덮어쓰지 않는다: 그 세션도 보관(미리 보기 세션은 미리 보기 자리로)
+      var curRaw = localStorage.getItem(STORE_KEY), cur = curRaw ? JSON.parse(curRaw) : null;
+      if (cur && cur.v === 2 && !nothingToKeep(cur)) {
+        if (cur.preview) localStorage.setItem(PREVIEW_STATE_KEY, curRaw);
+        else if (PARK_PREFIX + String(cur.session_id || 'unknown') !== key) localStorage.setItem(PARK_PREFIX + String(cur.session_id || 'unknown'), curRaw);
+      }
+      localStorage.setItem(STORE_KEY, raw); localStorage.removeItem(key);
+    } catch (_) { return; }
     // 링크의 Part 를 떼고 다시 연다 → 저장된 세션의 세트를 불러와 이어서 진행 (Part 가 남아 있으면 다시 보관되므로)
     var q = new URLSearchParams(location.search);
     ['part', 'reset', 'preview'].forEach(function (k) { q.delete(k); });
@@ -3680,7 +3740,29 @@
   // 않는다 (다른 세트의 판정이 그 세션의 응답으로 섞이지 않게): 저장된 상태는 그대로 두고 '다시 시도' 화면만 보인다 (SET_LOAD_FAILED).
   var SET_LOAD_FAILED = '';
   var SET_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$/;
+  // 미리 보기 세션(?preview=, 서버로 아무것도 보내지 않음)은 미리 보기 링크로만 이어서 한다. 미리 보기가 아닌 링크(실제 검증 링크·QR·
+  // /gc/)로 열면 그 세션(또는 그 세션이 남긴 '다른 Part 이어서 하기' 초안)을 PREVIEW_STATE_KEY / PREVIEW_DRAFT_KEY 로 옮겨 두고 실제
+  // 검증을 시작한다 — 같은 기기에서 미리 보기를 해 본 검증자가 실제 링크로 연 검증이 미리 보기 세션으로 이어져 응답이 서버로 가지 않는
+  // 일을 막는다. 미리 보기 링크로 다시 열었을 때 진행 중인 세션·초안이 없으면 옮겨 둔 것을 되돌린다. 실제 세션은 미리 보기 링크로
+  // 열어도 그대로 이어서 하고 전송한다 (online()). parkForLink·savedSetId 보다 먼저 (미리 보기 세션은 보관(park)하지 않고, 그 세트를
+  // 불러오지도 않음).
+  function separatePreview() {
+    try {
+      var raw = localStorage.getItem(STORE_KEY), s = raw ? JSON.parse(raw) : null;
+      var rawD = localStorage.getItem(DRAFT_KEY), d = rawD ? JSON.parse(rawD) : null;
+      if (!PREVIEW_SET) {
+        if (s && s.v === 2 && s.preview) { localStorage.setItem(PREVIEW_STATE_KEY, raw); localStorage.removeItem(STORE_KEY); }
+        if (d && d.linked && d.preview) { localStorage.setItem(PREVIEW_DRAFT_KEY, rawD); localStorage.removeItem(DRAFT_KEY); }
+        return;
+      }
+      if (raw || rawD) return;
+      var ps = localStorage.getItem(PREVIEW_STATE_KEY), pd = localStorage.getItem(PREVIEW_DRAFT_KEY);
+      if (ps) { localStorage.setItem(STORE_KEY, ps); localStorage.removeItem(PREVIEW_STATE_KEY); }
+      else if (pd) { localStorage.setItem(DRAFT_KEY, pd); localStorage.removeItem(PREVIEW_DRAFT_KEY); }
+    } catch (_) {}
+  }
   function ensureSet(cb) {
+    separatePreview();
     parkForLink();
     var saved = savedSetId();
     var want = saved || PREVIEW_SET;   // 저장된 진행 상태가 있으면 그 세트가 우선, 없으면 미리 보기 세트
@@ -3706,9 +3788,13 @@
           if (!g.set_id) g.set_id = want;
           if (!d.set_id) d.set_id = want;
           window.T2D_DESIGN = undefined;
-          loadScript('../data/sets/' + want + '/design.js', function (ok3) {
+          loadScript(src('../data/sets/' + want + '/design.js'), function (ok3) {
             var ds = window.T2D_DESIGN;
-            if (!ok3 || !ds || (ds.set_id && ds.set_id !== want)) window.T2D_DESIGN = null;   // → gc-config.js 기본 Part (세트 v1)
+            if (!ok3 || !ds || (ds.set_id && ds.set_id !== want)) {
+              // 세트 v1 은 gc-config.js 의 기본 Part 로 열 수 있다. 그 밖의 세트는 Part 를 알 수 없으므로 다시 시도 → '다시 시도' 화면
+              if (want !== 'v1') { fail(); return; }
+              window.T2D_DESIGN = null;
+            }
             cb();
           });
         });

@@ -123,7 +123,10 @@
     text replace the reference lists and open the same pop-ups: labels 가이드라인 / 답변 인용 / 채점 기준 / 환자 기록 / 근거, numbered in
     reading order when a kind repeats; placed at the sentence sharing the most words with the reference, else the last — a heuristic
     (AC: fallback for 16 of audit 2's 94 markers vs 6 of audit 1's 79; contract "Evidence markers"). Open PI options: 2 per combination
-    (24 per Part) if 36 is too long; a stronger same-element overlap inside a group (now only a tie-break, rarely decisive).
+    (24 per Part) if 36 is too long; a stronger same-element overlap inside a group (now only a tie-break, rarely decisive). On group 1
+    of a continuation the note on a patient seen in the previous Part says the CDSS answers are the same when they are (RC ↔ AC:
+    P051 × the same 4 answers; `prev_outs`) and whether the answer numbers differ (each Part has its own order), never
+    「다른 CDSS 답변」 then.
   - Selection (`tools/cases_lib/select_tracks.py` via `select_gc_items.py --set v6 --write`; contract "Selection of set v6"): Phases 3–5,
     blocks = answer × combination (exactly 3 each), cells Met / Not met × ✓ / △ / ✗ (comparison Parts: the combinations of the two Raters /
     audits; small cells = census, as many as the blocks allow: RC disc-r1x 12/17, disc-nox 9/11, AC a2x 9/11, A Met △ 4/8),
@@ -141,7 +144,8 @@
     when a source text changes; uncertain → candidate items shown, labelled AI-estimated). The PI should spot-check it.
   - `T2D_FEATURES.gc_pilot` = `true` shows the pilot Parts; set it `false` when the pilot is done (pilot sessions in progress still
     finish). The landing, About and QR pages never show pilot Parts or their times. Preview on any device without sending anything:
-    `/gc/?preview=v6`. `gc/gc-config.js` `PREF_REASONS` wording is a draft awaiting PI approval (codes fixed).
+    `/gc/?preview=v6`; a preview session continues only on preview links (a link without `?preview=` moves it to `gc:preview:state:v2`
+    and opens the real start screen — site `gc-v6.1`, contract "Preview sessions"). `gc/gc-config.js` `PREF_REASONS` wording is a draft awaiting PI approval (codes fixed).
   - Backend v8 (`2026-12-04.gc-backend-v8`, contains v6 + v7): pilot answers → new sheets `GC_Pilot` / `GC_PilotSummary` (never
     `GC_Judgments`), `GC_Sessions.Kind` appended at the right end (column 60). **Deployed 2026-12-05 as a new deployment** (its own `/exec` URL, now
     `gc/gc-config.js` ENDPOINT; same project, same sheet). The old deployment's URL still answers with backend v5 on the same sheet but
@@ -155,12 +159,17 @@
     session with nothing unsent is dropped instead) and opens the link's Part; the start screen then shows 「이전 검증 이어서 하기」, which
     restores it (unsent answers inside it are sent then). The new session's `entry.parked_of` = the parked session id (GC_Raw only).
     Sessions of the active set are never parked. Checked against the 12-02 site code (`gc-v3.0.1`) and origin/main state formats.
-    If an archived set's files cannot be loaded (network), the page retries twice and then shows only 「다시 시도」 (site `gc-v6.1`): the
-    stored state is untouched and never opened with the active set's data (`load()` refuses a `set_id` that differs from the loaded set).
+    If an archived set's files (`design.js` included) cannot be loaded (network), the page retries twice and then shows only 「다시 시도」
+    (site `gc-v6.1`): the stored state is untouched and never opened with the active set's data (`load()` refuses a `set_id` that
+    differs from the loaded set; `GC_CONFIG.PARTS` = v1's Parts only for v1 or when they fit). A start that never finished (`screen:
+    'starting'`, page closed while the order was assigned): a first session is dropped without loading its set (→ the active set's start
+    screen), a continuation goes back to its draft with the previous Part's unsent answers (`settleStarting`); 「이전 검증 이어서 하기」
+    parks a session another tab stored meanwhile instead of overwriting it (contract "Sessions of an archived set").
 - **GC screen words (site `gc-v4.0.1`):** `screenTerms` in `gc/gc.js` shows 'Rater' as 'AI 채점' and rubric field names in reasons/opinions
   as screen words (`guideline_text` → 가이드라인 원문, `guideline_quote` → 가이드라인 인용, `deduct_if` → 감점 기준, particle fixed;
   since `gc-v6.1` also '항목(의) (전체) source' → '… 가이드라인 출처' — none in v3); display only. `tools/e2e_gc.js` and
-  `tools/e2e_gc_tracks.js` mirror it and fail if such a name is visible.
+  `tools/e2e_gc_tracks.js` mirror it and fail if such a name is visible (e2e_gc.js only while a set v1–v5 is active;
+  `tools/test_gc.js` applies screenTerms to the texts of every archived set).
 - **GC instrument v3 (two questions):** ① CDSS 답변 → ② AI 채점 → 질문 1 "AI 채점의 판정과 근거에 동의하십니까?" (비동의 → 올바른 판정 incl.
   '그대로' + reasons) → ③ AI 감사 의견 (locked until 질문 1 is answered) → 질문 2 "AI 감사의 의견에 동의하십니까?" (비동의 → reasons per mark).
   Reasons are chips (`GC_CONFIG.RATER_REASONS` / `AUDIT_REASONS`, PI-approved wording; codes never change), free text only via 기타.

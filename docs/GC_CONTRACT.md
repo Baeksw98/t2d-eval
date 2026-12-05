@@ -29,6 +29,9 @@ and **evidence markers inside the reasoning text** (below); no backend change.
 
 | stored `gc:state:v2` | link | result |
 |---|---|---|
+| preview session (`preview: true`, started from a `?preview=` link; nothing is ever sent for it) | any link without `?preview=` | moved byte-for-byte to `gc:preview:state:v2` before anything else; the link opens the real start screen (site `gc-v6.1`, see below) |
+| a start that never finished (`screen: 'starting'`: [시작] pressed, the page closed while the order was assigned) — first session | any | removed (nothing in it to send) and its set is not loaded: the active set's start screen opens (before `gc-v6.1` an archived set's stopped start opened that set's start screen, so a new session started on the superseded set) |
+| a start that never finished — continuation (`linked_session_id`) | any (`?part=` = another Part of the active set: parked first, as below) | back to its continuation draft (`gc:draft:v2`: evaluator, consent, `done_parts`, the previous Part's unsent answers as `pending`) on its own set; [시작] sends them with the new session (before `gc-v6.1` the state was removed with those answers) |
 | session of the active set | any | resumes (the link's `?part=` is ignored) |
 | session of an archived set (e.g. v3) | `/gc/` (no part) or `?part=` = its own Part | resumes on its own set (unchanged) |
 | unfinished session of an archived set, or finished with unsent answers | `?part=` = another visible Part of the active set | moved byte-for-byte to `gc:parked:v2:<session_id>`; the link's Part starts; the start screen shows 「이전 검증 이어서 하기」 |
@@ -38,16 +41,31 @@ and **evidence markers inside the reasoning text** (below); no backend change.
 「이전 검증 이어서 하기」 (start screen only, no session in progress; the evaluator's name is not shown) writes the parked state back to
 `gc:state:v2` and reopens `/gc/` without `part`, so the archived session resumes on its own set and sends anything still unsent.
 The session started from the link carries `entry.parked_of` = the parked session id (GC_Raw payload only; no sheet column).
+If another tab stored a session on this browser after the start screen was drawn, 「이전 검증 이어서 하기」 parks that session first (a
+preview session goes to `gc:preview:state:v2`) instead of overwriting it (site `gc-v6.1`). `tools/e2e_gc_tracks.js` run `starting`
+checks the two stopped-start rows, parking a stopped continuation and this swap.
 `?preview=` links never park. Checked end to end with states written by the 12-02 site (`gc-v3.0.1`) and by origin/main.
 
+**Preview sessions continue only on preview links (site `gc-v6.1`).** Before, a session started from `/gc/?preview=<set>` (stored in
+`gc:state:v2` with `preview: true`, never sent) was resumed by any later link on that browser, so an evaluator who had looked at a
+preview and then opened the real link would have answered inside the preview session and nothing would have reached the server.
+Now `separatePreview()` runs first in `ensureSet` (before `parkForLink` and `savedSetId`): on a link without `?preview=` it moves a
+stored preview session to `gc:preview:state:v2` and a preview continuation draft (`gc:draft:v2` with `linked` and `preview: true`,
+written by `restart(nextPart)` of a preview session) to `gc:preview:draft:v2`, byte-for-byte; the real start screen opens and nothing
+of the preview is parked, loaded or sent. A `?preview=` link with no stored session or draft moves them back (the session first) and
+continues where it was. A real session still resumes, and sends, on a preview link (unchanged). `?reset=1` also clears the two
+`gc:preview:*` keys. `tools/e2e_gc_tracks.js` run `previewsep` checks both directions, the draft and the reset.
+
 **An archived set's files cannot be loaded (site `gc-v6.1`).** A stored session (or continuation draft) of another set needs that
-set's files (`gc/data/sets/<id>/gc_items.js`, `data/sets/<id>/cases.js`, `design.js`). If they fail to load (network), `ensureSet`
+set's files (`gc/data/sets/<id>/gc_items.js`, `data/sets/<id>/cases.js`, `design.js` — `design.js` included: before `gc-v6.1` a
+failed `design.js` fell back silently to `GC_CONFIG.PARTS`, set v1's Parts, which offered a v3 respondent a nonexistent Part B; that
+fallback is kept only for set v1, and the active set uses it only when those Parts fit the loaded data). If they fail to load (network), `ensureSet`
 tries twice more (after 0.7 s and 1.4 s, with a fresh `?r=` address) and then shows 「진행하던 검증의 자료를 불러오지 못했습니다」 with
 「다시 시도」 (= reload) and nothing else (no start screen, no dock). The stored state is left byte-for-byte as it was and is never
 opened with the active set's data: `load()` refuses a state whose `set_id` differs from the loaded set (a malformed `set_id` →
 a fresh start instead). A preview link (`?preview=`) without a stored session falls back to the active set as before.
-`tools/e2e_gc_tracks.js` run `loadfail` checks all three cases (down: 3 tries, the screen, state unchanged; back: resumes on its set
-and item; a one-request blip: resumes without the screen).
+`tools/e2e_gc_tracks.js` run `loadfail` checks all four cases (down: 3 tries, the screen, state unchanged; back: resumes on its set
+and item; a one-request blip: resumes without the screen; only `design.js` down: the same 3 tries and screen).
 
 `/gc/` offers four evaluations (Parts); the evaluator picks one on the start screen (cards grouped 사전 검증 / 본평가):
 
@@ -92,7 +110,11 @@ Every Part = 4 CDSS answers × 3 drug combinations × **3 judgments** (PI 2026-1
   as many answers as possible (v6: only P011 DeepSeek's combinations 2 and 3 swap → every P011 group has one regimen class set; P051's
   answers differ in their regimens, combination 1 = each CDSS's first choice). Each group starts with an intro screen (pills "조합
   묶음 g / 3" and "판정 a–b / 36"; title "조합 묶음 g"; the regimen of each answer in this group in answer order: "답변 n · 조합 k" + its
-  drug chips; the how-to and the patient card only before group 1). **No count of judgments anywhere** (PI 2026-12-05: not per group,
+  drug chips; the how-to and the patient card only before group 1; on group 1 of a continuation, a patient seen in the previous Part
+  gets a note: 「이 환자와 CDSS 답변은 이전 Part와 같습니다. 다만 답변 번호(순서)는 이전 Part와 다릅니다」 when the previous Part showed
+  the same CDSS answers — RC ↔ AC, P051 × the same 4 answers; each Part assigns its own order — (「… (답변 번호도 같습니다)」 when the
+  order is the same too), 「… 일부는 이전 Part와 같습니다」 when some were, else 「… 이번에는 다른 CDSS 답변입니다」 as before
+  (`prev_outs` = the answers shown in order, carried by the continuation draft and the state). **No count of judgments anywhere** (PI 2026-12-05: not per group,
   not per combination); the only numbers are the progress: "판정 a–b / 36", the top bar "묶음 g/3 · 판정 k/36" and the dock "판정
   k / 36". Every item head shows the pill "답변 n · 조합 k", ① is titled "CDSS 답변 n · 조합 k" and shows the regimen's drug chips. The
   recap on the final screen has one heading per group ("조합 묶음 g · 환자 P051") and numbers the rows 1–36 in screen order. `item_order`

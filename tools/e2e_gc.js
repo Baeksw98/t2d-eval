@@ -94,6 +94,8 @@ const ACTIVE_SET = GC_DATA.set_id || 'v1';
 if (GC_DATA.tracks) {
   // A tracks set (v6~: Parts of several kinds — AI Rater / AI audit comparison + main Parts; docs/GC_CONTRACT.md "Tracks") is
   // covered by tools/e2e_gc_tracks.js (preview mode + --backend); this suite drives the one-kind instruments of sets v1–v5.
+  // The rubric-field-name check of this suite (FIELD_RE) therefore runs only while gc_set is a set v1–v5 (e.g. a worktree built with
+  // gc_set = v3 or v5); tools/test_gc.js applies gc.js screenTerms to the texts of every archived set in any case.
   console.log('SKIPPED: the active GC set ' + ACTIVE_SET + ' is a tracks set — run tools/e2e_gc_tracks.js instead (see its header).');
   process.exit(0);
 }

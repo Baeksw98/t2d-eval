@@ -23,9 +23,20 @@
  *                  desktop dark probe (screenshots)
  *   gate           assets/features.js with gc_pilot=false: only the main group, ?part=RC / ?part=AC select nothing
  *   loadfail       an unfinished v3 preview session whose set files cannot be loaded: 3 tries, then the 'try again' screen (state
- *                  untouched, nothing to start); 'try again' with the network back resumes it on v3; a one-request blip resumes directly
+ *                  untouched, nothing to start); 'try again' with the network back resumes it on v3; a one-request blip resumes
+ *                  directly; only the archived design.js failing → the same retries and screen (never gc-config.js's v1 Parts)
+ *   previewsep     a preview session continues only on a preview link: a link without ?preview= sets it aside unchanged
+ *                  (gc:preview:state:v2) and opens the real start screen (nothing parked); the preview link brings it back on
+ *                  the same step; the same for a continuation draft of a preview session (gc:preview:draft:v2); ?reset=1 clears both
+ *   starting       a start stopped while the order was assigned (screen 'starting'): a continuation comes back as its draft with
+ *                  the previous Part's unsent answers (then sent with the new session); a first session of the archived set v3 is
+ *                  dropped and the ACTIVE set's start screen opens; a stopped continuation of an archived set is parked by a link
+ *                  to another Part; unpark() parks a session another tab stored meanwhile instead of overwriting it
+ *   enmarkers      English UI (?lang=en), AC first judgment: marker groups lang="en", English marker names, a Korean hidden
+ *                  source label lang="ko" (none on an English one); loadfail also checks that the retry asks for a new address (?r=)
  * Combination groups (every Part): exactly 3 group intros (pill, '판정 a–b / 36' range, h1/lead/dock without any count, regimens in
- *   answer order, how-to + patient on group 1 only, top bar), steps group-major, every item shown at its expected ordinal (= payload
+ *   answer order, how-to + patient on group 1 only, top bar; on group 1 of a continuation the note on the patient seen in the previous
+ *   Part: 'same answers' when the previous Part showed the same CDSS answers — RC ↔ AC), steps group-major, every item shown at its expected ordinal (= payload
  *   item_order, GC_* ItemOrder; unit_order = the answer's place), item head ('답변 u · 조합 c', ① title and drugs, top bar not cut off,
  *   dock kicker), evidence markers (one reasoning per shown AI with exactly its references' kinds; labels 'name' or 'name 1, 2…' in
  *   reading order; '답변 인용', never 'CDSS 답변'; lang), the progress beacon at group intros = the last judgment before; [이전] across
@@ -291,7 +302,7 @@ async function newPage(browser, R, dev, o = {}) {
   page.on('request', r => {
     const u = r.url();
     if (!/\/gc-exec(\?|$)|script\.google(usercontent)?\.com/.test(u)) return;
-    if (!BACKEND) R.fail(`preview session sent ${r.method()} ${u}`);
+    if (!BACKEND && !R.allowSend) R.fail(`preview session sent ${r.method()} ${u}`);
     else if (r.method() === 'POST') { try { R.posts.push(JSON.parse(r.postData() || '{}')); } catch (_) {} }
   });
   R.page = page; R.ctx = ctx; R.dev = dev; R.theme = o.theme || o.colorScheme || 'light';
@@ -623,6 +634,7 @@ async function checkGroupIntro(R, s, sess, label) {
       head: (a.querySelector('.cc-no') || {}).textContent, drugs: Array.from(a.querySelectorAll('.drug b')).map(b => b.textContent) })),
     counts: document.querySelectorAll('#main .gc-cnt').length, pt: !!document.querySelector('#main .gc-pt'),
     lead: (document.querySelector('#main p.lead') || {}).textContent || '',
+    seen: Array.from(document.querySelectorAll('#main .notice.info')).map(n => n.textContent),
     dockMsg: (document.querySelector('#dock .dock-msg') || {}).textContent || '', dockKicker: (document.querySelector('#dock .dock-kicker') || {}).textContent || '',
     top: (document.getElementById('topbarProgress') || {}).textContent || ''
   }));
@@ -646,7 +658,20 @@ async function checkGroupIntro(R, s, sess, label) {
     R.check(r.howto === TX(key), `[${label}] how-to "${r.howto}"`);
     R.check(JSON.stringify(r.order) === JSON.stringify(orderExpect(sess.kind)), `[${label}] reading order ${JSON.stringify(r.order)}`);
     R.check(r.pt, `[${label}] no patient card on the first group`);
-  } else R.check(!r.howto && !r.pt, `[${label}] how-to / patient card repeated on group ${gi}`);
+    // a patient seen in the previous Part (a continuation): the same CDSS answers there → 'same', never 'a different CDSS answer'
+    const pat = G.units[sess.order[0]].patient, outOf = (k) => G.units[k].out || k;
+    let wantSeen = [];
+    if (sess.prevOrder && sess.prevOrder.some(k => G.units[k].patient === pat)) {
+      const prevOuts = sess.prevOrder.map(outOf), mine = sess.order.filter(k => G.units[k].patient === pat).map(outOf);
+      const same = mine.filter(x => prevOuts.includes(x)).length;
+      // the same answers: also whether their numbers (the presentation order of each Part, assigned separately) are the same
+      const sameNo = prevOuts.slice(-mine.length).join('|') === mine.join('|');
+      wantSeen = [TX(same === mine.length ? (sameNo ? 'gc.seen.prevSameNoHtml' : 'gc.seen.prevSameHtml') : same ? 'gc.seen.prevSomeHtml' : 'gc.seen.prevHtml')];
+      // the two pilot Parts show the same patient and the same four answers
+      if (PART(sess.part).pilot) R.check(same === mine.length && mine.length === 4, `[${label}] pilot Parts: ${same} of ${mine.length} answers as in the previous Part`);
+    }
+    R.check(JSON.stringify(r.seen) === JSON.stringify(wantSeen), `[${label}] notes ${JSON.stringify(r.seen)} (expected ${JSON.stringify(wantSeen)})`);
+  } else R.check(!r.howto && !r.pt && !r.seen.length, `[${label}] how-to / patient card / note repeated on group ${gi}`);
   R.check(r.next === T('gc.dock.start'), `[${label}] start button "${r.next}"`);
   await checkScreen(R, label);
 }
@@ -1474,6 +1499,7 @@ async function chain(browser, name, dev, ctxOpts, first, second, cfg, o) {
     await runPart(R, sess1, { ...cfg, resumeAt: o.resumeAt });
     if (second) {
       const sess2 = await continueTo(R, sess1, second, o);
+      sess2.prevOrder = sess1.order.slice();
       await runPart(R, sess2, { ...cfg, resumeAt: o.resumeAt2 });
     }
   } catch (e) {
@@ -1579,7 +1605,7 @@ async function runLoadFail(browser) {
     let hits = 0;
     const block = (route) => { hits++; return route.abort('failed'); };
     await R.ctx.route(all, block);
-    await page.goto(`${BASE}/gc/?src=e2e-loadfail`);
+    await page.goto(`${BASE}/gc/?preview=${OLD}&src=e2e-loadfail`);   // a preview session continues only on a preview link
     await page.waitForSelector('#loadFailCard', { timeout: 20000 });
     const raw0 = await page.evaluate(() => window.__GC_RAW_AT_START__);
     const TIMING = new Set(['active_ms', 'idle_ms', 'hidden_ms', 'wall_ms', 'interruptions', 'rev']);   // gc.js metrics / per-judgment buckets
@@ -1621,14 +1647,251 @@ async function runLoadFail(browser) {
     await checkScreen(R, 'loadfail resumed');
     // 3) a blip: only the first request fails → the page retries by itself (a new address) and resumes without the 'try again' screen
     let first = true, hits2 = 0;
-    const blip = (route) => { hits2++; if (first) { first = false; return route.abort('failed'); } return route.continue(); };
+    const blipUrls = [];
+    const blip = (route) => { hits2++; blipUrls.push(route.request().url()); if (first) { first = false; return route.abort('failed'); } return route.continue(); };
     await R.ctx.route(`**/gc/data/sets/${OLD}/gc_items.js*`, blip);
     await page.reload();
     await waitEval();
     const s2 = await S(page);
     R.check(s2.session_id === s0.session_id && s2.gcSet === OLD && s2.itemId === s0.itemId && hits2 === 2 && !(await page.$('#loadFailCard')),
       `[loadfail blip] session ${s2.session_id} data ${s2.gcSet} item ${s2.itemId}, ${hits2} requests (expected 2)`);
+    // the retry asks for a new address (?r=…), so a cached failed response is not used again
+    R.check(blipUrls.length === 2 && !/[?&]r=/.test(blipUrls[0]) && /[?&]r=1\./.test(blipUrls[1]), `[loadfail blip] request addresses ${JSON.stringify(blipUrls.map(u => u.replace(/^.*\/gc\//, '/gc/')))}`);
     await R.ctx.unroute(`**/gc/data/sets/${OLD}/gc_items.js*`, blip);
+    // 4) only the archived set's design.js fails (its Parts are unknown): the same 3 tries and the 'try again' screen with the state
+    //    untouched — never the session opened with gc-config.js's default Parts (set v1: Parts A and B, wrong for v3)
+    let hits3 = 0;
+    const blockDesign = (route) => { hits3++; return route.abort('failed'); };
+    await R.ctx.route(`**/data/sets/${OLD}/design.js*`, blockDesign);
+    await page.reload();
+    await page.waitForSelector('#loadFailCard', { timeout: 20000 });
+    const d4 = await page.evaluate(() => ({ start: window.__GC_RAW_AT_START__, raw: localStorage.getItem('gc:state:v2'), state: window.__GC_APP__.state(),
+      other: !!document.querySelector('#startBtn, #eligCard, #evaluatorCard, ol.gc-steps') }));
+    R.check(hits3 === 3 && d4.state === null && !d4.other && !!d4.raw && d4.raw === d4.start, `[loadfail design] ${hits3} tries (expected 3), state ${JSON.stringify(d4.state)}, other screen ${d4.other}, stored state kept ${!!d4.raw && d4.raw === d4.start}`);
+    await R.ctx.unroute(`**/data/sets/${OLD}/design.js*`, blockDesign);
+    await page.click('#loadFailCard [data-act="takeover"]');
+    await waitEval();
+    const s4 = await S(page);
+    R.check(s4.session_id === s0.session_id && s4.gcSet === OLD && s4.itemId === s0.itemId && s4.part === s0.part,
+      `[loadfail design retry] session ${s4.session_id} data ${s4.gcSet} item ${s4.itemId} part ${s4.part}`);
+  } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
+  await R.ctx.close();
+  return R;
+}
+
+// A preview session (?preview=, nothing sent) continues only on a preview link (gc.js separatePreview): a link without ?preview= sets
+// it aside unchanged and opens the real start screen; the preview link brings it back. The same for the continuation draft that a
+// finished preview Part leaves (restart(nextPart) marks it preview). ?reset=1 clears the set-aside copies too.
+async function runPreviewSep(browser) {
+  const R = makeRun('previewsep');
+  const page = await newPage(browser, R, 'iPhone 13');
+  const keys = () => page.evaluate(() => ({
+    st: localStorage.getItem('gc:state:v2'), dr: localStorage.getItem('gc:draft:v2'),
+    pst: localStorage.getItem('gc:preview:state:v2'), pdr: localStorage.getItem('gc:preview:draft:v2'),
+    parked: Object.keys(localStorage).filter(k => k.indexOf('gc:parked:') === 0)
+  }));
+  try {
+    // 1) a preview session of RC, on its first judgment
+    await page.goto(`${BASE}/gc/?preview=${SET}&reset=1&part=RC&src=e2e-sep`);
+    await page.waitForSelector('#eligCard');
+    await page.click('[data-elig="yes"]');
+    await page.waitForSelector('#evaluatorCard');
+    await fillProfile(R);
+    await sleep(200);
+    await page.click('#startBtn');
+    await page.waitForFunction(() => { const s = window.__GC_APP__.state(); return s && s.screen === 'eval'; }, null, { timeout: 20000 });
+    await clickNext(R, 'preview group intro');
+    const s0 = await S(page);
+    R.check(s0.preview === true && s0.part === 'RC' && s0.i >= 0, `[sep] preview session ${JSON.stringify([s0.preview, s0.part, s0.i])}`);
+    // 2) a real link (no ?preview=): the stored preview session is set aside as it was when the page started; the real start screen
+    //    opens with the link's Part, nothing is parked (the visit beacon of the real page goes to the web app — expected here)
+    await R.ctx.addInitScript(() => { window.__GC_RAW_AT_START__ = localStorage.getItem('gc:state:v2'); });
+    R.allowSend = true;
+    await page.goto(`${BASE}/gc/?part=RC&src=e2e-sep`);
+    await page.waitForSelector('#eligCard');
+    const k1 = await keys();
+    const r1 = await page.evaluate(() => ({ start: window.__GC_RAW_AT_START__, state: window.__GC_APP__.state(),
+      bannerHidden: document.getElementById('testBanner').hidden }));
+    R.check(r1.state === null && k1.st === null, `[sep real link] session ${JSON.stringify(r1.state && r1.state.session_id)}, stored state ${!!k1.st}`);
+    R.check(!!r1.start && k1.pst === r1.start, '[sep real link] the preview session was not set aside unchanged');
+    R.check(!k1.parked.length && k1.dr === null, `[sep real link] parked ${JSON.stringify(k1.parked)} draft ${k1.dr}`);
+    R.check(r1.bannerHidden === true, '[sep real link] a test/preview banner on the real start screen');
+    await checkScreen(R, 'sep real link');
+    // 3) the preview link again: the same preview session on the same step; the set-aside copy is gone
+    await page.goto(`${BASE}/gc/?preview=${SET}&src=e2e-sep`);
+    await page.waitForFunction(() => { const s = window.__GC_APP__ && window.__GC_APP__.state(); return s && s.screen === 'eval'; }, null, { timeout: 20000 });
+    const s2 = await S(page), k2 = await keys();
+    R.check(s2.session_id === s0.session_id && s2.stepIdx === s0.stepIdx && s2.preview === true,
+      `[sep back] session ${s2.session_id} step ${s2.stepIdx} preview ${s2.preview} (expected ${s0.session_id} ${s0.stepIdx})`);
+    R.check(k2.pst === null, '[sep back] the set-aside copy is still there');
+    // 4) the continuation draft of a finished preview Part
+    await page.goto(`${BASE}/gc/?preview=${SET}&reset=1&src=e2e-sep`);
+    await page.waitForSelector('#eligCard');
+    const draft = { linked: 'e2e-preview-session', preview: true, set_id: SET, eligible: 'yes', name: '미리보기 검증자', fields: {}, missing: [],
+      part: 'AC', consent: true, consent_at: '2026-12-05T00:00:00.000Z', consent_inherited: true, done_parts: ['RC'], evaluator_id: null,
+      prev_patients: [], pending: [] };
+    await page.evaluate((d) => localStorage.setItem('gc:draft:v2', JSON.stringify(d)), draft);
+    await page.goto(`${BASE}/gc/?src=e2e-sep`);
+    await page.waitForSelector('#eligCard');
+    const k3 = await keys();
+    R.check(k3.dr === null && k3.pdr === JSON.stringify(draft), `[sep draft, real link] draft ${k3.dr ? 'still stored' : 'moved'}, set-aside ${!!k3.pdr}`);
+    R.check(!(await page.evaluate(() => document.body.innerText.includes('미리보기 검증자'))), '[sep draft, real link] the preview draft is shown');
+    await page.goto(`${BASE}/gc/?preview=${SET}&src=e2e-sep`);
+    await page.waitForSelector('#eligCard, #evaluatorCard');
+    const k4 = await keys();
+    R.check(k4.dr !== null && k4.pdr === null, `[sep draft back] draft ${!!k4.dr}, set-aside ${!!k4.pdr}`);
+    // 5) ?reset=1 clears the set-aside copies as well
+    await page.evaluate(() => { localStorage.setItem('gc:preview:state:v2', '{"v":2}'); localStorage.setItem('gc:preview:draft:v2', '{"linked":"x"}'); });
+    await page.goto(`${BASE}/gc/?preview=${SET}&reset=1&src=e2e-sep`);
+    await page.waitForSelector('#eligCard');
+    const k5 = await keys();
+    R.check(!k5.st && !k5.dr && !k5.pst && !k5.pdr, `[sep reset] left ${JSON.stringify([!!k5.st, !!k5.dr, !!k5.pst, !!k5.pdr])}`);
+  } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
+  await R.ctx.close();
+  return R;
+}
+
+// A start that never finished: [시작] was pressed and the page closed while the order was being assigned (screen 'starting', at
+// most a few seconds; gc.js settleStarting). A continuation (next Part) comes back as its continuation draft with the previous Part's
+// unsent answers, which go out with the new session; a first session is dropped and the ACTIVE set's start screen opens (never the
+// start screen of the archived set it was made on). parkForLink keeps a stopped continuation of an archived set; unpark() never
+// overwrites a session that another tab stored meanwhile (it parks it).
+async function runStarting(browser) {
+  const R = makeRun('starting');
+  const page = await newPage(browser, R, 'iPhone 13');
+  const keys = () => page.evaluate(() => ({
+    st: localStorage.getItem('gc:state:v2'), dr: localStorage.getItem('gc:draft:v2'),
+    parked: Object.keys(localStorage).filter(k => k.indexOf('gc:parked:v2:') === 0).sort()
+  }));
+  // write the stored state from a same-origin page without the app (a session page would overwrite it with its own state on pagehide);
+  // stay = keep the current page (a start screen holds no session, so it writes nothing) — as another tab would write it
+  const put = async (s, stay) => {
+    if (!stay) await page.goto(`${BASE}/robots.txt`);
+    await page.evaluate((x) => localStorage.setItem('gc:state:v2', JSON.stringify(x)), s);
+  };
+  const startOn = async (url) => {
+    await page.goto(url);
+    await page.waitForSelector('#eligCard');
+    await page.click('[data-elig="yes"]');
+    await page.waitForSelector('#evaluatorCard');
+    await fillProfile(R);
+    const parts = await page.$$eval('[data-part]', els => els.map(e => [e.getAttribute('data-part'), e.getAttribute('aria-pressed')]));
+    if (parts.length && !parts.some(x => x[1] === 'true')) await page.click(`[data-part="${parts[0][0]}"]`);
+    await sleep(200);
+    await page.click('#startBtn');
+    await page.waitForFunction(() => { const s = window.__GC_APP__.state(); return s && s.screen === 'eval'; }, null, { timeout: 20000 });
+    return page.evaluate(() => JSON.parse(localStorage.getItem('gc:state:v2')));
+  };
+  const stopped = (s, extra) => Object.assign(JSON.parse(JSON.stringify(s)), { screen: 'starting', order: null, stepIdx: 0, judgments: {},
+    seq_index: null, seq_source: null, audit_pattern: null, audit_pattern_source: null }, extra);
+  try {
+    // 1) RC as the continuation of AC, stopped while starting, with two unsent answers of AC (preview: nothing is sent)
+    const base = await startOn(`${BASE}/gc/?preview=${SET}&reset=1&part=RC&src=e2e-starting`);
+    const acOuts = PART('AC').sequences[0].map(k => G.units[k].out || k);
+    const pend = [{ msg_id: 'e2e-unsent-1', action: 'gc_judgment' }, { msg_id: 'e2e-unsent-2', action: 'gc_judgment' }];
+    await put(stopped(base, { linked_session_id: 'e2e-ac-session', done_parts: ['AC'], session_ordinal: 2, prev_patients: ['P051'],
+      prev_outs: acOuts, outbox: pend, consent: Object.assign({}, base.consent, { inherited: true }) }));
+    await page.goto(`${BASE}/gc/?preview=${SET}&src=e2e-starting`);
+    await page.waitForSelector('#evaluatorCard');
+    const k1 = await keys(), d1 = k1.dr ? JSON.parse(k1.dr) : null;
+    R.check(!k1.st, '[starting continuation] the stopped start is still stored as a session');
+    R.check(!!d1 && d1.linked === 'e2e-ac-session' && d1.part === 'RC' && JSON.stringify(d1.done_parts) === '["AC"]' && d1.preview === true && d1.set_id === SET,
+      `[starting continuation] draft ${String(k1.dr).slice(0, 240)}`);
+    R.check(!!d1 && JSON.stringify(d1.pending) === JSON.stringify(pend), '[starting continuation] the unsent answers of the previous Part are not in the draft');
+    R.check(!!d1 && d1.name === base.evaluator.name && d1.consent === true && d1.consent_inherited === true && JSON.stringify(d1.prev_outs) === JSON.stringify(acOuts),
+      '[starting continuation] evaluator, consent or the previous answers not kept');
+    const notice = await page.evaluate(() => (document.querySelector('#evaluatorCard .notice') || {}).textContent || '');
+    R.check(notice === T('gc.consent.inherited'), `[starting continuation] not the continuation screen: "${notice}"`);
+    await checkScreen(R, 'starting continuation');
+    await page.click('#startBtn');
+    await page.waitForFunction(() => { const s = window.__GC_APP__.state(); return s && s.screen === 'eval'; }, null, { timeout: 20000 });
+    const s2 = await page.evaluate(() => window.__GC_APP__.state());
+    const ob = (s2.outbox || []).map(x => x.msg_id);
+    R.check(s2.linked_session_id === 'e2e-ac-session' && ob.includes('e2e-unsent-1') && ob.includes('e2e-unsent-2'),
+      `[starting continuation] the new session lost the link or the unsent answers: ${JSON.stringify([s2.linked_session_id, ob])}`);
+    const seen = await page.evaluate(() => Array.from(document.querySelectorAll('#main .notice.info')).map(n => n.textContent));
+    const rcOuts = s2.order.map(k => G.units[k].out || k), sameNo = rcOuts.join('|') === acOuts.join('|');
+    R.check(JSON.stringify(seen) === JSON.stringify([TX(sameNo ? 'gc.seen.prevSameNoHtml' : 'gc.seen.prevSameHtml')]), `[starting continuation] notes ${JSON.stringify(seen)}`);
+    await checkScreen(R, 'starting continuation group 1');
+    // 2) a first session of the archived set v3 (a real, not a preview, session) stopped while starting, then the plain link:
+    //    the ACTIVE set's start screen — not v3's start screen, not the 'try again' screen; the stopped start is gone
+    R.allowSend = true;   // real (test) sessions: the visit beacon goes to the mock web app
+    const v3 = await startOn(`${BASE}/gc/?preview=v3&reset=1&src=e2e-starting`);
+    const st3 = stopped(v3, { is_test: true, outbox: [] });
+    delete st3.preview;
+    await put(st3);
+    await page.goto(`${BASE}/gc/?src=e2e-starting`);
+    await page.waitForSelector('#eligCard');
+    const k3 = await keys();
+    await page.click('[data-elig="yes"]');
+    await page.waitForSelector('#evaluatorCard');
+    const r3 = await page.evaluate(() => ({ set: window.GC_DATA.set_id, lf: !!document.getElementById('loadFailCard'), state: window.__GC_APP__.state(),
+      parts: Array.from(document.querySelectorAll('[data-part]')).map(e => e.getAttribute('data-part')) }));
+    R.check(r3.set === SET && !r3.lf && r3.state === null && !k3.st && !k3.dr, `[starting v3] data ${r3.set} loadfail ${r3.lf} stored ${!!k3.st} draft ${!!k3.dr}`);
+    R.check(r3.parts.includes('A') && r3.parts.includes('B'), `[starting v3] Parts on the start screen ${JSON.stringify(r3.parts)} (expected the active set's)`);
+    // 3) a stopped continuation of the archived set with an unsent answer, then a link to another Part: parked (kept), not dropped
+    const st4 = stopped(v3, { is_test: true, session_id: 'e2e-v3-cont', linked_session_id: 'e2e-v3-first', outbox: [{ msg_id: 'e2e-unsent-3', action: 'gc_judgment' }] });
+    delete st4.preview;
+    await put(st4);
+    await page.goto(`${BASE}/gc/?part=RC&src=e2e-starting`);
+    await page.waitForSelector('#eligCard');
+    const k4 = await keys();
+    R.check(!k4.st && JSON.stringify(k4.parked) === '["gc:parked:v2:e2e-v3-cont"]' && !!(await page.$('#parkedCard')),
+      `[starting parked] stored ${!!k4.st} parked ${JSON.stringify(k4.parked)} card ${!!(await page.$('#parkedCard'))}`);
+    // 4) meanwhile another tab stores an unfinished session; '이전 검증 이어서 하기' here parks that session instead of overwriting it
+    const other = Object.assign(JSON.parse(JSON.stringify(v3)), { session_id: 'e2e-other-tab', is_test: true });
+    delete other.preview;
+    await put(other, true);
+    await Promise.all([page.waitForNavigation(), page.click('#parkedCard [data-act="unpark"]')]);
+    await page.waitForSelector('#evaluatorCard');
+    const k5 = await keys(), d5 = k5.dr ? JSON.parse(k5.dr) : null;
+    const otherKept = await page.evaluate(() => localStorage.getItem('gc:parked:v2:e2e-other-tab'));
+    R.check(otherKept === JSON.stringify(other) && JSON.stringify(k5.parked) === '["gc:parked:v2:e2e-other-tab"]', `[unpark] parked ${JSON.stringify(k5.parked)}, other tab's session kept unchanged ${otherKept === JSON.stringify(other)}`);
+    // the unparked stopped continuation opens as its continuation draft on its own set
+    R.check(!k5.st && !!d5 && d5.linked === 'e2e-v3-first' && d5.set_id === 'v3' && JSON.stringify((d5.pending || []).map(x => x.msg_id)) === '["e2e-unsent-3"]' &&
+      (await page.evaluate(() => window.GC_DATA.set_id)) === 'v3', `[unpark] draft ${String(k5.dr).slice(0, 200)}`);
+  } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
+  await R.ctx.close();
+  return R;
+}
+
+// English UI (?lang=en): the evidence markers are English (lang="en" = <html lang>, labels from the English dictionary); a hidden
+// source label that is Korean (a Korean clause or record name) carries lang="ko", an English one none. Every suite run above is in
+// Korean (newPage), so this is the only check of the marker language in English.
+async function runEnMarkers(browser) {
+  const R = makeRun('enmarkers');
+  const page = await newPage(browser, R, 'desktop');
+  try {
+    await page.goto(`${BASE}/gc/?preview=${SET}&reset=1&part=AC&lang=en&src=e2e-en`);
+    await page.waitForSelector('#eligCard');
+    await page.click('[data-elig="yes"]');
+    await page.waitForSelector('#evaluatorCard');
+    await fillProfile(R);
+    await sleep(200);
+    await page.click('#startBtn');
+    await page.waitForFunction(() => { const s = window.__GC_APP__.state(); return s && s.screen === 'eval'; }, null, { timeout: 20000 });
+    let marks = 0, koLabels = 0;
+    await clickNext(R, 'en group intro');   // → the first judgment (the next ones need answers first)
+    {
+      const s = await S(page);
+      const r = await page.evaluate(() => ({
+        html: document.documentElement.lang,
+        mks: Array.from(document.querySelectorAll('.gc-mks')).map(m => m.getAttribute('lang')),
+        srcs: Array.from(document.querySelectorAll('.gc-refmk .ev-src')).map(e => ({ t: e.textContent, lang: e.getAttribute('lang') })),
+        keys: Array.from(document.querySelectorAll('.gc-refmk .gc-mk-k')).map(e => e.textContent)
+      }));
+      R.check(r.html === 'en', `[en] <html lang> ${r.html}`);
+      R.check(r.mks.length > 0 && r.mks.every(l => l === 'en'), `[en ${s.itemId}] marker groups lang ${JSON.stringify(r.mks)} (expected all "en")`);
+      R.check(r.keys.every(k => !/[가-힣]/.test(k)), `[en ${s.itemId}] a Korean marker name ${JSON.stringify(r.keys)}`);
+      r.srcs.forEach((x) => {
+        const ko = /[가-힣]/.test(x.t);
+        if (ko) koLabels++;
+        R.check(ko ? x.lang === 'ko' : x.lang === null, `[en ${s.itemId}] hidden source label "${x.t.slice(0, 60)}" lang ${x.lang} (expected ${ko ? 'ko' : 'none'})`);
+      });
+      marks += r.srcs.length;
+    }
+    R.check(marks > 0, '[en] no evidence marker on the first judgments');
+    R.note && R.note(`[en] ${marks} markers, ${koLabels} Korean hidden labels`);
   } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
   await R.ctx.close();
   return R;
@@ -1750,7 +2013,10 @@ async function runBackend(browser) {
     'ac-se-dark': () => chain(browser, 'ac-se-dark', 'iPhone SE', { theme: 'dark' }, 'AC', null, CFG.small, { urlPart: 'AC', apattern: 0, resumeAt: 2 }),
     ipad: () => runProbe(browser),
     gate: () => runGate(browser),
-    loadfail: () => runLoadFail(browser)
+    loadfail: () => runLoadFail(browser),
+    previewsep: () => runPreviewSep(browser),
+    starting: () => runStarting(browser),
+    enmarkers: () => runEnMarkers(browser)
   };
   // the theme of each run (checkScreen compares <html data-theme> and the body colour)
   const names = Object.keys(RUNS).filter(n => !ONLY || ONLY.includes(n));

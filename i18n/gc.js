@@ -218,6 +218,9 @@ T2D.i18n.add({
     // ---- unit intro ----
     'gc.seen.unitHtml': '이 환자는 <b>답변 {n}</b>에서 이미 보셨습니다. 이번에는 <b>다른 CDSS 답변</b>입니다.',
     'gc.seen.prevHtml': '이 환자는 <b>이전 Part</b>에서 이미 보셨습니다. 이번에는 <b>다른 CDSS 답변</b>입니다.',
+    'gc.seen.prevSameHtml': '이 환자와 CDSS 답변은 <b>이전 Part와 같습니다</b>. 다만 <b>답변 번호(순서)</b>는 이전 Part와 다릅니다.',
+    'gc.seen.prevSameNoHtml': '이 환자와 CDSS 답변은 <b>이전 Part와 같습니다</b> (답변 번호도 같습니다).',
+    'gc.seen.prevSomeHtml': '이 환자는 <b>이전 Part</b>에서 이미 보셨습니다. CDSS 답변 중 <b>일부는 이전 Part와 같습니다</b>.',
     'gc.unit.pill': '답변 {n} / {total}',
     'gc.unit.range': '판정 {a}–{b} / {total}',
     'gc.unit.h1': '답변 {n} — 확인할 판정 {k}건',
@@ -683,6 +686,9 @@ T2D.i18n.add({
     // ---- unit intro ----
     'gc.seen.unitHtml': 'You already saw this patient in <b>answer {n}</b>. This time it is a <b>different CDSS answer</b>.',
     'gc.seen.prevHtml': 'You already saw this patient in your <b>previous part</b>. This time it is a <b>different CDSS answer</b>.',
+    'gc.seen.prevSameHtml': 'This patient and the CDSS answers are the <b>same as in your previous part</b>; only the <b>answer numbers (order)</b> differ.',
+    'gc.seen.prevSameNoHtml': 'This patient and the CDSS answers are the <b>same as in your previous part</b> (with the same answer numbers).',
+    'gc.seen.prevSomeHtml': 'You already saw this patient in your <b>previous part</b>. <b>Some of the CDSS answers are the same</b> as there.',
     'gc.unit.pill': 'Answer {n} / {total}',
     'gc.unit.range': 'Verdicts {a}–{b} / {total}',
     'gc.unit.h1': 'Answer {n} — {k} verdicts to review',

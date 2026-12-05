@@ -2705,5 +2705,41 @@ function makeV2() {
   eq('GC reset: lock released', env.lock.acquired, env.lock.released);
 })();
 
+// ---- Screen words over every archived set: gc.js screenTerms (display only) must leave no rubric field name in any text of
+// gc/data/sets/<id>/gc_items.js. tools/e2e_gc.js checks the visible page only while gc_set is a set v1–v5, so this keeps the rule
+// tested whatever set is active. Not vacuous: the raw archives do contain such names (v5: '항목 source'; earlier sets: field names).
+(function () {
+  const src = fs.readFileSync(path.join(ROOT, 'gc', 'gc.js'), 'utf8');
+  const grab = (re, what) => { const m = src.match(re); if (!m) throw new Error('gc.js: ' + what + ' not found'); return m[0]; };
+  const code = [grab(/var FIELD_TERMS = \{[^\n]*\};/, 'FIELD_TERMS'), grab(/var AFTER_CONSONANT = \{[^\n]*\};/, 'AFTER_CONSONANT'),
+    grab(/function screenTerms\(s\) \{[\s\S]*?\n  \}/, 'screenTerms'), 'this.screenTerms = screenTerms;'].join('\n');
+  const box = {};
+  vm.runInNewContext(code, box);
+  const FIELD_RE = /guideline_text|guideline_quote|deduct_if|항목(?:의)?\s+(?:전체\s+)?source(?![A-Za-z_])/;   // as in the e2e suites
+  const dir = path.join(ROOT, 'gc', 'data', 'sets');
+  const sets = fs.readdirSync(dir).filter(d => fs.existsSync(path.join(dir, d, 'gc_items.js'))).sort();
+  let raw = 0, left = 0, texts = 0;
+  const bad = [];
+  sets.forEach((id) => {
+    const w = {};
+    vm.runInNewContext(fs.readFileSync(path.join(dir, id, 'gc_items.js'), 'utf8'), { window: w });
+    const walk = (v, p) => {
+      if (typeof v === 'string') {
+        texts++;
+        if (FIELD_RE.test(v)) raw++;
+        const shown = box.screenTerms(v);
+        if (FIELD_RE.test(shown)) { left++; if (bad.length < 3) bad.push(id + p + ': ' + shown.slice(0, 80)); }
+      } else if (v && typeof v === 'object') Object.keys(v).forEach(k => walk(v[k], p + '.' + k));
+    };
+    walk(w.GC_DATA, '');
+  });
+  ok('GC screen words: archives ' + sets.join(',') + ' read (' + texts + ' texts)', sets.length >= 5 && texts > 1000, sets.join(','));
+  ok('GC screen words: the raw archives contain rubric field names (' + raw + ' texts) — the check is not vacuous', raw > 0);
+  eq('GC screen words: no rubric field name left after screenTerms in any archived set', left, 0);
+  if (bad.length) console.log('   e.g. ' + bad.join(' | '));
+  eq("GC screen words: '항목 source' → '항목 가이드라인 출처'", box.screenTerms('항목 source 를 보면'), '항목 가이드라인 출처 를 보면');
+  eq('GC screen words: particle after a field name', box.screenTerms('deduct_if를 적용'), '감점 기준을 적용');
+})();
+
 console.log(`\n${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);
