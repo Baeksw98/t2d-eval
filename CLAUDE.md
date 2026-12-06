@@ -246,7 +246,9 @@
   continuation start and (real links) every parked session** (`noteFresh` / `retireParked`: unsent answers to the queue, no
   `restart_of`; toast 「보내신 답은 그대로 저장되어 있습니다. 시작 화면부터 새로 시작합니다.」); then `blankRestartRec` reduces the record to
   `{of, ev, pf: {name, blank}}` → a BLANK start screen (PI 「완전 초기화」: no prefill, no Part done, no link, no 「검증 방식이
-  바뀌었습니다」); a 'starting' another window is making right now is left alone (finding W3). The in-app 「처음부터 다시 하기」 (plain
+  바뀌었습니다」); a 'starting' another window is making right now is left alone (finding W3) and the page waits for it, then
+  clears as the card (`gc:restart_once` carries the intent across the wait's reload: a finished start → restart_of, a stopped one →
+  retired; blank start screen). The in-app 「처음부터 다시 하기」 (plain
   `/gc/`) still prefills and keeps a continuation's link (`pf.cont`); the app's own reloads (takeover, load-fail retry, unpark) set `gc:resume_once` = that session id, so
   the reload does not ask. Landing banner: GC eval/final → `gc/?resume=1` + 「처음부터 다시」 `gc/?restart=1` (an archived set's
   session: 이어서 하기 → plain `gc/`); only unsent GC answers → `gc/`; the GC card → `gc/?restart=1` (always starts over; its hint

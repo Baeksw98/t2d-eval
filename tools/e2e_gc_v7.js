@@ -63,7 +63,9 @@
  *                continues; 「완전 초기화」): the start screen without a question, toast 「… 새로 시작합니다」, BLANK (no name,
  *                profile, Part, no 'A 완료', no notice), the record {of '', ev, pf {name, blank}}; Part A can be taken again, unlinked
  *                (ordinal 1, no restart_of, no patients seen before); ?resume=1 on a finished session keeps it; a real parked
- *                old-method session is cleared (unsent answers to the queue); a real start another window is making is left alone.
+ *                old-method session is cleared (unsent answers to the queue); a real start another window is making is left alone
+ *                while young (the wait screen) and cleared when the wait reloads — the window closed → retired, blank; the start
+ *                finished → as a session in progress (restart_of), blank; a record alone is blanked with its own time kept.
  *   preview-guard a real ?test=1 session (web app stubbed): /gc/?preview=v7&restart=1 does not drop it (restart question);
  *                「처음부터 다시 하기」 on the preview link drops it and writes the real record (gc:restart:v2), but the preview start
  *                screen is not prefilled from it, and a preview session started there sends nothing and leaves the real record; the
@@ -2664,17 +2666,72 @@ async function runCardNew(browser) {
       `[card-new (d)] parked session removed ${(await lsGet(page, pk)) === null}, queue ${q.map(x => x.msg_id)}`);
     R.check((await toastText(page)) === T('gc.toast.restartedNew'), `[card-new (d)] toast "${await toastText(page)}"`);
     await checkBlankStart(R, 'card-new (d)');
-    // (e) a REAL start another window is making right now: the card leaves it (the wait screen), nothing settled or removed
-    const young = { v: 2, session_id: '11111111-2222-4333-8444-5555555555bb', set_id: SET, part: 'A', screen: 'starting', started_at: new Date().toISOString(),
-      created_at: new Date().toISOString(), linked_session_id: null, outbox: [], evaluator: { name: 'E2E 다른 창', fields: {} } };
-    await page.evaluate(([v]) => { localStorage.clear(); localStorage.setItem('gc:state:v2', JSON.stringify(v)); }, [young]);
-    const raw0 = await lsGet(page, 'gc:state:v2');
+    // (e) a REAL next-Part start another window is making right now (that window then closed — e.g. a slow start, the KakaoTalk
+    //     window closed, the card tapped in a new window): while it is young the card leaves it (the wait screen; nothing settled or
+    //     removed, the parked session and the record untouched); when the wait reloads the page, it clears everything as the card
+    //     would (review of caac2d8): the stopped start's unsent answer and the parked session's go to the queue, the record is
+    //     blanked (its own time kept), toast 「… 새로 시작합니다」, a BLANK start screen — no 'Part B 이어서' screen, no parked card
+    const now = Date.now();
+    const young = { v: 2, session_id: '11111111-2222-4333-8444-5555555555bb', set_id: SET, part: 'B', screen: 'starting',
+      started_at: new Date(now - 14000).toISOString(), created_at: new Date(now - 60000).toISOString(),
+      linked_session_id: '11111111-2222-4333-8444-5555555555cc', done_parts: ['A'], prev_patients: [], prev_outs: [],
+      outbox: [{ msg_id: 'e2e-start-unsent', action: 'gc_progress' }], evaluator: { name: 'E2E 다른 창', fields: {} }, evaluator_id: 'e2e-ev-other' };
+    const rec0 = { of: '', ev: 'e2e-ev-other', pf: { name: 'E2E 다른 창', fields: {}, part: 'B', set_id: SET }, at: now - 3600000 };
+    await page.evaluate(([v, k, pv, rk, rv]) => { localStorage.clear(); localStorage.setItem('gc:state:v2', JSON.stringify(v)); localStorage.setItem(k, JSON.stringify(pv));
+      localStorage.setItem(rk, JSON.stringify(rv)); }, [young, pk, parked, RS_REAL, rec0]);
+    const raw0 = await lsGet(page, 'gc:state:v2'), rraw0 = await lsGet(page, RS_REAL);
     await page.goto(`${BASE}/gc/?test=1&restart=1&src=e2e`);
     await page.waitForSelector('#waitStartCard', { timeout: 15000 });
     await sleep(500);
     const wait = await page.$eval('#waitStartCard', e => e.textContent);
-    R.check((await lsGet(page, 'gc:state:v2')) === raw0 && wait.indexOf(T('gc.waitStart.title')) >= 0 && !(await rsGet(page, false)),
-      `[card-new (e)] a start in another window: kept ${(await lsGet(page, 'gc:state:v2')) === raw0}, screen "${wait.slice(0, 80)}"`);
+    R.check((await lsGet(page, 'gc:state:v2')) === raw0 && wait.indexOf(T('gc.waitStart.title')) >= 0 && (await lsGet(page, pk)) !== null &&
+      (await lsGet(page, RS_REAL)) === rraw0 && (await ssGet(page, 'gc:restart_once')) === null,
+      `[card-new (e)] a start in another window: kept ${(await lsGet(page, 'gc:state:v2')) === raw0}, parked ${(await lsGet(page, pk)) !== null}, record ${(await lsGet(page, RS_REAL)) === rraw0}, screen "${wait.slice(0, 80)}"`);
+    // the wait ends (≈ 6 s: the start is 20 s old) → the page reloads and clears as the card
+    await page.waitForSelector('#eligCard', { timeout: 20000 });
+    await sleep(500);
+    const e2 = await page.evaluate(([k, rk]) => ({ st: localStorage.getItem('gc:state:v2'), dr: localStorage.getItem('gc:draft:v2'), parked: localStorage.getItem(k),
+      q: JSON.parse(localStorage.getItem('gc:state:v2:unsent') || '[]').map(x => x.msg_id).sort().join(), rec: JSON.parse(localStorage.getItem(rk) || 'null'),
+      once: sessionStorage.getItem('gc:restart_once'), parkedCard: !!document.getElementById('parkedCard') }), [pk, RS_REAL]);
+    R.check(e2.st === null && e2.dr === null && e2.parked === null && !e2.parkedCard && e2.q === 'e2e-parked-unsent,e2e-start-unsent' && e2.once === null,
+      `[card-new (e) after the wait] cleared: ${JSON.stringify({ st: e2.st, dr: e2.dr, parked: e2.parked, q: e2.q, once: e2.once })}`);
+    // (the stopped start is retired as a next-Part draft: noteFresh writes a new record — its time is new — and the card blanks it)
+    R.check(e2.rec && blankRec(e2.rec) && e2.rec.of === '' && e2.rec.ev === 'e2e-ev-other' && e2.rec.pf.name === 'E2E 다른 창' && e2.rec.at > rec0.at,
+      `[card-new (e) after the wait] record ${JSON.stringify(e2.rec)}`);
+    R.check((await toastText(page)) === T('gc.toast.restartedNew'), `[card-new (e) after the wait] toast "${await toastText(page)}"`);
+    await checkBlankStart(R, 'card-new (e) after the wait');
+    await shot(R, 'card-new_e_after_wait');
+    // (f) the other window FINISHES its start while the card waits: the page reloads and clears that session as the card clears a
+    //     session in progress (restart_of = it; the other window stops), a blank start screen
+    const young2 = { v: 2, session_id: '11111111-2222-4333-8444-5555555555dd', set_id: SET, part: 'A', screen: 'starting',
+      started_at: new Date().toISOString(), created_at: new Date().toISOString(), linked_session_id: null, outbox: [],
+      evaluator: { name: 'E2E 검증자', fields: {} }, evaluator_id: 'e2e-ev-f' };
+    await page.evaluate(([v]) => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('gc:state:v2', JSON.stringify(v)); }, [young2]);
+    await page.goto(`${BASE}/gc/?test=1&restart=1&src=e2e`);
+    await page.waitForSelector('#waitStartCard', { timeout: 15000 });
+    await sleep(400);
+    const p2 = watchPage(R, await R.ctx.newPage());
+    await p2.goto(`${BASE}/robots.txt`);
+    await p2.evaluate(([v]) => { localStorage.setItem('gc:state:v2', JSON.stringify(Object.assign({}, v, { screen: 'eval', rev: 1, started_at: v.started_at }))); }, [young2]);
+    await page.waitForSelector('#eligCard', { timeout: 15000 });
+    await sleep(500);
+    const f = await page.evaluate((rk) => ({ st: localStorage.getItem('gc:state:v2'), rec: JSON.parse(localStorage.getItem(rk) || 'null') }), RS_REAL);
+    R.check(f.st === null && f.rec && blankRec(f.rec) && f.rec.of === young2.session_id && f.rec.ev === 'e2e-ev-f',
+      `[card-new (f)] the finished start cleared as a session in progress: ${JSON.stringify(f)}`);
+    R.check((await toastText(page)) === T('gc.toast.restarted'), `[card-new (f)] toast "${await toastText(page)}"`);
+    await checkBlankStart(R, 'card-new (f)');
+    await p2.close();
+    // (g) nothing to clear, only an earlier record (e.g. of 「처음부터 다시 하기」): the card blanks it but keeps its time, so a card
+    //     click never extends the 7-day limit of an old record (review nit); no toast
+    const rec1 = { of: 'e2e-old-session', ev: 'e2e-ev-g', pf: { name: 'E2E 검증자', fields: { years: 'x' }, part: 'B', set_id: SET }, at: Date.now() - 6 * 86400000 };
+    await page.evaluate(([rk, rv]) => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem(rk, JSON.stringify(rv)); }, [RS_REAL, rec1]);
+    await page.goto(`${BASE}/gc/?test=1&restart=1&src=e2e`);
+    await page.waitForSelector('#eligCard', { timeout: 15000 });
+    await sleep(500);
+    const g = JSON.parse((await lsGet(page, RS_REAL)) || 'null');
+    R.check(g && blankRec(g) && g.of === rec1.of && g.ev === rec1.ev && g.at === rec1.at && (await toastText(page)) === '',
+      `[card-new (g)] record only: ${JSON.stringify(g)} toast "${await toastText(page)}"`);
+    await checkBlankStart(R, 'card-new (g)');
     await page.evaluate(() => localStorage.clear());
   } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
   await R.ctx.close();

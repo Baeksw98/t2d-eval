@@ -513,11 +513,18 @@ D1–D9 of the v7 restart review (2026-12-06) are marked where they apply.
     parked state is removed (if the move or the removal fails nothing changes for it); `noteFresh` writes `of` '' (no `restart_of` —
     nothing is replaced) and `ev`. Toast 「보내신 답은 그대로 저장되어 있습니다. 시작 화면부터 새로 시작합니다.」 (`gc.toast.restartedNew`)
     when only such states were cleared;
-  - a `starting` state another window is starting right now (`startingElsewhere`, younger than `START_WAIT_MS`) is left alone: the
-    page waits for that start as on any link (「다른 탭(창)에서 검증을 시작하고 있습니다」) and then asks the restart question (finding
-    W3: before, the card settled it, that window stopped and the server kept a session that only started);
+  - a `starting` state another window is starting right now (`startingElsewhere`, younger than `START_WAIT_MS`) is left alone for
+    now — nothing is cleared yet (finding W3: settling it would stop that window and leave the server a session that only started):
+    the page waits for that start as on any link (「다른 탭(창)에서 검증을 시작하고 있습니다」), and the reload that ends the wait
+    carries the card's intent (`RESTART_PENDING` → sessionStorage `gc:restart_once` = `{kind, at}`: the page's kind, read once,
+    within 60 s — `?restart=1` itself is already gone from the address), so the page then clears as `?restart=1` does: a start that
+    finished → as `eval` (`restart_of` = it; the other window stops), one that stopped or failed → retired (a next-Part start via its
+    draft), plus the drafts and parked sessions, and the blank start screen (review of `caac2d8`: before, the wait ended on the
+    prefilled 'Part B 이어서' screen with the parked card still shown). If the start ends between `restartFromLink` and `load()`,
+    the page reloads with the intent at once;
   - then `blankRestartRec` reduces the record of the link's kind (also one left by an earlier 「처음부터 다시 하기」, D1 or D6) to
-    `{of, ev, pf: {name, blank: true}}`: `restartDraft` returns an empty draft for a `blank` record — no name, profile or Part
+    `{of, ev, pf: {name, blank: true}}` (keeping the record's own time, so a card click never extends its 7-days limit):
+    `restartDraft` returns an empty draft for a `blank` record — no name, profile or Part
     prefilled, no finished Part marked done, no link to the finished session, no 「검증 방식이 바뀌었습니다」 —; eligibility and consent
     are asked as for anyone. Kept, never shown: `of` (→ `restart_of`, only from an unfinished session) and `ev` + `pf.name` (the
     evaluator id is reused when the same name is typed — `EvaluatorCode` rule; another name gets a new id). So the same physician may

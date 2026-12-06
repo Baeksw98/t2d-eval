@@ -82,6 +82,18 @@
   var RESUME_ONCE_SS = 'gc:resume_once';
   var URL_RESUME = params.get('resume') === '1';
   var URL_RESTART = params.get('restart') === '1';
+  // 카드(?restart=1)로 연 페이지가 다른 창이 막 시작하던 세션을 기다린 경우(restartFromLink → RESTART_PENDING → watchStart): 기다림 뒤
+  //   다시 불러올 때도 ?restart=1 로 연 것과 같이 처리한다 (주소의 ?restart=1 은 이미 지웠음 — 리뷰 결과: 그러지 않으면 기다린 뒤 이어서
+  //   하기 시작 화면 · 보관된 세션이 그대로 보였다). sessionStorage gc:restart_once = {kind, at}: 이 페이지 종류의 것, 60초 안, 한 번만
+  var RESTART_ONCE_SS = 'gc:restart_once';
+  var RESTART_KIND = PREVIEW_SET ? 'p:' + PREVIEW_SET : 'r';
+  (function () {
+    try {
+      var o = JSON.parse(sessionStorage.getItem(RESTART_ONCE_SS) || 'null');
+      sessionStorage.removeItem(RESTART_ONCE_SS);
+      if (o && o.kind === RESTART_KIND && Math.abs(Date.now() - Number(o.at)) < 60000) URL_RESTART = true;
+    } catch (_) {}
+  })();
   if (params.has('resume') || params.has('restart')) {
     var keepR = new URLSearchParams(location.search); keepR.delete('resume'); keepR.delete('restart');
     history.replaceState(null, '', location.pathname + (keepR.toString() ? '?' + keepR.toString() : '') + location.hash);
@@ -472,7 +484,7 @@
   // 기다리는 동안: 그 세션이 저장소에서 바뀌면(시작을 마침 → 하던 검증 질문 · 지워짐) 또는 기다릴 시간이 지나면 다시 연다
   function watchStart() {
     var done = false;
-    var again = function () { if (done) return; done = true; location.reload(); };
+    var again = function () { if (done) return; done = true; if (RESTART_PENDING) reloadForRestart(); else location.reload(); };
     var cur = readStored();
     if (!cur || cur.session_id !== WAIT_START || cur.screen !== 'starting') { again(); return; }
     window.addEventListener('storage', function (e) {
@@ -4614,8 +4626,8 @@
       return r;
     } catch (_) { return null; }
   }
-  function writeRestartRec(preview, rec) {
-    rec.at = Date.now();
+  function writeRestartRec(preview, rec, at) {
+    rec.at = at > 0 ? at : Date.now();   // at = 그대로 둘 기록 시각 (blankRestartRec — 카드를 눌러도 7일 기한이 늘지 않음)
     try { localStorage.setItem(restartKey(preview), JSON.stringify(rec)); return true; } catch (_) { return false; }
   }
   function clearRestartRec(preview) { try { localStorage.removeItem(restartKey(preview)); } catch (_) {} }
@@ -5379,6 +5391,12 @@
   //   · 다른 창이 지금 시작하고 있는 'starting'(startingElsewhere)은 건드리지 않는다: load() 가 그 시작을 기다린 뒤 '하던 검증이 있습니다'
   //     (그 창의 세션을 멈추게 하거나 서버에 시작만 한 세션을 남기지 않게 — 결과 W3)
   var RESTARTED_NOW = '';   // 'restart' = 진행 중인 세션을 지움 · 'new' = 마친 세션 · 초안 · 보관된 세션을 정리함
+  // 다른 창이 지금 시작하는 중이라 아무것도 정리하지 않고 기다리는 카드 링크: 기다림 뒤 다시 불러올 때 처음부터 다시 정리한다 (gc:restart_once)
+  var RESTART_PENDING = false;
+  function reloadForRestart() {
+    ssSet(RESTART_ONCE_SS, JSON.stringify({ kind: RESTART_KIND, at: Date.now() }));
+    location.reload();
+  }
   function restartFromLink() {
     if (!URL_RESTART) return;
     var s0 = readStored();
@@ -5391,7 +5409,7 @@
         if (!dropSession(s0)) return;
         noteFresh(s0, true); RESTARTED_NOW = 'new';
       } else if (s0.screen === 'starting') {
-        if (startingElsewhere(s0)) return;
+        if (startingElsewhere(s0)) { RESTART_PENDING = true; return; }   // 기다린 뒤 다시 불러올 때 이 정리를 한다 (reloadForRestart)
         settleStarting(s0);   // 다음 Part 이어서 하기였으면 그 초안으로 (아래에서 정리), 첫 검증이면 지우기만
       }
     }
@@ -5427,7 +5445,7 @@
     var r = readRestartRec(preview);
     if (!r) return;
     var pf = r.pf && typeof r.pf === 'object' ? r.pf : {};
-    writeRestartRec(preview, { of: String(r.of || ''), ev: String(r.ev || ''), pf: { name: String(pf.name || ''), blank: true } });
+    writeRestartRec(preview, { of: String(r.of || ''), ev: String(r.ev || ''), pf: { name: String(pf.name || ''), blank: true } }, Number(r.at));
   }
   // 마친 세션(isSess) 또는 이어서 하기 초안을 카드로 새로 시작한 기록 (그 종류로; of 없음): 이름 · 검증자 정보 · 검증자 id (미리 보기는 비움)
   //   + 같은 세트면 cont (마친 Part · 앞 세션 · 앞에서 본 환자·답변; prev_units = 마친 세션의 답변 순서 — 환자는 세트를 불러온 뒤
@@ -5541,6 +5559,8 @@
     URL_PART = urlPart();
     ENTRY.part_preselected = !!URL_PART;
     S = load();
+    // 카드 링크가 기다리기로 했는데 그사이 다른 창의 시작이 끝났거나 오래되어 load() 가 기다리지 않았으면: 지금 다시 불러와 정리한다
+    if (RESTART_PENDING && !WAIT_START) { reloadForRestart(); return; }
     if (S) { lastRev = S.rev || 0; buildSteps(); }
     if (S && !S.ui_langs) S.ui_langs = [S.ui_lang_start || 'ko'];   // 언어 기록이 없는 이전 상태 = 한국어로 진행
     pinSessionLang(S);

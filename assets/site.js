@@ -211,7 +211,8 @@
   }
 
   // the GC card (gc/?restart=1) starts anew whenever this browser holds a GC validation it would clear: a session in progress
-  // (eval/final), a finished one (done) or a next-Part continuation (draft, or its start that stopped) — not a preview (PI 2026-12-06)
+  // (eval/final), a finished one (done), a next-Part continuation (draft, or its start that stopped) or a parked old-method session
+  // (gc:parked:v2:*) — not a preview (PI 2026-12-06 「완전 초기화」)
   function gcCardRestarts() {
     var gs = read(GC_KEY);
     if (gs && gs.v === 2 && !gs.preview) {
