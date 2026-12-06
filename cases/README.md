@@ -81,6 +81,8 @@ AI 감사의 이의(△/✗) 최대 6건(판정을 바꾼 ✗ `major` 전부 →
 
 **블라인딩** — 평가자 화면에 보이는 글(CA: 환자 기록·출력 전체, GC: 채점 항목·질문·AI 채점 사유·인용·감사 의견·근거·적용 근거)에
 `models.json` 의 모델 이름·별칭·code 나 GC 실행 ID 가 있으면 오류(`[model-name-in-text]`, `[run-id-in-text]`)로 멈춥니다.
+v7~ 에서는 감사 의견·AI 채점 사유가 가리키는 다른 판정(화면의 「조합 k 판정」 / 「Qx 판정」 창에 보이는 그 판정의 글)도 검사하고,
+그 판정 자신의 파일:줄로 알려 줍니다.
 원문에서 지우거나 "이 CDSS" 같은 일반 표현으로 바꾸세요. 약 이름처럼 code 로 시작하는 일반 용어(예: `alpha-glucosidase`)와
 AI 회사·제품 이름(OpenAI, Claude …)은 경고(△)로만 알려 줍니다.
 GC 자료가 아직 없으면 매니페스트에 `"gc": false` 로 두세요(CA 만 있는 세트). 이런 세트를 활성으로 할 때는 `active.json` 의
@@ -199,7 +201,8 @@ AI 감사 확인 세트(`audit_check`, v7~): `[mixed-kinds]` audit_check 와 다
 `[bad-combo]` 판정의 조합이 그 답변의 조합이 아님 · `[cell-mismatch]` cell 이 보고서와 다름 · `[missing-stratum]` 판정의 층이 `strata` 에 없음 ·
 `[empty-combination]` 판정이 없는 답변 × 조합 · `[too-many-objections]` 조합당 이의 6건 초과 · `[too-many-ok]` 조합당 ✓ 2건 초과 ·
 `[stratum-mismatch]` `strata` 의 n 이 고른 판정 수와 다름 · `[bad-phase]` 판정의 Phase 가 `sampling.phases` 밖 ·
-`[not-eligible]` 판정이 `sampling.eligible` 규칙(근거 인용)을 만족하지 않음 · `[stratum-N-mismatch]` `strata` 의 N(분석 가중치의
+`[not-eligible]` 판정이 `sampling.eligible` 규칙(근거 인용)을 만족하지 않음 · `[missing-peer]` 감사 의견·AI 채점 사유가 가리키는
+판정이 Part 문서에 없음(인용 규칙: `tools/cases_lib/peers.py`, `docs/GC_CONTRACT.md` "Judgments a text cites") · `[stratum-N-mismatch]` `strata` 의 N(분석 가중치의
 분자)이 Part 문서의 표본틀(Phase 3–5 · 자격 판정을 칸별로 센 수)과 다름 (대부분 `select_gc_items.py --set <세트> --write` 로 다시
 만들면 해결).
 경고(△, 빌드는 됨): `[no-flagged-items]` 검증할 판정이 없는 답변(GC Part 에서 빠짐) · `[many-groups]` Type 이 너무 많음(per_session 을 단위 수의 약수로) ·
@@ -227,7 +230,7 @@ AI 감사 확인 세트(`audit_check`, v7~): `[mixed-kinds]` audit_check 와 다
    (3 patients × 3 fictional models) in `tools/fixtures/cases/`. `tools/parse_md.py`, `build_data.py`, `build_gc_data.py` are legacy wrappers.
 
 
-## 지금 평가 중인 세트 (2026-12-05) — CA v4, GC v7 (백엔드 v9 를 붙여 넣은 뒤 공개 — 그때까지 사이트는 v6)
+## 지금 평가 중인 세트 (2026-12-05) — CA v4, GC v7 (백엔드 v9.2 를 붙여 넣은 뒤 공개 — 그때까지 사이트는 v6)
 - `active.json` = `{ "set": "v4", "gc_set": "v7" }`. 세트 v2(P051 × 4모델, CA 만)·v3(P051 × 2모델, 7문장 GC)·v6(GC 트랙 세트)은
   동결·보관본으로 남고, v2 로 시작한 평가자는 v2 로 끝까지 진행하며 다른 Type 도 v2 의 Type 으로 이어집니다. v3·v6 으로 시작한 GC 세션도
   그 세트로 끝나며, 다시 열 때 「처음부터 다시 하기」를 고르면 v7 로 새로 시작합니다.

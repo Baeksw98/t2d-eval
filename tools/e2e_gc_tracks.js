@@ -950,7 +950,7 @@ async function passResumeAsk(R, label, want) {
   await sleep(520);   // the ghost-tap guard (VR2) ignores taps where 「이어서 하기」 was for 450 ms
   return true;
 }
-// the restart question's resume point for the current step (gc.js resumeWhere) and the judgments complete so far, read before a reload
+// the restart question's resume point for the current step (gc.js resumeWhere) and the judgments confirmed so far, read before a reload
 async function askWant(R) {
   const page = R.page, s = await S(page);
   const nextOn = await page.evaluate(() => { const b = document.querySelector('#dock [data-act="next"]'); return !!b && b.getAttribute('aria-disabled') !== 'true'; });
@@ -959,8 +959,14 @@ async function askWant(R) {
   else if (s.i >= 0) where = T('gc.resume.at.item', { n: s.k });
   else if (s.g) where = T('gc.resume.at.group', { g: (await page.evaluate(() => { const A = window.__GC_APP__, st = A.state(), steps = A.steps(); return steps.slice(0, st.stepIdx + 1).filter(x => x.i < 0 && x.g).length; })) });
   else where = T('gc.resume.at.unit', { n: s.u + 1 });
-  // every judgment before this one is complete in these runs; this one counts when [다음] is enabled
-  const done = s.screen === 'final' ? s.nItems : (s.i >= 0 ? s.k - 1 + (nextOn ? 1 : 0) : s.k);
+  // every judgment before this one is confirmed in these runs; the open one counts only when it is complete ([다음] enabled) AND was
+  // confirmed before (sent_sig — set by [다음]/[이전], gc.js itemsDone): an answer picked on the screen but not confirmed is not counted
+  const openConfirmed = s.i >= 0 && await page.evaluate(() => {
+    const A = window.__GC_APP__, st = A.state(), step = A.steps()[st.stepIdx];
+    const it = step && step.i >= 0 ? window.GC_DATA.units[st.order[step.u]].items[step.i] : null, j = it && st.judgments[it.id];
+    return !!(j && j.sent_sig);
+  });
+  const done = s.screen === 'final' ? s.nItems : (s.i >= 0 ? s.k - 1 + (nextOn && openConfirmed ? 1 : 0) : s.k);
   return { where, done, total: s.nItems, part: s.part };
 }
 

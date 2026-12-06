@@ -30,15 +30,19 @@
  * Runs
  *   1. iPhone 13: intro → eligibility "아니요" → blocked → back → eligible, profile, consent, first Part → every item
  *      (both questions; [다음] blocked with the right message at each gap: 질문 1, its verdict, its reasons, '기타' text,
- *      질문 2, its reasons; an edit via [이전]; a language switch; a reload/resume; a fix from the final summary) → finish →
+ *      질문 2, its reasons; an edit via [이전]; a language switch; a reload → 「하던 검증이 있습니다」 (since site gc-v7.0: the
+ *      confirmed judgments n/N, where it resumes, no name; nothing stored changes while it shows) → 「이어서 하기」; a fix from the
+ *      final summary) → finish →
  *      "다른 Part 이어서" when the set has another Part (none in a one-Part set such as v3) → that Part → finish.
  *   2. Desktop 1366×860: same with ?part=<last Part> preselected.
  * Intro + unit intro: the reading order ① → ② → 질문 1 → ③ → 질문 2 (5 pills), no other numbered list.
  * Item screen also: no '판정 N / M' pill in the case head; the rubric question is labelled '채점표 질문' and quoted 「…」;
  * ② labels the reason '판정 사유'; the word 'Rater' never shows; a ② quote (③ quotes once open) from another answer of the same
  * combination is shown inside ① (.gc-cited-row) — computed here from data/cases.js independently of the page.
- * Draft probe: a continuation draft without `missing` (fields with t2d_volume) asks ai_freq and can start; a draft under the
- * old key gc:draft:v1 (one-question instrument) is ignored.
+ * Draft probe: a draft under the old key gc:draft:v1 (one-question instrument) is ignored; a continuation draft of set v1 (no set_id)
+ * is not continued on a real link (since site gc-v7.0, decision D6: the active set's start screen, prefilled, 「…검증 방식이
+ * 바뀌었습니다…」, the draft removed); a continuation draft of the active set without `missing` (fields with t2d_volume) asks
+ * ai_freq and starts linked (sets with two Parts or more). Nothing is sent from the probe.
  * Layout probes (unless --no-layout): Galaxy S8, iPhone SE (320 px, every item of every Part), iPad portrait + landscape,
  * iPhone 13 landscape, and a Phase 1 item (combo 0, injected into the data in the browser only; nothing is sent).
  * Every screen: no horizontal scroll, no model names on the page (tools/blinding_regex.js). Whole run: no console errors.
@@ -517,6 +521,37 @@ async function decide(page, kind, it, e, expected) {
   expected[it.id] = x;
 }
 // [다음] while something is missing: stays on the item, shows the message of the first gap and focuses that control
+// since site gc-v7.0 (GC restart, every set — contract "Restart (처음부터 다시)"): a reload of an unfinished session first asks
+// 「하던 검증이 있습니다」 — the Part, the confirmed judgments (want.done / want.total), where 「이어서 하기」 resumes (want.where), never
+// the name, no 「검증 방식이 바뀌었습니다」 for a session of the active set; the stored session does not change while it shows → 「이어서 하기」
+async function passResumeAsk(page, label, want) {
+  const shown = await page.waitForSelector('#resumeAsk', { timeout: 15000 }).then(() => true, () => false);
+  if (!shown) { fail(`[${label}] no restart question ('하던 검증이 있습니다') after the reload`); return false; }
+  const a = await page.evaluate(() => {
+    const tx = (sel) => { const e = document.querySelector(sel); return e ? e.textContent : null; };
+    return { asking: window.__GC_APP__.asking(), h1: tx('#resumeAsk h1'), line: tx('#resumeAsk .gc-resume-line'),
+      bt: tx('#resumeBtn .gc-resume-bt'), sub: tx('#resumeBtn .gc-btn-sub'), restart: tx('#restartBtn'),
+      changed: !!document.getElementById('resumeChanged'), raw: localStorage.getItem('gc:state:v2') };
+  });
+  const bad = [];
+  if (a.asking !== true || a.h1 !== T('gc.resume.title') || a.bt !== T('gc.resume.btn') || a.restart !== T('gc.resume.restart'))
+    bad.push('texts ' + JSON.stringify([a.asking, a.h1, a.bt, a.restart]));
+  if (a.changed) bad.push('「검증 방식이 바뀌었습니다」 on a session of the active set');
+  if (/E2E/.test(a.line || '')) bad.push(`the evaluator's name on the line "${a.line}"`);
+  if (want) {
+    const m = /(\d+)\s*\/\s*(\d+)\D*$/.exec(a.line || '');   // the last n/N (the English line starts with the date m/d)
+    if (!m || +m[1] !== want.done || +m[2] !== want.total) bad.push(`line "${a.line}" (expected ${want.done}/${want.total} confirmed)`);
+    if (a.sub !== want.where) bad.push(`「이어서 하기」 "${a.sub}" (expected "${want.where}")`);
+  }
+  await sleep(700);
+  if ((await page.evaluate(() => localStorage.getItem('gc:state:v2'))) !== a.raw) bad.push('the stored session changed while the question showed');
+  if (bad.length) fail(`[${label}] restart question: ${bad.join('; ')}`);
+  else ok(`reload → 「하던 검증이 있습니다」${want ? ` (판정 ${want.done}/${want.total}, ${want.where})` : ''} → 「이어서 하기」`);
+  await page.click('#resumeBtn');
+  await page.waitForFunction(() => !window.__GC_APP__.asking(), null, { timeout: 5000 });
+  await sleep(520);   // the ghost-tap guard (VR2) ignores taps where 「이어서 하기」 was for 450 ms
+  return true;
+}
 async function blockedNext(page, R, kind, s, msgKey, focusSel) {   // msgKey = key or [key, vars]
   const [mk, mv] = Array.isArray(msgKey) ? msgKey : [msgKey, null];
   await sleep(520);
@@ -781,6 +816,9 @@ async function runItems(page, R, kind, sessionNo, expected, extras) {
       // reload mid-item → resume with both answers and ③ open
       await takeBeacons(page);
       await page.reload();
+      // since site gc-v7.0 a reload of an unfinished session first asks 「하던 검증이 있습니다」 (GC restart, every set):
+      // the line counts the confirmed judgments (the k − 1 before this one), never the name → 「이어서 하기」 resumes
+      await passResumeAsk(page, kind, { done: k - 1, total: s.nItems, where: T('gc.resume.at.item', { n: k }) });
       await page.waitForSelector('.gc-title');
       const r = await R.S();
       let open = true;
@@ -924,32 +962,35 @@ async function runFlow(browser, kind, firstPart, urlPart, apat) {
   return sessions;
 }
 
-// continuation drafts: one without `missing` (fields with t2d_volume, as an older page saved it) → ai_freq is asked;
-// one under the old key gc:draft:v1 (one-question instrument) → ignored (fresh intro, nothing taken over)
+// continuation drafts: one under the old key gc:draft:v1 (one-question instrument) → ignored (fresh intro, nothing taken over);
+// one of an archived set (no set_id = set v1) → never continued on a real link since site gc-v7.0 (decision D6: the active set's
+// start screen, prefilled, 「가이드라인 부합도 검증 방식이 바뀌었습니다 …」, the draft removed); one of the active set without `missing`
+// (fields with t2d_volume, as an older page saved it) → ai_freq is asked and the next Part starts linked (only when the active set
+// has two Parts or more)
 async function draftProbe(browser) {
   console.log('\n=== continuation drafts ===');
   const kind = 'iPhone 13';
   const { ctx, page } = await newPage(browser, kind);
-  // a draft without set_id belongs to set v1 and continues on v1 (its archive) whatever set is active. When another set is
-  // active, nothing is sent from this probe (ENDPOINT emptied), so the backend / summary checks below stay about the active set.
-  if (ACTIVE_SET !== 'v1') {
-    await ctx.route('**/gc/gc-config.js*', async (route) => {
-      const res = await route.fetch();
-      const body = (await res.text()).replace(/ENDPOINT:\s*'[^']*'/, "ENDPOINT: ''");
-      await route.fulfill({ response: res, body, headers: { ...res.headers(), 'content-type': 'text/javascript; charset=utf-8' } });
-    });
-  }
+  // nothing is sent from this probe (ENDPOINT emptied), so the backend / summary checks below stay about the sessions of runSession
+  await ctx.route('**/gc/gc-config.js*', async (route) => {
+    const res = await route.fetch();
+    const body = (await res.text()).replace(/ENDPOINT:\s*'[^']*'/, "ENDPOINT: ''");
+    await route.fulfill({ response: res, body, headers: { ...res.headers(), 'content-type': 'text/javascript; charset=utf-8' } });
+  });
   const q = new URLSearchParams({ src: 'e2e-layout', test: '1', lang: LANG });
   await page.goto(`${BASE}/gc/?reset=1&${q}`);
   await page.waitForSelector('#eligCard');
+  const two = PARTS.length >= 2;
   const draft = {
     eligible: 'yes', name: 'E2E 이전 초안', fields: { board_years: '10–19년', setting: '상급종합병원', t2d_volume: '월 100–299명' },
-    part: 'B', consent: true, consent_at: new Date().toISOString(), consent_inherited: true,
-    linked: '11111111-2222-4333-8444-555555555555', done_parts: ['A'], evaluator_id: 'e2e-v1-draft', prev_patients: [], pending: [],
+    part: two ? PARTS[1].id : PARTS[0].id, consent: true, consent_at: new Date().toISOString(), consent_inherited: true,
+    linked: '11111111-2222-4333-8444-555555555555', done_parts: two ? [PARTS[0].id] : [], evaluator_id: 'e2e-v1-draft', prev_patients: [], pending: [],
     introBucket: { active_ms: 0, idle_ms: 0, hidden_ms: 0, wall_ms: 0 }
   };
+  const clean = () => page.evaluate(() => ['gc:state:v2', 'gc:draft:v2', 'gc:draft:v1', 'gc:restart:v2'].forEach(k => localStorage.removeItem(k)));
   // old key: ignored
-  await page.evaluate(d => { localStorage.removeItem('gc:state:v2'); localStorage.removeItem('gc:draft:v2'); localStorage.setItem('gc:draft:v1', JSON.stringify(d)); }, draft);
+  await clean();
+  await page.evaluate(d => localStorage.setItem('gc:draft:v1', JSON.stringify(d)), draft);
   await page.goto(`${BASE}/gc/?${q}`);
   await page.waitForSelector('#eligCard, #evaluatorCard');
   const old = await page.evaluate(() => ({ cont: !document.getElementById('eligCard') || !!document.querySelector('#main .notice.info, main .notice.info'),
@@ -957,8 +998,29 @@ async function draftProbe(browser) {
   if (old.cont) fail('[draft] a gc:draft:v1 draft (one-question instrument) was taken over');
   else if (!old.kept) fail('[draft] the old gc:draft:v1 draft was deleted (it must stay untouched)');
   else ok('old gc:draft:v1 draft ignored (and left untouched)');
-  // current key without `missing`
-  await page.evaluate(d => { localStorage.removeItem('gc:draft:v1'); localStorage.setItem('gc:draft:v2', JSON.stringify(d)); }, draft);
+  // a draft of an archived set (no set_id = v1) on a real link (D6)
+  if (ACTIVE_SET !== 'v1') {
+    await clean();
+    await page.evaluate(d => localStorage.setItem('gc:draft:v2', JSON.stringify(d)), { ...draft, part: 'B', done_parts: ['A'] });
+    await page.goto(`${BASE}/gc/?${q}`);
+    await page.waitForSelector('#eligCard, #evaluatorCard');
+    const d6 = await page.evaluate(() => ({
+      elig: !!document.getElementById('eligCard'), notices: Array.from(document.querySelectorAll('.notice.info')).map(e => e.textContent.trim()),
+      draft: localStorage.getItem('gc:draft:v2'), data: (window.GC_DATA || {}).set_id
+    }));
+    if (!d6.elig || d6.draft !== null || d6.data !== ACTIVE_SET || !d6.notices.some(n => n.indexOf(T('gc.intro.changed')) === 0))
+      fail(`[draft] a set v1 continuation draft on a real link (D6): ${JSON.stringify(d6)}`);
+    else {
+      await page.click('[data-elig="yes"]');
+      const name = await page.waitForSelector('#evName', { timeout: 5000 }).then(() => page.inputValue('#evName'), () => null);
+      if (name !== draft.name) fail(`[draft] D6 start screen not prefilled with the name: ${JSON.stringify(name)}`);
+      else ok(`set v1 continuation draft (D6): the active set ${ACTIVE_SET}'s start screen, prefilled, 「검증 방식이 바뀌었습니다」, draft removed`);
+    }
+  }
+  // a draft of the active set without `missing`
+  if (!two) { ok(`(the active set ${ACTIVE_SET} has one Part — no continuation draft to check)`); await ctx.close(); return; }
+  await clean();
+  await page.evaluate(d => localStorage.setItem('gc:draft:v2', JSON.stringify(d)), ACTIVE_SET === 'v1' ? draft : { ...draft, set_id: ACTIVE_SET });
   await page.goto(`${BASE}/gc/?${q}`);
   await page.waitForSelector('#evaluatorCard');
   const info = await page.evaluate(() => ({
@@ -973,16 +1035,16 @@ async function draftProbe(browser) {
   if (!started) fail('[draft] session did not start after answering ai_freq');
   else {
     const st = await page.evaluate(() => { const s = window.__GC_APP__.state(); return { f: s.evaluator.fields, c: s.evaluator.codes, l: s.linked_session_id, p: s.part, set: s.set_id, data: (window.GC_DATA || {}).set_id }; });
-    if (st.set !== 'v1' || st.data !== 'v1') fail(`[draft] continuation not on set v1: state ${st.set}, data ${st.data} (active ${ACTIVE_SET})`);
-    if (st.f.ai_freq !== PF_AI_LAST || st.c.ai_freq !== 5 || 't2d_volume' in st.f || st.l !== draft.linked || st.p !== 'B') fail(`[draft] session evaluator ${JSON.stringify(st)}`);
-    else ok(`draft without "missing": ai_freq asked, set v1 Part B starts linked with {${Object.keys(st.f).join(', ')}}`);
-    // the v1 archive (△/✗ only) works with the two questions
+    if (st.set !== ACTIVE_SET || st.data !== ACTIVE_SET) fail(`[draft] continuation not on the active set ${ACTIVE_SET}: state ${st.set}, data ${st.data}`);
+    if (st.f.ai_freq !== PF_AI_LAST || st.c.ai_freq !== 5 || 't2d_volume' in st.f || st.l !== draft.linked || st.p !== draft.part) fail(`[draft] session evaluator ${JSON.stringify(st)}`);
+    else ok(`draft without "missing": ai_freq asked, set ${ACTIVE_SET} Part ${draft.part} starts linked with {${Object.keys(st.f).join(', ')}}`);
+    // the first item works with the questions
     await sleep(520);
     await page.click('[data-act="next"]');
     await page.waitForSelector('#gcQ1');
     await page.click('#gcQ1 [data-q1="1"]');
-    if (!(await page.waitForSelector('#gcQ2', { timeout: 3000 }).then(() => true, () => false))) fail('[draft] v1 item: ③ / 질문 2 did not open');
-    else ok('set v1 item: 질문 1 → ③ + 질문 2 open');
+    if (!(await page.waitForSelector('#gcQ2', { timeout: 3000 }).then(() => true, () => false))) fail('[draft] first item: ③ / 질문 2 did not open');
+    else ok(`set ${ACTIVE_SET} item: 질문 1 → ③ + 질문 2 open`);
   }
   await ctx.close();
 }
@@ -1112,6 +1174,7 @@ async function phase1Probe(browser, kind) {
   if (!found) { fail(`[${tag}] injected item not in the session`); await ctx.close(); return; }
   await sleep(1600);
   await page.reload();
+  await passResumeAsk(page, tag);
   await page.waitForSelector('.gc-title');
   if ((await R.S()).itemId !== item.id) { fail(`[${tag}] did not open the injected item`); await ctx.close(); return; }
   await checkItemBefore(page, tag, item);

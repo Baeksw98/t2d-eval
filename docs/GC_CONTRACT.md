@@ -166,9 +166,11 @@ checked. Display only (orchestrator decision D4, 2026-12-05; the PI may veto it)
   The judgment itself is never a cite (its own element; its own combination: 「조합 3의 4.1」 in a combination-3 judgment = its own
   answer; in another judgment 「조합 3의 4.1 답에는」 cites combination 3's judgment of the same element — kept, debatable). Order =
   the position in the text (inside one cite: by combination, then the elements' order), de-duplicated by (combination, element)
-  keeping the first cite; the audit's cites first, then the Rater's. Cases: `tools/fixtures/gc_peer_cites.json` (42, incl. every
-  wording of the review), run against the build (`tools/test_cases.py`), the screen's copy (`gc.js` `peerCites`, `tools/test_gc.js`)
-  and the e2e oracle (`tools/e2e_gc_v7.js` `citesOf`, run 'peer-rules').
+  keeping the first cite; the audit's cites first, then the Rater's. Cases: `tools/fixtures/gc_peer_cites.json` (53: every
+  wording of the review + the count/unit cases 「조합 1과 2개 / 2가지 / 2 mg」, 「조합 1, 2주 뒤」), run against the build (`tools/test_cases.py`), the screen's copy (`gc.js` `peerCites`, `tools/test_gc.js`)
+  and the e2e oracle (`tools/e2e_gc_v7.js` `citesOf`, run 'peer-rules'); the screen: runs 'peers' / 'peers-se' / 'peers-desk'
+  (together every cited judgment's pop-up, all 32; 'peers-desk' also the dialog by keyboard), 'peers-en', and `be-a-b` checks
+  `opened.peers` in the payloads.
 - **Field** (screen data only; not in the backend copy → no backend change, no repaste): `peers`, only when non-empty, = `[{by:
   'audit'|'rater', cite (the matched text), combo, element, same_element, question, title, criterion, rater: {verdict, reason,
   quotes}, checked?, ordinal?}]` — the cited judgment from the Part documents (every judgment, selected or not), its AI Rater only
@@ -569,7 +571,8 @@ D1–D9 of the v7 restart review (2026-12-06) are marked where they apply.
   a session cleared by the card after it was finished has no `RestartOf` (it is not replaced: its answers count as they are).
 - **Tests:** `tools/e2e_gc_v7.js` runs `restart`, `tabs`, `bfcache`, `cont-restart`, `card-new` (VR3), `ghost-tap` (VR2),
   `preview-guard`, `live-v6`, `unpark`, `live-done` (D1, D7), `live-draft` (D6 on states written by the live site), `restart-info` (D9),
-  `tabs-race`, `lc1`, `draft-guard` (N3, RS1) and, with `--backend`, `be-restart`, `be-card`, `be-inflight`, `be-askflush` (the
+  `tabs-race` (a late confirm or a stale start screen in a second tab never deletes or overwrites another tab's
+  session), `lc1`, `draft-guard` (N3, RS1) and, with `--backend`, `be-restart`, `be-card` (the landing GC card starts over; 「이어서 하기」 continues), `be-inflight`, `be-askflush` (the
   question's boot flush is recorded, never re-sent), `be-live-v6`, `be-live-inflight`, `be-start-race` (RS1); `tools/test_gc.js` `dropSession`; `tools/test_site.js` the landing items (D6, D8, preview) and the card's hint;
   `tools/test_gc_v9.js` the v9.1 and v9.2 rules.
 
