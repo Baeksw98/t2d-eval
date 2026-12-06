@@ -30,8 +30,10 @@
  *   보낼 때 백엔드가 v9 이상이라고 답해야 보낸 것으로 칩니다 (backendOk; 이전 백엔드면 보관함에 남아 나중에 다시 보냄).
  * 하던 검증 (모든 세트, docs/GC_CONTRACT.md "Restart (처음부터 다시)"): 진행 중인 세션(eval/final)을 다시 열면 먼저
  *   「이어서 하기」 / 「처음부터 다시 하기」를 묻습니다. ?resume=1 = 묻지 않고 이어서, ?restart=1 (첫 화면의 카드) = 묻지 않고 처음부터
- *   — 마친 세션 · 다음 Part 초안 · 멈춘 다음 Part 시작도 (PI 2026-12-06 「이어서 하기를 누르는 게 아니면 무조건 다 초기화」; 마친 Part 는
- *   '완료'로 남고 다음 세션이 이어짐, restart_of 없음 — restartFromLink · noteFresh).
+ *   — 마친 세션 · 다음 Part 초안 · 멈춘 다음 Part 시작 · 미뤄 둔 예전 방식 세션도 (PI 2026-12-06 「이어서 하기를 누르는 게 아니면
+ *   무조건 다 초기화」 + 「완전 초기화」: 빈 시작 화면 — 이름·정보·Part 를 채우지 않고 마친 Part 도 '완료'로 두지 않으며 잇지 않음;
+ *   진행 중이던 세션의 restart_of 와 같은 이름의 evaluator_id 만 기록에 남김 — restartFromLink · noteFresh · retireParked ·
+ *   blankRestartRec). 앱 안의 「처음부터 다시 하기」(?restart=1 없음)는 이름·정보·Part 를 채운 시작 화면 (restartDraft).
  *   처음부터 다시 하면 보내지 못한 답은 gc:state:v2:unsent 로 옮겨 두었다가 보내고(flushUnsent), 다음 세션의 entry.restart_of =
  *   이전 세션 id, evaluator_id = 이전 값. 보내는 중인 응답은 gc:state:v2:inflight 에 표시해 다른 탭이 같은 응답을 또 보내지 않음. */
 (function () {
@@ -4680,7 +4682,7 @@
   //   새 방식으로 새로 시작(pf.changed) 또는 다른 세트의 세션을 지운 기록이면 '검증 방식이 바뀌었습니다' 알림 (draft.method_changed)
   function restartDraft() {
     var d = emptyDraft(), pf = restartInfo().pf;
-    if (!pf) return d;
+    if (!pf || pf.blank) return d;   // 카드(?restart=1)로 새로 시작: 빈 시작 화면 (blankRestartRec)
     d.name = String(pf.name || '').slice(0, 40);
     var fs = pf.fields && typeof pf.fields === 'object' ? pf.fields : {};
     PROFILE.forEach(function (f) { if (fs[f.id] != null && fs[f.id] !== '') d.fields[f.id] = String(fs[f.id]); });
@@ -5365,34 +5367,67 @@
       else if (pd && !rawD) { localStorage.setItem(DRAFT_KEY, pd); localStorage.removeItem(PREVIEW_DRAFT_KEY); }
     } catch (_) {}
   }
-  // ?restart=1 (첫 화면의 가이드라인 부합도 검증 카드 · 배너의 「처음부터 다시」): 묻지 않고 확인 창도 없이 시작 화면부터 새로 — 세트를
-  //   불러오기 전에(보관된 세트의 세션도). 이 링크의 종류(실제 / 미리 보기)의 것만: 미리 보기 링크로 실제 세션을 조용히 지우지 않는다(그
-  //   세션은 '하던 검증이 있습니다'로 묻는다; 실제 링크의 미리 보기 세션·초안은 separatePreview 가 이미 옮겨 둠).
-  //   · 진행 중인 세션(eval/final): 「처음부터 다시 하기」와 같음 (보내지 못한 응답 → 보관함, 기록 of = 그 세션 → 다음 세션의 restart_of)
-  //   · 마친 세션(done) · 다음 Part 이어서 하기 초안 · 순서 배정 도중 멈춘 다음 Part 시작 (PI 2026-12-06 「이어서 하기를 누르는 게 아니면
-  //     … 새로 누르면 무조건 다 초기화되어서 새로 시작」 — 배너의 「이어서 하기」만 이어서 함): 보내지 못한 응답은 보관함으로 (지우지 않음),
-  //     세션·초안은 지우고, 시작 화면은 이름·검증자 정보를 미리 채우고 참여 자격·동의는 다시 묻는다 (noteFresh). 대체가 아니므로 기록에
-  //     of 는 없다 (restart_of 없음). 같은 세트면 마친 Part 는 '완료'(고를 수 없음)이고 새 세션은 마친 세션에 이어진다 (cont — 같은 이름일
-  //     때; 남은 Part 가 없으면 잇지 않고 모든 Part 를 고를 수 있음 — restartDraft); 다른 세트(예전 방식)면 결정 D1 과 같이 '검증 방식이
-  //     바뀌었습니다'. 순서 배정 도중 멈춘 첫 검증은 settleStarting 이 지운다 (예전과 같음)
-  var RESTARTED_NOW = '';   // 'restart' = 진행 중인 세션을 지움 · 'new' = 마친 세션 · 초안을 정리하고 새로
+  // ?restart=1 (첫 화면의 가이드라인 부합도 검증 카드 · 배너의 「처음부터 다시」) = 완전 초기화 (PI 2026-12-06: 「이어서 하기를 누르는 게
+  //   아니면 … 새로 누르면 무조건 다 초기화되어서 새로 시작」; 마친 검증도 「완전 초기화」 — 'Part A 완료'·연결을 남기지 않음): 묻지 않고
+  //   확인 창도 없이 — 세트를 불러오기 전에(보관된 세트의 세션도). 이 링크의 종류(실제 / 미리 보기)의 것만: 미리 보기 링크로 실제 세션을
+  //   조용히 지우지 않는다(그 세션은 '하던 검증이 있습니다'로 묻는다; 실제 링크의 미리 보기 세션·초안은 separatePreview 가 이미 옮겨 둠).
+  //   · 진행 중인 세션(eval/final) · 마친 세션(done) · 다음 Part 이어서 하기 초안 · 멈춘 다음 Part 시작 · (실제 링크) 보관된 이전 방식의
+  //     세션(gc:parked:v2:*): 보내지 못한 응답은 보관함(gc:state:v2:unsent)으로 옮기고(지우지 않음 — flushUnsent 가 한 번씩 보냄) 모두 지운다.
+  //   · 시작 화면은 빈 화면: 이름·검증자 정보·Part 를 미리 채우지 않고, 마친 Part 를 '완료'로 두지 않으며, 앞 세션에 잇지 않고, '검증 방식이
+  //     바뀌었습니다'도 보이지 않는다 (참여 자격·동의는 물론 다시). 이 기기의 기록(blankRestartRec)에는 화면에 쓰지 않는 분석 연결만 남는다:
+  //     진행 중이던 세션의 id (→ 다음 세션의 restart_of = 대체; 마친 세션은 대체가 아니므로 없음)와 같은 이름일 때 다시 쓰는 검증자 id.
+  //   · 다른 창이 지금 시작하고 있는 'starting'(startingElsewhere)은 건드리지 않는다: load() 가 그 시작을 기다린 뒤 '하던 검증이 있습니다'
+  //     (그 창의 세션을 멈추게 하거나 서버에 시작만 한 세션을 남기지 않게 — 결과 W3)
+  var RESTARTED_NOW = '';   // 'restart' = 진행 중인 세션을 지움 · 'new' = 마친 세션 · 초안 · 보관된 세션을 정리함
   function restartFromLink() {
     if (!URL_RESTART) return;
     var s0 = readStored();
     if (s0 && s0.v === 2) {
       if (!!s0.preview !== !!PREVIEW_SET) return;
       if (s0.screen === 'eval' || s0.screen === 'final') {
-        if (dropSession(s0)) { noteRestart(s0); RESTARTED_NOW = 'restart'; }
-        return;
+        if (!dropSession(s0)) return;
+        noteRestart(s0); RESTARTED_NOW = 'restart';
+      } else if (s0.screen === 'done') {
+        if (!dropSession(s0)) return;
+        noteFresh(s0, true); RESTARTED_NOW = 'new';
+      } else if (s0.screen === 'starting') {
+        if (startingElsewhere(s0)) return;
+        settleStarting(s0);   // 다음 Part 이어서 하기였으면 그 초안으로 (아래에서 정리), 첫 검증이면 지우기만
       }
-      if (s0.screen === 'done') {
-        if (dropSession(s0)) { noteFresh(s0, true); RESTARTED_NOW = 'new'; }
-        return;
-      }
-      if (s0.screen === 'starting') settleStarting(s0);   // 다음 Part 이어서 하기였으면 그 초안으로 (아래에서 정리), 첫 검증이면 지우기만
     }
     var at = pageDraftAt(), d = at.d;   // 이 링크 종류의 초안 (미리 보기 초안은 옮겨 둔 자리에 있을 수도 — writeDraftSlot)
-    if (d && d.linked && !!d.preview === !!PREVIEW_SET && retireDraft(d, at.key)) RESTARTED_NOW = 'new';
+    if (d && d.linked && !!d.preview === !!PREVIEW_SET && retireDraft(d, at.key) && !RESTARTED_NOW) RESTARTED_NOW = 'new';
+    if (!PREVIEW_SET && retireParked() && !RESTARTED_NOW) RESTARTED_NOW = 'new';
+    blankRestartRec(!!PREVIEW_SET);
+  }
+  // 보관된 이전 방식의 세션(실제 세션만 보관됨 — parkForLink)을 모두 정리: 보내지 못한 응답은 보관함으로, 세션은 지운다. 옮기지 못한
+  //   세션은 그대로 둔다 (같은 응답이 두 곳에 남아 두 번 가지 않게). 하나라도 지웠으면 true
+  function retireParked() {
+    var keys = [], any = false;
+    try {
+      for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf(PARK_PREFIX) === 0) keys.push(k); }
+    } catch (_) { return false; }
+    keys.forEach(function (k) {
+      try {
+        var s = JSON.parse(localStorage.getItem(k) || 'null');
+        if (s && s.v === 2 && !s.preview) {
+          var sent = sentSet(s.sent_ids || []);
+          var ob = mergeUnsent([], s.outbox || []).filter(function (x) { return !sent[x.msg_id]; });
+          if (online(s) && ob.length && !writeUnsent(mergeUnsent(readUnsent(), ob))) return;
+        }
+        localStorage.removeItem(k);
+        any = true;
+      } catch (_) {}
+    });
+    return any;
+  }
+  // 카드(?restart=1) 뒤의 시작 화면은 빈 화면: 이 종류의 기록에서 화면에 쓰는 정보(검증자 정보 · Part · 마친 Part · 연결 · 방식 바뀜)를
+  //   지우고, 분석 연결(of · ev)과 같은 이름인지 견줄 이름만 남긴다 (화면에는 보이지 않음). 기록이 없으면 아무것도 하지 않는다
+  function blankRestartRec(preview) {
+    var r = readRestartRec(preview);
+    if (!r) return;
+    var pf = r.pf && typeof r.pf === 'object' ? r.pf : {};
+    writeRestartRec(preview, { of: String(r.of || ''), ev: String(r.ev || ''), pf: { name: String(pf.name || ''), blank: true } });
   }
   // 마친 세션(isSess) 또는 이어서 하기 초안을 카드로 새로 시작한 기록 (그 종류로; of 없음): 이름 · 검증자 정보 · 검증자 id (미리 보기는 비움)
   //   + 같은 세트면 cont (마친 Part · 앞 세션 · 앞에서 본 환자·답변; prev_units = 마친 세션의 답변 순서 — 환자는 세트를 불러온 뒤

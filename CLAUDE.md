@@ -8,9 +8,11 @@
   `gc/?resume=1` / `gc/?restart=1` — a session of an archived GC set: 이어서 하기 → plain `gc/`, which asks; an archived next-Part draft:
   「가이드라인 부합도 검증 방식이 바뀌었습니다」 → `gc/`; preview sessions are not listed —, site `gc-v7.0`, see "GC restart"). Both cards
   start over: the GC card links to `gc/?restart=1` (PI request 2026-12-06 「이어서 하기를 누르는 게 아니면 … 무조건 다 초기화되어서
-  새로 시작」: whatever GC session of any set is stored — unfinished, finished (`done`), a next-Part draft or a stopped start — is
-  cleared without a question, unsent answers kept and sent; a finished Part stays done and the next session is linked to it; hint
-  「누르면 처음부터 새로 시작합니다」 `#pcGcRestart` while one is stored; plain `/gc/` still asks; contract "Restart" → Landing / Links).
+  새로 시작」 + 「완전 초기화」 for a finished session too): whatever GC state of any set is stored — unfinished, finished (`done`), a
+  next-Part draft, a stopped start, a parked old-method session — is cleared without a question, unsent answers kept and sent, and
+  the start screen is BLANK (nothing prefilled, no Part marked done, no link — the same physician may take Part A again; only
+  `restart_of` from an unfinished session and the evaluator id for the same name are kept, never shown); hint 「누르면 처음부터 새로
+  시작합니다」 `#pcGcRestart` while one is stored; plain `/gc/` still asks; contract "Restart" → Landing / Links).
   The CA card links to
   `ca/?restart=1`, so it always starts over (PI request 2026-11-24): `app.js` clears an unfinished CA session (intro/case/final), moves its
   unsent outbox to `t2d-ca:T2D-CA-2026:v3:unsent` (sent on the next `/ca/` visit), keeps a finished (`done`) session (other-Type
@@ -240,13 +242,15 @@
   restart record** (localStorage, one per kind: `gc:restart:v2` real / `gc:preview:restart:v2` preview; `{at, of, ev, pf}`; 7-day
   TTL; read and removed when the next session of that kind starts, in any tab or window — KakaoTalk opens each link in a new window).
   `?resume=1` resumes and `?restart=1` starts over without asking (both are stripped from the URL; only sessions/drafts of the link's
-  kind): eval/final as 「처음부터 다시 하기」; **since the PI request of 2026-12-06 also a `done` session, a next-Part draft and a stopped
-  continuation start** (`noteFresh`: unsent answers to the queue, record with `of` '' — no `restart_of` — and `pf.cont` (same set:
-  finished Part shown done, the one Part left preselected, the next session linked, ordinal 2; every Part done → unlinked) or
-  `pf.changed` (another set); toast 「보내신 답은 그대로 저장되어 있습니다. 시작 화면부터 새로 시작합니다.」); the app's own reloads (takeover, load-fail retry, unpark) set `gc:resume_once` = that session id, so
+  kind): eval/final as 「처음부터 다시 하기」; **since the PI request of 2026-12-06 also a `done` session, a next-Part draft, a stopped
+  continuation start and (real links) every parked session** (`noteFresh` / `retireParked`: unsent answers to the queue, no
+  `restart_of`; toast 「보내신 답은 그대로 저장되어 있습니다. 시작 화면부터 새로 시작합니다.」); then `blankRestartRec` reduces the record to
+  `{of, ev, pf: {name, blank}}` → a BLANK start screen (PI 「완전 초기화」: no prefill, no Part done, no link, no 「검증 방식이
+  바뀌었습니다」); a 'starting' another window is making right now is left alone (finding W3). The in-app 「처음부터 다시 하기」 (plain
+  `/gc/`) still prefills and keeps a continuation's link (`pf.cont`); the app's own reloads (takeover, load-fail retry, unpark) set `gc:resume_once` = that session id, so
   the reload does not ask. Landing banner: GC eval/final → `gc/?resume=1` + 「처음부터 다시」 `gc/?restart=1` (an archived set's
   session: 이어서 하기 → plain `gc/`); only unsent GC answers → `gc/`; the GC card → `gc/?restart=1` (always starts over; its hint
-  shows for a real eval/final/done session, a stopped continuation start or a real next-Part draft). **Set switch (decisions D1/D6/D7):** a finished session of
+  shows for a real eval/final/done session, a stopped continuation start, a real next-Part draft or a parked session). **Set switch (decisions D1/D6/D7):** a finished session of
   another set (= another set than the one of the session's kind: the active set for a real session on any link — a real v7 session
   on an old `?preview=v6` link keeps its continuation, which goes on on the real link —, the preview link's set for a preview
   session; review LC-1) offers the page set's Parts as a new evaluation (「검증 방식이 바뀌었습니다」, 「Part A 시작하기」 + time → unsent answers
@@ -327,7 +331,7 @@ Every evaluation screen must let the respondent take in the information quickly 
   mode on any mock, default `--set=v6` through `?preview=v6` with the pilot gate opened by page.route; `--backend` on a mock whose
   `gc_set` is the tracks set) / `tools/e2e_gc_v7.js` (set v7 + the GC restart: preview mode on any mock — incl. runs `restart`,
   `tabs`, `bfcache` (own full-Chromium browser with the back/forward cache on), `cont-restart`, `card-new` (?restart=1 on a finished
-  Part / a next-Part draft), `ghost-tap` (double tap on 「이어서 하기」 / 'Part B 이어서 검증하기'), `preview-guard`, `live-v6`, `unpark`,
+  Part / a next-Part draft / a parked session → a blank start screen; a start in another window left alone), `ghost-tap` (double tap on 「이어서 하기」 / 'Part B 이어서 검증하기'), `preview-guard`, `live-v6`, `unpark`,
   `live-done` (D1/D7), `live-draft` (D6, states written by the live revision's code), `restart-info` (the restart record),
   `tabs-race` (a late confirm / a stale start screen in a second tab never deletes or overwrites another tab's session),
   `draft-guard` (a preview session leaves the real next-Part draft and its unsent answers alone; another window's young start is

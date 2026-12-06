@@ -19,8 +19,8 @@
  * an error; --quick = a-b-iphone + restart, with --backend be-a-b + be-restart + be-safety):
  *   a-b-iphone   iPhone 13 (390 px), light: start screen (one group, Part A/B cards: label, '약 30–50분', 'P0xx · CDSS 모델 4개', no
  *                judgment count; the how-box of the chosen Part) → Part A → done → 'Part B 이어서 검증하기' (consent inherited, A
- *                disabled) → Part B → done → /gc/?restart=1 clears the finished session too (toast 「… 새로 시작합니다」, the
- *                start screen prefilled with every Part open again). Part A: [다음] without a pick (toast, focus on the
+ *                disabled) → Part B → done → /gc/?restart=1 clears the finished session too (toast 「… 새로 시작합니다」, a
+ *                BLANK start screen: no name, profile, Part, no 'A 완료'). Part A: [다음] without a pick (toast, focus on the
  *                first card), arrow keys move the focus between the cards without picking (wrapping), Enter / Space pick, a reload
  *                in the middle of model B's second judgment (restart question → 「이어서 하기」: the same step, the same answers),
  *                [이전] to model A's choice from its first judgment (the locked choice: '고른 조합', the others muted and disabled,
@@ -40,7 +40,7 @@
  *                and Part (consent asked again), gc:state:v2 gone, nothing moved to gc:state:v2:unsent and nothing sent (preview), the
  *                preview restart record gc:preview:restart:v2 (no restart_of / evaluator id; no real record, nothing in sessionStorage),
  *                used up by the new session, which has no restart_of and a new evaluator id; (c) ?restart=1 on a session in progress
- *                → the start screen + toast, parameter removed.
+ *                → a BLANK start screen (the landing card, PI 「완전 초기화」) + toast, parameter removed, record {of, ev, pf {name, blank}}.
  *   tabs         (d)/(f) two tabs (finding robust-F3): the first tab in the background saves nothing on the timer; a second tab
  *                shows the restart question and keeps it — also while the first tab comes back and works (it does not stop and
  *                saves nothing); 「이어서 하기」 there continues from the first tab's latest state (its next judgment, answered) and
@@ -60,9 +60,10 @@
  *   ghost-tap    a double tap on 「이어서 하기」 and on 'Part B 이어서 검증하기' (VR2): the second tap, where the button was, is
  *                ignored for 450 ms (no pop-up, answer, choice, Part or field change); a tap there afterwards acts.
  *   card-new     the landing card / ?restart=1 on a finished Part and on a next-Part draft (PI 2026-12-06: only 「이어서 하기」
- *                continues): the start screen without a question, toast 「… 새로 시작합니다」, eligibility + consent again, the name
- *                prefilled, A '완료' and B preselected, the record (of '', cont); the new Part B session is linked to A (ordinal 2,
- *                no restart_of, A's patients in prev_patients); ?resume=1 on a finished session keeps it.
+ *                continues; 「완전 초기화」): the start screen without a question, toast 「… 새로 시작합니다」, BLANK (no name,
+ *                profile, Part, no 'A 완료', no notice), the record {of '', ev, pf {name, blank}}; Part A can be taken again, unlinked
+ *                (ordinal 1, no restart_of, no patients seen before); ?resume=1 on a finished session keeps it; a real parked
+ *                old-method session is cleared (unsent answers to the queue); a real start another window is making is left alone.
  *   preview-guard a real ?test=1 session (web app stubbed): /gc/?preview=v7&restart=1 does not drop it (restart question);
  *                「처음부터 다시 하기」 on the preview link drops it and writes the real record (gc:restart:v2), but the preview start
  *                screen is not prefilled from it, and a preview session started there sends nothing and leaves the real record; the
@@ -155,10 +156,12 @@
  *   be-restart  answers sent while offline stay in the outbox; 「처음부터 다시 하기」 (the confirm names the unsent count) moves them
  *                to gc:state:v2:unsent; back online in two tabs at once they are delivered once (one tab sends: Web Locks; GC_Raw
  *                MsgId once, one GC_Judgments row per judgment); the next session: entry.restart_of = the old id, the same evaluator
- *                id, GC_Sessions.RestartOf; ?restart=1 chains.
+ *                id, GC_Sessions.RestartOf; ?restart=1 chains (a blank start screen; the same name → the same evaluator id).
  *   be-card     the landing page's GC card (PI 2026-12-06) links to gc/?restart=1 and says 「누르면 처음부터 새로 시작합니다」 while a
- *                session is unfinished: a click clears it with no question (start screen prefilled, restart_of = the old session in
- *                gc_start and GC_Sessions, its confirmed judgment stored once); the banner's 「이어서 하기」 continues at the same step.
+ *                session is unfinished: a click clears it with no question (a BLANK start screen — PI 「완전 초기화」 —; the same name
+ *                typed → the same evaluator id, restart_of = the old session in gc_start and GC_Sessions, its confirmed judgment stored
+ *                once); the banner's 「이어서 하기」 continues at the same step; a finished session with undelivered answers → cleared,
+ *                answers delivered once, blank start screen, Part A again unlinked (ordinal 1, no RestartOf, the same evaluator id).
  *   be-inflight  a slow server: 「처음부터 다시 하기」 while the boot flush of the same answers is on its way → every answer is POSTed
  *                once (the dropped session's flush stops; the delivered copy leaves the unsent queue) and has one GC_Raw row.
  *   be-askflush  (review findings v7 F4 / live F7 / robust-F7) answers sent while offline → back online, the page reopened: the
@@ -617,6 +620,34 @@ async function fillProfile(R) {
   const fields = await page.$$eval('#profileFields .seg[data-field]', els => els.map(e => e.getAttribute('data-field')));
   for (const [i, f] of fields.entries()) await page.click(`#profileFields .seg[data-field="${f}"] button >> nth=${(i + 1) % 3}`);
   if (await page.$('#evConsent')) await page.check('#evConsent');
+}
+// the start screen after the landing card (?restart=1, PI 「완전 초기화」): blank — no name, no profile answer, consent unchecked, no
+// Part selected or marked done, no 「검증 방식이 바뀌었습니다」, no parked-session card, no continuation notice
+async function checkBlankStart(R, label) {
+  const page = R.page;
+  await page.click('[data-elig="yes"]');
+  await page.waitForSelector('#evaluatorCard');
+  await sleep(150);
+  const b = await page.evaluate(() => ({
+    name: document.getElementById('evName') ? document.getElementById('evName').value : null,
+    picked: document.querySelectorAll('#profileFields .seg button[aria-checked="true"]').length,
+    consent: document.getElementById('evConsent') ? document.getElementById('evConsent').checked : null,
+    changed: !!document.getElementById('changedNote'), parked: !!document.getElementById('parkedCard'),
+    notices: Array.from(document.querySelectorAll('#evaluatorCard .notice')).map(e => e.textContent.trim())
+  }));
+  R.check(b.name === '' && b.picked === 0 && b.consent === false && !b.changed && !b.parked && !b.notices.length,
+    `[${label}] the start screen is not blank: ${JSON.stringify(b)}`);
+  await checkPicker(R, { selected: '', done: [], label: `${label} start` });
+}
+// a blank start screen filled in: the name 'E2E 검증자', profile, consent and the Part
+async function fillStart(R, part) {
+  await fillProfile(R);
+  await R.page.click(`[data-part="${part}"]`);
+}
+// the restart record after the card: only the analysis link (of, ev) and the name to compare (never shown)
+function blankRec(rec) {
+  const pf = rec.pf || {};
+  return pf.blank === true && Object.keys(pf).sort().join() === 'blank,name';
 }
 async function pickerInfo(page) {
   return page.evaluate(() => {
@@ -1806,15 +1837,9 @@ async function chain(browser, name, dev, ctxOpts, first, second, cfgs, o = {}) {
       R.check(!(await S(R.page)) && (await lsGet(R.page, 'gc:state:v2')) === null && !/restart=/.test(await R.page.evaluate(() => location.search)),
         `[?restart=1 on done] the finished session was not cleared`);
       R.check((await toastText(R.page)) === T('gc.toast.restartedNew'), `[?restart=1 on done] toast "${await toastText(R.page)}"`);
-      R.check(rec.of === '' && pf.name === 'E2E 검증자' && pf.cont && pf.cont.linked === last.sessionId &&
-        JSON.stringify([...pf.cont.done_parts].sort()) === JSON.stringify([first, second].filter(Boolean).sort()),
-        `[?restart=1 on done] record ${JSON.stringify(rec)}`);
-      await R.page.click('[data-elig="yes"]');
-      await R.page.waitForSelector('#evaluatorCard');
-      await sleep(150);
-      R.check((await R.page.$eval('#evName', e => e.value)) === 'E2E 검증자', '[?restart=1 on done] the name is not prefilled');
-      // every Part finished: nothing is linked, every Part can be chosen again (a new validation)
-      await checkPicker(R, { selected: second ? '' : PARTS.map(p => p.id).find(id => id !== first), done: second ? [] : [first], label: '?restart=1 on done' });
+      // PI 「완전 초기화」: the record keeps only the analysis link (no restart_of for a finished session) — nothing for the screen
+      R.check(rec.of === '' && pf.name === 'E2E 검증자' && blankRec(rec), `[?restart=1 on done] record ${JSON.stringify(rec)}`);
+      await checkBlankStart(R, '?restart=1 on done');
     }
     COVER.chains.add(name);
   } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
@@ -2135,6 +2160,10 @@ async function runRestart(browser) {
     R.check(t5 === T('gc.toast.restarted') && loc5 === `?preview=${SET}&src=e2e` && (await lsGet(page, 'gc:state:v2')) === null && !(await page.$('#resumeAsk')),
       `[(c) ?restart=1] toast "${t5}" address ${loc5}`);
     await checkScreen(R, '(c) ?restart=1');
+    const rc = (await rsGet(page, true)) || {};
+    R.check(blankRec(rc) && (rc.pf || {}).name === 'E2E 검증자' && !rc.of && !rc.ev && !(await rsGet(page, false)),
+      `[(c) ?restart=1] preview record ${JSON.stringify(rc)} (real ${JSON.stringify(await rsGet(page, false))})`);
+    await checkBlankStart(R, '(c) ?restart=1');
   } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
   await R.ctx.close();
   return R;
@@ -2274,13 +2303,11 @@ async function runBfcache() {
     await clickNext(R, 'bfcache X 1');
     await sleep(700);
     await page.evaluate(() => { window.__e2eDoc = 'X'; });
-    // the same tab: ?restart=1 → session Y (the name and Part prefilled from X), one judgment
+    // the same tab: ?restart=1 → a blank start screen (PI 「완전 초기화」) → session Y on Part A, one judgment
     await page.goto(`${BASE}/gc/?preview=${SET}&restart=1&src=e2e`);
     await page.waitForSelector('#eligCard', { timeout: 15000 });
-    await page.click('[data-elig="yes"]');
-    await page.waitForSelector('#evaluatorCard');
-    R.check((await page.$eval('#evName', e => e.value)) === 'E2E 검증자', '[bfcache] the start screen after ?restart=1 is not prefilled');
-    await page.check('#evConsent');
+    await checkBlankStart(R, 'bfcache ?restart=1');
+    await fillStart(R, 'A');
     await page.click('#startBtn');
     await page.waitForFunction(() => { const s = window.__GC_APP__.state(); return s && s.screen === 'eval'; }, null, { timeout: 20000 });
     const y0 = await S(page);
@@ -2551,12 +2578,15 @@ async function runGhostTap(browser) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
-// The landing card / ?restart=1 on a finished Part or a next-Part draft (PI 2026-12-06: 「이어서 하기를 누르는 게 아니면 … 무조건 다
-// 초기화되어서 새로 시작」; preview): (a) Part A done → ?restart=1 → the start screen without a question (eligibility + consent again,
-// the name prefilled, A '완료', B preselected), toast 「… 시작 화면부터 새로 시작합니다」, the preview record (of '', cont: linked = A,
-// prev_units); the new Part B session is linked to A, ordinal 2, no restart_of, A's patients in prev_patients. (b) Part A done →
-// 'Part B 이어서 검증하기' (the continuation start screen = the draft) → ?restart=1 → the draft removed, eligibility + consent asked
-// again, B preselected, A '완료'. (c) the banner's 「이어서 하기」 (?resume=1) on a finished session keeps it.
+// The landing card / ?restart=1 on a finished Part and on a next-Part draft (PI 2026-12-06: 「이어서 하기를 누르는 게 아니면 … 무조건 다
+// 초기화되어서 새로 시작」 and, for a finished session, 「완전 초기화」; preview): (a) Part A done → ?restart=1 → the start screen
+// without a question, toast 「… 시작 화면부터 새로 시작합니다」, BLANK (no name, profile, Part, no 'A 완료'), the preview record
+// {of '', ev '', pf {name, blank}}; the same physician can take Part A again: the new session is unlinked (ordinal 1, no done Part,
+// no restart_of, no patients seen before). (b) Part A done → 'Part B 이어서 검증하기' (the continuation start screen = the draft) →
+// ?restart=1 → the draft removed, the same blank start screen; Part B started there is unlinked. (c) the banner's 「이어서 하기」
+// (?resume=1) on a finished session keeps it. (d) a REAL session parked by a link to another Part (gc:parked:v2:*, the web app
+// unreachable) → the real card → removed, its unsent answers (not the delivered one) in gc:state:v2:unsent, no 「이전 검증 이어서
+// 하기」. (e) a REAL 'starting' that another window is starting right now → the card leaves it (the wait screen; finding W3).
 // ---------------------------------------------------------------------------------------------------------------------------
 async function runCardNew(browser) {
   const R = makeRun('card-new');
@@ -2570,22 +2600,28 @@ async function runCardNew(browser) {
     R.check((await toastText(page)) === T('gc.toast.restartedNew'), `[${label}] toast "${await toastText(page)}"`);
     R.check((await lsGet(page, 'gc:state:v2')) === null && (await lsGet(page, 'gc:draft:v2')) === null && !(await rsGet(page, false)),
       `[${label}] the session / draft not cleared, or a real restart record`);
-    return (await rsGet(page, true)) || {};
+    const rec = (await rsGet(page, true)) || {};
+    R.check(rec.of === '' && rec.ev === '' && (rec.pf || {}).name === 'E2E 검증자' && blankRec(rec), `[${label}] record ${JSON.stringify(rec)}`);
+    await checkBlankStart(R, label);
+    await shot(R, `${label} blank start`);
   };
-  const startAfter = async (label, o) => {
-    await page.click('[data-elig="yes"]');
-    await page.waitForSelector('#evaluatorCard');
-    await sleep(150);
-    const pre = await page.evaluate(() => ({ name: document.getElementById('evName').value, consent: document.getElementById('evConsent').checked }));
-    R.check(pre.name === 'E2E 검증자' && pre.consent === false, `[${label}] prefilled ${JSON.stringify(pre)}`);
-    await checkPicker(R, { selected: o.selected, done: o.done, label: `${label} start` });
-    await checkScreen(R, `${label} start`);
+  const startPart = async (label, part) => {
+    await fillStart(R, part);
+    await page.click('#startBtn');
+    await page.waitForFunction(() => { const s = window.__GC_APP__.state(); return s && s.screen === 'eval'; }, null, { timeout: 20000 });
+    const s1 = await S(page);
+    const pp = await page.evaluate(() => window.__GC_APP__.state().prev_patients || []);
+    R.check(s1.part === part && !s1.linked && s1.session_ordinal === 1 && !(s1.done_parts || []).length && !(s1.entry && s1.entry.restart_of) &&
+      s1.consent && s1.consent.inherited === false && !pp.length,
+      `[${label}] new session: Part ${s1.part} linked ${s1.linked} ordinal ${s1.session_ordinal} done ${s1.done_parts} restart_of ${s1.entry && s1.entry.restart_of} ` +
+      `consent ${JSON.stringify(s1.consent)} prev ${pp}`);
+    R.check(!(await rsGet(page, true)), `[${label}] the restart record stayed after the session started`);
+    return s1;
   };
   try {
     // (a) a finished Part A
     const sa = await startQuick(R, 'A', PLANS.small.A);
     await quickFinish(R, PLANS.small.A, 'card-new A');
-    const pa = await page.evaluate(() => window.__GC_APP__.state().order.map(k => window.GC_DATA.units[k].patient));
     // (c) first: the banner's 「이어서 하기」 keeps a finished session
     await page.goto(`${BASE}/gc/?preview=${SET}&resume=1&src=e2e`);
     await page.waitForFunction(() => window.__GC_APP__ && window.__GC_APP__.state(), null, { timeout: 15000 });
@@ -2593,45 +2629,53 @@ async function runCardNew(browser) {
     const kept = await S(page);
     R.check(kept && kept.screen === 'done' && kept.session_id === sa.sessionId && JSON.stringify(await doneNext(page)) === '["B"]',
       `[card-new (c)] ?resume=1 on a finished session: ${kept && kept.screen} ${kept && kept.session_id === sa.sessionId}`);
-    const rec = await viaRestart('card-new (a)');
-    const pf = rec.pf || {}, c = pf.cont || {};
-    R.check(rec.of === '' && rec.ev === '' && pf.name === 'E2E 검증자' && !pf.changed && c.linked === sa.sessionId && JSON.stringify(c.done_parts) === '["A"]' &&
-      c.set_id === SET && Array.isArray(c.prev_units) && c.prev_units.length === 4, `[card-new (a)] record ${JSON.stringify(rec)}`);
-    await startAfter('card-new (a)', { selected: 'B', done: ['A'] });
-    await shot(R, 'card_new_start');
-    await page.check('#evConsent');
-    await page.click('#startBtn');
-    await page.waitForFunction(() => { const s = window.__GC_APP__.state(); return s && s.screen === 'eval'; }, null, { timeout: 20000 });
-    const b1 = await S(page);
-    const pp = await page.evaluate(() => window.__GC_APP__.state().prev_patients || []);
-    R.check(b1.part === 'B' && b1.linked === sa.sessionId && b1.session_ordinal === 2 && JSON.stringify(b1.done_parts) === '["A"]' &&
-      !(b1.entry && b1.entry.restart_of) && b1.consent && b1.consent.inherited === false && pa.length === 4 && pa.every(x => pp.indexOf(x) >= 0),
-      `[card-new (a)] new session: Part ${b1.part} linked ${b1.linked === sa.sessionId} ordinal ${b1.session_ordinal} done ${b1.done_parts} ` +
-      `restart_of ${b1.entry && b1.entry.restart_of} consent ${JSON.stringify(b1.consent)} prev ${pp}`);
-    R.check(!(await rsGet(page, true)), '[card-new (a)] the restart record stayed after the session started');
-    await quickFinish(R, null, 'card-new B');
-    R.check(JSON.stringify(await doneNext(page)) === '[]', `[card-new (a)] the done screen of the new Part B offers ${JSON.stringify(await doneNext(page))}`);
+    await viaRestart('card-new (a)');
+    const a2 = await startPart('card-new (a)', 'A');   // the same physician may take Part A again (PI accepted)
+    R.check(a2.session_id !== sa.sessionId, '[card-new (a)] the new Part A session reuses the old id');
+    await quickFinish(R, null, 'card-new A again');
+    R.check(JSON.stringify(await doneNext(page)) === '["B"]', `[card-new (a)] the done screen of the new Part A offers ${JSON.stringify(await doneNext(page))}`);
     const ob = await outboxOf(page);
-    R.check(ob.length > 0 && ob.every(p => p.session_ordinal === 2 && p.linked_session_id === sa.sessionId && !(p.entry && p.entry.restart_of)),
-      `[card-new (a)] payloads: ordinal ${[...new Set(ob.map(p => p.session_ordinal))]} linked ${[...new Set(ob.map(p => p.linked_session_id === sa.sessionId))]}`);
-    // (b) a next-Part draft: a fresh Part A → 'Part B 이어서 검증하기' → ?restart=1
-    const sa2 = await startQuick(R, 'A', PLANS.small.A);
-    await quickFinish(R, PLANS.small.A, 'card-new A2');
+    R.check(ob.length > 0 && ob.every(p => p.session_ordinal === 1 && !p.linked_session_id && !(p.entry && p.entry.restart_of)),
+      `[card-new (a)] payloads: ordinal ${[...new Set(ob.map(p => p.session_ordinal))]} linked ${[...new Set(ob.map(p => p.linked_session_id))]}`);
+    // (b) a next-Part draft: 'Part B 이어서 검증하기' → ?restart=1
     await page.click('[data-next-part="B"]');
     await sleep(520);   // the ghost-tap guard (VR2) ignores taps where that button was for 450 ms
     await page.waitForSelector('#evaluatorCard');
     R.check(!!(await lsGet(page, 'gc:draft:v2')) && (await lsGet(page, 'gc:state:v2')) === null && !(await page.$('#evConsent')), '[card-new (b)] the continuation start screen (draft)');
-    const recB = await viaRestart('card-new (b)');
-    const pfB = recB.pf || {}, cB = pfB.cont || {};
-    R.check(recB.of === '' && pfB.part === 'B' && cB.linked === sa2.sessionId && JSON.stringify(cB.done_parts) === '["A"]' && cB.set_id === SET && !pfB.changed,
-      `[card-new (b)] record ${JSON.stringify(recB)}`);
-    await startAfter('card-new (b)', { selected: 'B', done: ['A'] });
-    await page.check('#evConsent');
-    await page.click('#startBtn');
-    await page.waitForFunction(() => { const s = window.__GC_APP__.state(); return s && s.screen === 'eval'; }, null, { timeout: 20000 });
-    const b2 = await S(page);
-    R.check(b2.part === 'B' && b2.linked === sa2.sessionId && b2.session_ordinal === 2 && !(b2.entry && b2.entry.restart_of),
-      `[card-new (b)] new session: Part ${b2.part} linked ${b2.linked === sa2.sessionId} ordinal ${b2.session_ordinal}`);
+    await viaRestart('card-new (b)');
+    await startPart('card-new (b)', 'B');
+    // (d) a REAL session of an old method parked by a link to another Part: the real card clears it, its unsent answers kept
+    const isExec = (u) => /\/gc-exec$/.test(u.pathname);
+    R.allowSend = true;
+    R.ignoreConsole = /gc-exec|ERR_FAILED|Failed to load resource|Failed to fetch/i;
+    await R.ctx.route(isExec, route => route.abort());
+    const pk = 'gc:parked:v2:11111111-2222-4333-8444-5555555555aa';
+    const parked = { v: 2, session_id: '11111111-2222-4333-8444-5555555555aa', set_id: 'v6', part: 'A', screen: 'eval', created_at: new Date().toISOString(),
+      outbox: [{ msg_id: 'e2e-parked-unsent', action: 'gc_progress' }, { msg_id: 'e2e-parked-sent', action: 'gc_progress' }], sent_ids: ['e2e-parked-sent'] };
+    await page.evaluate(([k, v]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(v)); }, [pk, parked]);
+    await page.goto(`${BASE}/gc/?test=1&src=e2e`);
+    await page.waitForSelector('#eligCard', { timeout: 15000 });
+    R.check(!!(await page.$('#parkedCard')), '[card-new (d)] plain /gc/ shows the parked session (before the card)');
+    await page.goto(`${BASE}/gc/?test=1&restart=1&src=e2e`);
+    await page.waitForSelector('#eligCard', { timeout: 15000 });
+    await sleep(500);
+    const q = JSON.parse((await lsGet(page, 'gc:state:v2:unsent')) || '[]');
+    R.check((await lsGet(page, pk)) === null && !(await page.$('#parkedCard')) && q.map(x => x.msg_id).join() === 'e2e-parked-unsent',
+      `[card-new (d)] parked session removed ${(await lsGet(page, pk)) === null}, queue ${q.map(x => x.msg_id)}`);
+    R.check((await toastText(page)) === T('gc.toast.restartedNew'), `[card-new (d)] toast "${await toastText(page)}"`);
+    await checkBlankStart(R, 'card-new (d)');
+    // (e) a REAL start another window is making right now: the card leaves it (the wait screen), nothing settled or removed
+    const young = { v: 2, session_id: '11111111-2222-4333-8444-5555555555bb', set_id: SET, part: 'A', screen: 'starting', started_at: new Date().toISOString(),
+      created_at: new Date().toISOString(), linked_session_id: null, outbox: [], evaluator: { name: 'E2E 다른 창', fields: {} } };
+    await page.evaluate(([v]) => { localStorage.clear(); localStorage.setItem('gc:state:v2', JSON.stringify(v)); }, [young]);
+    const raw0 = await lsGet(page, 'gc:state:v2');
+    await page.goto(`${BASE}/gc/?test=1&restart=1&src=e2e`);
+    await page.waitForSelector('#waitStartCard', { timeout: 15000 });
+    await sleep(500);
+    const wait = await page.$eval('#waitStartCard', e => e.textContent);
+    R.check((await lsGet(page, 'gc:state:v2')) === raw0 && wait.indexOf(T('gc.waitStart.title')) >= 0 && !(await rsGet(page, false)),
+      `[card-new (e)] a start in another window: kept ${(await lsGet(page, 'gc:state:v2')) === raw0}, screen "${wait.slice(0, 80)}"`);
+    await page.evaluate(() => localStorage.clear());
   } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
   await R.ctx.close();
   return R;
@@ -3667,14 +3711,16 @@ async function runBeRestart(browser) {
     D = await sheetsNow();
     const r2 = D.SESS.find(r => r.SessionId === s2.session_id) || {};
     R.check(r2.RestartOf === sess.sessionId && r2.EvaluatorId === sess.evaluatorId, `[be-restart] GC_Sessions RestartOf "${r2.RestartOf}" EvaluatorId ${r2.EvaluatorId === sess.evaluatorId}`);
-    // ?restart=1 → the start screen; the next session's restart_of = the second session
+    // ?restart=1 → a BLANK start screen (the landing card, PI 「완전 초기화」); the same name typed → the same evaluator id; the next
+    //   session's restart_of = the second session (kept in the record, never shown)
     await page.goto(`${BASE}/gc/?test=1&restart=1&src=e2e`);
     await page.waitForSelector('#eligCard', { timeout: 15000 });
     await sleep(400);
-    R.check((await toastText(page)) === T('gc.toast.restarted') && ((await rsGet(page, false)) || {}).of === s2.session_id, `[be-restart ?restart=1] toast / restart_of`);
-    await page.click('[data-elig="yes"]');
-    await page.waitForSelector('#evaluatorCard');
-    await page.check('#evConsent');
+    const rr = (await rsGet(page, false)) || {};
+    R.check((await toastText(page)) === T('gc.toast.restarted') && rr.of === s2.session_id && rr.ev === sess.evaluatorId && blankRec(rr),
+      `[be-restart ?restart=1] toast / record ${JSON.stringify(rr)}`);
+    await checkBlankStart(R, 'be-restart ?restart=1');
+    await fillStart(R, 'A');
     await page.click('#startBtn');
     await page.waitForFunction(() => { const s = window.__GC_APP__.state(); return s && s.screen === 'eval'; }, null, { timeout: 20000 });
     const s3 = await S(page);
@@ -3686,12 +3732,13 @@ async function runBeRestart(browser) {
 
 // The landing page (PI 2026-12-06): the GC card always starts over — it links to gc/?restart=1 (as the CA card) and says so while a
 //   GC validation is unfinished; only the banner's 「이어서 하기」 continues. Real sessions on the mock (one device, iPhone 13):
-//   a session with one confirmed judgment and one answered on the screen → the card → /gc/ with no question: the start screen
-//   (prefilled, eligibility + consent again), gc:state:v2 gone, the restart record; the next session restart_of = the old one,
-//   the same evaluator (gc_start + GC_Sessions.RestartOf); the old session's confirmed judgment is in GC_Judgments once. Then the
-//   banner's 「이어서 하기」 → that new session at the same place (no question), and the card once more → cleared again. Then that
-//   session finished while the web app is unreachable → the card clears the finished session too: toast 「… 새로 시작합니다」, its
-//   answers delivered once from the queue, the next session linked to it (Part B, ordinal 2, no restart_of).
+//   a session with one confirmed judgment and one answered on the screen → the card → /gc/ with no question: a BLANK start screen
+//   (PI 「완전 초기화」: nothing prefilled; eligibility + consent again), gc:state:v2 gone, the restart record; the same name typed →
+//   the next session restart_of = the old one, the same evaluator (gc_start + GC_Sessions.RestartOf); the old session's confirmed
+//   judgment is in GC_Judgments once. Then the banner's 「이어서 하기」 → that new session at the same place (no question), and the
+//   card once more → cleared again. Then that session finished while the web app is unreachable → the card clears the finished
+//   session too: toast 「… 새로 시작합니다」, its answers delivered once from the queue, a blank start screen, Part A taken again
+//   unlinked (ordinal 1, no RestartOf, no LinkedSessionId, the same evaluator id).
 async function runBeCard(browser) {
   const R = makeRun('be-card');
   let page = await newPage(browser, R, 'iPhone 13');
@@ -3717,14 +3764,12 @@ async function runBeCard(browser) {
     const loc = await page.evaluate(() => location.search);
     R.check(!(await page.$('#resumeAsk')) && loc === '?src=e2e', `[${label}] card → the start screen without the question (address ${loc})`);
     R.check((await toastText(page)) === T('gc.toast.restarted'), `[${label}] toast "${await toastText(page)}"`);
-    R.check((await lsGet(page, 'gc:state:v2')) === null && ((await rsGet(page, false)) || {}).of === oldId && ((await rsGet(page, false)) || {}).ev === evId,
-      `[${label}] the session cleared, restart record of the old session`);
-    await page.click('[data-elig="yes"]');
-    await page.waitForSelector('#evaluatorCard');
-    const pre = await page.evaluate(() => ({ name: document.getElementById('evName').value, consent: document.getElementById('evConsent').checked }));
-    R.check(pre.name === 'E2E 검증자' && pre.consent === false, `[${label}] prefilled ${JSON.stringify(pre)}`);
+    const rec0 = (await rsGet(page, false)) || {};
+    R.check((await lsGet(page, 'gc:state:v2')) === null && rec0.of === oldId && rec0.ev === evId && blankRec(rec0),
+      `[${label}] the session cleared, restart record of the old session ${JSON.stringify(rec0)}`);
+    await checkBlankStart(R, label);   // PI 「완전 초기화」: nothing prefilled
     await shot(R, `${label} start screen`);
-    await page.check('#evConsent');
+    await fillStart(R, 'A');   // the same name → the same evaluator id (never shown)
     const np = R.posts.length;
     await page.click('#startBtn');
     await page.waitForFunction(() => { const s = window.__GC_APP__.state(); return s && s.screen === 'eval'; }, null, { timeout: 20000 });
@@ -3787,9 +3832,9 @@ async function runBeCard(browser) {
     await page.waitForSelector('#eligCard', { timeout: 15000 });
     await sleep(500);
     R.check(!(await page.$('#resumeAsk')) && (await toastText(page)) === T('gc.toast.restartedNew'), `[be-card done] start screen / toast "${await toastText(page)}"`);
-    const rec = (await rsGet(page, false)) || {}, pf = rec.pf || {};
-    R.check((await lsGet(page, 'gc:state:v2')) === null && rec.of === '' && rec.ev === sess.evaluatorId && pf.cont && pf.cont.linked === s3.session_id &&
-      JSON.stringify(pf.cont.done_parts) === '["A"]', `[be-card done] the finished session cleared; record ${JSON.stringify(rec)}`);
+    const rec = (await rsGet(page, false)) || {};
+    R.check((await lsGet(page, 'gc:state:v2')) === null && rec.of === '' && rec.ev === sess.evaluatorId && blankRec(rec),
+      `[be-card done] the finished session cleared; record ${JSON.stringify(rec)}`);
     await page.waitForFunction(() => localStorage.getItem('gc:state:v2:unsent') === null, null, { timeout: 15000 }).catch(() => {});
     await sleep(1500);
     R.check((await lsGet(page, 'gc:state:v2:unsent')) === null, '[be-card done] the unsent answers were not delivered');
@@ -3798,17 +3843,20 @@ async function runBeCard(browser) {
     const D3 = await sheetsNow(), r3 = D3.SESS.find(r => r.SessionId === s3.session_id) || {};
     ob.forEach(p => R.check(D3.RAW.filter(r => r.MsgId === p.msg_id).length === 1, `[be-card done] GC_Raw rows for ${p.msg_id}`));
     R.check(r3.Status === 'completed', `[be-card done] GC_Sessions status of the finished session "${r3.Status}"`);
-    // the next session: linked to the finished Part A (ordinal 2, Part B), no restart_of, the same evaluator
-    await page.click('[data-elig="yes"]');
-    await page.waitForSelector('#evaluatorCard');
-    await checkPicker(R, { selected: 'B', done: ['A'], label: 'be-card done start' });
-    await page.check('#evConsent');
+    // the next session (PI 「완전 초기화」): a blank start screen, Part A can be taken again — unlinked (ordinal 1), no restart_of (the
+    //   finished session is not replaced), the same evaluator id for the same name (never shown); GC_Sessions agrees
+    await checkBlankStart(R, 'be-card done');
+    await fillStart(R, 'A');
     const np2 = R.posts.length;
     await page.click('#startBtn');
     await page.waitForFunction(() => { const s = window.__GC_APP__.state(); return s && s.screen === 'eval'; }, null, { timeout: 20000 });
     const s4 = await S(page), st4 = R.posts.slice(np2).find(p => p.action === 'gc_start');
-    R.check(s4.part === 'B' && s4.linked === s3.session_id && s4.session_ordinal === 2 && s4.evaluator_id === sess.evaluatorId && st4 && !st4.entry.restart_of,
-      `[be-card done] next session Part ${s4.part} linked ${s4.linked === s3.session_id} ordinal ${s4.session_ordinal} restart_of ${st4 && st4.entry.restart_of}`);
+    R.check(s4.part === 'A' && !s4.linked && s4.session_ordinal === 1 && !(s4.done_parts || []).length && s4.evaluator_id === sess.evaluatorId && st4 && !st4.entry.restart_of,
+      `[be-card done] next session Part ${s4.part} linked ${s4.linked} ordinal ${s4.session_ordinal} restart_of ${st4 && st4.entry.restart_of}`);
+    await sleep(500);
+    const D4 = await sheetsNow(), r4 = D4.SESS.find(r => r.SessionId === s4.session_id) || {}, r3b = D4.SESS.find(r => r.SessionId === s3.session_id) || {};
+    R.check(!r4.RestartOf && !r4.LinkedSessionId && String(r4.SessionOrdinal) === '1' && r4.EvaluatorId === sess.evaluatorId && r3b.Status === 'completed',
+      `[be-card done] GC_Sessions: RestartOf "${r4.RestartOf}" Linked "${r4.LinkedSessionId}" ordinal ${r4.SessionOrdinal}; the finished session ${r3b.Status}`);
   } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
   await R.ctx.close();
   return R;

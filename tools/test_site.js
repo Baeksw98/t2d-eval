@@ -197,6 +197,8 @@ const SITE_PAGES = ['/', '/about/', '/qr/', '/qr/main/', '/qr/ca/', '/qr/gc/'];
     ['gc-preview-done', { 'gc:state:v2': { v: 2, screen: 'done', part: 'A', set_id: GCSET, preview: true, outbox: [] } }, []],   // no card hint either
     ['gc-done-unsent', { 'gc:state:v2': { v: 2, screen: 'done', part: 'A', outbox: [{ msg_id: 1 }] } }, ['전송되지 않은 가이드라인 부합도 검증 응답이 있습니다']],
     ['gc-done-sent', { 'gc:state:v2': { v: 2, screen: 'done', part: 'A', outbox: [] } }, []],
+    // a session of an old method parked by a link to another Part (gc.js parkForLink): no banner item; the card clears it (PK1) → hint
+    ['gc-parked', { 'gc:parked:v2:sess-old': { v: 2, screen: 'eval', part: 'A', set_id: OLDSET, outbox: [] } }, []],
     // answers of a GC session cleared by 처음부터 다시 (gc/gc.js UNSENT_KEY): an item → gc/ (opening /gc/ sends them)
     ['gc-orphans', { 'gc:state:v2:unsent': [{ msg_id: 'm1', action: 'judgment' }] }, ['전송되지 않은 가이드라인 부합도 검증 응답이 있습니다', '검증 페이지를 열면 다시 전송합니다', '열어서 전송하기']],
     ['gc-orphans-empty', { 'gc:state:v2:unsent': [] }, []],
@@ -227,7 +229,7 @@ const SITE_PAGES = ['/', '/about/', '/qr/', '/qr/main/', '/qr/ca/', '/qr/gc/'];
   const RESTART = { 'ca-case': ['ca'], 'ca-final': ['ca'], 'gc-eval': ['gc'], 'gc-final': ['gc'], 'gc-orphans-eval': ['gc'], both: ['ca', 'gc'], 'both-en': ['ca', 'gc'],
     'gc-eval-old': ['gc'], 'gc-final-old': ['gc'], 'gc-eval-noset': ['gc'] };
   const GC_CARD_NEW = new Set(['gc-draft', 'gc-draft-old', 'gc-draft-old-en', 'gc-starting-old', 'gc-draft-old-orphans', 'gc-done-unsent', 'gc-done-sent',
-    'gc-orphans-done', 'gc-orphans-draft']);
+    'gc-orphans-done', 'gc-orphans-draft', 'gc-parked']);
   const NO_UNSENT = new Set(['gc-eval', 'gc-final', 'gc-draft', 'gc-orphans-eval', 'gc-orphans-draft', 'both', 'both-en',
     'gc-eval-old', 'gc-final-old', 'gc-draft-old', 'gc-draft-old-en', 'gc-starting-old', 'gc-draft-old-orphans']);   // no 'not sent' item
   // text that must not appear: the old set's continuation ('Part B 준비됨') and the 'saved' suffix on the 'validation has changed' item
@@ -252,8 +254,9 @@ const SITE_PAGES = ['/', '/about/', '/qr/', '/qr/main/', '/qr/ca/', '/qr/gc/'];
       // CA in progress (case/final) and GC in progress (eval/final): a second action 처음부터 다시 → /ca|gc/?restart=1;
       // each makes its own card say that it starts over (the cards always link to /ca/?restart=1 · /gc/?restart=1)
       const wantRs = (RESTART[name] || []).map(tr => [`/${tr}/?restart=1&src=qr`, name === 'both-en' ? 'Start over' : '처음부터 다시']);
-      // the GC card's hint also shows for a finished session, a next-Part draft or a stopped continuation start (PI 2026-12-06: the card
-      //   clears those too — only the banner's 「이어서 하기」 continues); never for unsent answers alone
+      // the GC card's hint also shows for a finished session, a next-Part draft, a stopped continuation start or a parked old-method
+      //   session (PI 2026-12-06 「완전 초기화」: the card clears those too — only the banner's 「이어서 하기」 continues); never for
+      //   unsent answers alone
       const caOpen = (RESTART[name] || []).includes('ca'), gcOpen = (RESTART[name] || []).includes('gc') || GC_CARD_NEW.has(name);
       const rs = await p.$$eval('#resume a[data-restart]', as => as.map(a => [a.getAttribute('href'), a.textContent.trim()]));
       ok(JSON.stringify(rs) === JSON.stringify(wantRs), `${name}: start-over action ${JSON.stringify(rs)}`);

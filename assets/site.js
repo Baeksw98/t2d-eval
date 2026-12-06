@@ -14,9 +14,10 @@
  *    GC in progress (eval/final) gets the same two actions (site gc-v7.0): 이어서 하기 → gc/?resume=1 (resumes without gc.js's
  *    '하던 검증이 있습니다' question) and 처음부터 다시 → gc/?restart=1 (gc.js clears the session without asking). Without a GC item, a non-empty GC unsent queue gets an item → gc/ (opening /gc/ sends it). The GC card itself links
  *    to gc/?restart=1 (index.html; PI 2026-12-06: 「이어서 하기를 누르는 게 아니면 … 무조건 다 초기화되어서 새로 시작」): a click on
- *    it always starts anew — gc.js clears a session in progress (eval/final), a finished session (done) and a next-Part continuation
- *    (draft or its stopped start), unsent answers kept for sending — and while this browser holds such a GC state (any set, not a
- *    preview) the card shows #pcGcRestart ("누르면 처음부터 새로 시작합니다"). Only the banner's 이어서 하기 continues.
+ *    it always starts anew — gc.js clears a session in progress (eval/final), a finished session (done), a next-Part continuation
+ *    (draft or its stopped start) and a parked old-method session (gc:parked:v2:*), unsent answers kept for sending, and opens a
+ *    blank start screen (PI 「완전 초기화」: no prefill, no 'Part A 완료', no link) — and while this browser holds such a GC state
+ *    (any set, not a preview) the card shows #pcGcRestart ("누르면 처음부터 새로 시작합니다"). Only the banner's 이어서 하기 continues.
  *    The active GC set = data/design.js gc_set_id (written when the GC set differs from the CA set), else its set_id; without
  *    design.js no set is compared (as before). A GC state of another (archived) set — e.g. a v6 session after the switch to v7:
  *      - eval/final: 이어서 하기 → plain gc/ (no ?resume=1), so /gc/ asks the question with the 'method changed' line (decision D8);
@@ -218,7 +219,12 @@
       if (gs.screen === 'starting' && gs.linked_session_id) return true;
     }
     var d = read(GC_DRAFT_KEY);
-    return !!(d && d.linked && !d.preview);
+    if (d && d.linked && !d.preview) return true;
+    // a session of an old method parked by a link to another Part (gc.js parkForLink: gc:parked:v2:<id>) — the card clears it too
+    try {
+      for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf('gc:parked:v2:') === 0) return true; }
+    } catch (_) {}
+    return false;
   }
   var zone = document.getElementById('resume');
   var caRestartHint = document.getElementById('pcCaRestart'), gcRestartHint = document.getElementById('pcGcRestart');
