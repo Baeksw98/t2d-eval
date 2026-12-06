@@ -91,7 +91,8 @@
     try {
       var o = JSON.parse(sessionStorage.getItem(RESTART_ONCE_SS) || 'null');
       sessionStorage.removeItem(RESTART_ONCE_SS);
-      if (o && o.kind === RESTART_KIND && Math.abs(Date.now() - Number(o.at)) < 60000) URL_RESTART = true;
+      // ?resume=1 (배너의 「이어서 하기」)는 언제나 이어서 — 기다림 뒤 다시 불러오기가 끊긴 뒤 남은 표시로 지우지 않는다
+      if (o && o.kind === RESTART_KIND && Math.abs(Date.now() - Number(o.at)) < 60000 && !URL_RESUME) URL_RESTART = true;
     } catch (_) {}
   })();
   if (params.has('resume') || params.has('restart')) {
@@ -5560,7 +5561,7 @@
     ENTRY.part_preselected = !!URL_PART;
     S = load();
     // 카드 링크가 기다리기로 했는데 그사이 다른 창의 시작이 끝났거나 오래되어 load() 가 기다리지 않았으면: 지금 다시 불러와 정리한다
-    if (RESTART_PENDING && !WAIT_START) { reloadForRestart(); return; }
+    if (RESTART_PENDING && !WAIT_START) { S = null; reloadForRestart(); return; }   // S = null: 다시 불러오기 전까지 타이머 · 떠나기 처리가 아무것도 하지 않음
     if (S) { lastRev = S.rev || 0; buildSteps(); }
     if (S && !S.ui_langs) S.ui_langs = [S.ui_lang_start || 'ko'];   // 언어 기록이 없는 이전 상태 = 한국어로 진행
     pinSessionLang(S);

@@ -2105,13 +2105,15 @@ async function runRestart(browser) {
     await doAct(R, sess, it2, ['reason', code], '(a)');
     sess.ans[it2.id] = { u: 0, k: 2 };
     await clickNext(R, '(a) next');
-    // (c) ?resume=1: no question, the resumed toast, the parameter removed (the others and the hash kept)
+    // (c) ?resume=1: no question, the resumed toast, the parameter removed (the others and the hash kept) — also with a leftover
+    //     card intent of this kind in sessionStorage (gc:restart_once: a wait's reload cut off by Back): it never clears the session
+    await page.evaluate((k) => sessionStorage.setItem('gc:restart_once', JSON.stringify({ kind: k, at: Date.now() })), 'p:' + SET);
     await page.goto(`${BASE}/gc/?preview=${SET}&resume=1&src=e2e#e2e`);
     await page.waitForFunction(() => window.__GC_APP__ && window.__GC_APP__.state(), null, { timeout: 15000 });
     await sleep(700);
     const s2 = await S(page), loc = await page.evaluate(() => location.search + location.hash);
     R.check(!s2.asking && !(await page.$('#resumeAsk')) && s2.session_id === sess.sessionId && s2.itemId === list[2].id, `[(c) ?resume=1] asking ${s2.asking} on ${s2.itemId}`);
-    R.check((await toastText(page)) === T('gc.toast.resumed'), `[(c) ?resume=1] toast "${await toastText(page)}"`);
+    R.check((await toastText(page)) === T('gc.toast.resumed') && (await ssGet(page, 'gc:restart_once')) === null, `[(c) ?resume=1] toast "${await toastText(page)}"`);
     R.check(loc === `?preview=${SET}&src=e2e#e2e`, `[(c) ?resume=1] address ${loc}`);
     // (F5) judgment 3 answered on the screen but not confirmed with [다음]: the question counts only the two confirmed judgments
     await answerAgree(R, sess, 0, list[2], 3, list.length);

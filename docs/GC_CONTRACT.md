@@ -517,7 +517,7 @@ D1–D9 of the v7 restart review (2026-12-06) are marked where they apply.
     now — nothing is cleared yet (finding W3: settling it would stop that window and leave the server a session that only started):
     the page waits for that start as on any link (「다른 탭(창)에서 검증을 시작하고 있습니다」), and the reload that ends the wait
     carries the card's intent (`RESTART_PENDING` → sessionStorage `gc:restart_once` = `{kind, at}`: the page's kind, read once,
-    within 60 s — `?restart=1` itself is already gone from the address), so the page then clears as `?restart=1` does: a start that
+    within 60 s, never on a `?resume=1` link — `?restart=1` itself is already gone from the address), so the page then clears as `?restart=1` does: a start that
     finished → as `eval` (`restart_of` = it; the other window stops), one that stopped or failed → retired (a next-Part start via its
     draft), plus the drafts and parked sessions, and the blank start screen (review of `caac2d8`: before, the wait ended on the
     prefilled 'Part B 이어서' screen with the parked card still shown). If the start ends between `restartFromLink` and `load()`,
