@@ -6,8 +6,10 @@
 - `/` = landing page: what the benchmark is + choose an evaluation (GC or CA), with an '이어서 하기' banner when this browser has an
   unfinished evaluation (CA case/final: two actions, 이어서 하기 → `ca/` and 처음부터 다시 → `ca/?restart=1`; GC eval/final likewise:
   `gc/?resume=1` / `gc/?restart=1` — a session of an archived GC set: 이어서 하기 → plain `gc/`, which asks; an archived next-Part draft:
-  「가이드라인 부합도 검증 방식이 바뀌었습니다」 → `gc/`; preview sessions are not listed —, site `gc-v7.0`, see "GC restart"; the GC card
-  links to plain `gc/`). The CA card links to
+  「가이드라인 부합도 검증 방식이 바뀌었습니다」 → `gc/`; preview sessions are not listed —, site `gc-v7.0`, see "GC restart"). Both cards
+  start over: the GC card links to `gc/?restart=1` (PI request 2026-12-06: an unfinished GC session of any set is cleared without a
+  question, unsent answers kept and sent, a finished one kept; hint 「누르면 처음부터 새로 시작합니다」 `#pcGcRestart` while one is
+  unfinished; plain `/gc/` still asks; contract "Restart" → Landing). The CA card links to
   `ca/?restart=1`, so it always starts over (PI request 2026-11-24): `app.js` clears an unfinished CA session (intro/case/final), moves its
   unsent outbox to `t2d-ca:T2D-CA-2026:v3:unsent` (sent on the next `/ca/` visit), keeps a finished (`done`) session (other-Type
   continuation), and the next session's `entry.restart_of` = the cleared session id (RawJSON only). Plain `/ca/` and reloads still resume.
@@ -237,7 +239,7 @@
   `?resume=1` resumes and `?restart=1` restarts without asking (eval/final only — a `done` session is
   kept; both are stripped from the URL); the app's own reloads (takeover, load-fail retry, unpark) set `gc:resume_once` = that session id, so
   the reload does not ask. Landing banner: GC eval/final → `gc/?resume=1` + 「처음부터 다시」 `gc/?restart=1` (an archived set's
-  session: 이어서 하기 → plain `gc/`); only unsent GC answers → `gc/`. **Set switch (decisions D1/D6/D7):** a finished session of
+  session: 이어서 하기 → plain `gc/`); only unsent GC answers → `gc/`; the GC card → `gc/?restart=1` (always starts over). **Set switch (decisions D1/D6/D7):** a finished session of
   another set offers the page set's Parts as a new evaluation (「검증 방식이 바뀌었습니다」, 「Part A 시작하기」 + time → unsent answers
   to the queue, the session removed, record with `pf.changed` and no `restart_of`, `/gc/?part=A`; prefilled, unlinked, eligibility +
   consent again); an archived next-Part draft or stopped continuation start is never continued on real links (its unsent answers
@@ -309,7 +311,7 @@ Every evaluation screen must let the respondent take in the information quickly 
   `tabs-race` (a late confirm / a stale start screen in a second tab never deletes or overwrites another tab's session),
   `peer-rules` (static: the cite rules on the shared cases), `peers` / `peers-se` / `peers-desk` (together every cited judgment's
   pop-up, all 32; `peers-desk` also the dialog by keyboard) / `peers-en` —,
-  `--backend` on a mock whose `gc_set` is v7: `be-a-b`, `be-restart`, `be-inflight`, `be-askflush`, `be-live-v6`, `be-live-inflight`, `be-safety`); landing redirects/resume banner: `node tools/test_site.js <mock url>`; CA resume/restart
+  `--backend` on a mock whose `gc_set` is v7: `be-a-b`, `be-restart`, `be-card` (the landing GC card starts over; 「이어서 하기」 continues), `be-inflight`, `be-askflush`, `be-live-v6`, `be-live-inflight`, `be-safety`); landing redirects/resume banner: `node tools/test_site.js <mock url>`; CA resume/restart
   flow: `node tools/e2e_restart.js <mock url>`; CA set switch (a session started on the live set resumes on it):
   `node tools/e2e_set_switch.js <mock url> [live rev = origin/main]` — run it before deploying any change of `cases/active.json` `set`.
 - The landing banner (`assets/site.js`) hardcodes the CA key `t2d-ca:T2D-CA-2026:v3`: change it there too if `STUDY_ID` or the key suffix changes.

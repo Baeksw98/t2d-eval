@@ -484,12 +484,18 @@ D1–D9 of the v7 restart review (2026-12-06) are marked where they apply.
 - **Focus:** the question's h1 gets the focus once the page is shown (`focusTopShown`: an English page is hidden by i18n.js until
   DOMContentLoaded).
 - **Landing** (`assets/site.js`; the active GC set = `data/design.js` `gc_set_id`, else `set_id`): a GC session of the active set at
-  `eval` / `final` → 「이어서 하기」 `gc/?resume=1` and 「처음부터 다시」 `gc/?restart=1` (the CA item's markup; `#pcCaRestart` stays
-  CA-only); a session of an archived set → 「이어서 하기」 plain `gc/` (D8: `/gc/` asks, with the D2 line) and 「처음부터 다시」
+  `eval` / `final` → 「이어서 하기」 `gc/?resume=1` and 「처음부터 다시」 `gc/?restart=1` (the CA item's markup); a session of an archived set → 「이어서 하기」 plain `gc/` (D8: `/gc/` asks, with the D2 line) and 「처음부터 다시」
   `gc/?restart=1`; an archived next-Part draft or an archived continuation start that stopped → one item 「가이드라인 부합도 검증
   방식이 바뀌었습니다 · 새 검증을 시작할 수 있습니다」, button 「새 검증 시작하기」 → `gc/` (D6; never 「Part B 준비됨」); preview
   sessions and drafts are not listed (they continue only on preview links); with no GC item, a non-empty `gc:state:v2:unsent` →
-  「전송되지 않은 가이드라인 부합도 검증 응답이 있습니다」 → `gc/` (opening `/gc/` sends them). The GC card links to plain `gc/`, which asks.
+  「전송되지 않은 가이드라인 부합도 검증 응답이 있습니다」 → `gc/` (opening `/gc/` sends them). **The GC card** (가이드라인 부합도 검증)
+  **links to `gc/?restart=1`** (PI 2026-12-06, as the CA card: 「이어서 하기를 누르는 게 아니면 … 새로 누르면 무조건 처음부터」):
+  a click always starts over — an unfinished session of any set (`eval` / `final`, not a preview) is cleared without a question or a
+  confirm (its unsent answers go to `gc:state:v2:unsent` and are sent; `restart_of` as for 「처음부터 다시 하기」; the start screen
+  prefilled, eligibility + consent again); a finished session (`done`, e.g. Part A done → Part B offer), a continuation draft and a
+  stopped start are kept as for `?restart=1`. While an unfinished GC session is saved the card says 「누르면 처음부터 새로 시작합니다」
+  (`#pcGcRestart`, as `#pcCaRestart`). Only the banner's 「이어서 하기」 continues. Plain `/gc/` (KakaoTalk links, the GC QR
+  `gc/?src=qr`, reloads) still asks. e2e: `tools/e2e_gc_v7.js --backend` run `be-card`; `tools/test_site.js`.
 - No restart or leave control on judgment screens. Multi-tab protection (apart from the question page above), parking, preview
   separation, `settleStarting` (apart from D6), the load-fail retry, continuation drafts of the active set, language pinning and
   blinding are unchanged.

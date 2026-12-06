@@ -31,7 +31,7 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#14304a">
   <script src="assets/i18n.js?v=2026-11-21.l1"></script>
-  <script src="i18n/site.js?v=2026-12-05.l3"></script>
+  <script src="i18n/site.js?v=2026-12-06.l4"></script>
   <script src="assets/features.js?v=2026-12-05.f5"></script>
   <title data-i18n="site.meta.title">제2형 당뇨병 AI 벤치마크 · 의사 평가</title>
   <meta name="description" data-i18n-attr="content:site.meta.desc" content="제2형 당뇨병 약물치료 AI 답변이 진료지침을 따르는지(가이드라인 부합도), 의사가 실제로 쓸 만한지(임상 수용성)를 의사 선생님과 함께 평가합니다.">
@@ -79,8 +79,9 @@
       </div>
 
       <div class="pick-grid" id="choose" role="list">
-        <!-- ?restart=1: a click always starts the CA assessment from the beginning (app.js clears an unfinished session,
-             keeps a finished one). Continuing is the '이어서 하기' banner above (assets/site.js). -->
+        <!-- ?restart=1: a click on either card always starts that evaluation from the beginning (app.js / gc/gc.js clear an
+             unfinished session without asking — its unsent answers are kept and sent — and keep a finished one; PI requests
+             2026-11-24 CA, 2026-12-06 GC). Continuing is only the '이어서 하기' banner above (assets/site.js). -->
         <a class="pick-card ca" href="ca/?restart=1" data-carry role="listitem" aria-describedby="pcCa">
           <span class="pc-icon" aria-hidden="true"><svg class="ic"><use href="assets/icons.svg#i-ca"/></svg></span>
           <span class="pc-body">
@@ -91,12 +92,13 @@
           </span>
           <span class="pc-go" aria-hidden="true"><svg class="ic"><use href="assets/icons.svg#i-arrow"/></svg></span>
         </a>
-        <a class="pick-card gc" href="gc/" data-carry role="listitem" aria-describedby="pcGc">
+        <a class="pick-card gc" href="gc/?restart=1" data-carry role="listitem" aria-describedby="pcGc">
           <span class="pc-icon" aria-hidden="true"><svg class="ic"><use href="assets/icons.svg#i-gc"/></svg></span>
           <span class="pc-body">
             <span class="pc-title" data-i18n="site.gc.title">가이드라인 부합도 검증</span>
             <span class="pc-desc" id="pcGc" data-i18n="site.pick.gc.desc">AI가 진료지침으로 채점한 판정 확인</span>
             <span class="pc-meta"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-clock"/></svg><span data-minutes="gc" data-lo="10" data-hi="25">약 10–25분</span></span>
+            <span class="pc-restart" id="pcGcRestart" data-i18n="site.pick.gc.restart" hidden>누르면 처음부터 새로 시작합니다</span>
             <span class="pc-soon"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span data-i18n="feat.badge">비활성화</span></span>
           </span>
           <span class="pc-go" aria-hidden="true"><svg class="ic"><use href="assets/icons.svg#i-arrow"/></svg></span>
@@ -116,6 +118,6 @@
   </footer>
 
   <script src="data/design.js?v=v4.bd966aac"></script>
-  <script src="assets/site.js?v=2026-12-05.r5"></script>
+  <script src="assets/site.js?v=2026-12-06.r6"></script>
 </body>
 </html>

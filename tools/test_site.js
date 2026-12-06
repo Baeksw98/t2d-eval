@@ -1,6 +1,7 @@
 // Site page tests — landing (/), About (/about/), QR hub (/qr/, /qr/main|ca|gc/):
 //   legacy root redirects, '이어서 하기' banner (reads CA/GC localStorage; CA and GC in progress also offer 처음부터 다시 →
-//   ca/?restart=1 · gc/?restart=1, GC continue = gc/?resume=1 (site gc-v7.0); unsent queues of cleared sessions
+//   ca/?restart=1 · gc/?restart=1, GC continue = gc/?resume=1 (site gc-v7.0); both cards → ?restart=1 with a 'starts over' hint
+//   while that evaluation is unfinished (GC: PI 2026-12-06); unsent queues of cleared sessions
 //   't2d-ca:…:unsent' / 'gc:state:v2:unsent' → an 'open and send' item; a GC state of another set than the active GC set
 //   (data/design.js gc_set_id || set_id): eval/final continue → plain gc/ (decision D8, /gc/ asks with the 'method changed' line),
 //   a continuation draft / a stopped continuation start → 'the validation has changed · you can start the new evaluation' → gc/
@@ -116,9 +117,10 @@ const SITE_PAGES = ['/', '/about/', '/qr/', '/qr/main/', '/qr/ca/', '/qr/gc/'];
     const hrefs = await p.$$eval('a[data-carry]', as => as.map(a => a.getAttribute('href')));
     const gc = hrefs.find(h => h.startsWith('/gc/'));
     const ca = hrefs.find(h => h.startsWith('/ca/'));
-    ok(gc === '/gc/?src=qr&site=h1&wave=2', 'GC button carries src/site/wave: ' + gc);
+    ok(gc === '/gc/?restart=1&src=qr&site=h1&wave=2', 'GC card starts over (?restart=1, PI 2026-12-06) and carries src/site/wave: ' + gc);
     ok(ca === '/ca/?restart=1&src=qr&site=h1&wave=2', 'CA card starts over (?restart=1) and carries src/site/wave: ' + ca);
     ok(!(await p.isVisible('#pcCaRestart')), 'no "starts over" hint on the CA card without saved state');
+    ok(!(await p.isVisible('#pcGcRestart')), 'no "starts over" hint on the GC card without saved state');
     ok(hrefs.some(h => h === '/about/?src=qr&site=h1&wave=2'), 'About link carries params');
     ok(!(await p.isVisible('#resume')), 'no resume banner without saved state');
     ok((await p.innerText('.pick-card.ca .pc-meta')).trim() === `약 ${ACT_MIN.ca[0]}–${ACT_MIN.ca[1]}분` && (await p.innerText('.pick-card.gc .pc-meta')).trim() === `약 ${ACT_MIN.gc[0]}–${ACT_MIN.gc[1]}분`, 'landing card times (active set ' + ACT.set_id + ')');
@@ -136,7 +138,7 @@ const SITE_PAGES = ['/', '/about/', '/qr/', '/qr/main/', '/qr/ca/', '/qr/gc/'];
       ok(!(await p.getAttribute('.pick-card.gc', 'data-gated')) && !(await p.isVisible('.pick-card.gc .pc-soon')), 'GC open: card not gated, no "비활성화" badge');
       await p.click('.pick-card.gc');
       await p.waitForURL(u => new URL(u).pathname === '/gc/');
-      ok(new URL(p.url()).pathname === '/gc/' && new URL(p.url()).search === '?src=qr&site=h1&wave=2', 'GC open: the card navigates to /gc/ with src/site/wave: ' + p.url());
+      ok(new URL(p.url()).pathname === '/gc/' && new URL(p.url()).search === '?restart=1&src=qr&site=h1&wave=2', 'GC open: the card navigates to /gc/?restart=1 with src/site/wave: ' + p.url());
       await p.goto(base + '/?src=qr&site=h1&wave=2');
       await p.waitForSelector('.pick-card.ca');
     }
@@ -245,13 +247,17 @@ const SITE_PAGES = ['/', '/about/', '/qr/', '/qr/main/', '/qr/ca/', '/qr/gc/'];
         (ABSENT[name] || []).forEach(x => ok(!txt.includes(x), `${name}: banner does not say "${x}"`));
       }
       // CA in progress (case/final) and GC in progress (eval/final): a second action 처음부터 다시 → /ca|gc/?restart=1;
-      // only the CA one makes the CA card say that it starts over (the card always links to /ca/?restart=1)
+      // each makes its own card say that it starts over (the cards always link to /ca/?restart=1 · /gc/?restart=1)
       const wantRs = (RESTART[name] || []).map(tr => [`/${tr}/?restart=1&src=qr`, name === 'both-en' ? 'Start over' : '처음부터 다시']);
-      const caOpen = (RESTART[name] || []).includes('ca');
+      const caOpen = (RESTART[name] || []).includes('ca'), gcOpen = (RESTART[name] || []).includes('gc');
       const rs = await p.$$eval('#resume a[data-restart]', as => as.map(a => [a.getAttribute('href'), a.textContent.trim()]));
       ok(JSON.stringify(rs) === JSON.stringify(wantRs), `${name}: start-over action ${JSON.stringify(rs)}`);
       ok((await p.isVisible('#pcCaRestart')) === caOpen, `${name}: CA card "starts over" hint ${caOpen ? 'shown' : 'hidden'}`);
       ok((await p.getAttribute('.pick-card.ca', 'href')) === '/ca/?restart=1&src=qr', `${name}: CA card links to /ca/?restart=1`);
+      ok((await p.isVisible('#pcGcRestart')) === gcOpen, `${name}: GC card "starts over" hint ${gcOpen ? 'shown' : 'hidden'}`);
+      if (gcOpen) ok((await p.innerText('#pcGcRestart')).trim() === (name === 'both-en' ? 'Starts over from the beginning' : '누르면 처음부터 새로 시작합니다'),
+        `${name}: GC card hint text`);
+      ok((await p.getAttribute('.pick-card.gc', 'href')) === '/gc/?restart=1&src=qr', `${name}: GC card links to /gc/?restart=1`);
       if (name === 'both') {   // the banner follows a language switch without a reload
         await p.click('.prefs [data-lang="en"]');
         const t2 = await p.innerText('#resume');
@@ -275,6 +281,16 @@ const SITE_PAGES = ['/', '/about/', '/qr/', '/qr/main/', '/qr/ca/', '/qr/gc/'];
     await Promise.all([p.waitForURL(u => new URL(u).pathname === '/gc/'), p.click(sel)]);
     const u = new URL(p.url());
     ok(u.pathname === '/gc/' && u.search === want, `GC banner (set ${set}) ${sel.includes(':not') ? '이어서 하기' : '처음부터 다시'} → ${u.pathname}${u.search}`);
+    await c.close();
+  }
+  // --- the GC card itself → gc/?restart=1 for a session of the active set and of an archived set (gc.js clears an unfinished one) ---
+  for (const set of [GCSET, OLDSET]) {
+    const c = await mk({ seed: { 'gc:state:v2': { v: 2, screen: 'eval', part: 'A', set_id: set, outbox: [] } } });
+    const p = await c.newPage();
+    await p.goto(base + '/?src=qr', { waitUntil: 'networkidle' });
+    await Promise.all([p.waitForURL(u => new URL(u).pathname === '/gc/'), p.click('.pick-card.gc')]);
+    const u = new URL(p.url());
+    ok(u.pathname === '/gc/' && u.search === '?restart=1&src=qr', `GC card (session of set ${set} in progress) → ${u.pathname}${u.search}`);
     await c.close();
   }
 

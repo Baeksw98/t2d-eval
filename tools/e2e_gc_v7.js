@@ -136,6 +136,9 @@
  *                to gc:state:v2:unsent; back online in two tabs at once they are delivered once (one tab sends: Web Locks; GC_Raw
  *                MsgId once, one GC_Judgments row per judgment); the next session: entry.restart_of = the old id, the same evaluator
  *                id, GC_Sessions.RestartOf; ?restart=1 chains.
+ *   be-card     the landing page's GC card (PI 2026-12-06) links to gc/?restart=1 and says 「누르면 처음부터 새로 시작합니다」 while a
+ *                session is unfinished: a click clears it with no question (start screen prefilled, restart_of = the old session in
+ *                gc_start and GC_Sessions, its confirmed judgment stored once); the banner's 「이어서 하기」 continues at the same step.
  *   be-inflight  a slow server: 「처음부터 다시 하기」 while the boot flush of the same answers is on its way → every answer is POSTed
  *                once (the dropped session's flush stops; the delivered copy leaves the unsent queue) and has one GC_Raw row.
  *   be-askflush  (review findings v7 F4 / live F7 / robust-F7) answers sent while offline → back online, the page reopened: the
@@ -3250,6 +3253,95 @@ async function runBeRestart(browser) {
   return R;
 }
 
+// The landing page (PI 2026-12-06): the GC card always starts over — it links to gc/?restart=1 (as the CA card) and says so while a
+//   GC validation is unfinished; only the banner's 「이어서 하기」 continues. Real sessions on the mock (one device, iPhone 13):
+//   a session with one confirmed judgment and one answered on the screen → the card → /gc/ with no question: the start screen
+//   (prefilled, eligibility + consent again), gc:state:v2 gone, the restart record; the next session restart_of = the old one,
+//   the same evaluator (gc_start + GC_Sessions.RestartOf); the old session's confirmed judgment is in GC_Judgments once. Then the
+//   banner's 「이어서 하기」 → that new session at the same place (no question), and the card once more → cleared again.
+async function runBeCard(browser) {
+  const R = makeRun('be-card');
+  let page = await newPage(browser, R, 'iPhone 13');
+  const landing = async (label) => {
+    await page.goto(`${BASE}/?src=e2e`);
+    await page.waitForSelector('.pick-card.gc', { timeout: 10000 });
+    await sleep(300);
+    return page.evaluate(() => {
+      const q = (sel) => document.querySelector(sel), h = q('#pcGcRestart');
+      return { card: q('.pick-card.gc').getAttribute('href'), hint: h && !h.hidden ? h.textContent.trim() : null,
+        cont: q('#resume .resume.gc a:not([data-restart])') && q('#resume .resume.gc a:not([data-restart])').getAttribute('href'),
+        restart: q('#resume .resume.gc a[data-restart]') && q('#resume .resume.gc a[data-restart]').getAttribute('href') };
+    });
+  };
+  const viaCard = async (label, oldId, evId) => {
+    const L = await landing(label);
+    R.check(L.card === '/gc/?restart=1&src=e2e' && L.hint === '누르면 처음부터 새로 시작합니다' && L.cont === '/gc/?resume=1&src=e2e' &&
+      L.restart === '/gc/?restart=1&src=e2e', `[${label}] landing ${JSON.stringify(L)}`);
+    await shot(R, `${label} landing`);
+    await Promise.all([page.waitForURL(u => new URL(u).pathname === '/gc/'), page.click('.pick-card.gc')]);
+    await page.waitForSelector('#eligCard', { timeout: 15000 });
+    await sleep(500);
+    const loc = await page.evaluate(() => location.search);
+    R.check(!(await page.$('#resumeAsk')) && loc === '?src=e2e', `[${label}] card → the start screen without the question (address ${loc})`);
+    R.check((await toastText(page)) === T('gc.toast.restarted'), `[${label}] toast "${await toastText(page)}"`);
+    R.check((await lsGet(page, 'gc:state:v2')) === null && ((await rsGet(page, false)) || {}).of === oldId && ((await rsGet(page, false)) || {}).ev === evId,
+      `[${label}] the session cleared, restart record of the old session`);
+    await page.click('[data-elig="yes"]');
+    await page.waitForSelector('#evaluatorCard');
+    const pre = await page.evaluate(() => ({ name: document.getElementById('evName').value, consent: document.getElementById('evConsent').checked }));
+    R.check(pre.name === 'E2E 검증자' && pre.consent === false, `[${label}] prefilled ${JSON.stringify(pre)}`);
+    await shot(R, `${label} start screen`);
+    await page.check('#evConsent');
+    const np = R.posts.length;
+    await page.click('#startBtn');
+    await page.waitForFunction(() => { const s = window.__GC_APP__.state(); return s && s.screen === 'eval'; }, null, { timeout: 20000 });
+    const s2 = await S(page);
+    const start = R.posts.slice(np).find(p => p.action === 'gc_start');
+    R.check(s2.session_id !== oldId && s2.entry && s2.entry.restart_of === oldId && s2.evaluator_id === evId && start && start.entry.restart_of === oldId,
+      `[${label}] new session restart_of ${s2.entry && s2.entry.restart_of} (gc_start ${start && start.entry.restart_of}) evaluator ${s2.evaluator_id === evId}`);
+    await sleep(500);
+    const D = await sheetsNow(), r2 = D.SESS.find(r => r.SessionId === s2.session_id) || {};
+    R.check(r2.RestartOf === oldId && r2.EvaluatorId === evId, `[${label}] GC_Sessions RestartOf "${r2.RestartOf}"`);
+    return s2;
+  };
+  try {
+    const sess = await startQuick(R, 'A', PLANS.four.A);
+    await runChoice(R, sess, 0);
+    const list = sess.items.slice(0, sess.nBefore[1]);
+    await answerAgree(R, sess, 0, list[0], 1, list.length);
+    await clickNext(R, 'be-card 1');
+    await answerAgree(R, sess, 0, list[1], 2, list.length);   // answered on the screen, not confirmed with [다음]
+    await page.waitForFunction(() => !window.__GC_APP__.state().outbox.length, null, { timeout: 10000 });
+    await sleep(600);
+    const s2 = await viaCard('be-card first', sess.sessionId, sess.evaluatorId);
+    let D = await sheetsNow();
+    const old = D.JUD.filter(r => r.SessionId === sess.sessionId);
+    R.check(old.length === 1 && old[0].ItemId === list[0].id, `[be-card] GC_Judgments of the cleared session: ${old.length} (the confirmed judgment once)`);
+    // the new session: choose model A's combination, one judgment confirmed → the banner's 「이어서 하기」 → the same place, no question
+    const key2 = s2.order[0];
+    await page.click(`[data-pick="${PLANS.four.A[key2]}"]`);
+    await clickNext(R, 'be-card new choice');   // 「조합 k로 시작」
+    await page.waitForFunction(() => { const s = window.__GC_APP__.state(); return s && s.choices && Object.keys(s.choices).length === 1; }, null, { timeout: 10000 });
+    await page.click('#gcQ1 [data-aka="1"]');
+    await clickNext(R, 'be-card new 1');
+    await sleep(600);
+    const before = await S(page);
+    const L = await landing('be-card continue');
+    R.check(L.cont === '/gc/?resume=1&src=e2e' && L.hint === '누르면 처음부터 새로 시작합니다', `[be-card continue] landing ${JSON.stringify(L)}`);
+    await Promise.all([page.waitForURL(u => new URL(u).pathname === '/gc/'), page.click('#resume .resume.gc a:not([data-restart])')]);
+    await page.waitForFunction(() => window.__GC_APP__ && window.__GC_APP__.state() && window.__GC_APP__.state().screen === 'eval', null, { timeout: 15000 });
+    await sleep(500);
+    const after = await S(page);
+    R.check(!(await page.$('#resumeAsk')) && after.session_id === s2.session_id && after.stepIdx === before.stepIdx && after.itemId === before.itemId,
+      `[be-card continue] 「이어서 하기」 → the same session ${after.session_id === s2.session_id} at the same step ${after.stepIdx}/${before.stepIdx}`);
+    R.check((await toastText(page)) === T('gc.toast.resumed'), `[be-card continue] toast "${await toastText(page)}"`);
+    // the card once more: this session is cleared too; the next one restart_of = it
+    await viaCard('be-card again', s2.session_id, sess.evaluatorId);
+  } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
+  await R.ctx.close();
+  return R;
+}
+
 // 「처음부터 다시 하기」 while the boot flush of the same answers is still in flight (slow server): every answer is POSTed once
 async function runBeInflight(browser) {
   const R = makeRun('be-inflight');
@@ -3510,7 +3602,7 @@ async function runBeSafety(browser) {
   const browser = await chromium.launch();
   const base = { walkChoice: (u) => u === 0 };
   const RUNS = BACKEND ? {
-    'be-a-b': () => runBeAB(browser), 'be-restart': () => runBeRestart(browser), 'be-inflight': () => runBeInflight(browser),
+    'be-a-b': () => runBeAB(browser), 'be-restart': () => runBeRestart(browser), 'be-card': () => runBeCard(browser), 'be-inflight': () => runBeInflight(browser),
     'be-askflush': () => runBeAskFlush(browser), 'be-live-v6': () => runBeLiveV6(browser), 'be-live-inflight': () => runBeLiveInflight(browser)
   } : {
     'a-b-iphone': () => chain(browser, 'a-b-iphone', 'iPhone 13', {}, 'A', 'B', {
