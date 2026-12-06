@@ -15,6 +15,10 @@
                         gc.sampling.audit_check objections (△/✗) and ✓ judgments per answer × combination, every combination of
                         every answer present, combo within the CDSS answer's combinations, the strata's N recomputed from the
                         Part documents (the frame) and n = the judgments taken; items sorted by combination, then reading order.
+                        Screen items also get 'peers' (when non-empty): the other judgments of the same answer that the shown
+                        audit's opinion or the AI Rater's reason cites (cases_lib/peers.py; display only, not in the backend
+                        copy; a peer that is a screen item of the citing item's own combination = 'checked' + 'ordinal'); a cite
+                        of a judgment the Part documents lack → [missing-peer].
 
 Keys: a main (and audit_check) Part's unit is the answer's key (P051_claude); a comparison Part prefixes its Part id (RC/P051_claude), so one
 answer can appear in several Parts with different judgments and the backend's item index stays unique. Item ids follow the same
@@ -28,7 +32,7 @@ every guideline reference gets 'seg' = the passage(s) its quote is taken from (g
 """
 import copy
 
-from . import gc_parse, guideline, select_audit_check, select_tracks
+from . import gc_parse, guideline, peers, select_audit_check, select_tracks
 
 KINDS = ('main', 'rater_compare', 'audit_compare', 'audit_check')
 PREFIXED = ('rater_compare', 'audit_compare')   # the comparison kinds = the pilot Parts (unit/item keys prefixed, 'left')
@@ -254,6 +258,20 @@ def build(man, models, units3, rc_units, expert_sources, problems, where, n_comb
                     it.update({'kind': kind, 'cell': x['cell'], 'stratum': x['cell'], 'stratum_N': st['N'], 'stratum_n': st['n']})
                 if kind != 'rater_compare':
                     lines[iid] = (u3.get('lines') or {}).get(x['id'], {})
+                if kind == 'audit_check':   # the other judgments its audit opinion / AI Rater reason cites (display only)
+                    pl, miss = peers.item_peers(it, b, u3['all'])
+                    row = '%s:%s' % (u3['where'].rpartition(':')[0], lines[iid].get('row') or u3['where'].rpartition(':')[2])
+                    for by, cite, cited in miss:    # (never 'pid': that is the Part id of the loop above)
+                        problems.error(row, '판정 %s: %s 이 가리키는 판정 %s ("%s") 이 Part 문서에 없습니다 — 채점하지 않았거나 없는 조합·채점 항목 [missing-peer]' % (
+                            x['id'], 'AI 감사 의견' if by == 'audit' else 'AI 채점의 판정 사유', cited, cite),
+                            '감사 의견·판정 사유가 가리키는 조합·채점 항목을 확인하세요 (화면은 그 판정을 함께 보여 줍니다 — cases_lib/peers.py)')
+                    if miss:
+                        continue
+                    if pl:
+                        it['peers'] = pl
+                        # blinding check (blinding.py): each cited judgment's own source lines (title / criterion / Rater)
+                        lines[iid] = dict(lines[iid], peers=[(u3.get('lines') or {}).get(peers.peer_id(b, p['combo'], p['element']), {})
+                                                             for p in pl])
                 items.append(it)
                 bitems.append(bk)
             if kind == 'audit_check':       # display order inside a chosen combination = reading order
@@ -261,6 +279,8 @@ def build(man, models, units3, rc_units, expert_sources, problems, where, n_comb
                                                                  items[i]['element']))
                 items = [items[i] for i in order]
                 bitems = [bitems[i] for i in order]
+                # a cited judgment the physician also checks in that combination: 'checked' + its 'ordinal' (판정 n)
+                peers.mark_checked(items)
             # run = the CDSS answer's run (every kind; the second Rater's identity stays in the manifest and the backend copy)
             gc_units[ukey] = {'key': ukey, 'out': b, 'part': pid, 'kind': kind, 'patient': u3['patient'], 'model': u3['model'],
                               'run': u3['run'],

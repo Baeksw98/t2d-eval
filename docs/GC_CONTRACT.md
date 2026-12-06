@@ -24,8 +24,8 @@ Every set (v7 and sessions of the archived sets): an unfinished session first as
 (처음부터 다시)").
 
 ## Set v7 — audit check (site `gc-v7.0`, backend `2026-12-06.gc-backend-v9.1`)
-**Status:** built 2026-12-05; `cases/sets/v7.json` `"status": "draft"` until it goes live, then frozen (data_version `v7.gc-a468574f`
-at build time); `cases/active.json` = `{ "set": "v4", "gc_set": "v7" }`. Go-live order: backend v9.1 pasted and checked ("Backend v9")
+**Status:** built 2026-12-05; `cases/sets/v7.json` `"status": "draft"` until it goes live, then frozen (data_version `v7.gc-a37f4b2a`
+at build time; `v7.gc-66875bf7` before the checked peers, `v7.gc-a468574f` before the peers below); `cases/active.json` = `{ "set": "v4", "gc_set": "v7" }`. Go-live order: backend v9.1 pasted and checked ("Backend v9")
 → v7 frozen, rebuilt, tests → push after the PI's approval → whoever has a v6 session in progress reloads `/gc/` and picks
 「처음부터 다시 하기」 (「이어서 하기」 finishes it on v6). PI 2026-12-05: per CDSS answer the physician picks one of its three drug
 combinations, then checks, in that combination, where the AI audit objected to the AI Rater (the conflict points) and two judgments
@@ -58,7 +58,8 @@ v3 finish on their own set with their own flow. Preview: `/gc/?preview=v7` (this
   kind: "audit_check", patient, model, run, items, concordance_base}`; the items of all three combinations of an answer (118: A 62,
   B 56), each with `combo` and the fields of a v6 main item (`question_text, element, title, criterion, source, target_key, rater {verdict,
   type, quotes, reason, refs}, audits` [one: `{mark, corrected, category, explanation, refs}`], `final, finals, basis, nf`) + `kind`,
-  `cell`, `stratum`, `stratum_N`, `stratum_n`. No `group`, no `left`, no count per combination. 5 of the 233 guideline references of
+  `cell`, `stratum`, `stratum_N`, `stratum_n`, and `peers` on the 27 judgments whose texts cite another judgment ("Judgments a text
+  cites (peers)"). No `group`, no `left`, no count per combination. 5 of the 233 guideline references of
   the selected judgments quote words not found verbatim in the element's passages (pop-up as in v6).
 - **Backend copy** (`gc/data/sets/v7.json`): `{set_id, data_version, scope, tracks, judges, parts[{id, kind, judges, sequences, minutes,
   items_range, items}], units{key: {key, out, part, kind, patient, model, concordance_base, items[{id, base_id, unit, patient, model,
@@ -140,6 +141,75 @@ AI final of a ✗, ¬V = met ↔ deducted):
 `verdict_source` = `agree` (동의) | `reason` (from the reason) | `explicit` (기타; also `needs_change` / `missed_verdict` when V_r is
 `not_applicable` — never in this data — then the verdict is asked). `agree` = physician verdict = `ai_final`, as in every set.
 
+### Judgments a text cites (peers)
+The physician sees only the chosen combination, but 27 of the 118 judgments have a text that rests on ANOTHER judgment of the same
+CDSS answer: 26 audit opinions (25 of them ✗ = `major`, i.e. 25 of the 32 ✗) and one AI Rater reason (P051_deepseek|C1|Q3.8-15, a
+✓ judgment). Consistency arguments cite the same rubric element in another combination (「같은 문구의 조합 1은 Rater도 Not met으로
+판정했습니다」); double-deduction arguments cite another element of the same combination (「이미 Q3.8-11의 (가)로 감점되었습니다 …」:
+Q3.8-15 → Q3.8-11, Q4.2-11 → Q4.2-14, Q3.4-05 → Q3.2-03). The screen opens the cited judgment from a marker, so the claim can be
+checked. Display only (orchestrator decision D4, 2026-12-05; the PI may veto it).
+- **Cites** (`tools/cases_lib/peers.py` `cites`; the shown audit's `explanation` and the AI Rater's `reason`; rules extended by
+  orchestrator decision D4b after the data review, the v7 output unchanged). A combination number k = one digit 1–9 not followed by
+  `.` or a digit (「같은 조합 3.1이」 = answer 3.1 of the same combination, not combination 3; 「조합 12」 = none); a combination list =
+  k + continuations `·` / `,` / 과 / 와 / 및 + k' (「조합 2·3」, 「조합 1, 3」, 「조합 1과 3은」, 「조합 1, 2 및 3」, 「조합 1과 2와 3」),
+  each only when k' is followed by a particle (은 는 의 도 에 을 를 와 과; 이 but not 이상 / 이하 / 이내; 가 but not 가지), a list mark
+  (`,` `·` `)`), the end of the text, or a space and a list word (모두 둘 각각 역시 또한 사이 간 중 및 와 과) — a count or a unit after
+  k' is not a combination (「조합 1과 2개」, 「조합 1과 2가지」, 「조합 1과 2 mg」, 「조합 1, 2주 뒤」 = 1; data review N1 — on all 5,383
+  texts of the Part documents and the v1–v6 archives the cites are the same as before). Element ids `Q3.8-11`. Read left to right,
+  at each place the first that fits:
+  1. 「조합 <list>의 <elements>」 (spaces optional; elements joined by `·` / `,` / 과 / 와 / 및) → every (combination of the list,
+     element): 「조합 2의 Q3.8-11」, 「조합 2·3의 Q3.8-11」, 「조합 1과 3의 Q3.8-11」, 「조합 2의 Q3.8-11·Q3.8-13」;
+  2. 「<element>(조합 <list>)」 → (each combination of the list, that element) — no separate cite of the own element there;
+  3. 「<element>」 → (the judgment's own combination, that element) — also 「Q3.8-11의 감점 기준」 (the pop-up shows that criterion);
+  4. 「조합 <list>」 → (each combination of the list, the judgment's own element) — 「조합 1('…')·조합 3('…')」 = two cites — except
+     right before 「의 Q<digit>」 (no element id after all: no cite).
+  The judgment itself is never a cite (its own element; its own combination: 「조합 3의 4.1」 in a combination-3 judgment = its own
+  answer; in another judgment 「조합 3의 4.1 답에는」 cites combination 3's judgment of the same element — kept, debatable). Order =
+  the position in the text (inside one cite: by combination, then the elements' order), de-duplicated by (combination, element)
+  keeping the first cite; the audit's cites first, then the Rater's. Cases: `tools/fixtures/gc_peer_cites.json` (42, incl. every
+  wording of the review), run against the build (`tools/test_cases.py`), the screen's copy (`gc.js` `peerCites`, `tools/test_gc.js`)
+  and the e2e oracle (`tools/e2e_gc_v7.js` `citesOf`, run 'peer-rules').
+- **Field** (screen data only; not in the backend copy → no backend change, no repaste): `peers`, only when non-empty, = `[{by:
+  'audit'|'rater', cite (the matched text), combo, element, same_element, question, title, criterion, rater: {verdict, reason,
+  quotes}, checked?, ordinal?}]` — the cited judgment from the Part documents (every judgment, selected or not), its AI Rater only
+  (never its audits: the physician checks the shown audit, not the cited judgment). v7: 27 judgments, 32 cites (31 in audit opinions,
+  1 in a Rater reason; 17 cite the same element in another combination, 15 another element of the same combination); golden list
+  `tools/fixtures/gc_v7_peers.json` (`tools/test_cases.py`). Other sets and kinds never get `peers` (under these rules 33 judgments of
+  v4–v6 would cite — 37 texts: v4 1, v5 3, v6 29 judgments with 33 texts, counting the AI Rater reasons incl. v6 RC's two Raters and
+  every audit opinion; their archives are unchanged).
+- **Checked peers** (orchestrator decision D4a, settling review finding D1; `peers.mark_checked`, called by `tracks.py` after the
+  items are sorted): a cited judgment that is itself a screen item of the same Part, answer and combination is one the physician
+  checks in the same session (one combination per answer is checked, so a peer in another combination never is): `checked: true`
+  and `ordinal` = its place among that combination's judgments in display order (`gc.js` `akIdx`: question → element → data order;
+  the n of 「판정 n」). v7: 3 — P051_gpt C1, P051_glm C2, P051_deepseek C3: Q3.8-15 → Q3.8-11 = 판정 2, 3, 3 (checked one screen
+  earlier). No other peer has `checked` / `ordinal`.
+- **Build:** a cite of a judgment the Part documents lack → `[missing-peer]` at the file:line of the citing judgment's row; nothing
+  is written. Blinding (`blinding.py`): every string of a peer is scanned like the other item texts and reported at the cited
+  judgment's own line (title / criterion → its element line, question → its question line, Rater → its row).
+- **Screen** (`gc.js` `peerCites` / `peerAt`, `peerMarkHTML`, `peerDlgHTML`): one marker per peer, class `gc-refmk k-peer`
+  (outlined, quieter than the evidence markers, after them in the same row), at the end of the sentence that contains its cite —
+  the page reads the displayed text with the build's rules (`peerCites`, a port of `peers.py` `cites`; screenTerms never change
+  「조합 k」 or element ids, so every v7 cite is found: `tools/test_gc.js`), else the last sentence; never the word-overlap heuristic.
+  In ① for `by: 'audit'`, in ② (AI 채점 사유) for `by: 'rater'`. Label: same element 「조합 {k} 판정」, other element 「{element} 판정」 (en 'Regimen {k} verdict' — the English screen calls 조합 'regimen' — / '{element} verdict'); no
+  number, no verdict. The hint under the text then also names the cited judgment (`gc.mk.hintPeer`, `gc.mk.hintPeerOnly`).
+  A tap opens the reference dialog (focus, Escape, Tab trap, focus back to the marker): title 「감사 의견이 든 다른 판정」 (rater:
+  「AI 채점 사유가 든 다른 판정」), line 「모델 {m} · 조합 {k} · 같은 채점 항목」 / 「… · 다른 채점 항목」 (m = this session's letter of
+  the answer) → **채점 항목** 「{element} · {title}」 + 감점 기준 (same element: its first sentence + 「감점 기준 전체 보기」; another
+  element: in full) → **AI 채점**: verdict badge + 판정 사유 (screenTerms, plain text, no markers) → **CDSS 답변** 「모델 {m} · 조합 {k} ·
+  문항 {q}」 + that combination's drug chips + its answer to that question, the cited judgment's Rater quotes highlighted (quotes
+  found in other answers below them, with their question; quotes not found listed as 「답변 원문에서 그대로 찾을 수 없음」) → note
+  「이 판정은 검증 대상이 아닙니다. 감사 의견을 확인할 때 참고하세요.」 (rater: 「… AI 채점 사유를 확인할 때 참고하세요.」).
+  A **checked** peer: line 「모델 {m} · 조합 {k} · 다른 채점 항목 · 판정 {n}」 (en '… · verdict {n}'); after AI 채점 a block **AI 감사**
+  = that judgment's audit mark chip + its one-line summary exactly as its own ① shows them (✗ 'AI 채점 ~~Not met (0)~~ → AI 감사
+  Met (−1)', △, ✓), without the opinion text, and the physician's own answer to it, read live from the session (`akState`, so a
+  changed answer shows at once): 「선생님 답: 동의 · 기록된 판정 Met (−1)」 / 「선생님 답: 비동의 · {reason} · 기록된 판정 …」 /
+  「선생님 답: 비동의 · 아직 다 답하지 않으셨습니다」 / 「아직 답하지 않으셨습니다」 (the recorded verdict = what that judgment's screen
+  says it records); note 「이 판정은 이 조합의 판정 {n}에서 검증합니다.」 (en 'You check this judgment as verdict {n} of this
+  regimen.'). Every reference dialog's body (`#refDlgBody`) is in the Tab order (tabindex 0, role region, labelled by the title;
+  focus ring): Tab from the close button reaches it and the arrow keys / PageDown / End scroll it (review finding S2).
+- **Payload:** opening one counts as a reference pop-up (`opened.refs` + 1) and in `opened.peers` (pop-ups of cited judgments
+  opened; 0 on every audit_check judgment without one). `GC_Raw.Payload` only: backend v9 keeps it without a column (unchanged).
+
 ### Payloads (instrument `ak7`)
 - Every payload of an audit_check session carries `kind: "audit_check"` and `choices: [{unit, unit_order, combo, chosen_at,
   choice_ms, details_opened, changes}]` (every choice so far, in model order). `instrument_version` =
@@ -155,7 +225,7 @@ AI final of a ✗, ¬V = met ↔ deducted):
   audit_agree (bool), audit_reasons [one code], audit_reasons_ko [its Korean label], audit_other, phys_verdict,
   verdict_source ('agree'|'reason'|'explicit'), agree (phys_verdict = ai_final), kind 'audit_check', cell, stratum, stratum_N,
   stratum_n, n_audits 1, answered_at, item_ms, active_ms, ttfd_ms, changes, visits, ui_lang, ui_langs, ui_lang_mixed,
-  opened {criterion, full_answer, patient, source, refs}
+  opened {criterion, full_answer, patient, source, refs, peers}
   ```
   No `rater_agree` or Rater reasons (there is no Rater question) and no `pre_audit_*`.
 - **Safety net (old backend):** for a payload with `kind: "audit_check"` a POST counts as delivered only if the answer is `ok` **and**

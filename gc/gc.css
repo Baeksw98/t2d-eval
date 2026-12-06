@@ -498,6 +498,8 @@ mark.gc-hl.pa.pb { background: var(--pab-bg); }
   flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
   padding: 14px 16px calc(24px + env(safe-area-inset-bottom)); font-size: 15px; line-height: 1.65; outline: none;
 }
+/* 본문(스크롤 영역)에 키보드 초점이 오면 테두리 안쪽에 초점 표시 (Tab → 화살표·PageDown 으로 스크롤) */
+.gc-refdlg-body:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
 @media (min-width: 768px) {
   .gc-refdlg {
     left: 50%; right: auto; top: 50%; bottom: auto; transform: translate(-50%, -50%);
@@ -600,6 +602,21 @@ details.gc-rd-all { margin-top: 16px; }
 .gc-refmk.k-answer { background: var(--amber-soft); color: var(--amber-ink); border-color: var(--amber-line); }
 .gc-refmk.k-crit { background: var(--chip-bg); color: var(--navy-2); border-color: var(--line-2); }
 .gc-refmk.k-patient, .gc-refmk.k-other { background: var(--keep-bg); color: var(--keep-ink); border-color: var(--line-2); }
+/* 감사 의견·AI 채점 사유가 든 다른 판정 (세트 v7~ audit_check): 근거가 아니라 다른 판정이므로 채우지 않은 테두리만 */
+.gc-refmk.k-peer { background: transparent; color: var(--navy-2); border-color: var(--line-hover); }
+.gc-refmk.k-peer:hover { background: var(--hover-2); }
+/* 다른 판정 팝업: ② 충돌 지점과 같은 블록 (채점 항목 → AI 채점 → CDSS 답변) + 끝의 안내 한 줄 */
+.gc-rd-peer > .gc-ak-blk:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.gc-rd-peer .gc-ak-where { margin-bottom: 2px; }
+.gc-rd-peer-note {
+  margin: 16px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line);
+  font-size: 14px; line-height: 1.55; color: var(--text-2);
+}
+/* 이 조합에서 검증하는 판정(checked): 그 판정의 AI 감사 표시 + 한 줄 요약(① 과 같음) + 선생님 답 */
+.gc-rd-peer-audit .gc-ak-line { margin-top: 6px; }
+.gc-rd-peer-mine { margin: 10px 0 0; font-size: 14px; line-height: 1.7; color: var(--text-2); }
+.gc-rd-peer-mine b { color: var(--navy); font-weight: 800; }
+.gc-rd-peer-mine .vd { vertical-align: 1px; }
 .gc-why-marks .gc-mk-lead { font-size: 13px; font-weight: 800; color: var(--muted); }
 .gc-mk-hint { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
 
