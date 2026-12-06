@@ -71,33 +71,42 @@ v3 finish on their own set with their own flow. Preview: `/gc/?preview=v7` (this
 Flow: `Part 시작 → [모델 A: 조합 고르기 → 모델 A의 판정들] → [모델 B …] → [모델 C …] → [모델 D …] → 마무리 (END_ITEMS) → 완료`.
 The steps are built from the choices (`buildSteps`): every answer has a choice step; its judgment steps exist only once its
 combination is chosen (rebuilt after a choice and on resume). Forward navigation never skips an unanswered step.
-- **Start screen:** only Parts A and B (no pilot group header; help line 「하나를 골라 주세요. 마치신 뒤 다른 Part도 이어서 하실 수
-  있습니다.」 when only one group is visible, `gc.part.helpT1`); the to-do line names the regimen choice first (`gc.ak.intro.todoHtml`);
-  card = label, 약 30–50분, 「가상 환자 P051 · CDSS 모델 4개」 — no number of judgments anywhere (it depends on the choices); 진행
-  방법 = four short steps (`gc.ak.how.1–4Html`): choose the most appropriate combination per model → check the audit's objections and
-  a few unproblematic judgments → per judgment ① AI 감사 의견 → ② 충돌 지점, one question → two closing questions; under them (also
-  under the first choice screen's how-to) 「모델 A–D는 이 Part에서 보이는 순서대로 붙인 이름입니다. Part마다 새로 붙이므로, 다른 Part의
-  같은 글자가 같은 CDSS라는 뜻은 아닙니다.」 (`gc.ak.lettersNote`).
-- **Choice screen** (one per answer): pill 「모델 A · 1/4」, title 「모델 A의 처방 조합」, lead 「가상 환자 P051에게 CDSS 모델 A가 제시한
-  처방 조합 3개입니다. 이 환자에게 가장 적합한 조합 하나를 골라 주세요. 고른 조합에 대한 AI 판정을 확인합니다.」. First answer: the
-  how-to card and the full patient record (`assets/clinical.js` layout; a patient seen in the previous Part gets the v6 note); later
+- **Start screen** (concise since site `gc-v7.0`, PI 2026-12-06: 「설명이 너무 길면 안 됩니다 … 평가자들의 피로도가 최소화」 — no
+  reassuring or repeated explanation anywhere): one line 「AI 채점에 대한 AI 감사의 의견이 맞는지 확인해 주세요.」 (`gc.ak.intro.desc`);
+  card 「어떻게 진행되나요」 (`akIntroHowHTML`) = the two terms with their marks, as legends: 「AI 채점 — 채점 항목마다 판정」 + Met (−1)
+  「감점 기준에 해당 (1점 감점)」 / Not met (0) 「감점 기준에 해당하지 않음」; 「AI 감사 — 다른 AI가 그 판정을 다시 확인」 + ✓ 「판정과 근거에
+  문제 없음」 / △ 「판정은 맞고 근거에 작은 오류」 / ✗ 「판정이 틀림 — 바로잡은 판정을 제시」 (`gc.ak.intro.*Html`, `gc.ak.legend.*`); no
+  to-do line and no notes list (removed 2026-12-06: element titles, blinding, the [환자 정보] button, resume/restart — each is
+  self-evident on its screen). Only Parts A and B (no pilot group header, no help line when only one group is visible); card = label,
+  약 30–50분, 「가상 환자 P051 · CDSS 모델 4개」 — no number of judgments anywhere (it depends on the choices); under the chosen Part
+  「Part A 진행 방법」 = three short steps (`gc.ak.how.1–3Html`): 「모델마다 처방 조합 3개 중 **가장 적합한 하나**를 고릅니다.」 → 「고른
+  조합의 판정마다 ① AI 감사 의견과 ② 충돌 지점을 보고, **AI 감사 의견에 동의하는지** 답합니다.」 → 「네 모델을 마치면 마지막 질문 2개로
+  끝납니다.」, then 「모델 A–D는 Part마다 새로 붙인 이름입니다.」 (`gc.ak.lettersNote`). Step 2 no longer says that most judgments are
+  objections (neutral wording: the physician should not expect a share of objections).
+- **Choice screen** (one per answer): pill 「모델 A · 1/4」, title 「모델 A의 처방 조합」, lead 「가상 환자 **P051**에게 가장 적합한 조합
+  **하나**를 골라 주세요.」 (`gc.ak.leadHtml`; not on a locked choice). First answer: the full patient record (no how-to box — the start
+  screen has it) (`assets/clinical.js` layout; a patient seen in the previous Part gets the v6 note); later
   answers: the key summary with 「전체 환자 기록 펼치기」. Three cards 「조합 1」–「조합 3」 in the CDSS's order, each with drug chips
   (drug + 신규 / 유지 / 중단 / 증량 / 감량) and 「처방 자세히」 (per drug: 약물(계열), 용량, 복용법, 결정, 조절 계획, 급여 · 월 비용, from the
   CA output's prescription). **No combination name** (it holds the CDSS's own rank words such as "1순위", which would anchor the
   choice), no number of judgments, no AI verdict.
 - **Choosing:** tapping a card selects it (`aria-pressed`, radio semantics, keyboard); the primary button stays disabled until one is
-  picked, then reads 「조합 k로 시작 →」 over the note 「시작하면 이 모델의 조합은 바꿀 수 없습니다.」. Pressing it **locks** the choice
+  picked, then reads 「조합 k로 시작 →」 over the note 「시작하면 조합을 바꿀 수 없습니다.」. Heading over the cards 「처방 조합 3개」
+  (`gc.ak.cardsTitle`, the same before and after the lock; no help line under it). Pressing it **locks** the choice
   (no dialog): `S.choices[<answer key>] = {combo, chosen_at (ISO), choice_ms (active ms on the choice screen until the lock),
   details_opened [combinations whose 「처방 자세히」 was opened], changes (pick changes before the lock)}`; the steps are rebuilt and a
   `gc_progress` carrying the choices is queued in the outbox at once (sessions that send). Back on a locked choice screen (이전 from
-  the answer's first judgment): no request to choose — heading 「처방 조합 3개」 (`gc.ak.cardsTitleLocked`), dock kicker 「모델 A · 조합
+  the answer's first judgment): no request to choose — no lead, the same heading 「처방 조합 3개」, dock kicker 「모델 A · 조합
   k」 (`gc.ak.kickerChosen`) —; the chosen card tagged 「고른 조합」, the others muted (grey background and dashed border only; the text
   keeps its contrast and 「처방 자세히」 still opens) and not selectable, note 「이 모델은 조합 k로 확인하고 있습니다.」, button 「계속 →」.
   The top bar keeps 「모델 B · 2/4 · 조합 고르기」 there.
 - **Counts** (`sessItems`, `counts`, `totalItems`, `itemsDone`): only the chosen combination's items of each answer; an answer
   without a choice contributes nothing. Top bar 「모델 B · 2/4 · 조합 고르기」 / 「모델 B · 2/4 · 판정 3/5」 (decision D3: the model's
   letter, as on the screen, then its position u/4; k of n inside this answer; n is known only after the choice; `gc.ak.topModel` +
-  `.tp-unit`). It fits at 320 px in Korean; an English page below 460 px hides the position as before (`Model B · Verdict 3/5`). No
+  `.tp-unit`). Below 460 px the top bar hides the brand mark during an evaluation (`.topbar.in-case .brand`) and the progress label
+  takes the free width, so it never runs under the mark (it did at 360–390 px on the choice screen before 2026-12-06; e2e checks the
+  boxes on every screen); an English page below 460 px hides the position as before (`Model B · Verdict 3/5`; en choice label
+  「Pick a regimen」). No
   count per combination anywhere. `itemsDone` (the restart question's 「판정 n건 완료」, `gc_progress.items_done`) counts confirmed
   judgments only — complete and committed with [다음] / [이전] (`sent_sig`); an answer picked on the screen but not confirmed is not
   counted (a restart would not keep it).
@@ -193,7 +202,7 @@ checked. Display only (orchestrator decision D4, 2026-12-05; the PI may veto it)
   the page reads the displayed text with the build's rules (`peerCites`, a port of `peers.py` `cites`; screenTerms never change
   「조합 k」 or element ids, so every v7 cite is found: `tools/test_gc.js`), else the last sentence; never the word-overlap heuristic.
   In ① for `by: 'audit'`, in ② (AI 채점 사유) for `by: 'rater'`. Label: same element 「조합 {k} 판정」, other element 「{element} 판정」 (en 'Regimen {k} verdict' — the English screen calls 조합 'regimen' — / '{element} verdict'); no
-  number, no verdict. The hint under the text then also names the cited judgment (`gc.mk.hintPeer`, `gc.mk.hintPeerOnly`).
+  number, no verdict. No hint line under the text (removed 2026-12-06 with the evidence-marker hint: a marker is a button).
   A tap opens the reference dialog (focus, Escape, Tab trap, focus back to the marker): title 「감사 의견이 든 다른 판정」 (rater:
   「AI 채점 사유가 든 다른 판정」), line 「모델 {m} · 조합 {k} · 같은 채점 항목」 / 「… · 다른 채점 항목」 (m = this session's letter of
   the answer) → **채점 항목** 「{element} · {title}」 + 감점 기준 (same element: its first sentence + 「감점 기준 전체 보기」; another
@@ -385,12 +394,10 @@ D1–D9 of the v7 restart review (2026-12-06) are marked where they apply.
   {u}/{n} · 판정 {done}건 완료」, e.g. 「모델 B · 2/4 · 판정 7건 완료」 — D3; never the evaluator's name — the device may be shared;
   {done} = confirmed judgments, `itemsDone`: an answer picked on the screen but not confirmed with [다음] is not counted, since a
   restart would not keep it), then 「이어서 하기」 with where it resumes (마무리 화면부터 / 모델 B 조합 고르기부터 / 모델 B의 판정 2부터 /
-  판정 7부터 / 조합 묶음 2부터 / 답변 2부터) and the ghost button 「처음부터 다시 하기」 over the note 「이미 보낸 답은 저장되어 있습니다.
-  같은 판정에 다시 답하시면 나중 답이 분석에 쓰입니다. 시작 화면부터 다시 합니다.」 (a preview session: 「미리 보기라서 보낸 답은
-  없습니다. 시작 화면부터 다시 합니다.」, `gc.resume.notePreview` — nothing of a preview is ever sent). **A session of another set than
+  판정 7부터 / 조합 묶음 2부터 / 답변 2부터) and the ghost button 「처음부터 다시 하기」 — no note under it (removed 2026-12-06; nothing of
+  a preview is ever sent, and a real session's sent answers stay on the server). **A session of another set than
   the page's** (e.g. a v6 session on the v7 site; `S.set_id` ≠ the active set, or ≠ the preview link's set) gets one more line above
-  the buttons (D2, `#resumeChanged`): 「검증 방식이 바뀌었습니다. 처음부터 다시 하시면 새 방식으로 시작하고, 이어서 하시면 예전 방식으로
-  마칩니다.」 (en "The validation method has changed. Start over to use the new method, or continue to finish this one the old way.").
+  the buttons (D2, `#resumeChanged`): 「검증 방식이 바뀌었습니다. 이어서 하시면 예전 방식으로 마칩니다.」 (`gc.resume.changed`).
   While the question shows (`askResume`) nothing is saved and no time is counted. The outbox is flushed as at any boot — once: not
   again on `online` or the 30-s timer while the question shows (another tab may be sending the same session, and `online` reaches
   every tab at once); what is delivered is written into the stored session (`persistSent`: out of its outbox, into `sent_ids`; `rev`
@@ -408,20 +415,18 @@ D1–D9 of the v7 restart review (2026-12-06) are marked where they apply.
   current item's `visits` + 1, language noted, saved, rendered, outbox flushed.
 - **처음부터 다시 하기:** the stored state is read again (another tab stored another session → this tab becomes stale and nothing is
   removed; extra outbox entries another tab added to this session are merged in, those already sent dropped); `window.confirm`
-  「처음부터 다시 하시겠습니까? 이 기기에 저장된 진행 상황은 지워집니다.」 (+ 「아직 보내지 못한 답 {n}건은 따로 보관했다가 보냅니다.」 when
-  answers are unsent: n counts judgment answers — the same judgment once — and the final answers, never progress or start records;
-  `unsentAnswers`); after the confirm the stored state is checked once more, but only once the storage changes made by other tabs
+  「처음부터 다시 하시겠습니까? 진행 상황이 지워집니다.」 (one text, with or without unsent answers — they are kept and sent either way;
+  the count `unsentAnswers` was removed 2026-12-06); after the confirm the stored state is checked once more, but only once the storage changes made by other tabs
   while the confirm was open have reached this page (`afterDialog`: at least 300 ms and 150 ms without a `storage` event, at most 2 s —
   right after a confirm Chromium still returns the values from before it, finding robust-F1; meanwhile the `storage` listener stops this
   page if its session was removed or replaced), so a confirm left open while another tab started or replaced a session never deletes
   that session; then `dropSession`: the outbox moves to localStorage
   `gc:state:v2:unsent` (merged, deduplicated by `msg_id`, minus the sent ring; not for preview sessions, which never send),
   `gc:state:v2` is removed, and the device's **restart record** is written (`noteRestart`, below). If the move or the removal fails,
-  the session stays (toast). The start screen opens prefilled with the old name and profile answers (editable) and the old Part (if
+  the session stays (an error toast — the only toast of the restart). The start screen opens prefilled with the old name and profile answers (editable) and the old Part (if
   it is visible in the active set and the link names no Part, or names a Part already done); eligibility and consent are asked again.
   A session of another set than the active one (archived v3 / v6), or a preview link of another set, reloads the page so that the
-  active set loads; its start screen then shows 「가이드라인 부합도 검증 방식이 바뀌었습니다. 새 검증은 처음부터 시작합니다 — …」
-  (`#changedNote`, `gc.intro.changed`). **Preview and real are kept apart:** a real session's record prefills only a real start
+  active set loads; its start screen then shows 「검증 방식이 바뀌어 처음부터 시작합니다.」 (`#changedNote`, `gc.intro.changed`). **Preview and real are kept apart:** a real session's record prefills only a real start
   screen, a preview session's only a preview one (`restartDraft`).
 - **The restart record** (decision D9, replacing the per-tab sessionStorage keys of the first v7 build — KakaoTalk opens every link in
   a new in-app window, so a tab-scoped record was lost): localStorage, one record per kind — `gc:restart:v2` (real sessions) and
@@ -452,7 +457,7 @@ D1–D9 of the v7 restart review (2026-12-06) are marked where they apply.
   for a preview session; a REAL v7 session opened on an old `?preview=v6` link is the new method and keeps its continuation, which then
   goes on on the real link — review finding LC-1; the D2 line of the question follows the same rule): its
   done screen offers no Part of its own set; instead a card 「검증 방식이 바뀌었습니다」 (`#methodCard`) — 「마치신 검증은 예전 방식입니다.
-  다음 검증은 새 방식으로 처음부터 시작합니다 (검증자 정보는 미리 채워 두고, 참여 자격과 동의는 다시 여쭙니다).」 — with one button per
+  다음 검증은 새 방식으로 처음부터 시작합니다.」 (`gc.done.changedHelp`; shortened 2026-12-06) — with one button per
   visible Part of the page's set, 「Part A 시작하기」 + its time (a preview link of a set that is not active: one button 「새 방식으로
   시작하기」, the Part is chosen on the preview start screen). Pressing one: the stored state is read again (another session → this page
   stops), unsent answers → `gc:state:v2:unsent` (`dropSession`), `gc:state:v2` removed, the record with `of` '' and `ev`, `pf.changed`,
@@ -464,8 +469,7 @@ D1–D9 of the v7 restart review (2026-12-06) are marked where they apply.
   (`leaveAfterFlush`). The start screen is prefilled with the notice above; eligibility and consent are asked again; the new session
   has the old `evaluator_id` when the name is the same, no `restart_of`, and is not linked (ordinal 1). A finished session of the page's
   own set keeps the continuation offer. 「새 검증 시작」 (another physician) on any done screen: unsent answers are kept, not deleted (D7)
-  — confirm 「보내지 못한 답 {n}건은 이 기기에 보관했다가 연결되면 보냅니다. 새로 시작하시겠습니까?」 (n = `unsentAnswers`; without
-  unsent answers the former confirm), then — after `afterDialog`, the stored state read again (another session → this page stops) —
+  — confirm 「새 검증을 시작하시겠습니까?」 (`gc.confirm.new`, with or without unsent answers since 2026-12-06), then — after `afterDialog`, the stored state read again (another session → this page stops) —
   they move to the queue and are sent once, after any send in flight; the restart record of its kind is removed (LC-3).
 - **An archived continuation draft or a stopped start** (D6; real links only): a next-Part continuation draft (`gc:draft:v2` with
   `linked`) of another set than the active one is never continued — `retireArchived` (at boot) moves its pending answers (the previous
@@ -491,12 +495,12 @@ D1–D9 of the v7 restart review (2026-12-06) are marked where they apply.
   stores `starting` at once (before it removes the draft; the tab marks its own start in sessionStorage `gc:starting`). A page that
   opens — or reloads because that draft was removed — while another window's real start (sent to the server, not a preview) is less
   than `START_TIMEOUT_MS` + 5 s (20 s) old does not turn it back into a draft: it shows 「다른 탭(창)에서 검증을 시작하고 있습니다 ·
-  잠시 기다려 주세요. 시작되면 이 화면이 저절로 바뀝니다.」 (`#waitStartCard`, `renderWaitStart`) and reloads when the stored session
+  잠시 기다려 주세요.」 (`#waitStartCard`, `renderWaitStart`) and reloads when the stored session
   changes (the start finished → the question about it) or when the 20 s have passed (that window closed → `settleStarting` as before).
   This tab's own start stopped by a reload (the marker), a preview start (assigned on the device) and an older start are settled at
   once. Before, the second window's reload settled the first window's start: that window stopped and the server kept a session that
   only started. e2e runs `draft-guard` (preview), `be-start-race` (backend).
-- **Links:** `/gc/?resume=1` resumes without asking (toast 「이전에 진행하던 검증을 불러왔습니다.」; a `done` session is shown as it is).
+- **Links:** `/gc/?resume=1` resumes without asking (no toast since 2026-12-06; a `done` session is shown as it is).
   `/gc/?restart=1` (the landing card, the banner's 「처음부터 다시」) starts over without the question and without the confirm, before
   any set is loaded (so also for an archived-set session; after `separatePreview` and `retireArchived`, before `parkForLink`), and
   only a session or draft of the link's kind: `?preview=…&restart=1` never drops a real session (it shows the question about it), and
@@ -504,15 +508,16 @@ D1–D9 of the v7 restart review (2026-12-06) are marked where they apply.
   … 새로 누르면 무조건 다 초기화되어서 새로 시작」 — supersedes 'a `done` session is kept'; review finding VR3; and **PI 2026-12-06
   「완전 초기화」** for a finished session too — supersedes fix round 2's 'finished Part kept done, next session linked'): only
   「이어서 하기」 continues; `?restart=1` clears whatever of the link's kind is stored and opens a **blank start screen**:
-  - `eval` / `final` → as 「처음부터 다시 하기」 (`noteRestart`: `of`, `ev`; the next session's `restart_of`); toast 「이전 검증을 지우고
-    시작 화면부터 다시 합니다.」;
+  - `eval` / `final` → as 「처음부터 다시 하기」 (`noteRestart`: `of`, `ev`; the next session's `restart_of`);
   - `done` (e.g. Part A done → Part B offer), a next-Part continuation draft (`gc:draft:v2` with `linked`), a stopped continuation
     start (`starting`, first made a draft by `settleStarting`; a stopped first session is dropped as before) and, on a real link, every
     parked old-method session (`gc:parked:v2:*`, `retireParked` — finding PK1) → unsent answers (the session's outbox, the draft's
     `pending`, minus the sent ring and the session's `sent_ids`) go to `gc:state:v2:unsent` and are sent once; the session / draft /
     parked state is removed (if the move or the removal fails nothing changes for it); `noteFresh` writes `of` '' (no `restart_of` —
-    nothing is replaced) and `ev`. Toast 「보내신 답은 그대로 저장되어 있습니다. 시작 화면부터 새로 시작합니다.」 (`gc.toast.restartedNew`)
-    when only such states were cleared;
+    nothing is replaced) and `ev`;
+  - **no toast** in any of these cases (PI 2026-12-06 「보내신 답은 그대로 저장되어 있어요 이런 게 왜 뜨나요?」: the former toasts
+    「이전 검증을 지우고 시작 화면부터 다시 합니다.」 / 「보내신 답은 그대로 저장되어 있습니다. 시작 화면부터 새로 시작합니다.」 reassured
+    without asking anything of the physician; the blank start screen is the whole answer);
   - a `starting` state another window is starting right now (`startingElsewhere`, younger than `START_WAIT_MS`) is left alone for
     now — nothing is cleared yet (finding W3: settling it would stop that window and leave the server a session that only started):
     the page waits for that start as on any link (「다른 탭(창)에서 검증을 시작하고 있습니다」), and the reload that ends the wait
@@ -639,7 +644,7 @@ the preview page reads and removes it there (site `gc-v7.0`, review finding N3 �
 set's files (`gc/data/sets/<id>/gc_items.js`, `data/sets/<id>/cases.js`, `design.js` — `design.js` included: before `gc-v6.1` a
 failed `design.js` fell back silently to `GC_CONFIG.PARTS`, set v1's Parts, which offered a v3 respondent a nonexistent Part B; that
 fallback is kept only for set v1, and the active set uses it only when those Parts fit the loaded data). If they fail to load (network), `ensureSet`
-tries twice more (after 0.7 s and 1.4 s, with a fresh `?r=` address) and then shows 「진행하던 검증의 자료를 불러오지 못했습니다」 with
+tries twice more (after 0.7 s and 1.4 s, with a fresh `?r=` address) and then shows 「자료를 불러오지 못했습니다」 · 「인터넷 연결을 확인한 뒤 다시 시도해 주세요.」 with
 「다시 시도」 (= reload) and nothing else (no start screen, no dock). The stored state is left byte-for-byte as it was and is never
 opened with the active set's data: `load()` refuses a state whose `set_id` differs from the loaded set (a malformed `set_id` →
 a fresh start instead). A preview link (`?preview=`) without a stored session falls back to the active set as before.

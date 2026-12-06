@@ -32,7 +32,7 @@
   // 버린 세션의 session_id → 다음 세션의 entry.restart_of (RawJSON 에만 남음, 백엔드 변경 없음).
   // 시작 화면을 새로고침해도 남도록 이 탭의 sessionStorage 에 두고, 다음 세션이 시작되면 지운다.
   var RESTART_SS = 't2d-ca:restart_of';
-  var RESTART_OF = null, RESTARTED_NOW = false;
+  var RESTART_OF = null;   // 지웠다는 안내(토스트)는 띄우지 않는다 (PI 2026-12-06: 안심시키는 설명 없이)
   if (params.get('restart') === '1') {
     try {
       var oldRaw = localStorage.getItem(STORE_KEY), old = null;
@@ -49,7 +49,6 @@
         }
         localStorage.removeItem(STORE_KEY);
         RESTART_OF = old.session_id || 'unknown';
-        RESTARTED_NOW = true;
         try { sessionStorage.setItem(RESTART_SS, RESTART_OF); } catch (_) {}
       }
     } catch (_) {}
@@ -2293,14 +2292,12 @@
       S.metrics.resumes += 1;
       S.device.last_resume = deviceInfo();
       save();
-      setTimeout(function () { toast(t('ca.toast.resumed'), 3200); }, 300);
     }
     render();
     if (S && S.screen === 'case') { var m = stepMetrics(curCase(), curStep()); m.visits += 1; noteLang(curCase().metrics); save(); }
     if (S && S.screen !== 'done') { noteLang(S); save(); }
     if (S) flush();
     flushUnsent();
-    if (RESTARTED_NOW && !S) setTimeout(function () { toast(t('ca.toast.restarted'), 3600); }, 300);
     booted = true;
   }
   ensureI18n(function () { ensureSet(boot); });

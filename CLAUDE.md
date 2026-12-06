@@ -244,7 +244,7 @@
   `?resume=1` resumes and `?restart=1` starts over without asking (both are stripped from the URL; only sessions/drafts of the link's
   kind): eval/final as 「처음부터 다시 하기」; **since the PI request of 2026-12-06 also a `done` session, a next-Part draft, a stopped
   continuation start and (real links) every parked session** (`noteFresh` / `retireParked`: unsent answers to the queue, no
-  `restart_of`; toast 「보내신 답은 그대로 저장되어 있습니다. 시작 화면부터 새로 시작합니다.」); then `blankRestartRec` reduces the record to
+  `restart_of`; no toast — PI 2026-12-06); then `blankRestartRec` reduces the record to
   `{of, ev, pf: {name, blank}}` → a BLANK start screen (PI 「완전 초기화」: no prefill, no Part done, no link, no 「검증 방식이
   바뀌었습니다」); a 'starting' another window is making right now is left alone (finding W3) and the page waits for it, then
   clears as the card (`gc:restart_once` carries the intent across the wait's reload: a finished start → restart_of, a stopped one →
@@ -258,8 +258,8 @@
   session; review LC-1) offers the page set's Parts as a new evaluation (「검증 방식이 바뀌었습니다」, 「Part A 시작하기」 + time → unsent answers
   to the queue, the session removed, record with `pf.changed` and no `restart_of`, `/gc/?part=A`; prefilled, unlinked, eligibility +
   consent again); an archived next-Part draft or stopped continuation start is never continued on real links (its unsent answers
-  go to the queue, the active set's start screen with 「가이드라인 부합도 검증 방식이 바뀌었습니다 …」; landing item → `gc/`);
-  「새 검증 시작」 keeps unsent answers (confirm 「보내지 못한 답 {n}건은 이 기기에 보관했다가 연결되면 보냅니다. …」) and removes the
+  go to the queue, the active set's start screen with 「검증 방식이 바뀌어 처음부터 시작합니다.」; landing item → `gc/`);
+  「새 검증 시작」 keeps unsent answers (confirm 「새 검증을 시작하시겠습니까?」) and removes the
   device's restart record of its kind (LC-3: never prefills/links another physician); a parked
   session of another set is shown as 「예전 방식 Part A」.
   Rules added by the v7 review (all in the contract): a restarted continuation keeps its link (the record's `pf.cont`: finished Part
@@ -295,6 +295,10 @@
   Backend v5 (pasted 2026-12-02) stores it; v6 (2026-12-03, never pasted) keeps every v5 column and appends the audit-2 / stratum columns
   and summary [4-8]–[4-12] (weighted N/n estimates), used only by sets with two audits; v7 (2026-12-04) adds the audit order columns
   (`AuditOrder`, `PreAuditAudit2Agree`, `AuditPattern`, `AuditPatternSource`) and [4-13].
+- **CA toasts (site `ca-v4.0.2`, PI 2026-12-06):** no toast after an auto-resume or after the landing card cleared a session
+  (`ca.toast.resumed` / `ca.toast.restarted` kept only as legacy keys for a cached old `app.js`). GC likewise (site `gc-v7.0`): no
+  resume/restart toasts, no resume-card note, concise start/choice screens (contract "Combination choice"); the top bar hides the brand
+  mark below 460 px during an evaluation so the progress label never runs under it.
 - **CA shortcomings (site `ca-v4.0`, no CA backend change):** a Phase score of 1–3 asks 「부족한 점」 chips (`config.js PHASE_REASONS`,
   ≥ 1, 기타 needs text) under the score; stored as case items `reason_<phase>`, `_codes`, `_other` → `Case_reason_*` columns. The case and
   overall free comments are folded as 「기타 의견 (선택)」. In-progress sessions keep working (only the current/revisited 1–3 step asks).
@@ -322,6 +326,11 @@ Every evaluation screen must let the respondent take in the information quickly 
 - Prefer tappable reasons over free text: structured options + 「기타」 with a text field (GC questions 1–2, v7's one reason, CA scores 1–3).
 - Ask only what the analysis needs. Remove questions that do not fit the respondent group, for example practice-volume questions for trainees.
 - Use short Korean text, a clear hierarchy and one obvious next action. Check every screen on a phone (390px and 320px) and on an iPad.
+- **Concise, minimal fatigue (PI 2026-12-06, 「설명이 너무 길면 안 됩니다. 항상 간결명료하게 … 평가자들의 피로도가 최소화」):** no
+  reassuring or system-explaining messages (no toast after a resume or a restart, no 「보낸 답은 저장되어 있습니다」 notes, no unsent
+  counts in confirms); say a thing once (start screen) and not again on later screens; one line per notice; no hint lines for
+  controls that explain themselves (markers, cards). Only errors and what the evaluator must do are shown. Before adding a
+  sentence, ask whether the evaluator would act differently without it.
 
 ## Invariants
 - GC screens never show model names or run ids (blinding).

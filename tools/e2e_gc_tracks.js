@@ -931,11 +931,10 @@ async function passResumeAsk(R, label, want) {
   const a = await q();
   const p = PART(want.part), plab = want.plab || (p ? (typeof p.label === 'object' ? p.label.ko : p.label) : want.part);
   const lineRe = new RegExp(`^\\d{1,2}월 \\d{1,2}일에 시작한 ${plab.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} · 판정 ${want.done}/${want.total} 완료$`);
-  // the note: a preview session (?preview=, nothing is ever sent) says so instead of 'answers already sent are kept' (review EF3)
-  const isPreview = !!(JSON.parse(a.raw || '{}') || {}).preview;
+  // no note under the buttons (PI 2026-12-06, concise; before: 'answers already sent are kept' / the preview variant)
   R.check(a.asking === true && a.eyebrow === T('gc.resume.eyebrow') && a.h1 === T('gc.resume.title') && a.restart === T('gc.resume.restart') &&
-    a.note === T(isPreview ? 'gc.resume.notePreview' : 'gc.resume.note'),
-    `[${label}] restart question texts ${JSON.stringify([a.asking, a.eyebrow, a.h1, a.restart, a.note, isPreview])}`);
+    a.note === null,
+    `[${label}] restart question texts ${JSON.stringify([a.asking, a.eyebrow, a.h1, a.restart, a.note])}`);
   R.check(lineRe.test(a.line || ''), `[${label}] restart question line "${a.line}" (expected ${lineRe})`);
   R.check(a.bt === T('gc.resume.btn') && a.sub === want.where, `[${label}] 「이어서 하기」 "${a.bt}" / "${a.sub}" (expected "${want.where}")`);
   R.check(!/E2E 검증자/.test(a.line || ''), `[${label}] the evaluator's name on the restart question`);
@@ -1715,11 +1714,12 @@ async function runLoadFail(browser) {
     const s1 = await S(page);
     R.check(s1.session_id === s0.session_id && s1.set_id === OLD && s1.gcSet === OLD && s1.stepIdx === s0.stepIdx && s1.itemId === s0.itemId,
       `[loadfail retry] session ${s1.session_id} set ${s1.set_id}/${s1.gcSet} step ${s1.stepIdx} item ${s1.itemId} (expected ${s0.session_id} ${OLD} ${s0.stepIdx} ${s0.itemId})`);
-    // 'try again' is the app's own reload (gc:resume_once): it resumes without the restart question, with the resume toast
-    await page.waitForFunction(() => !document.getElementById('toast').hidden, null, { timeout: 3000 }).catch(() => {});
+    // 'try again' is the app's own reload (gc:resume_once): it resumes without the restart question and without a toast
+    //   (PI 2026-12-06: no reassurance message)
+    await sleep(600);
     const r1 = await page.evaluate(() => ({ asking: window.__GC_APP__.asking(), ask: !!document.getElementById('resumeAsk'),
       toast: document.getElementById('toast').hidden ? '' : document.getElementById('toast').textContent, once: sessionStorage.getItem('gc:resume_once') }));
-    R.check(!r1.asking && !r1.ask && r1.toast === T('gc.toast.resumed') && !r1.once, `[loadfail retry] asked again after 'try again': ${JSON.stringify(r1)}`);
+    R.check(!r1.asking && !r1.ask && r1.toast === '' && !r1.once, `[loadfail retry] asked again after 'try again': ${JSON.stringify(r1)}`);
     await checkScreen(R, 'loadfail resumed');
     // 3) a blip: only the first request fails → the page retries by itself (a new address) and resumes without the 'try again' screen
     let first = true, hits2 = 0;

@@ -2755,22 +2755,17 @@ function makeV2() {
     JSON.stringify(['환자의 체중·BMI에 근거한 약물 선택이 타당합니까?', '목표가 타당합니까? (예: 7% 미만)', '(eGFR 30 미만) 용량을 줄였습니까?', '약을 줄였습니까? (metformin은 제외)']));
 })();
 
-// ---- Restart helpers of gc.js (site gc-v7.0): the restart's name match ignores case and spaces like the server's evaluator code
-// (gcCode_ is case-insensitive), and the restart confirm counts answers (distinct judgments + the finish), not queued messages.
+// ---- Restart helper of gc.js (site gc-v7.0): the restart's name match ignores case and spaces like the server's evaluator code
+// (gcCode_ is case-insensitive). (The confirm no longer counts unsent answers — PI 2026-12-06: no reassuring explanations.)
 (function () {
   const src = fs.readFileSync(path.join(ROOT, 'gc', 'gc.js'), 'utf8');
   const grab = (re, what) => { const m = src.match(re); if (!m) throw new Error('gc.js: ' + what + ' not found'); return m[0]; };
   const box = {};
-  vm.runInNewContext([grab(/function sameEvName\(a, b\) \{[\s\S]*?\n  \}/, 'sameEvName'), grab(/function unsentAnswers\(box\) \{[\s\S]*?\n  \}/, 'unsentAnswers'),
-    'this.sameEvName = sameEvName; this.unsentAnswers = unsentAnswers;'].join('\n'), box);
+  vm.runInNewContext([grab(/function sameEvName\(a, b\) \{[\s\S]*?\n  \}/, 'sameEvName'), 'this.sameEvName = sameEvName;'].join('\n'), box);
   eq('GC restart: the name match ignores case and spaces (as the server code), and never matches an empty name',
     JSON.stringify([box.sameEvName('Kim Minsu', 'kim  minsu'), box.sameEvName('김민수', '김 민수 '), box.sameEvName('김민수', '김민서'), box.sameEvName('', ''), box.sameEvName(' ', '')]),
     JSON.stringify([true, true, false, false, false]));
-  const j = (id, k) => ({ action: 'gc_judgment', msg_id: 'm' + k, judgment: { item_id: id } });
-  eq('GC restart confirm: unsent answers = distinct judgments + the finish (a start, a progress ping and an edit re-send are not answers)',
-    box.unsentAnswers([{ action: 'gc_start', msg_id: 's' }, j('A|1', 1), j('A|1', 2), j('A|2', 3), { action: 'gc_progress', msg_id: 'p' }, null,
-      { action: 'gc_finish', msg_id: 'f' }]), 3);
-  eq('GC restart confirm: nothing queued → 0', JSON.stringify([box.unsentAnswers([]), box.unsentAnswers(null), box.unsentAnswers([{ action: 'gc_start', msg_id: 's' }])]), '[0,0,0]');
+  ok('GC restart confirm: no count of unsent answers (PI 2026-12-06: no reassuring explanations)', !/function unsentAnswers\(/.test(src));
 })();
 
 // ---- Evidence markers (tracks sets, display only): the sentence of a reasoning a reference is placed after (gc.js refSentence):

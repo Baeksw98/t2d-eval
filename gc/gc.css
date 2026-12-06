@@ -106,6 +106,10 @@
 .gc-prof-ask > .field { margin-top: 14px; }
 .gc-legend { margin-top: 14px; display: grid; gap: 8px; }
 .gc-legend > div { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; font-size: 14.5px; }
+/* v7 시작 화면: 'AI 채점 — …' · 'AI 감사 — …' 한 줄 아래에 표시 → 뜻 */
+.gc-ak-term { margin-top: 12px; font-size: 15px; }
+.gc-ak-term b { color: var(--navy); }
+.gc-ak-term + .gc-legend { margin-top: 8px; }
 .gc-q { font-weight: 700; color: var(--navy); font-size: 15.5px; margin-bottom: 10px; }
 .gc-q .req, .gc-alt-k .req { color: var(--orange-ink); margin-left: 2px; }
 .gc-choice { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -729,3 +733,11 @@ details.gc-rx[open] { padding-bottom: 14px; }
 .gc-resume-bt { font-size: 16.5px; font-weight: 800; }
 .gc-resume-note { margin: 12px 0 0; line-height: 1.6; }
 @media (min-width: 640px) { .gc-resume { max-width: 560px; margin-left: auto; margin-right: auto; } }
+
+/* 판정 중 휴대폰(≤ 460px — 제목 글자가 숨는 폭, 예: 360 · 390 · 414px): 진행 표시('모델 A · 1/4 · 조합 고르기')가 로고 위로 겹치지
+   않도록 로고를 숨기고 진행 표시를 왼쪽에 둔다. 그래도 넘치면 진행 표시만 줄임표(…) (로고는 장식 — aria-hidden) */
+@media (max-width: 460px) {
+  .topbar.in-case .brand { display: none; }
+  .topbar.in-case .topbar-right { flex: 1 1 auto; }
+  .topbar.in-case .topbar-progress { flex: 1 1 auto; }
+}

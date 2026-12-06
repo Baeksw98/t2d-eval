@@ -126,14 +126,15 @@
  *   peers-desk   the same on a desktop with the rest (P051 deepseek C3: the checked Q3.8-15 → Q3.8-11 = 판정 3, answered one screen
  *                before; P011 claude C3, glm C2), plus the keyboard (finding S2): Tab from the close button reaches the pop-up
  *                body, PageDown / End / Home scroll it, Tab / Shift+Tab stay in the dialog.
- *   peers-en     English: marker labels ('Regimen 1 verdict' / 'Q3.8-11 verdict'), hints, pop-up title / line / note / legend,
+ *   peers-en     English: marker labels ('Regimen 1 verdict' / 'Q3.8-11 verdict'), no hint line, pop-up title / line / note / legend,
  *                the checked P051 glm C2 ('… · verdict 3', 'Your answer: Agree · recorded verdict …', its note).
  *   Every judgment screen of every run: one peer marker per item.peers entry, after the sentence that holds its cite (the cite parser
- *   of tools/cases_lib/peers.py, ported, run on the displayed text), label, and the hints of ① and ②.
- * Every v7 session: per model the choice screen (pill '모델 A · 1/4', h1, lead, model 1: how-to + full patient record, later models:
+ *   of tools/cases_lib/peers.py, ported, run on the displayed text), label, and no hint line under ① or ② (PI 2026-12-06).
+ * Every v7 session: per model the choice screen (pill '모델 A · 1/4', h1, one lead line while choosing, model 1: full patient record
+ *   (the how-to is on the start screen only — PI 2026-12-06, concise), later models:
  *   key summary + 「전체 환자 기록 펼치기」; three cards '조합 k' with drug chips and 「처방 자세히」 tables (약물(계열), 용량, 복용법,
  *   결정, 조절 계획, 급여 · 월 비용); no combination name, no '순위', no judgment count, no AI verdict; dock '조합을 골라 주세요'
- *   (disabled) → '조합 k로 시작 →' + '시작하면 이 모델의 조합은 바꿀 수 없습니다.'; the lock has no dialog; S.choices = combo, the
+ *   (disabled) → '조합 k로 시작 →' + '시작하면 조합을 바꿀 수 없습니다.'; the lock has no dialog; S.choices = combo, the
  *   「처방 자세히」 opened, pick changes); every judgment of the chosen combination in the app's order (question, element): pills
  *   '모델 A · 조합 2', 'P051 · Q3.4', '판정 3/5', ① AI 감사 의견 (mark, the ✗ 'before → after' / △ / ✓ line, 유형, evidence markers)
  *   → ② 충돌 지점 ('AI 채점이 판정한 곳' for ✓; summary, element, answer location, drugs, AI 채점 verdict) → the question (agree /
@@ -144,7 +145,7 @@
  *   button), 감점 기준 전체 보기, 전체 답변, the patient drawer; final screen (title, stats, recap per model, end items, comment), done
  *   screen (status, stats, JSON download blinded), payloads (gc_judgment per completed or changed judgment, gc_finish: every judgment
  *   with the derived phys_verdict, verdict_source, agree, audit_kind, reasons (code + Korean label), changes, visits, opened; kind,
- *   set_id, instrument ak7, choices on every payload). Every screen: no horizontal scroll, blinding (tools/blinding_regex.js + the AI
+ *   set_id, instrument ak7, choices on every payload). Every screen: no horizontal scroll, no overlap in the top bar, blinding (tools/blinding_regex.js + the AI
  *   models of cases/models.json + run ids of v6/v7), no console error, <html data-theme> as configured. With all three Part chains
  *   (a-b-iphone, b-a-desktop, se-dark): every combination of every model (24), all 118 judgments, every reason of every audit kind,
  *   agree for every kind and the three explicit verdicts are answered at least once.
@@ -534,13 +535,20 @@ async function checkScreen(R, label) {
     document.querySelectorAll('[aria-label], [title], [placeholder]').forEach(el => {
       ['aria-label', 'title', 'placeholder'].forEach(a => { const v = el.getAttribute(a); if (v && re.test(v)) attrs.push(v.slice(0, 60)); });
     });
-    return { sw: document.documentElement.scrollWidth, w: window.innerWidth, blind: m ? m[0] : null,
+    // the top bar: the visible pieces (brand mark, progress label, patient button, language/theme) never overlap (a phone of 360–414 px
+    //   on the choice screen overlapped the progress label on the brand mark before 2026-12-06)
+    const box = (sel) => { const e = document.querySelector(sel); if (!e || !e.offsetParent && getComputedStyle(e).position !== 'fixed') return null;
+      const b = e.getBoundingClientRect(); return b.width > 0 ? { s: sel, l: b.left, r: b.right } : null; };
+    const bar = ['#topbar .brand-mark', '#topbarProgress', '#patientBtn', '#prefsSlot'].map(box).filter(Boolean);
+    const overlap = bar.slice(1).map((b, i) => (b.l < bar[i].r - 0.5 ? `${bar[i].s} ${Math.round(bar[i].r)} > ${b.s} ${Math.round(b.l)}` : '')).filter(Boolean);
+    return { overlap, sw: document.documentElement.scrollWidth, w: window.innerWidth, blind: m ? m[0] : null,
       ctx: m ? txt.slice(Math.max(0, m.index - 40), m.index + 40).replace(/\s+/g, ' ') : '', attrs, title: document.title,
       titleHit: re.test(document.title), theme: document.documentElement.getAttribute('data-theme'), bg: getComputedStyle(document.body).backgroundColor,
       lang: document.documentElement.lang, field: fm ? txt.slice(Math.max(0, fm.index - 30), fm.index + 40).replace(/\s+/g, ' ') : '' };
   }, { src: BLIND.re.source, flags: BLIND.re.flags, fre: FIELD_RE.source });
   R.check(!r.field, `a rubric field name is visible on ${label}: …${r.field}…`);
   R.check(r.sw <= r.w + 1, `horizontal scroll on ${label}: scrollWidth ${r.sw} > ${r.w}`);
+  R.check(!r.overlap.length, `top bar pieces overlap on ${label}: ${r.overlap.join('; ')}`);
   R.check(!r.blind, `blinding: "${r.blind}" visible on ${label} (…${r.ctx}…)`);
   R.check(!r.attrs.length && !r.titleHit, `blinding: attribute/title ${JSON.stringify(r.attrs)} ${r.title} on ${label}`);
   R.check(r.lang === R.lang, `<html lang> ${r.lang} (expected ${R.lang}) on ${label}`);
@@ -666,11 +674,14 @@ async function pickerInfo(page) {
       howT: tx('#partHow .gc-parthow-t'), howShape: tx('#partHow .gc-parthow-shape'),
       howLi: Array.from(document.querySelectorAll('#partHow ol.gc-ak-how > li')).map(li => li.textContent), letters: tx('#partHow .gc-ak-letters'),
       desc: tx('.hero .desc'), todo: tx('.gc-todo'), main: document.getElementById('main').innerText,
+      terms: Array.from(document.querySelectorAll('.gc-ak-intro .gc-ak-term')).map(e => e.textContent),
+      legend: Array.from(document.querySelectorAll('.gc-ak-intro .gc-legend > div')).map(d => [d.firstElementChild.textContent.trim(), d.lastElementChild.textContent]),
+      introLis: document.querySelectorAll('.gc-ak-intro li').length,
       notices: Array.from(document.querySelectorAll('#main .notice')).map(n => n.textContent)
     };
   });
 }
-const HOW_LI = () => [1, 2, 3, 4].map(n => TX(`gc.ak.how.${n}Html`, { n1: '1', n2: '2' }));
+const HOW_LI = () => [1, 2, 3].map(n => TX(`gc.ak.how.${n}Html`, { n1: '1', n2: '2' }));
 async function checkPicker(R, o) {   // o = { selected, done: [part ids], label }
   const info = await pickerInfo(R.page);
   R.check(info.groups.length === 1 && info.groups[0].k === null, `[${o.label}] Part groups ${JSON.stringify(info.groups.map(g => g.k))} (expected one group without a heading)`);
@@ -688,9 +699,9 @@ async function checkPicker(R, o) {   // o = { selected, done: [part ids], label 
   R.check(!/판정\s*\d+\s*건/.test(info.main), `[${o.label}] a judgment count on the start screen`);
   if (o.selected) {
     const p = PART(o.selected);
-    R.check(!info.howHidden && info.howT === T('gc.ak.how.title', { part: p.label.ko }) &&
-      info.howShape === T('gc.ak.how.shape', { p: partPatients(p), u: p.sequences[0].length, min: minText(p) }),
-    `[${o.label}] how-box "${info.howT}" / "${info.howShape}"`);
+    // PI 2026-12-06 (concise): no 'patient · models · minutes' line under the title — the Part card above already says it
+    R.check(!info.howHidden && info.howT === T('gc.ak.how.title', { part: p.label.ko }) && info.howShape === null,
+      `[${o.label}] how-box "${info.howT}" / shape line "${info.howShape}"`);
     R.check(JSON.stringify(info.howLi) === JSON.stringify(HOW_LI()), `[${o.label}] how steps ${JSON.stringify(info.howLi)}`);
     R.check(info.letters === T('gc.ak.lettersNote'), `[${o.label}] how-box note on the model letters "${info.letters}"`);
   } else R.check(info.howHidden, `[${o.label}] how-box shown without a selection`);
@@ -724,7 +735,14 @@ async function intro(R, o) {   // o = { part, urlPart, tour, lang }
   await sleep(150);
   if (R.lang === 'ko') {
     const info = await checkPicker(R, { selected: o.urlPart || '', label: 'intro' });
-    R.check(info.desc === T('gc.ak.intro.desc') && info.todo === TX('gc.ak.intro.todoHtml'), `[intro] description / todo "${info.desc}" / "${info.todo}"`);
+    // PI 2026-12-06 (concise): one line of description; 'how it works' = AI 채점 / AI 감사, each with its marks → meaning; no to-do
+    //   paragraph, no Reference bullet, no notes
+    R.check(info.desc === T('gc.ak.intro.desc') && info.todo === null && info.introLis === 0, `[intro] description / todo / bullets "${info.desc}" / "${info.todo}" / ${info.introLis}`);
+    R.check(JSON.stringify(info.terms) === JSON.stringify([TX('gc.ak.intro.raterHtml'), TX('gc.ak.intro.auditHtml')]), `[intro] terms ${JSON.stringify(info.terms)}`);
+    const wantLegend = [[vLabel('deducted'), T('gc.ak.legend.deducted')], [vLabel('met'), T('gc.ak.legend.met')],
+      ['✓ ' + T('gc.instrument.mark.ok.label'), T('gc.ak.legend.ok')], ['△ ' + T('gc.instrument.mark.minor.label'), T('gc.ak.legend.minor')],
+      ['✗ ' + T('gc.instrument.mark.major.label'), T('gc.ak.legend.major')]];
+    R.check(JSON.stringify(info.legend.map(r => [r[0].replace(/\s+/g, ' '), r[1]])) === JSON.stringify(wantLegend), `[intro] legend ${JSON.stringify(info.legend)}`);
     await checkScreen(R, 'intro');
     if (o.tour) {
       await shot(R, 'intro', true);
@@ -791,23 +809,24 @@ async function checkChoice(R, sess, u, state, label) {   // state = { picked: k 
   const cur = state.locked || state.picked || 0;
   R.check(JSON.stringify(d.pills) === JSON.stringify([T('gc.ak.pill', { m, u: u + 1, n })]), `[${label}] pills ${JSON.stringify(d.pills)}`);
   R.check(d.h1 === T('gc.ak.h1', { m }), `[${label}] h1 "${d.h1}"`);
-  R.check(d.lead === TX('gc.ak.leadHtml', { p: unit.patient, m, n: out.combinations.length }), `[${label}] lead "${d.lead}"`);
+  // PI 2026-12-06 (concise): one lead line while choosing (none once locked); the how-to is not repeated here (start screen only)
+  R.check(state.locked ? d.lead === null : d.lead === TX('gc.ak.leadHtml', { p: unit.patient }), `[${label}] lead "${d.lead}" (locked ${state.locked})`);
+  R.check(!d.howto, `[${label}] the how-to is repeated on the choice screen`);
   if (u === 0) {
-    R.check(d.howto && d.howT === T('gc.ak.howTitle') && JSON.stringify(d.howLi) === JSON.stringify(HOW_LI()) && d.letters === T('gc.ak.lettersNote'),
-      `[${label}] how-to ${d.howto} "${d.howT}" ${JSON.stringify(d.howLi)} note "${d.letters}"`);
     R.check(d.ptH === T('gc.ak.ptTitle', { p: unit.patient }) && !d.summary && d.more === null && d.ptRecord > 200, `[${label}] first model: full patient record (${d.ptH}, summary ${d.summary}, more ${d.more})`);
   } else {
-    R.check(!d.howto && d.ptH === null, `[${label}] later model shows the how-to (${d.howto}) or the record heading (${d.ptH})`);
+    R.check(d.ptH === null, `[${label}] later model shows the record heading (${d.ptH})`);
     R.check(d.summary && d.more === T('ca.vig.fullRecord') && !d.moreOpen, `[${label}] later model: key summary ${d.summary} + "${d.more}" (open ${d.moreOpen})`);
   }
-  // a locked choice (revisit) no longer asks to choose: a neutral heading and the dock kicker names the chosen combination
-  const wantH = state.locked ? T('gc.ak.cardsTitleLocked', { m, n: out.combinations.length }) : T('gc.ak.cardsTitle', { m, n: out.combinations.length });
+  // the cards heading is neutral ('처방 조합 3개'; the lead and the dock ask to choose); a locked choice (revisit) adds the note on the
+  //   chosen combination; no help line under the heading (PI 2026-12-06)
+  const wantH = T('gc.ak.cardsTitle', { n: out.combinations.length });
   R.check(d.cardsH === wantH, `[${label}] cards heading "${d.cardsH}" (expected "${wantH}")`);
   if (state.locked) {
     R.check(d.locked === T('gc.ak.lockedNote', { k: state.locked, ro: josa(String(state.locked), 'ro') }) && d.help === null, `[${label}] locked note "${d.locked}" help "${d.help}"`);
     R.check(JSON.stringify(d.notices) === JSON.stringify([d.locked]), `[${label}] notices ${JSON.stringify(d.notices)}`);
   } else {
-    R.check(d.help === T('gc.ak.cardsHelp') && d.locked === null, `[${label}] help "${d.help}" locked "${d.locked}"`);
+    R.check(d.help === null && d.locked === null, `[${label}] help "${d.help}" locked "${d.locked}"`);
     R.check(!d.notices.length, `[${label}] notices on the choice screen: ${JSON.stringify(d.notices)}`);
   }
   R.check(d.cards.length === out.combinations.length, `[${label}] ${d.cards.length} cards`);
@@ -986,9 +1005,8 @@ async function checkItem(R, sess, u, it, k, n, label, review) {
   const line = akLineText(it, 'ko');   // the same expectation as the pop-up of a checked peer (inspectPeer)
   R.check(d.line === line, `[${label}] audit line "${d.line}" (expected "${line}")`);
   R.check(a.category ? d.cat === T('gc.ak.type') + screenTerms(a.category) : d.cat === null, `[${label}] category "${d.cat}"`);
-  const expl = screenTerms(a.explanation || '').trim(), refs = (a.refs || []).length, pa = (it.peers || []).filter(p => p.by === 'audit').length;
-  const hint = !expl || (!refs && !pa) ? null : T(!pa ? 'gc.mk.hint' : refs ? 'gc.mk.hintPeer' : 'gc.mk.hintPeerOnly');
-  R.check(d.hint === hint, `[${label}] marker hint "${d.hint}" (expected "${hint}")`);
+  // no hint line under the markers (PI 2026-12-06, concise: the markers are buttons)
+  R.check(d.hint === null, `[${label}] marker hint "${d.hint}" (expected none)`);
   const sum = kind === 'major' ? TX('gc.ak.sumMajorHtml', { r: vLabel(rv), a: vLabel(fin), ro: josa(vLabel(fin), 'ro') })
     : kind === 'minor' ? (a.category ? TX('gc.ak.sumMinorHtml', { cat: screenTerms(a.category) }) : T('gc.ak.sumMinorNoCat')) : null;
   R.check(d.sum === sum, `[${label}] conflict summary "${d.sum}" (expected "${sum}")`);
@@ -1186,7 +1204,7 @@ function akLine(sess, uNow, done, open) {
 }
 // '하던 검증이 있습니다' → 「이어서 하기」 (want = { line: RegExp, where, changed }); false when the question did not come.
 //   changed: a session of another set than the page's (decision D2) — the 'method changed' line between the session line and the buttons.
-//   The note: a preview session has sent nothing (gc.resume.notePreview)
+//   No note under the buttons (PI 2026-12-06, concise: the buttons say what they do)
 async function passResumeAsk(R, label, want, noClick) {
   const page = R.page;
   const shown = await page.waitForSelector('#resumeAsk', { timeout: 15000 }).then(() => true, () => false);
@@ -1202,9 +1220,8 @@ async function passResumeAsk(R, label, want, noClick) {
       focus: document.activeElement && document.activeElement.id, steps: !!document.querySelector('ol.gc-steps, .gc-picks'),
       raw: localStorage.getItem('gc:state:v2') };
   });
-  const wantNote = T(a.preview ? 'gc.resume.notePreview' : 'gc.resume.note');
-  R.check(a.asking === true && a.eyebrow === T('gc.resume.eyebrow') && a.h1 === T('gc.resume.title') && a.restart === T('gc.resume.restart') && a.note === wantNote,
-    `[${label}] restart question texts ${JSON.stringify([a.asking, a.eyebrow, a.h1, a.restart, a.note])} (note expected "${wantNote}")`);
+  R.check(a.asking === true && a.eyebrow === T('gc.resume.eyebrow') && a.h1 === T('gc.resume.title') && a.restart === T('gc.resume.restart') && a.note === null,
+    `[${label}] restart question texts ${JSON.stringify([a.asking, a.eyebrow, a.h1, a.restart, a.note])} (no note expected)`);
   R.check(want.changed ? (a.changed === T('gc.resume.changed') && a.changedBeforeBtn) : a.changed === null,
     `[${label}] 'method changed' line ${JSON.stringify(a.changed)} before the buttons ${a.changedBeforeBtn} (expected ${want.changed ? 'shown' : 'none'})`);
   R.check(want.line.test(a.line || ''), `[${label}] restart question line "${a.line}" (expected ${want.line})`);
@@ -1363,11 +1380,8 @@ async function checkPeerMarks(R, it, label, lang) {
       R.check(m.lab === lab && m.lang === lang, `[${label}] peer ${n} label "${m.lab}" lang ${m.lang} (expected "${lab}" ${lang})`);
     });
   });
-  const a = it.audits[0], expl = peerText(it, 'audit'), refs = (a.refs || []).length, pa = peers.filter(p => p.by === 'audit').length;
-  const h1 = !expl || (!refs && !pa) ? null : TT(!pa ? 'gc.mk.hint' : refs ? 'gc.mk.hintPeer' : 'gc.mk.hintPeerOnly');
-  const why = peerText(it, 'rater'), rr = (it.rater.refs || []).length, pr = why ? peers.filter(p => p.by === 'rater').length : 0;
-  const h2 = !rr && !pr ? null : TT(!pr ? 'gc.mk.hint' : rr ? 'gc.mk.hintPeer' : 'gc.mk.hintPeerOnly');
-  R.check(hints[0] === h1 && hints[1] === h2, `[${label}] marker hints ${JSON.stringify(hints)} (expected ${JSON.stringify([h1, h2])})`);
+  // no hint line under the markers of ① or ② (PI 2026-12-06, concise)
+  R.check(hints[0] === null && hints[1] === null, `[${label}] marker hints ${JSON.stringify(hints)} (expected none)`);
 }
 // the pop-up line of peer p ('모델 A · 조합 1 · 다른 채점 항목', + ' · 판정 n' when the physician checks it in this combination)
 const peerWho = (TT, u, p) => TT(p.same_element ? 'gc.refdlg.peerSame' : 'gc.refdlg.peerOther', { m: LET[u], k: p.combo }) +
@@ -1838,7 +1852,7 @@ async function chain(browser, name, dev, ctxOpts, first, second, cfgs, o = {}) {
       const rec = (await rsGet(R.page, !BACKEND)) || {}, pf = rec.pf || {};
       R.check(!(await S(R.page)) && (await lsGet(R.page, 'gc:state:v2')) === null && !/restart=/.test(await R.page.evaluate(() => location.search)),
         `[?restart=1 on done] the finished session was not cleared`);
-      R.check((await toastText(R.page)) === T('gc.toast.restartedNew'), `[?restart=1 on done] toast "${await toastText(R.page)}"`);
+      R.check((await toastText(R.page)) === '', `[?restart=1 on done] toast "${await toastText(R.page)}"`);
       // PI 「완전 초기화」: the record keeps only the analysis link (no restart_of for a finished session) — nothing for the screen
       R.check(rec.of === '' && pf.name === 'E2E 검증자' && blankRec(rec), `[?restart=1 on done] record ${JSON.stringify(rec)}`);
       await checkBlankStart(R, '?restart=1 on done');
@@ -2113,7 +2127,7 @@ async function runRestart(browser) {
     await sleep(700);
     const s2 = await S(page), loc = await page.evaluate(() => location.search + location.hash);
     R.check(!s2.asking && !(await page.$('#resumeAsk')) && s2.session_id === sess.sessionId && s2.itemId === list[2].id, `[(c) ?resume=1] asking ${s2.asking} on ${s2.itemId}`);
-    R.check((await toastText(page)) === T('gc.toast.resumed') && (await ssGet(page, 'gc:restart_once')) === null, `[(c) ?resume=1] toast "${await toastText(page)}"`);
+    R.check((await toastText(page)) === '' && (await ssGet(page, 'gc:restart_once')) === null, `[(c) ?resume=1] toast "${await toastText(page)}"`);
     R.check(loc === `?preview=${SET}&src=e2e#e2e`, `[(c) ?resume=1] address ${loc}`);
     // (F5) judgment 3 answered on the screen but not confirmed with [다음]: the question counts only the two confirmed judgments
     await answerAgree(R, sess, 0, list[2], 3, list.length);
@@ -2134,7 +2148,7 @@ async function runRestart(browser) {
     const st = await page.evaluate(([kp, kr]) => ({ s: !!window.__GC_APP__.state(), raw: localStorage.getItem('gc:state:v2'), unsent: localStorage.getItem('gc:state:v2:unsent'),
       rec: JSON.parse(localStorage.getItem(kp) || 'null'), real: localStorage.getItem(kr),
       ss: ['gc:restart_of', 'gc:restart_ev', 'gc:restart_pf'].filter(k => sessionStorage.getItem(k) !== null) }), [RS_PREVIEW, RS_REAL]);
-    R.check(R.dialogs.length === nd + 2 && R.dialogs[nd + 1].msg === T('gc.confirm.restart'), `[(e)] confirm (preview: no unsent line) ${JSON.stringify(R.dialogs[nd + 1])}`);
+    R.check(R.dialogs.length === nd + 2 && R.dialogs[nd + 1].msg === T('gc.confirm.restart'), `[(e)] confirm ${JSON.stringify(R.dialogs[nd + 1])}`);
     R.check(!st.s && st.raw === null && st.unsent === null && st.real === null && !st.ss.length, `[(b)] after the restart: ${JSON.stringify({ ...st, rec: undefined })}`);
     // the preview record (localStorage — any tab of this device): no restart_of / evaluator id for a preview session, the start screen info
     const rec = st.rec || {}, pf = rec.pf;
@@ -2161,7 +2175,7 @@ async function runRestart(browser) {
     await page.waitForSelector('#eligCard', { timeout: 15000 });
     await sleep(500);
     const t5 = await toastText(page), loc5 = await page.evaluate(() => location.search);
-    R.check(t5 === T('gc.toast.restarted') && loc5 === `?preview=${SET}&src=e2e` && (await lsGet(page, 'gc:state:v2')) === null && !(await page.$('#resumeAsk')),
+    R.check(t5 === '' && loc5 === `?preview=${SET}&src=e2e` && (await lsGet(page, 'gc:state:v2')) === null && !(await page.$('#resumeAsk')),
       `[(c) ?restart=1] toast "${t5}" address ${loc5}`);
     await checkScreen(R, '(c) ?restart=1');
     const rc = (await rsGet(page, true)) || {};
@@ -2249,7 +2263,7 @@ async function runTabs(browser) {
     await sleep(600);
     const s1 = await S(p1);
     R.check(!s1.asking && !(await p1.$('#resumeAsk')) && s1.itemId === list[1].id && s1.j && s1.j.a_agree === true, `[tabs (d)] takeover: asking ${s1.asking} item ${s1.itemId} a_agree ${s1.j && s1.j.a_agree}`);
-    R.check((await toastText(p1)) === T('gc.toast.resumed'), `[tabs (d)] toast "${await toastText(p1)}"`);
+    R.check((await toastText(p1)) === '', `[tabs (d)] toast "${await toastText(p1)}"`);
     R.page = p2;
     R.check(await staleShown(p2, 8000), '[tabs (d)] the second tab did not stop after the takeover');
     // (f) ?restart=1 in a third tab: the session is cleared, the active tab stops
@@ -2258,7 +2272,7 @@ async function runTabs(browser) {
     await p3.goto(`${BASE}/gc/?preview=${SET}&restart=1&src=e2e`);
     await p3.waitForSelector('#eligCard', { timeout: 15000 });
     await sleep(400);
-    R.check((await toastText(p3)) === T('gc.toast.restarted') && (await lsGet(p3, 'gc:state:v2')) === null, `[tabs (f)] ?restart=1: toast "${await toastText(p3)}"`);
+    R.check((await toastText(p3)) === '' && (await lsGet(p3, 'gc:state:v2')) === null, `[tabs (f)] ?restart=1: toast "${await toastText(p3)}"`);
     R.page = p1;
     R.check(await staleShown(p1, 8000), '[tabs (f)] the active tab did not stop after ?restart=1 in another tab');
   } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
@@ -2346,7 +2360,7 @@ async function runBfcache() {
       await sleep(600);
       const s2 = await S(page);
       R.check(s2.session_id === y0.session_id && s2.stepIdx === y1.stepIdx && !(await page.$('#resumeAsk')), `[bfcache] 「지금 상태 열기」 opened ${s2.session_id === y0.session_id ? 'Y' : s2.session_id} at step ${s2.stepIdx} (expected ${y1.stepIdx})`);
-      R.check((await toastText(page)) === T('gc.toast.resumed'), `[bfcache] toast "${await toastText(page)}"`);
+      R.check((await toastText(page)) === '', `[bfcache] toast "${await toastText(page)}"`);
     } else {
       R.note('this browser did not restore the page from the back/forward cache: checked a fresh load instead');
       R.check(b.shown === y0.session_id && !!(await page.$('#resumeAsk')), `[bfcache] fresh load after Back shows ${b.shown === y0.session_id ? 'Y' : b.shown}`);
@@ -2601,7 +2615,7 @@ async function runCardNew(browser) {
     await sleep(500);
     const loc = await page.evaluate(() => location.search);
     R.check(!(await page.$('#resumeAsk')) && !/restart=/.test(loc) && !(await S(page)), `[${label}] the start screen without the question (address ${loc})`);
-    R.check((await toastText(page)) === T('gc.toast.restartedNew'), `[${label}] toast "${await toastText(page)}"`);
+    R.check((await toastText(page)) === '', `[${label}] toast "${await toastText(page)}"`);
     R.check((await lsGet(page, 'gc:state:v2')) === null && (await lsGet(page, 'gc:draft:v2')) === null && !(await rsGet(page, false)),
       `[${label}] the session / draft not cleared, or a real restart record`);
     const rec = (await rsGet(page, true)) || {};
@@ -2666,7 +2680,7 @@ async function runCardNew(browser) {
     const q = JSON.parse((await lsGet(page, 'gc:state:v2:unsent')) || '[]');
     R.check((await lsGet(page, pk)) === null && !(await page.$('#parkedCard')) && q.map(x => x.msg_id).join() === 'e2e-parked-unsent',
       `[card-new (d)] parked session removed ${(await lsGet(page, pk)) === null}, queue ${q.map(x => x.msg_id)}`);
-    R.check((await toastText(page)) === T('gc.toast.restartedNew'), `[card-new (d)] toast "${await toastText(page)}"`);
+    R.check((await toastText(page)) === '', `[card-new (d)] toast "${await toastText(page)}"`);
     await checkBlankStart(R, 'card-new (d)');
     // (e) a REAL next-Part start another window is making right now (that window then closed — e.g. a slow start, the KakaoTalk
     //     window closed, the card tapped in a new window): while it is young the card leaves it (the wait screen; nothing settled or
@@ -2700,7 +2714,7 @@ async function runCardNew(browser) {
     // (the stopped start is retired as a next-Part draft: noteFresh writes a new record — its time is new — and the card blanks it)
     R.check(e2.rec && blankRec(e2.rec) && e2.rec.of === '' && e2.rec.ev === 'e2e-ev-other' && e2.rec.pf.name === 'E2E 다른 창' && e2.rec.at > rec0.at,
       `[card-new (e) after the wait] record ${JSON.stringify(e2.rec)}`);
-    R.check((await toastText(page)) === T('gc.toast.restartedNew'), `[card-new (e) after the wait] toast "${await toastText(page)}"`);
+    R.check((await toastText(page)) === '', `[card-new (e) after the wait] toast "${await toastText(page)}"`);
     await checkBlankStart(R, 'card-new (e) after the wait');
     await shot(R, 'card-new_e_after_wait');
     // (f) the other window FINISHES its start while the card waits: the page reloads and clears that session as the card clears a
@@ -2720,7 +2734,7 @@ async function runCardNew(browser) {
     const f = await page.evaluate((rk) => ({ st: localStorage.getItem('gc:state:v2'), rec: JSON.parse(localStorage.getItem(rk) || 'null') }), RS_REAL);
     R.check(f.st === null && f.rec && blankRec(f.rec) && f.rec.of === young2.session_id && f.rec.ev === 'e2e-ev-f',
       `[card-new (f)] the finished start cleared as a session in progress: ${JSON.stringify(f)}`);
-    R.check((await toastText(page)) === T('gc.toast.restarted'), `[card-new (f)] toast "${await toastText(page)}"`);
+    R.check((await toastText(page)) === '', `[card-new (f)] toast "${await toastText(page)}"`);
     await checkBlankStart(R, 'card-new (f)');
     await p2.close();
     // (g) nothing to clear, only an earlier record (e.g. of 「처음부터 다시 하기」): the card blanks it but keeps its time, so a card
@@ -2773,7 +2787,7 @@ async function runPreviewGuard(browser) {
     await sleep(400);
     const g1 = await page.evaluate((kr) => ({ st: JSON.parse(localStorage.getItem('gc:state:v2') || 'null'), of: localStorage.getItem(kr),
       toast: document.getElementById('toast').hidden ? '' : document.getElementById('toast').textContent }), RS_REAL);
-    R.check(g1.st && g1.st.session_id === r0.session_id && !g1.st.preview && !g1.of && g1.toast !== T('gc.toast.restarted'),
+    R.check(g1.st && g1.st.session_id === r0.session_id && !g1.st.preview && !g1.of && g1.toast === '',
       `[guard (1)] ?preview=&restart=1 on a real session: stored ${g1.st && g1.st.session_id === r0.session_id} restart_of ${g1.of} toast "${g1.toast}"`);
     // (2) 「처음부터 다시 하기」 on the preview link: the real session is dropped; the preview start screen is not prefilled with it
     await page.click('#restartBtn');
@@ -2949,7 +2963,7 @@ async function runUnpark(browser) {
     await sleep(600);
     const s = await S(page);
     R.check(!s.asking && !(await page.$('#resumeAsk')), `[unpark] the restart question after 'unpark'`);
-    R.check((await toastText(page)) === T('gc.toast.resumed'), `[unpark] toast "${await toastText(page)}"`);
+    R.check((await toastText(page)) === '', `[unpark] toast "${await toastText(page)}"`);
     await v6Resumed(R, s0, 'unpark resumed');
   } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
   await R.ctx.close();
@@ -3131,8 +3145,9 @@ async function runLiveDone(browser) {
     const nd = R.dialogs.length;
     await page.click('#newBtn');
     await page.waitForSelector('#eligCard', { timeout: 10000 });
-    R.check(R.dialogs.length === nd + 1 && R.dialogs[nd].type === 'confirm' && R.dialogs[nd].msg === T('gc.confirm.unsent', { n: n3 }),
-      `[D7] confirm ${JSON.stringify(R.dialogs.slice(nd))} (expected "${T('gc.confirm.unsent', { n: n3 })}")`);
+    // one short confirm whether or not answers are still unsent (they are kept and sent anyway — PI 2026-12-06, concise)
+    R.check(R.dialogs.length === nd + 1 && R.dialogs[nd].type === 'confirm' && R.dialogs[nd].msg === T('gc.confirm.new'),
+      `[D7] confirm ${JSON.stringify(R.dialogs.slice(nd))} (expected "${T('gc.confirm.new')}")`);
     const un3 = JSON.parse((await lsGet(page, 'gc:state:v2:unsent')) || '[]');
     R.check(ob3.every(p => un3.some(x => x.msg_id === p.msg_id)) && (await lsGet(page, 'gc:state:v2')) === null, `[D7] gc:state:v2:unsent ${un3.length} (outbox ${ob3.length})`);
     R.check(!(await rsGet(page, false)), '[D7] 「새 검증 시작」 (another physician) wrote a restart record');
@@ -3734,7 +3749,7 @@ async function runBeRestart(browser) {
     const nd = R.dialogs.length;
     await page.click('#restartBtn');
     await page.waitForSelector('#eligCard', { timeout: 8000 });
-    R.check(R.dialogs[nd] && R.dialogs[nd].msg === T('gc.confirm.restart') + '\n' + T('gc.confirm.restartUnsent', { n: 2 }), `[be-restart] confirm "${R.dialogs[nd] && R.dialogs[nd].msg}"`);
+    R.check(R.dialogs[nd] && R.dialogs[nd].msg === T('gc.confirm.restart'), `[be-restart] confirm (no unsent line — PI 2026-12-06) "${R.dialogs[nd] && R.dialogs[nd].msg}"`);
     const un = JSON.parse((await lsGet(page, 'gc:state:v2:unsent')) || '[]');
     R.check(un.length === 2 && JSON.stringify(un.map(p => p.msg_id)) === JSON.stringify(ob.map(p => p.msg_id)) && (await lsGet(page, 'gc:state:v2')) === null,
       `[be-restart] gc:state:v2:unsent ${un.length} (expected the 2 unsent answers)`);
@@ -3776,7 +3791,7 @@ async function runBeRestart(browser) {
     await page.waitForSelector('#eligCard', { timeout: 15000 });
     await sleep(400);
     const rr = (await rsGet(page, false)) || {};
-    R.check((await toastText(page)) === T('gc.toast.restarted') && rr.of === s2.session_id && rr.ev === sess.evaluatorId && blankRec(rr),
+    R.check((await toastText(page)) === '' && rr.of === s2.session_id && rr.ev === sess.evaluatorId && blankRec(rr),
       `[be-restart ?restart=1] toast / record ${JSON.stringify(rr)}`);
     await checkBlankStart(R, 'be-restart ?restart=1');
     await fillStart(R, 'A');
@@ -3822,7 +3837,7 @@ async function runBeCard(browser) {
     await sleep(500);
     const loc = await page.evaluate(() => location.search);
     R.check(!(await page.$('#resumeAsk')) && loc === '?src=e2e', `[${label}] card → the start screen without the question (address ${loc})`);
-    R.check((await toastText(page)) === T('gc.toast.restarted'), `[${label}] toast "${await toastText(page)}"`);
+    R.check((await toastText(page)) === '', `[${label}] toast "${await toastText(page)}"`);
     const rec0 = (await rsGet(page, false)) || {};
     R.check((await lsGet(page, 'gc:state:v2')) === null && rec0.of === oldId && rec0.ev === evId && blankRec(rec0),
       `[${label}] the session cleared, restart record of the old session ${JSON.stringify(rec0)}`);
@@ -3871,7 +3886,7 @@ async function runBeCard(browser) {
     const after = await S(page);
     R.check(!(await page.$('#resumeAsk')) && after.session_id === s2.session_id && after.stepIdx === before.stepIdx && after.itemId === before.itemId,
       `[be-card continue] 「이어서 하기」 → the same session ${after.session_id === s2.session_id} at the same step ${after.stepIdx}/${before.stepIdx}`);
-    R.check((await toastText(page)) === T('gc.toast.resumed'), `[be-card continue] toast "${await toastText(page)}"`);
+    R.check((await toastText(page)) === '', `[be-card continue] toast "${await toastText(page)}"`);
     // the card once more: this session is cleared too; the next one restart_of = it
     const s3 = await viaCard('be-card again', s2.session_id, sess.evaluatorId);
     // a FINISHED session whose answers were not delivered (the web app unreachable) → the card clears it too (PI 2026-12-06: only
@@ -3890,7 +3905,7 @@ async function runBeCard(browser) {
     await Promise.all([page.waitForURL(u => new URL(u).pathname === '/gc/'), page.click('.pick-card.gc')]);
     await page.waitForSelector('#eligCard', { timeout: 15000 });
     await sleep(500);
-    R.check(!(await page.$('#resumeAsk')) && (await toastText(page)) === T('gc.toast.restartedNew'), `[be-card done] start screen / toast "${await toastText(page)}"`);
+    R.check(!(await page.$('#resumeAsk')) && (await toastText(page)) === '', `[be-card done] start screen / toast "${await toastText(page)}"`);
     const rec = (await rsGet(page, false)) || {};
     R.check((await lsGet(page, 'gc:state:v2')) === null && rec.of === '' && rec.ev === sess.evaluatorId && blankRec(rec),
       `[be-card done] the finished session cleared; record ${JSON.stringify(rec)}`);
@@ -4208,7 +4223,7 @@ async function runBeSafety(browser) {
     const nd = R.dialogs.length;
     await page.click('#restartBtn');
     await page.waitForSelector('#eligCard', { timeout: 8000 });
-    R.check(R.dialogs[nd] && R.dialogs[nd].msg === T('gc.confirm.restart') + '\n' + T('gc.confirm.restartUnsent', { n: 1 }), `[be-safety] confirm "${R.dialogs[nd] && R.dialogs[nd].msg}"`);
+    R.check(R.dialogs[nd] && R.dialogs[nd].msg === T('gc.confirm.restart'), `[be-safety] confirm (no unsent line — PI 2026-12-06) "${R.dialogs[nd] && R.dialogs[nd].msg}"`);
     await sleep(1500);
     const un = JSON.parse((await lsGet(page, 'gc:state:v2:unsent')) || '[]');
     R.check(un.length === 1 && un[0].msg_id === ob2[0].msg_id, `[be-safety] gc:state:v2:unsent while v8: ${un.length}`);

@@ -193,8 +193,6 @@ T2D.i18n.add({
     'ca.err.reasonOther': '‘기타’를 고르셨다면 내용을 적어 주세요.',
     'ca.err.endItems': '보조 문항에 답해 주세요.',
     'ca.toast.caseSaved': '케이스 {n} 평가가 저장되었습니다.',
-    'ca.toast.resumed': '이전에 진행하던 평가를 불러왔습니다.',
-    'ca.toast.restarted': '진행 중이던 응답을 지우고 처음부터 시작합니다.',
     'ca.confirm.comboReset': '선호 조합을 바꾸면 이미 입력한 Phase 2–5 점수({n}개)가 초기화됩니다. 바꾸시겠습니까?',
 
     // ---- final / done ----
@@ -277,7 +275,10 @@ T2D.i18n.add({
     'ca.rx.coverage': '급여·비용',
     'ca.rx.alternatives': '대체 약제',
     'ca.rx.perMonthHtml': '월 {cost}',
-    'ca.rx.krw': '{n}원'
+    'ca.rx.krw': '{n}원',
+    // 예전 코드(배포 직후 캐시에 남은 app.js ca-v4.0.1)만 쓰는 문구 — 지금 코드는 쓰지 않음. 다음 배포 때 지워도 됨 (PI 2026-12-06)
+    'ca.toast.resumed': '이전에 진행하던 평가를 불러왔습니다.',
+    'ca.toast.restarted': '진행 중이던 응답을 지우고 처음부터 시작합니다.'
   },
 
   en: {
@@ -468,8 +469,6 @@ T2D.i18n.add({
     'ca.err.reasonOther': 'You chose “Other” — please describe it.',
     'ca.err.endItems': 'Please answer the additional question.',
     'ca.toast.caseSaved': 'Case {n} ratings saved.',
-    'ca.toast.resumed': 'Your evaluation in progress has been restored.',
-    'ca.toast.restarted': 'The answers in progress were cleared. Starting from the beginning.',
     'ca.confirm.comboReset': 'Changing the preferred regimen clears the Phase 2–5 scores you already entered ({n}). Change it?',
 
     // ---- final / done ----
@@ -551,6 +550,9 @@ T2D.i18n.add({
     'ca.rx.coverage': 'Coverage',
     'ca.rx.alternatives': 'Alternatives',
     'ca.rx.perMonthHtml': '{cost} / month',
-    'ca.rx.krw': 'KRW {n}'
+    'ca.rx.krw': 'KRW {n}',
+    // 예전 코드(배포 직후 캐시에 남은 app.js ca-v4.0.1)만 쓰는 문구 — 지금 코드는 쓰지 않음. 다음 배포 때 지워도 됨 (PI 2026-12-06)
+    'ca.toast.resumed': 'Your evaluation in progress has been restored.',
+    'ca.toast.restarted': 'The answers in progress were cleared. Starting from the beginning.'
   }
 });

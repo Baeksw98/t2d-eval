@@ -116,7 +116,7 @@ const rowsOf = (dump, name) => {   // [{col: value}] from the mock dump (first r
   ok(!(await stored(KEY)), 'card: saved CA session removed');
   ok(!/restart=1/.test(page.url()) && /[?&]src=e2e/.test(page.url()), 'card: ?restart=1 stripped from the URL, src kept: ' + page.url());
   await wait(500);
-  ok(((await page.textContent('#toast')) || '').trim() === DICT.ko['ca.toast.restarted'] && await page.isVisible('#toast'), 'card: toast says the answers were cleared');
+  ok(!(await page.isVisible('#toast')), 'card: no toast (PI 2026-12-06: no reassurance message, just the start screen)');
   await snap('ca_intro_after_restart');
   await tab2.waitForTimeout(600);
   ok(await tab2.isVisible('#takeOverBtn'), 'second tab with the old session shows the stale screen');
