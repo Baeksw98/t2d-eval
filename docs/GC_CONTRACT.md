@@ -23,9 +23,9 @@ combination where the AI audit objected to the AI Rater and two judgments it fou
 Every set (v7 and sessions of the archived sets): an unfinished session first asks 「이어서 하기」 / 「처음부터 다시 하기」 ("Restart
 (처음부터 다시)").
 
-## Set v7 — audit check (site `gc-v7.0`, backend `2026-12-06.gc-backend-v9.1`)
+## Set v7 — audit check (site `gc-v7.0`, backend `2026-12-06.gc-backend-v9.2`)
 **Status:** built 2026-12-05; `cases/sets/v7.json` `"status": "draft"` until it goes live, then frozen (data_version `v7.gc-a37f4b2a`
-at build time; `v7.gc-66875bf7` before the checked peers, `v7.gc-a468574f` before the peers below); `cases/active.json` = `{ "set": "v4", "gc_set": "v7" }`. Go-live order: backend v9.1 pasted and checked ("Backend v9")
+at build time; `v7.gc-66875bf7` before the checked peers, `v7.gc-a468574f` before the peers below); `cases/active.json` = `{ "set": "v4", "gc_set": "v7" }`. Go-live order: backend v9.2 pasted and checked ("Backend v9")
 → v7 frozen, rebuilt, tests → push after the PI's approval → whoever has a v6 session in progress reloads `/gc/` and picks
 「처음부터 다시 하기」 (「이어서 하기」 finishes it on v6). PI 2026-12-05: per CDSS answer the physician picks one of its three drug
 combinations, then checks, in that combination, where the AI audit objected to the AI Rater (the conflict points) and two judgments
@@ -297,10 +297,10 @@ is selected in advance, because the physician chooses at run time.
   v1–v6 archives are byte-identical).
 
 ### Backend v9
-`GC_BACKEND_VERSION 2026-12-06.gc-backend-v9.1` (= v9 of 2026-12-05 + the two summary rules of v9.1 below; contains v8; new file
-`gas/gc/gc_check.gs`; `gas/GcCode.gs` regenerated with the embedded fallback `GC_ITEMS` = v7). v9 was never pasted, so the PI pastes
-v8 → v9.1 once. **Needs a repaste before the site switches to set v7** — otherwise the safety net keeps the answers on the
-physicians' devices until a backend ≥ v9 answers (the site checks `backend` ≥ `gc-backend-v9`; v9.1 passes).
+`GC_BACKEND_VERSION 2026-12-06.gc-backend-v9.2` (= v9 of 2026-12-05 + the summary rules of v9.1 and v9.2 and the GC_Raw rule of
+v9.2 below; contains v8; new file `gas/gc/gc_check.gs`; `gas/GcCode.gs` regenerated with the embedded fallback `GC_ITEMS` = v7). v9 and
+v9.1 were never pasted, so the PI pastes v8 → v9.2 once. **Needs a repaste before the site switches to set v7** — otherwise the safety
+net keeps the answers on the physicians' devices until a backend ≥ v9 answers (the site checks `backend` ≥ `gc-backend-v9`; v9.2 passes).
 - **v9.1 (2026-12-06, decision D5 — summary only, no sheet column or payload change):** (1) a `RestartOf` counts as a *replacement*
   only when the two sessions are the same physician — the same `EvaluatorId`, or, when either has none, the same `EvaluatorCode`
   (`gc_samePhys_`). A session another physician took over on the same device (a new name on the restart start screen → a new
@@ -309,6 +309,14 @@ physicians' devices until a backend ≥ v9 answers (the site checks `backend` �
   「이어서 검증한 세션」 (a restarted second Part is not counted twice). (2) [0] 「기기」 = the number of distinct `DeviceId`s of the
   code's sessions (v9 printed the number of evaluator ids as devices); the line reads 「검증자 ID n개 · 기기 m개」 and 「같은 판정을
   같은 기기에서 / 다른 기기에서 다시 함」 by that count. `tools/test_gc_v9.js` checks both (and fails on v9).
+- **v9.2 (2026-12-06, review findings VR1 / LC-2 / LC-4 — no sheet column or payload change):** (1) **GC_Raw keeps a re-sent response
+  once:** `doPost` remembers each `msg_id` it handled without an error for 6 hours (CacheService `gcmsg:<msg_id>`, ids matching
+  `[A-Za-z0-9-]{8,64}`; `gcSeenMsg_` / `gcNoteMsg_`). The same `msg_id` again — the site re-sends a response until it sees the answer:
+  an answer lost on the network, a page closed during the POST, or another tab of the same device taking over the same session — is
+  handled as before (every sheet write is an upsert with the same values) but not logged in GC_Raw again. A copy that comes back after
+  6 hours, or a request that ended in an error, is logged again (`MsgId` tells them apart). (2) [1] 참여율 counts the sessions
+  that were not replaced (as 완료율 next to it; column 「참여율 (대체 제외 시작 ÷ 방문 기기)」); 「세션 시작」 still includes them, and
+  the [1] note says so. `tools/test_gc_v9.js` checks both (the v9.2 block).
 - **`backend`** in every POST answer (`gcJson_`: results, errors, 'busy', the `view` beacon); `doGet` had it already.
 - **Kind `audit_check`** (the item's `kind` in the server's set data, else its unit's; fallback the payload's `kind`): judgments →
   `GC_Judgments` (never `GC_Pilot`); the session's `Kind` = `audit_check`. Per row: `RaterAgree`, `RaterReasons…` blank; `AuditKind` =
@@ -363,7 +371,7 @@ physicians' devices until a backend ≥ v9 answers (the site checks `backend` �
   (last log line 「✅ GC 응답 시트 준비 완료」; it only appends the new columns and creates `GC_Choices`); ③ 배포 → 배포 관리 → ✏️ on the
   deployment in use (the v8 deployment of 2026-12-05 = the URL in `gc/gc-config.js` ENDPOINT); ④ 버전 「새 버전」 → 배포 — **not 새
   배포** (a new deployment gets a new URL that the site does not use); same deployment, same `/exec` URL, no site change; ⑤ open the
-  `/exec` URL and check `"backend":"2026-12-06.gc-backend-v9.1"`.
+  `/exec` URL and check `"backend":"2026-12-06.gc-backend-v9.2"`.
 - Tests: `tools/test_gc_v9.js` (run by `tools/test_summary.js`).
 
 ## Restart (처음부터 다시)
@@ -419,8 +427,12 @@ D1–D9 of the v7 restart review (2026-12-06) are marked where they apply.
   set_id, cont?, changed?}}`: `of` = the old session id and `ev` = its `evaluator_id` (both '' for a preview session), `cont` = {set_id,
   linked, done_parts, prev_patients, prev_outs} when it was the second Part of a continuation, `changed` = a new evaluation of the
   new method (D1 / D6 below: no `of`). The latest restart on the device replaces the record. Writers: `noteRestart` (「처음부터 다시
-  하기」, `?restart=1`), `startNewMethod` (D1), `retireArchived` (D6), `parkForLink` (a finished archived session dropped by a `?part=`
-  link, D1). A record older than 7 days is ignored and removed.
+  하기」, `?restart=1` on `eval` / `final`), `noteFresh` (the GC card / `?restart=1` on a finished session, a next-Part draft or a stopped
+  continuation start — below: `of` '', `cont` or `changed`), `startNewMethod` (D1), `retireArchived` (D6), `parkForLink` (a finished
+  archived session dropped by a `?part=` link, D1). The record is written for the kind of the session it comes from (a real session
+  opened on a preview link writes the real record — review finding LC-1). 「새 검증 시작」 (another physician) removes the record of its
+  kind, so a leftover record never prefills or links the next physician's session (LC-3). A record older than 7 days is ignored and
+  removed.
 - **A continuation restarted** (`cont`, same set): the start screen marks the finished Part(s) done (not selectable) and the next
   session continues the first one — `linked_session_id` = the finished Part's session, `session_ordinal` 2, `done_parts`, the patients
   and answers seen before — so its done screen offers no finished Part. Another name typed on that start screen (another physician on
@@ -433,19 +445,26 @@ D1–D9 of the v7 restart review (2026-12-06) are marked where they apply.
   A preview session neither uses nor clears the real record; it uses only the preview one. With a changed profile and a new
   evaluator id (another name first, the same name later) the server keeps two physicians and [0] flags the split
   (「전문의 정보(Eval_*)가 서로 다름」) — check [0] and merge by hand if needed.
-- **A finished session of another set** (D1; e.g. a v6 session finished on the v7 site, or a preview session of another set): its
+- **A finished session of another set** (D1; e.g. a v6 session finished on the v7 site, or a preview session of another set — «another
+  set» = another set than the one of the session's kind: the active set for a real session, on any link, and the preview link's set
+  for a preview session; a REAL v7 session opened on an old `?preview=v6` link is the new method and keeps its continuation, which then
+  goes on on the real link — review finding LC-1; the D2 line of the question follows the same rule): its
   done screen offers no Part of its own set; instead a card 「검증 방식이 바뀌었습니다」 (`#methodCard`) — 「마치신 검증은 예전 방식입니다.
   다음 검증은 새 방식으로 처음부터 시작합니다 (검증자 정보는 미리 채워 두고, 참여 자격과 동의는 다시 여쭙니다).」 — with one button per
   visible Part of the page's set, 「Part A 시작하기」 + its time (a preview link of a set that is not active: one button 「새 방식으로
   시작하기」, the Part is chosen on the preview start screen). Pressing one: the stored state is read again (another session → this page
   stops), unsent answers → `gc:state:v2:unsent` (`dropSession`), `gc:state:v2` removed, the record with `of` '' and `ev`, `pf.changed`,
-  then `/gc/?part=<id>` (the other parameters kept; `part`, `resume`, `restart`, `reset` dropped), after any send in flight
+  then `/gc/?part=<id>` (the other parameters kept; `part`, `resume`, `restart`, `reset` dropped, and `preview` too for a real
+  session, with `test=1` added for a real test session — a real session's new evaluation or next-Part continuation never starts on a
+  preview page, where it would become a preview session that sends nothing; preview pages also ignore a real next-Part draft;
+  「처음부터 다시 하기」 of a real session on a preview page stays as decided: the real record waits for the next real link,
+  `preview-guard`), after any send in flight
   (`leaveAfterFlush`). The start screen is prefilled with the notice above; eligibility and consent are asked again; the new session
   has the old `evaluator_id` when the name is the same, no `restart_of`, and is not linked (ordinal 1). A finished session of the page's
   own set keeps the continuation offer. 「새 검증 시작」 (another physician) on any done screen: unsent answers are kept, not deleted (D7)
   — confirm 「보내지 못한 답 {n}건은 이 기기에 보관했다가 연결되면 보냅니다. 새로 시작하시겠습니까?」 (n = `unsentAnswers`; without
   unsent answers the former confirm), then — after `afterDialog`, the stored state read again (another session → this page stops) —
-  they move to the queue and are sent once, after any send in flight.
+  they move to the queue and are sent once, after any send in flight; the restart record of its kind is removed (LC-3).
 - **An archived continuation draft or a stopped start** (D6; real links only): a next-Part continuation draft (`gc:draft:v2` with
   `linked`) of another set than the active one is never continued — `retireArchived` (at boot) moves its pending answers (the previous
   Part's unsent answers) to `gc:state:v2:unsent` (sent once), removes the draft and writes the record (`pf.changed`, no Part) → the
@@ -455,12 +474,46 @@ D1–D9 of the v7 restart review (2026-12-06) are marked where they apply.
   unchanged.
 - **Starting a session in a page whose start screen is stale** (another tab stored a session after it was drawn): never overwrites
   it — an unfinished session reloads the page (it then asks), a finished session's unsent answers go to the queue, a preview session on
-  a real link goes to `gc:preview:state:v2`.
-- **Links:** `/gc/?resume=1` resumes without asking (toast 「이전에 진행하던 검증을 불러왔습니다.」). `/gc/?restart=1` restarts without
-  the question and without the confirm, before any set is loaded (so also for an archived-set session; after `separatePreview`, before
-  `parkForLink`), for `eval` / `final` only — a `done` session is kept (it may hold a continuation and unsent answers) — and only a
-  session of the link's kind: `?preview=…&restart=1` never drops a real session (it shows the question about it), and on a real link a
-  preview session has already been set aside by `separatePreview`; toast 「이전 검증을 지우고 시작 화면부터 다시 합니다.」. Both parameters are removed from the address (`history.replaceState`; other parameters and
+  a real link goes to `gc:preview:state:v2`; another window's start in progress (`starting`, below) reloads the page into the wait;
+  another next-Part draft of the same kind stored meanwhile (it may hold the previous Part's unsent answers) reloads the page into
+  that draft's start screen instead of removing it.
+- **Real and preview drafts** (review finding N3): `gc:draft:v2` is shared by real next-Part drafts and preview ones (`preview: true`);
+  one kind never removes or overwrites the other's. A preview draft written while a real draft holds the slot waits in
+  `gc:preview:draft:v2` (the place `separatePreview` uses); a real draft written over a preview one first moves that one there (real
+  first; `writeDraftSlot`). A preview page reads its draft from there while the slot holds a real one (`pageDraftAt`). A session start
+  removes only the draft of its own kind with the same `linked` (`removeDraftSlot`: a real draft, another tab's draft or an archived
+  one stays — before, a preview start removed a real 'Part B 이어서 검증하기' draft with Part A's unsent answers); a stopped start
+  becomes a draft of its own kind (`settleStarting` → `writeDraftSlot`); a start screen's draft listener reloads only when its own
+  draft (same `linked`) is removed. e2e run `draft-guard`.
+- **A start in another window** (review finding RS1; two windows on the same 'Part B 이어서 검증하기' start screen): `startSession`
+  stores `starting` at once (before it removes the draft; the tab marks its own start in sessionStorage `gc:starting`). A page that
+  opens — or reloads because that draft was removed — while another window's real start (sent to the server, not a preview) is less
+  than `START_TIMEOUT_MS` + 5 s (20 s) old does not turn it back into a draft: it shows 「다른 탭(창)에서 검증을 시작하고 있습니다 ·
+  잠시 기다려 주세요. 시작되면 이 화면이 저절로 바뀝니다.」 (`#waitStartCard`, `renderWaitStart`) and reloads when the stored session
+  changes (the start finished → the question about it) or when the 20 s have passed (that window closed → `settleStarting` as before).
+  This tab's own start stopped by a reload (the marker), a preview start (assigned on the device) and an older start are settled at
+  once. Before, the second window's reload settled the first window's start: that window stopped and the server kept a session that
+  only started. e2e runs `draft-guard` (preview), `be-start-race` (backend).
+- **Links:** `/gc/?resume=1` resumes without asking (toast 「이전에 진행하던 검증을 불러왔습니다.」; a `done` session is shown as it is).
+  `/gc/?restart=1` (the landing card, the banner's 「처음부터 다시」) starts over without the question and without the confirm, before
+  any set is loaded (so also for an archived-set session; after `separatePreview` and `retireArchived`, before `parkForLink`), and
+  only a session or draft of the link's kind: `?preview=…&restart=1` never drops a real session (it shows the question about it), and
+  on a real link a preview session has already been set aside by `separatePreview`. **PI 2026-12-06** (「이어서 하기를 누르는 게 아니면
+  … 새로 누르면 무조건 다 초기화되어서 새로 시작」 — supersedes 'a `done` session is kept'; review finding VR3): only 「이어서 하기」
+  continues; `?restart=1` clears whatever is stored:
+  - `eval` / `final` → as 「처음부터 다시 하기」 (`noteRestart`: `of`, `ev`; the next session's `restart_of`); toast 「이전 검증을 지우고
+    시작 화면부터 다시 합니다.」;
+  - `done` (e.g. Part A done → Part B offer), a next-Part continuation draft (`gc:draft:v2` with `linked`) and a stopped continuation
+    start (`starting`, first made a draft by `settleStarting`; a stopped first session is dropped as before) → `noteFresh`: unsent
+    answers (the session's outbox, the draft's `pending`, minus the sent ring) go to `gc:state:v2:unsent` and are sent once; the
+    session / draft is removed (if the move or the removal fails nothing changes); the record has `of` '' (no `restart_of` — nothing is
+    replaced), `ev`, the name and profile, and — same set — `cont` {linked = the finished session, `done_parts` incl. its Part,
+    `prev_patients`, `prev_outs`, `prev_units` = its answer order} (a draft: its `linked`, `done_parts`, Part), or — another set —
+    `changed` (the D1 notice). The start screen asks eligibility and consent again, prefills the name and profile, marks the finished
+    Part(s) done and preselects the one Part left; the new session is linked to the finished one (ordinal 2; another name → unlinked,
+    `syncRestartCont`). When every visible Part is done the link is not kept and every Part can be chosen (a new evaluation). Toast
+    「보내신 답은 그대로 저장되어 있습니다. 시작 화면부터 새로 시작합니다.」 (`gc.toast.restartedNew`).
+  Both parameters are removed from the address (`history.replaceState`; other parameters and
   the hash kept). The app's own reloads (stale-tab takeover, load-fail 「다시 시도」, 「이전 검증 이어서 하기」) set the one-shot
   sessionStorage `gc:resume_once` = that session id, so they never ask (the only restart key left in sessionStorage).
 - **Unsent queue** `gc:state:v2:unsent`: `flushUnsent()` sends the payloads one by one, as they are, removes each after success
@@ -471,7 +524,11 @@ D1–D9 of the v7 restart review (2026-12-06) are marked where they apply.
   stops after the current request (`flush` checks that the session is still `S`), a request that succeeds removes its copy from the
   queue (`forgetCopies`), and the queue is sent after it (`flushRun`) — every payload is POSTed once. A page that leaves after dropping
   a session (D1, a reload into another set) waits for the send in flight first (`leaveAfterFlush`). The audit_check safety net applies
-  to these payloads too.
+  to these payloads too. **In-flight markers** (review findings VR1 / LC-2): a payload being POSTed by one tab is marked in localStorage
+  `gc:state:v2:inflight` (`{msg_id: {at, tab}}`, an entry older than the POST timeout + 5 s is ignored); another tab that holds a copy of
+  it (the question's boot flush, 「이어서 하기」 / 「처음부터 다시 하기」 / the card in a second tab, the queue) waits until the mark is
+  gone — sent (sent ring) → dropped, else sent itself — instead of POSTing it a second time. A page closed in the middle of a POST
+  cannot clear or finish its mark; its copy is sent again later and backend v9.2 logs it in GC_Raw only once (the sheets upsert).
 - **A page whose session was replaced** (another tab, or a page coming back from the back/forward cache, after 「처음부터 다시 하기」,
   `?restart=1` or a new session in another page): before any save, on `pageshow` (persisted) and on `visibilitychange` the page compares
   the stored state with its own session; if it was removed or is another session it stops — 「지난 화면 · 이 기기에 저장된 검증이
@@ -493,18 +550,28 @@ D1–D9 of the v7 restart review (2026-12-06) are marked where they apply.
   a click always starts over — an unfinished session of any set (`eval` / `final`, not a preview) is cleared without a question or a
   confirm (its unsent answers go to `gc:state:v2:unsent` and are sent; `restart_of` as for 「처음부터 다시 하기」; the start screen
   prefilled, eligibility + consent again); a finished session (`done`, e.g. Part A done → Part B offer), a continuation draft and a
-  stopped start are kept as for `?restart=1`. While an unfinished GC session is saved the card says 「누르면 처음부터 새로 시작합니다」
-  (`#pcGcRestart`, as `#pcCaRestart`). Only the banner's 「이어서 하기」 continues. Plain `/gc/` (KakaoTalk links, the GC QR
-  `gc/?src=qr`, reloads) still asks. e2e: `tools/e2e_gc_v7.js --backend` run `be-card`; `tools/test_site.js`.
+  stopped continuation start are cleared too (VR3, `?restart=1` above: unsent answers kept and sent, the finished Part shown done and the
+  next session linked to it). While a real GC session at `eval` / `final` / `done`, a stopped continuation start or a real next-Part
+  draft is saved the card says 「누르면 처음부터 새로 시작합니다」 (`#pcGcRestart`, as `#pcCaRestart`; `gcCardRestarts`; never for
+  preview sessions or for unsent answers alone). Only the banner's 「이어서 하기」 continues. Plain `/gc/` (KakaoTalk links, the GC QR
+  `gc/?src=qr`, reloads) still asks. e2e: `tools/e2e_gc_v7.js --backend` run `be-card` (unfinished and finished sessions),
+  preview runs `card-new` (done, draft) and `a-b-iphone` (both Parts done); `tools/test_site.js`.
+- **Ghost taps** (review finding VR2): a tap on 「이어서 하기」 or 「Part B 이어서 검증하기」 changes the screen at once; for 450 ms
+  (`NAV_LOCK_MS`) a tap inside that button's area (± 12 px) is ignored (`guardGhostTap`, a capture-phase listener on `document`), so
+  the second tap of a double tap never opens an evidence pop-up (`opened.refs`), answers, picks or starts Part B. Keyboard
+  activation (`detail` 0) is never held back. e2e run `ghost-tap`.
 - No restart or leave control on judgment screens. Multi-tab protection (apart from the question page above), parking, preview
   separation, `settleStarting` (apart from D6), the load-fail retry, continuation drafts of the active set, language pinning and
   blinding are unchanged.
 - **Analysis:** answers already sent stay on the server; a physician who restarts and answers a judgment again counts once — the latest
   answer per physician × judgment (GC_Adjudication, GC_Summary); the two sessions are linked by `RestartOf` (and share `EvaluatorId`
-  when the name was the same). Backend v9.1 counts a `RestartOf` as a replacement in [1] only for the same physician ("Backend v9").
-- **Tests:** `tools/e2e_gc_v7.js` runs `restart`, `tabs`, `bfcache`, `cont-restart`, `preview-guard`, `live-v6`, `unpark`,
-  `live-done` (D1, D7), `live-draft` (D6 on states written by the live site), `restart-info` (D9) and, with `--backend`, `be-restart`,
-  `be-inflight`, `be-askflush` (the question's boot flush is recorded, never re-sent), `be-live-v6`; `tools/test_gc.js` `dropSession`; `tools/test_site.js` the landing items (D6, D8, preview); `tools/test_gc_v9.js` the v9.1 rules.
+  when the name was the same). Backend v9.1+ counts a `RestartOf` as a replacement in [1] only for the same physician ("Backend v9");
+  a session cleared by the card after it was finished has no `RestartOf` (it is not replaced: its answers count as they are).
+- **Tests:** `tools/e2e_gc_v7.js` runs `restart`, `tabs`, `bfcache`, `cont-restart`, `card-new` (VR3), `ghost-tap` (VR2),
+  `preview-guard`, `live-v6`, `unpark`, `live-done` (D1, D7), `live-draft` (D6 on states written by the live site), `restart-info` (D9),
+  `tabs-race`, `lc1`, `draft-guard` (N3, RS1) and, with `--backend`, `be-restart`, `be-card`, `be-inflight`, `be-askflush` (the
+  question's boot flush is recorded, never re-sent), `be-live-v6`, `be-live-inflight`, `be-start-race` (RS1); `tools/test_gc.js` `dropSession`; `tools/test_site.js` the landing items (D6, D8, preview) and the card's hint;
+  `tools/test_gc_v9.js` the v9.1 and v9.2 rules.
 
 ## Tracks — set v6 (site `gc-v6.0`–`gc-v6.1`, backend `2026-12-04.gc-backend-v8`)
 **Live since 2026-12-05** (`cases/active.json` `gc_set` was `v6`, set frozen); **superseded by set v7** (above) when v7 goes live —
@@ -534,7 +601,8 @@ named 「예전 방식 Part A」, site `gc-v7.0`) writes the parked state back t
 The session started from the link carries `entry.parked_of` = the parked session id (GC_Raw payload only; no sheet column).
 If another tab stored a session on this browser after the start screen was drawn, 「이전 검증 이어서 하기」 parks that session first (a
 preview session goes to `gc:preview:state:v2`) instead of overwriting it (site `gc-v6.1`). `tools/e2e_gc_tracks.js` run `starting`
-checks the two stopped-start rows, parking a stopped continuation and this swap.
+checks the two stopped-start rows, parking a stopped continuation and this swap. A real start of the active set that another window began less than 20 s ago is
+waited for, not settled (site `gc-v7.0`, review finding RS1 — 'A start in another window' under "Restart").
 `?preview=` links never park. Checked end to end with states written by the 12-02 site (`gc-v3.0.1`) and by origin/main.
 
 **Preview sessions continue only on preview links (site `gc-v6.1`).** Before, a session started from `/gc/?preview=<set>` (stored in
@@ -544,7 +612,8 @@ Now `separatePreview()` runs first in `ensureSet` (before `parkForLink` and `sav
 stored preview session to `gc:preview:state:v2` and a preview continuation draft (`gc:draft:v2` with `linked` and `preview: true`,
 written by `restart(nextPart)` of a preview session) to `gc:preview:draft:v2`, byte-for-byte; the real start screen opens and nothing
 of the preview is parked, loaded or sent. A `?preview=` link with no stored session or draft moves them back (the session first) and
-continues where it was. A real session still resumes, and sends, on a preview link (unchanged). `?reset=1` also clears the two
+continues where it was. While a real next-Part draft holds `gc:draft:v2`, a preview draft stays in `gc:preview:draft:v2` and
+the preview page reads and removes it there (site `gc-v7.0`, review finding N3 — 'Real and preview drafts' under "Restart"). A real session still resumes, and sends, on a preview link (unchanged). `?reset=1` also clears the two
 `gc:preview:*` keys. `tools/e2e_gc_tracks.js` run `previewsep` checks both directions, the draft and the reset.
 
 **An archived set's files cannot be loaded (site `gc-v6.1`).** A stored session (or continuation draft) of another set needs that
@@ -1089,7 +1158,9 @@ Audit display order, Tracks — set v6: `GC_Sessions.Kind`, sheets `GC_Pilot` / 
   `ItemSec`, `ActiveSec`, `Changes`, `Opened*` are the session's cumulative values for the item: at submission for
   completed sessions (the `gc_finish` copy updates them even when the verdict is unchanged, never lowering a value),
   otherwise at the item's last 다음. `TTFDSec` = time to the first decision.
-- **GC_Raw**: `ReceivedAt, Action, SessionId, MsgId, IsTest, Payload, ElapsedMs, Error`. `Payload` = the request as received
+- **GC_Raw**: `ReceivedAt, Action, SessionId, MsgId, IsTest, Payload, ElapsedMs, Error`. One row per received request; since backend
+  v9.2 a request whose `msg_id` was already handled without an error in the last 6 hours (a re-sent copy) is not logged again.
+  `Payload` = the request as received
   (JSON, clipped only past the cell limit). Values the backend derives while handling it (the case-set record `_set`, the evaluator
   columns `_gcev`) are non-enumerable and never logged (v4).
 

@@ -49,9 +49,10 @@
  *      ③ [배포] → [배포 관리] → 지금 쓰는 배포(2026-12-05 에 만든 v8 배포, 사이트 gc/gc-config.js ENDPOINT 의 URL)의 ✏️(수정)
  *      ④ 버전: '새 버전' → [배포]   ※ [새 배포]는 누르지 마세요 — 웹 앱 URL 이 바뀌어 사이트가 응답을 보내지 못합니다.
  *         같은 배포 · 같은 웹 앱 URL 이라 사이트 설정은 바꾸지 않아도 됩니다.
- *      ⑤ 웹 앱 URL(…/exec)을 브라우저 주소창에 열어 "backend":"2026-12-06.gc-backend-v9.1" 이 보이는지 확인
- *    (v9.1 = v9 + 요약 규칙: 「처음부터 다시 하기」의 대체는 같은 전문의일 때만 · [0] 의 기기 수 = DeviceId 수, 2026-12-06.
- *     v9 를 아직 붙여 넣지 않았으므로 v8 → v9.1 한 번이면 됩니다)
+ *      ⑤ 웹 앱 URL(…/exec)을 브라우저 주소창에 열어 "backend":"2026-12-06.gc-backend-v9.2" 이 보이는지 확인
+ *    (v9.2 = v9 + 요약 규칙: 「처음부터 다시 하기」의 대체는 같은 전문의일 때만 · [0] 의 기기 수 = DeviceId 수 · [1] 참여율은 대체된
+ *     세션을 빼고 셈 + 같은 응답(msg_id)을 다시 받으면 GC_Raw 에 한 번만 적음, 2026-12-06. v9 · v9.1 은 붙여 넣은 적이 없으므로
+ *     v8 → v9.2 한 번이면 됩니다)
  *    setup 은 GC_Sessions 오른쪽 끝에 Choices · ChoicesN · RestartOf, GC_Judgments 오른쪽 끝에 Kind · VerdictSource 열만 덧붙이고,
  *    조합 선택 시트 GC_Choices 를 만듭니다. 기존 응답 · 열 위치는 그대로입니다.
  *    ⚠️ v9 를 먼저 붙여 넣고, 그다음에 사이트를 세트 v7 로 바꾸세요. 사이트는 세트 v7 의 답을 응답에 "backend" 가 v9 이상일 때만
@@ -81,7 +82,7 @@
 // GC 응답 스프레드시트 ID. 비워 두면 setup 이 새 스프레드시트를 만들고 그 ID 를 스크립트 속성(GC_SPREADSHEET_ID)에 저장합니다.
 var GC_SPREADSHEET_ID = "";
 var GC_SPREADSHEET_NAME = '가이드라인 부합도 검증 (GC) 응답';
-var GC_BACKEND_VERSION = '2026-12-06.gc-backend-v9.1';
+var GC_BACKEND_VERSION = '2026-12-06.gc-backend-v9.2';
 
 // ============================================================
 // HTTP ENTRY POINTS
@@ -126,12 +127,14 @@ function doPost(e) {
     ss = gcSs_();
     var db = {};   // 요청 단위 시트 캐시: 시트마다 1번만 읽고, 끝에서 한 번에 쓴다
     var result = { ok: true };
-    gcHandle_(ss, db, p, result);   // GC_Sessions · GC_Judgments 기록(flush 포함)
+    var dup = gcSeenMsg_(p.msg_id);   // 이미 받아 처리한 응답 (사이트가 다시 보냄)
+    gcHandle_(ss, db, p, result);   // GC_Sessions · GC_Judgments 기록(flush 포함) — 같은 응답은 같은 값으로 덮어쓰므로 다시 처리해도 같음
     // 새 실제 판정이 있으면 표시만 해 두고, 요약은 10분 주기 트리거(refreshGcSummaryIfDirty)가 다시 만든다
     if (!p.is_test && (p.action === 'gc_judgment' || p.action === 'gc_finish')) {
       PropertiesService.getScriptProperties().setProperty('GC_SUMMARY_DIRTY', '1');
     }
-    gcLogRaw_(ss, p, Date.now() - t0, '');
+    if (!dup) gcLogRaw_(ss, p, Date.now() - t0, '');
+    gcNoteMsg_(p.msg_id);
     return gcJson_(result);
   } catch (err) {
     console.error(err && err.stack || err);
@@ -170,6 +173,29 @@ function gcHandleView_(body) {
   } finally {
     gcRelease_(lock);
   }
+}
+
+/**
+ * 같은 응답(msg_id)을 다시 받았는지 (백엔드 v9.2~): 사이트는 응답을 받은 것이 확인될 때까지 다시 보낸다 — 응답을 받지 못한 경우(연결
+ * 끊김 · 시간 초과)나, 보내는 중에 그 페이지가 닫히거나 같은 기기의 다른 탭이 같은 세션을 처음부터 다시 · 이어서 한 경우에는 서버가 이미
+ * 처리한 응답이 한 번 더 온다. 시트 기록은 같은 값으로 덮어쓰므로 그대로 처리하고, GC_Raw(받은 요청 원문)에는 처음 한 번만 적는다.
+ * 최근 6시간(CacheService) 안에 성공으로 처리한 msg_id 만 알아본다 — 그보다 늦게 다시 온 것은 GC_Raw 에 다시 적힌다 (MsgId 로 구별).
+ * 오류로 끝난 요청은 적어 두지 않으므로 다시 보내면 GC_Raw 에 그대로 적힌다.
+ */
+var GC_MSG_CACHE_SEC = 21600;
+function gcMsgKey_(id) {
+  id = String(id == null ? '' : id);
+  return /^[A-Za-z0-9-]{8,64}$/.test(id) ? 'gcmsg:' + id : '';
+}
+function gcSeenMsg_(id) {
+  var k = gcMsgKey_(id);
+  if (!k) return false;
+  try { var c = CacheService.getScriptCache(); return !!(c && c.get(k)); } catch (eC) { return false; }
+}
+function gcNoteMsg_(id) {
+  var k = gcMsgKey_(id);
+  if (!k) return;
+  try { var c = CacheService.getScriptCache(); if (c) c.put(k, '1', GC_MSG_CACHE_SEC); } catch (eC) {}
 }
 
 function gcLogRaw_(ss, p, elapsedMs, error) {

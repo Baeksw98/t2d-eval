@@ -884,6 +884,7 @@ async function runFlow(browser, kind, firstPart, urlPart, apat) {
   } else {
     // continuation into the other Part
     await page.click(`[data-next-part="${other}"]`);
+    await sleep(520);   // the ghost-tap guard (VR2) ignores taps where that button was for 450 ms
     await page.waitForSelector('#evaluatorCard');
     if (await page.$('#evConsent')) fail(`[${kind}] continuation asks for consent again`);
     if (await page.$('#evName')) fail(`[${kind}] continuation asks for the profile again`);

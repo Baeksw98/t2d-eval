@@ -49,9 +49,10 @@
  *      ③ [배포] → [배포 관리] → 지금 쓰는 배포(2026-12-05 에 만든 v8 배포, 사이트 gc/gc-config.js ENDPOINT 의 URL)의 ✏️(수정)
  *      ④ 버전: '새 버전' → [배포]   ※ [새 배포]는 누르지 마세요 — 웹 앱 URL 이 바뀌어 사이트가 응답을 보내지 못합니다.
  *         같은 배포 · 같은 웹 앱 URL 이라 사이트 설정은 바꾸지 않아도 됩니다.
- *      ⑤ 웹 앱 URL(…/exec)을 브라우저 주소창에 열어 "backend":"2026-12-06.gc-backend-v9.1" 이 보이는지 확인
- *    (v9.1 = v9 + 요약 규칙: 「처음부터 다시 하기」의 대체는 같은 전문의일 때만 · [0] 의 기기 수 = DeviceId 수, 2026-12-06.
- *     v9 를 아직 붙여 넣지 않았으므로 v8 → v9.1 한 번이면 됩니다)
+ *      ⑤ 웹 앱 URL(…/exec)을 브라우저 주소창에 열어 "backend":"2026-12-06.gc-backend-v9.2" 이 보이는지 확인
+ *    (v9.2 = v9 + 요약 규칙: 「처음부터 다시 하기」의 대체는 같은 전문의일 때만 · [0] 의 기기 수 = DeviceId 수 · [1] 참여율은 대체된
+ *     세션을 빼고 셈 + 같은 응답(msg_id)을 다시 받으면 GC_Raw 에 한 번만 적음, 2026-12-06. v9 · v9.1 은 붙여 넣은 적이 없으므로
+ *     v8 → v9.2 한 번이면 됩니다)
  *    setup 은 GC_Sessions 오른쪽 끝에 Choices · ChoicesN · RestartOf, GC_Judgments 오른쪽 끝에 Kind · VerdictSource 열만 덧붙이고,
  *    조합 선택 시트 GC_Choices 를 만듭니다. 기존 응답 · 열 위치는 그대로입니다.
  *    ⚠️ v9 를 먼저 붙여 넣고, 그다음에 사이트를 세트 v7 로 바꾸세요. 사이트는 세트 v7 의 답을 응답에 "backend" 가 v9 이상일 때만
@@ -81,7 +82,7 @@
 // GC 응답 스프레드시트 ID. 비워 두면 setup 이 새 스프레드시트를 만들고 그 ID 를 스크립트 속성(GC_SPREADSHEET_ID)에 저장합니다.
 var GC_SPREADSHEET_ID = "";
 var GC_SPREADSHEET_NAME = '가이드라인 부합도 검증 (GC) 응답';
-var GC_BACKEND_VERSION = '2026-12-06.gc-backend-v9.1';
+var GC_BACKEND_VERSION = '2026-12-06.gc-backend-v9.2';
 
 // ============================================================
 // HTTP ENTRY POINTS
@@ -126,12 +127,14 @@ function doPost(e) {
     ss = gcSs_();
     var db = {};   // 요청 단위 시트 캐시: 시트마다 1번만 읽고, 끝에서 한 번에 쓴다
     var result = { ok: true };
-    gcHandle_(ss, db, p, result);   // GC_Sessions · GC_Judgments 기록(flush 포함)
+    var dup = gcSeenMsg_(p.msg_id);   // 이미 받아 처리한 응답 (사이트가 다시 보냄)
+    gcHandle_(ss, db, p, result);   // GC_Sessions · GC_Judgments 기록(flush 포함) — 같은 응답은 같은 값으로 덮어쓰므로 다시 처리해도 같음
     // 새 실제 판정이 있으면 표시만 해 두고, 요약은 10분 주기 트리거(refreshGcSummaryIfDirty)가 다시 만든다
     if (!p.is_test && (p.action === 'gc_judgment' || p.action === 'gc_finish')) {
       PropertiesService.getScriptProperties().setProperty('GC_SUMMARY_DIRTY', '1');
     }
-    gcLogRaw_(ss, p, Date.now() - t0, '');
+    if (!dup) gcLogRaw_(ss, p, Date.now() - t0, '');
+    gcNoteMsg_(p.msg_id);
     return gcJson_(result);
   } catch (err) {
     console.error(err && err.stack || err);
@@ -170,6 +173,29 @@ function gcHandleView_(body) {
   } finally {
     gcRelease_(lock);
   }
+}
+
+/**
+ * 같은 응답(msg_id)을 다시 받았는지 (백엔드 v9.2~): 사이트는 응답을 받은 것이 확인될 때까지 다시 보낸다 — 응답을 받지 못한 경우(연결
+ * 끊김 · 시간 초과)나, 보내는 중에 그 페이지가 닫히거나 같은 기기의 다른 탭이 같은 세션을 처음부터 다시 · 이어서 한 경우에는 서버가 이미
+ * 처리한 응답이 한 번 더 온다. 시트 기록은 같은 값으로 덮어쓰므로 그대로 처리하고, GC_Raw(받은 요청 원문)에는 처음 한 번만 적는다.
+ * 최근 6시간(CacheService) 안에 성공으로 처리한 msg_id 만 알아본다 — 그보다 늦게 다시 온 것은 GC_Raw 에 다시 적힌다 (MsgId 로 구별).
+ * 오류로 끝난 요청은 적어 두지 않으므로 다시 보내면 GC_Raw 에 그대로 적힌다.
+ */
+var GC_MSG_CACHE_SEC = 21600;
+function gcMsgKey_(id) {
+  id = String(id == null ? '' : id);
+  return /^[A-Za-z0-9-]{8,64}$/.test(id) ? 'gcmsg:' + id : '';
+}
+function gcSeenMsg_(id) {
+  var k = gcMsgKey_(id);
+  if (!k) return false;
+  try { var c = CacheService.getScriptCache(); return !!(c && c.get(k)); } catch (eC) { return false; }
+}
+function gcNoteMsg_(id) {
+  var k = gcMsgKey_(id);
+  if (!k) return;
+  try { var c = CacheService.getScriptCache(); if (c) c.put(k, '1', GC_MSG_CACHE_SEC); } catch (eC) {}
 }
 
 function gcLogRaw_(ss, p, elapsedMs, error) {
@@ -1713,7 +1739,7 @@ function gc_s1_(o, G) {
   // 「처음부터 다시 하기」로 대체된 세션(백엔드 v9~)이 있으면: 시작만 · 진행 중에서 빼고(중도 포기가 아님) 완료율의 분모에서도 빼며, 오른쪽 끝 열에 따로 셈
   var anyRep = G.pool.some(function (s) { return s.replaced; });
   o.head(['구분', '방문 수 (GC 소개 화면)', '방문 고유 기기', '세션 시작', '시작만 (started)', '진행 중 (in_progress)', '완료 (completed)',
-    '판정 1건 이상 세션', '완료율 (완료 ÷ 시작)', '참여율 (시작 ÷ 방문 기기)'].concat(anyRep ? ['처음부터 다시 하기로 대체된 세션'] : []));
+    '판정 1건 이상 세션', '완료율 (완료 ÷ 시작)', '참여율 (대체 제외 시작 ÷ 방문 기기)'].concat(anyRep ? ['처음부터 다시 하기로 대체된 세션'] : []));
   var row = function (label, sess, visits) {
     var live = sess.filter(function (s) { return !s.replaced; });
     var by = function (st) { return live.filter(function (s) { return s.status === st; }).length; };
@@ -1721,7 +1747,7 @@ function gc_s1_(o, G) {
     var done = by('completed');
     o.add([label, visits ? visits.length : '', dev, sess.length, by('started'), by('in_progress'), done,
       sess.filter(function (s) { return s.rows.length > 0; }).length, live.length ? r3_(done / live.length) : '',
-      (visits && dev) ? r3_(sess.length / dev) : ''].concat(anyRep ? [sess.length - live.length] : []));
+      (visits && dev) ? r3_(live.length / dev) : ''].concat(anyRep ? [sess.length - live.length] : []));   // 참여율: 대체된 세션 제외 (v9.2~)
   };
   row('전체', G.pool, G.V.exists ? G.visits : null);
   if (G.multi || G.sets.some(function (st) { return st.id !== 'v1'; })) {
@@ -1738,7 +1764,8 @@ function gc_s1_(o, G) {
   o.note('화면 언어 = 세션을 시작한 언어(UiLangStart, 없으면 UiLang, 둘 다 없으면 ko).');
   if (anyRep) o.note('처음부터 다시 하기로 대체된 세션 = 다른 세션의 RestartOf 인 세션(전문의가 지우고 다시 시작함; 두 세션이 같은 전문의 — ' +
     '같은 EvaluatorId, 어느 한쪽에 없으면 같은 EvaluatorCode — 일 때만). 중도 포기가 아니므로 시작만 · 진행 중에서 빼고 ' +
-    '완료율의 분모(시작)와 아래 「이어서 검증한 세션」에서도 뺍니다. 그 세션에서 보낸 판정은 그대로 남고, 같은 판정은 나중 답을 씁니다(전문의 × 판정 최신 1건).');
+    '완료율의 분모(시작) · 참여율(대체 제외 시작 ÷ 방문 기기, 백엔드 v9.2~)과 아래 「이어서 검증한 세션」에서도 뺍니다(「세션 시작」 열에는 들어 있음). ' +
+    '그 세션에서 보낸 판정은 그대로 남고, 같은 판정은 나중 답을 씁니다(전문의 × 판정 최신 1건).');
   var nCross = (G.crossRestarts || []).filter(function (id) { return G.pool.some(function (s) { return s.id === id; }); }).length;
   if (nCross) o.note('다른 전문의가 처음부터 다시 하기로 이어받은 세션 ' + nCross + '개는 대체로 보지 않고 원래 상태로 셉니다 ' +
     '(같은 기기에서 다른 이름으로 시작 — 그 세션의 RestartOf 는 GC_Sessions 에 그대로 남음; 백엔드 v9.1~).');
@@ -2373,7 +2400,8 @@ function gcCbDefs_(a) {
   S('UserAgent', '브라우저 정보', '문자열');
   // GC_Raw
   a(GC_SHEET.RAW + '.ReceivedAt', '서버가 요청을 받은 시각', '날짜시간');
-  a(GC_SHEET.RAW + '.MsgId', '클라이언트 메시지 ID (재전송 식별)', '문자열');
+  a(GC_SHEET.RAW + '.MsgId', '클라이언트 메시지 ID (재전송 식별). 백엔드 v9.2~: 최근 6시간 안에 처리한 같은 MsgId 를 다시 받으면 시트 기록은 같은 값으로 ' +
+    '덮어쓰고 GC_Raw 에는 다시 적지 않음 (그보다 늦게 다시 온 것은 행이 하나 더 생김 — 분석은 MsgId 로 중복 제거)', '문자열');
   a(GC_SHEET.RAW + '.IsTest', '시험 응답 여부', 'TRUE/FALSE');
   a(GC_SHEET.RAW + '.Payload', '요청 원문', 'JSON (49,000자에서 절단)');
   a(GC_SHEET.RAW + '.ElapsedMs', '서버 처리 시간', '정수 (ms)');
@@ -2987,7 +3015,7 @@ function gcCbCheckDefs_(a, V) {
   S('ChoicesN', '조합을 고른 답변(모델) 수 (AI 감사 확인 Part; 그 밖의 세션 = 빈칸)', '정수 (0–4)');
   S('RestartOf', '「처음부터 다시 하기」로 시작한 세션이면 그 앞(지운) 세션의 ID (entry.restart_of; 모든 세트, 백엔드 v9~; 이름과 관계없이 기기의 ' +
     '기록 그대로 — 원자료). 같은 전문의의 두 세션은 요약에서 전문의 × 판정 최신 1건으로 셈. 앞 세션이 같은 전문의(같은 EvaluatorId, 어느 한쪽에 ' +
-    '없으면 같은 EvaluatorCode)의 것일 때만 대체로 봄(백엔드 v9.1~): 대체된 세션은 [1] 의 시작만 · 진행 중 · 완료율 분모에서 빠지고(오른쪽 끝 열에 ' +
+    '없으면 같은 EvaluatorCode)의 것일 때만 대체로 봄(백엔드 v9.1~): 대체된 세션은 [1] 의 시작만 · 진행 중 · 완료율 분모 · 참여율(v9.2~)에서 빠지고(오른쪽 끝 열에 ' +
     '따로), [2] 의 전문의 특성은 대체한 세션의 값을 먼저 씀. 다른 전문의가 같은 기기에서 이어받은 경우는 대체가 아님 — 앞 세션은 원래 상태(중도 ' +
     '이탈)로 셈 ([1] 노트). AI 감사 확인(세트 v7~): [7-2]–[7-5] 는 가장 최근에 고른 조합의 판정만', 'UUID / 빈칸');
   J('Kind', '판정의 종류 (백엔드 v9~): audit_check = AI 감사 확인 (세트 v7~: 질문 하나 = AI 감사 의견에 동의?; RaterAgree 등 질문 1 칸은 빈칸, ' +

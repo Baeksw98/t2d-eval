@@ -22,6 +22,9 @@
  *      row has none — decision D5): [1] keeps another physician's dropped session as a drop-out (status, completion denominator, note
  *      with the count), [2] reads that physician's own first session, 「이어서 검증한 세션」 leaves replaced sessions out; [0] 동명이인
  *      counts devices as distinct DeviceIds and says 같은 기기 / 다른 기기 from them (EF10)
+ *   6) backend v9.2 (2026-12-06, review VR1 / LC-2 / LC-4): the same msg_id twice → one GC_Raw row (the sheets unchanged by the copy;
+ *      a failed request or an odd msg_id is not remembered; a copy after the cache lapsed is logged again); [1] 참여율 = (sessions −
+ *      replaced) ÷ devices that visited, with the note
  * Run by tools/test_summary.js (so also by tools/test_gc.js). No network. Prints PASS/FAIL lines; exit 1 on failure.
  */
 'use strict';
@@ -42,7 +45,7 @@ const V7 = setJson('v7');
 const PART7 = {};
 V7.parts.forEach(p => { PART7[p.id] = p; });
 const INDEX_URL = 'https://eval.asclep.org/gc/data/sets/index.json';
-const BACKEND = '2026-12-06.gc-backend-v9.1';   // v9.1 = v9 + summary rules (restart replacement, [0] devices)
+const BACKEND = '2026-12-06.gc-backend-v9.2';   // v9.2 = v9 + summary rules (restart replacement, [0] devices, [1] 참여율) + GC_Raw dedupe by MsgId
 const BACKEND_V8 = '2026-12-04.gc-backend-v8';
 const APP7 = '2026-12-05.gc-v7.0';
 const INSTR7 = 'GC physician validation v7 (per CDSS model: physician picks one of three regimens; per judgment: AI audit first, ' +
@@ -909,9 +912,10 @@ function wantRow(C, ph, m, a, itemOrder) {
     JSON.stringify(J9.map(x => x.SetId + ':' + x.Kind)));
   ok('GC_Sessions.Choices / ChoicesN / RestartOf blank on every old-set session', S9.every(x => x.Choices === '' && x.ChoicesN === '' && x.RestartOf === ''));
   eq('GC_Choices: no rows from old-set payloads', objs(e9.SS, 'GC_Choices').length, 0);
-  // summary sheets: identical (timestamps and the backend string masked)
+  // summary sheets: identical (timestamps, the backend string and the [1] column renamed in v9.2 — 「참여율 (대체 제외 시작 ÷ 방문
+  //   기기)」, the same value while no session is replaced — masked)
   const mask = v => (v instanceof Date ? 'D' : typeof v === 'string' ? v.replace(/\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d+Z?)?/g, 'T')
-    .split(BACKEND).join('BV').split(BACKEND_V8).join('BV') : v);
+    .split(BACKEND).join('BV').split(BACKEND_V8).join('BV').split('참여율 (대체 제외 시작 ÷ 방문 기기)').join('참여율 (시작 ÷ 방문 기기)') : v);
   ['GC_Summary', 'GC_Adjudication', 'GC_Concordance', 'GC_PilotSummary'].forEach(name => {
     const a = (read(e8.SS, name) || []).map(r => r.map(mask)), b = (read(e9.SS, name) || []).map(r => r.map(mask));
     const diffs = [];
@@ -924,11 +928,11 @@ function wantRow(C, ph, m, a, itemOrder) {
   const c8 = cb(e8.SS), c9 = cb(e9.SS);
   const key = r => r[0] + '.' + r[1];
   const k9 = new Map(c9.map(r => [key(r), r]));
-  const CHANGED = new Set(['GC_Sessions.ItemsTotal', 'GC_Sessions.Kind', 'GC_Judgments.Stratum', 'GC_Judgments.SampleWeight']);
+  const CHANGED = new Set(['GC_Sessions.ItemsTotal', 'GC_Sessions.Kind', 'GC_Judgments.Stratum', 'GC_Judgments.SampleWeight', 'GC_Raw.MsgId']);
   const lost = c8.filter(r => !k9.has(key(r))).map(key);
   const changed = c8.filter(r => k9.has(key(r)) && JSON.stringify(k9.get(key(r))) !== JSON.stringify(r)).map(key);
   eq('GC_Codebook: no v8 row lost', lost.join(','), '');
-  eq('GC_Codebook: changed v8 rows = ItemsTotal, Kind, Stratum, SampleWeight (v7 wording added)', changed.filter(k => !CHANGED.has(k)).join(','), '');
+  eq('GC_Codebook: changed v8 rows = ItemsTotal, Kind, Stratum, SampleWeight (v7 wording added), GC_Raw.MsgId (v9.2 dedupe)', changed.filter(k => !CHANGED.has(k)).join(','), '');
   const k8 = new Set(c8.map(key));
   const added = c9.filter(r => !k8.has(key(r))).map(key);
   const ADDED = NEW_SESS.map(c => 'GC_Sessions.' + c).concat(NEW_JUDG.map(c => 'GC_Judgments.' + c), H_CHOICES.map(c => 'GC_Choices.' + c),
@@ -1291,6 +1295,64 @@ function wantRow(C, ph, m, a, itemOrder) {
   ok('[0] (EF10) split rule unchanged: different profiles on one device → 검증자 ID 2개 · 기기 1개, 따로 집계',
     String(f[2]).includes(code(V1) + ': 검증자 ID 2개 · 기기 1개, 전문의 정보(Eval_*)가 서로 다름 → 따로 집계 (' + code(V1) + '-1 …)'), f[2]);
   eq('[0] (EF10) 참여 전문의 수 = 4 (한기기, 두기기, 나눔 × 2)', (S0.find(r => String(r[0]).startsWith('참여 전문의 수')) || [])[1], 4);
+})();
+
+// ---- v9.2: GC_Raw keeps a re-sent response (same msg_id) once; [1] 참여율 leaves replaced sessions out ----
+(function v92() {
+  let tick = 0;
+  const T = () => iso(9000000 + 1000 * (++tick));
+  const e = makeEnv();
+  const X = physician('재전송', 'A');
+  start7(e, X);
+  choose(X, 'P051_claude', 1, { at: T() });
+  const it0 = comboItems('P051_claude', 1)[0];
+  const pay = base7(X, 'gc_judgment', { judgment: acJ(X, it0, { agree: true, at: T() }, 1) });
+  const rawOf = id => objs(e.SS, 'GC_Raw').filter(x => x.MsgId === id);
+  const jRows = () => objs(e.SS, 'GC_Judgments').filter(x => x.SessionId === X.sid);
+  const r1 = e.post(pay), sheets1 = ['GC_Sessions', 'GC_Judgments', 'GC_Choices'].map(n => JSON.stringify(read(e.SS, n)));
+  const r2 = e.post(pay);   // the same response again (an outbox copy sent by another tab, or a retry after a lost answer)
+  const sheets2 = ['GC_Sessions', 'GC_Judgments', 'GC_Choices'].map(n => JSON.stringify(read(e.SS, n)));
+  ok('v9.2: the same msg_id twice → both answered ok with the backend version', r1.ok && r2.ok && r2.backend === BACKEND, JSON.stringify([r1, r2]));
+  eq('v9.2: the same msg_id twice → one GC_Raw row', rawOf(pay.msg_id).length, 1);
+  eq('v9.2: the same msg_id twice → one GC_Judgments row', jRows().length, 1);
+  ok('v9.2: the second copy leaves GC_Sessions / GC_Judgments / GC_Choices as the first wrote them (ReceivedAt aside)',
+    sheets2.map(t => t.replace(/"\d{4}-\d\d-\d\dT[^"]*"/g, '')).join() === sheets1.map(t => t.replace(/"\d{4}-\d\d-\d\dT[^"]*"/g, '')).join());
+  const pay2 = Object.assign({}, pay, { msg_id: uuid() });   // same answer, a new message id → a new raw row
+  e.post(pay2);
+  ok('v9.2: the same answer with another msg_id → its own GC_Raw row (still one judgment row)', rawOf(pay2.msg_id).length === 1 && jRows().length === 1);
+  // a request that failed is not remembered: sent again, it is logged again
+  const bad = base7(X, 'gc_judgment', { judgment: { item_id: 'no-such-item' } });
+  const rb1 = e.post(bad), rb2 = e.post(bad);
+  ok('v9.2: a failed request is not remembered (logged each time it comes, if it fails)', rb1.ok === rb2.ok && (rb1.ok ? rawOf(bad.msg_id).length === 1 : rawOf(bad.msg_id).length === 2),
+    JSON.stringify([rb1, rb2, rawOf(bad.msg_id).length]));
+  // a msg_id the key rule refuses (too short / odd characters) is never cached → logged every time
+  const odd = Object.assign({}, pay, { msg_id: 'x' });
+  e.post(odd); e.post(odd);
+  eq('v9.2: a msg_id outside [A-Za-z0-9-]{8,64} is not cached (logged twice)', rawOf('x').length, 2);
+  // the cache lapsed (6 h) → a late copy is logged again (MsgId tells them apart)
+  Object.keys(e.cache).filter(k => k.startsWith('gcmsg:')).forEach(k => delete e.cache[k]);
+  e.post(pay);
+  eq('v9.2: after the msg_id cache lapsed, a late copy is logged again', rawOf(pay.msg_id).length, 2);
+
+  // [1] 참여율 = (sessions − replaced) ÷ devices that visited
+  const f = makeEnv();
+  const view = dev => f.post({ action: 'view', study_id: 'T2D-GC-2026', visit_id: uuid(), device_id: dev, form_factor: 'mobile', entry: { src: 'qr' },
+    is_test: false, app_version: APP7, ui_lang: 'ko', set_id: 'v7' });
+  ['d1', 'd2', 'd3', 'd4'].forEach(view);
+  const A1 = physician('참여율', 'A', { dev: 'd1' });
+  start7(f, A1);
+  const A2 = physician('참여율', 'A', { dev: 'd1', evId: A1.evId, restartOf: A1.sid });   // A1 replaced by A2 (same physician)
+  start7(f, A2);
+  const B1 = physician('참여둘', 'A', { dev: 'd2' });
+  start7(f, B1);
+  f.ctx.buildGcSummary(false);
+  const S = read(f.SS, 'GC_Summary') || [];
+  const b1 = sec7(S, '[1] 참여 흐름', '[2]');
+  const h1 = b1[1] || [], r1row = (b1.slice(2).find(r => r[0] === '전체')) || [];
+  const pc = h1.indexOf('참여율 (대체 제외 시작 ÷ 방문 기기)'), rc = h1.indexOf('처음부터 다시 하기로 대체된 세션');
+  ok('[1] (v9.2): 방문 고유 기기 4, 세션 시작 3, 대체된 세션 1, 참여율 = (3 − 1) ÷ 4 = 0.5 (v9.1: 0.75)',
+    pc > 0 && rc > 0 && r1row[2] === 4 && r1row[3] === 3 && r1row[rc] === 1 && r1row[pc] === 0.5, JSON.stringify([h1, r1row]));
+  ok('[1] (v9.2) note: replaced sessions are left out of 참여율 too', b1.some(r => /참여율\(대체 제외 시작 ÷ 방문 기기, 백엔드 v9\.2~\)/.test(String(r[0]))));
 })();
 
 console.log(`\n${passes} passed, ${failures} failed`);

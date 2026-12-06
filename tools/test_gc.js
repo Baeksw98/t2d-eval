@@ -298,7 +298,7 @@ const PART_UNITS = {};
 GC_CONFIG.PARTS.forEach(p => { PART_UNITS[p.id] = p.sequences[0].slice(); });
 const partItems = part => PART_UNITS[part].reduce((a, k) => a.concat(GC_DATA.units[k].items.map(it => it.id)), []);
 const uuid = () => crypto.randomUUID();
-const BACKEND_NOW = '2026-12-06.gc-backend-v9.1';
+const BACKEND_NOW = '2026-12-06.gc-backend-v9.2';
 const T0 = Date.parse('2026-11-20T01:00:00Z');
 const iso = ms => new Date(T0 + ms).toISOString();
 
@@ -2894,7 +2894,7 @@ function makeV2() {
 
   // safety net: an audit_check answer counts as delivered only when the response names gc-backend-v9 or later
   [[undefined, false], ['', false], ['2026-12-04.gc-backend-v8', false], ['gc-backend-v7', false], ['2026-12-04.ca-backend-v9', false],
-    ['gc-backend-v', false], ['2026-12-05.gc-backend-v9', true], ['2026-12-06.gc-backend-v9.1', true], ['2027-01-10.gc-backend-v10', true],
+    ['gc-backend-v', false], ['2026-12-05.gc-backend-v9', true], ['2026-12-06.gc-backend-v9.2', true], ['2027-01-10.gc-backend-v10', true],
     ['gc-backend-v12', true]]
     .forEach(([v, want]) => eq(`ak7 safety net: backendOk(${JSON.stringify(v)})`, F.backendOk(v), want));
   const bv = (CODE_REAL.match(/var GC_BACKEND_VERSION = '([^']+)'/) || [])[1];

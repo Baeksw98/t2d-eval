@@ -1329,7 +1329,7 @@ function gc_s1_(o, G) {
   // 「처음부터 다시 하기」로 대체된 세션(백엔드 v9~)이 있으면: 시작만 · 진행 중에서 빼고(중도 포기가 아님) 완료율의 분모에서도 빼며, 오른쪽 끝 열에 따로 셈
   var anyRep = G.pool.some(function (s) { return s.replaced; });
   o.head(['구분', '방문 수 (GC 소개 화면)', '방문 고유 기기', '세션 시작', '시작만 (started)', '진행 중 (in_progress)', '완료 (completed)',
-    '판정 1건 이상 세션', '완료율 (완료 ÷ 시작)', '참여율 (시작 ÷ 방문 기기)'].concat(anyRep ? ['처음부터 다시 하기로 대체된 세션'] : []));
+    '판정 1건 이상 세션', '완료율 (완료 ÷ 시작)', '참여율 (대체 제외 시작 ÷ 방문 기기)'].concat(anyRep ? ['처음부터 다시 하기로 대체된 세션'] : []));
   var row = function (label, sess, visits) {
     var live = sess.filter(function (s) { return !s.replaced; });
     var by = function (st) { return live.filter(function (s) { return s.status === st; }).length; };
@@ -1337,7 +1337,7 @@ function gc_s1_(o, G) {
     var done = by('completed');
     o.add([label, visits ? visits.length : '', dev, sess.length, by('started'), by('in_progress'), done,
       sess.filter(function (s) { return s.rows.length > 0; }).length, live.length ? r3_(done / live.length) : '',
-      (visits && dev) ? r3_(sess.length / dev) : ''].concat(anyRep ? [sess.length - live.length] : []));
+      (visits && dev) ? r3_(live.length / dev) : ''].concat(anyRep ? [sess.length - live.length] : []));   // 참여율: 대체된 세션 제외 (v9.2~)
   };
   row('전체', G.pool, G.V.exists ? G.visits : null);
   if (G.multi || G.sets.some(function (st) { return st.id !== 'v1'; })) {
@@ -1354,7 +1354,8 @@ function gc_s1_(o, G) {
   o.note('화면 언어 = 세션을 시작한 언어(UiLangStart, 없으면 UiLang, 둘 다 없으면 ko).');
   if (anyRep) o.note('처음부터 다시 하기로 대체된 세션 = 다른 세션의 RestartOf 인 세션(전문의가 지우고 다시 시작함; 두 세션이 같은 전문의 — ' +
     '같은 EvaluatorId, 어느 한쪽에 없으면 같은 EvaluatorCode — 일 때만). 중도 포기가 아니므로 시작만 · 진행 중에서 빼고 ' +
-    '완료율의 분모(시작)와 아래 「이어서 검증한 세션」에서도 뺍니다. 그 세션에서 보낸 판정은 그대로 남고, 같은 판정은 나중 답을 씁니다(전문의 × 판정 최신 1건).');
+    '완료율의 분모(시작) · 참여율(대체 제외 시작 ÷ 방문 기기, 백엔드 v9.2~)과 아래 「이어서 검증한 세션」에서도 뺍니다(「세션 시작」 열에는 들어 있음). ' +
+    '그 세션에서 보낸 판정은 그대로 남고, 같은 판정은 나중 답을 씁니다(전문의 × 판정 최신 1건).');
   var nCross = (G.crossRestarts || []).filter(function (id) { return G.pool.some(function (s) { return s.id === id; }); }).length;
   if (nCross) o.note('다른 전문의가 처음부터 다시 하기로 이어받은 세션 ' + nCross + '개는 대체로 보지 않고 원래 상태로 셉니다 ' +
     '(같은 기기에서 다른 이름으로 시작 — 그 세션의 RestartOf 는 GC_Sessions 에 그대로 남음; 백엔드 v9.1~).');
@@ -1989,7 +1990,8 @@ function gcCbDefs_(a) {
   S('UserAgent', '브라우저 정보', '문자열');
   // GC_Raw
   a(GC_SHEET.RAW + '.ReceivedAt', '서버가 요청을 받은 시각', '날짜시간');
-  a(GC_SHEET.RAW + '.MsgId', '클라이언트 메시지 ID (재전송 식별)', '문자열');
+  a(GC_SHEET.RAW + '.MsgId', '클라이언트 메시지 ID (재전송 식별). 백엔드 v9.2~: 최근 6시간 안에 처리한 같은 MsgId 를 다시 받으면 시트 기록은 같은 값으로 ' +
+    '덮어쓰고 GC_Raw 에는 다시 적지 않음 (그보다 늦게 다시 온 것은 행이 하나 더 생김 — 분석은 MsgId 로 중복 제거)', '문자열');
   a(GC_SHEET.RAW + '.IsTest', '시험 응답 여부', 'TRUE/FALSE');
   a(GC_SHEET.RAW + '.Payload', '요청 원문', 'JSON (49,000자에서 절단)');
   a(GC_SHEET.RAW + '.ElapsedMs', '서버 처리 시간', '정수 (ms)');

@@ -12,10 +12,11 @@
  *      GC  'gc:draft:v2'            (gc/gc.js: next-Part continuation saved before its session starts; has .linked)
  *      GC  'gc:state:v2:unsent'     (gc/gc.js UNSENT_KEY: answers of a session cleared by 처음부터 다시 하기 / ?restart=1, not yet sent)
  *    GC in progress (eval/final) gets the same two actions (site gc-v7.0): 이어서 하기 → gc/?resume=1 (resumes without gc.js's
- *    '하던 검증이 있습니다' question) and 처음부터 다시 → gc/?restart=1 (gc.js clears the session without asking; a finished session
- *    is kept). Without a GC item, a non-empty GC unsent queue gets an item → gc/ (opening /gc/ sends it). The GC card itself links
- *    to gc/?restart=1 (index.html; PI 2026-12-06, as the CA card): a click on it always starts over, and while an unfinished GC
- *    validation (eval/final, any set, not a preview) is saved the card shows #pcGcRestart ("누르면 처음부터 새로 시작합니다").
+ *    '하던 검증이 있습니다' question) and 처음부터 다시 → gc/?restart=1 (gc.js clears the session without asking). Without a GC item, a non-empty GC unsent queue gets an item → gc/ (opening /gc/ sends it). The GC card itself links
+ *    to gc/?restart=1 (index.html; PI 2026-12-06: 「이어서 하기를 누르는 게 아니면 … 무조건 다 초기화되어서 새로 시작」): a click on
+ *    it always starts anew — gc.js clears a session in progress (eval/final), a finished session (done) and a next-Part continuation
+ *    (draft or its stopped start), unsent answers kept for sending — and while this browser holds such a GC state (any set, not a
+ *    preview) the card shows #pcGcRestart ("누르면 처음부터 새로 시작합니다"). Only the banner's 이어서 하기 continues.
  *    The active GC set = data/design.js gc_set_id (written when the GC set differs from the CA set), else its set_id; without
  *    design.js no set is compared (as before). A GC state of another (archived) set — e.g. a v6 session after the switch to v7:
  *      - eval/final: 이어서 하기 → plain gc/ (no ?resume=1), so /gc/ asks the question with the 'method changed' line (decision D8);
@@ -208,13 +209,24 @@
     return out;
   }
 
+  // the GC card (gc/?restart=1) starts anew whenever this browser holds a GC validation it would clear: a session in progress
+  // (eval/final), a finished one (done) or a next-Part continuation (draft, or its start that stopped) — not a preview (PI 2026-12-06)
+  function gcCardRestarts() {
+    var gs = read(GC_KEY);
+    if (gs && gs.v === 2 && !gs.preview) {
+      if (gs.screen === 'eval' || gs.screen === 'final' || gs.screen === 'done') return true;
+      if (gs.screen === 'starting' && gs.linked_session_id) return true;
+    }
+    var d = read(GC_DRAFT_KEY);
+    return !!(d && d.linked && !d.preview);
+  }
   var zone = document.getElementById('resume');
   var caRestartHint = document.getElementById('pcCaRestart'), gcRestartHint = document.getElementById('pcGcRestart');
   function renderResume() {
     if (!zone || !I) return;
     var items = findResumes();
     if (caRestartHint) caRestartHint.hidden = !items.some(function (r) { return r.track === 'ca' && r.restart; });
-    if (gcRestartHint) gcRestartHint.hidden = !items.some(function (r) { return r.track === 'gc' && r.restart; });
+    if (gcRestartHint) gcRestartHint.hidden = !gcCardRestarts();
     if (!items.length) { zone.hidden = true; zone.innerHTML = ''; return; }
     zone.innerHTML = '<h2 class="sr-only">' + esc(t('site.resume.h')) + '</h2>' + items.map(function (r) {
       var sub = r.sub.filter(Boolean).join(' · ') + (r.test ? ' · ' + t('site.resume.test') : '') + (r.bare ? '' : ' — ' + t('site.resume.saved'));

@@ -947,6 +947,7 @@ async function passResumeAsk(R, label, want) {
   await sleep(150);
   await page.click('#resumeBtn');
   await page.waitForFunction(() => !window.__GC_APP__.asking(), null, { timeout: 5000 });
+  await sleep(520);   // the ghost-tap guard (VR2) ignores taps where 「이어서 하기」 was for 450 ms
   return true;
 }
 // the restart question's resume point for the current step (gc.js resumeWhere) and the judgments complete so far, read before a reload
@@ -1521,6 +1522,7 @@ function checkPrefJ(each, L, j, it, a, sess, w, idA) {
 async function continueTo(R, prev, next, o) {
   const page = R.page;
   await page.click(`[data-next-part="${next}"]`);
+  await sleep(520);   // the ghost-tap guard (VR2) ignores taps where that button was for 450 ms
   await page.waitForSelector('#evaluatorCard');
   await sleep(200);
   const r = await page.evaluate(() => ({ notice: (document.querySelector('#evaluatorCard .notice') || {}).textContent || '', consent: !!document.getElementById('evConsent') }));

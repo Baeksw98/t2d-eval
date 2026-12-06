@@ -334,6 +334,9 @@ T2D.i18n.add({
     'gc.stale.goneTitle': '이 기기에 저장된 검증이 바뀌었습니다',
     'gc.stale.goneLead': '이 화면을 연 뒤 다른 화면(탭)에서 처음부터 다시 하거나 새 검증을 시작했습니다. 응답이 섞이지 않도록 이 화면은 멈췄습니다. 아래 버튼을 누르면 지금 저장된 상태를 엽니다.',
     'gc.stale.goneBtn': '지금 상태 열기',
+    'gc.waitStart.eyebrow': '다른 탭에서 시작하는 중',
+    'gc.waitStart.title': '다른 탭(창)에서 검증을 시작하고 있습니다',
+    'gc.waitStart.lead': '잠시 기다려 주세요. 시작되면 이 화면이 저절로 바뀝니다.',
     'gc.loadfail.eyebrow': '이어서 하기를 준비하지 못함',
     'gc.loadfail.title': '진행하던 검증의 자료를 불러오지 못했습니다',
     'gc.loadfail.lead': '인터넷 연결이 잠깐 끊긴 것 같습니다. 지금까지의 응답은 이 기기에 그대로 남아 있습니다. 연결을 확인한 뒤 아래 버튼을 눌러 주세요.',
@@ -612,6 +615,7 @@ T2D.i18n.add({
     'gc.confirm.restartUnsent': '아직 보내지 못한 답 {n}건은 따로 보관했다가 보냅니다.',
     'gc.err.restart': '처음부터 다시 하지 못했습니다. 이 기기의 저장 공간을 확인한 뒤 다시 시도해 주세요.',
     'gc.toast.restarted': '이전 검증을 지우고 시작 화면부터 다시 합니다.',
+    'gc.toast.restartedNew': '보내신 답은 그대로 저장되어 있습니다. 시작 화면부터 새로 시작합니다.',
     'gc.banner.preview': '미리 보기 — 이 기기에서만 진행되며 응답은 서버로 보내지 않습니다.'
   },
 
@@ -936,6 +940,9 @@ T2D.i18n.add({
     'gc.stale.goneTitle': 'The validation saved on this device has changed',
     'gc.stale.goneLead': 'Since this page was opened, the validation was started over or a new one was started in another page or tab. This page has paused so that responses do not get mixed up. Press the button below to open the current state.',
     'gc.stale.goneBtn': 'Open the current state',
+    'gc.waitStart.eyebrow': 'Starting in another tab',
+    'gc.waitStart.title': 'The validation is being started in another tab or window',
+    'gc.waitStart.lead': 'Please wait a moment. This page will update by itself once it has started.',
     'gc.loadfail.eyebrow': 'Could not prepare to resume',
     'gc.loadfail.title': 'The material for the validation in progress could not be loaded',
     'gc.loadfail.lead': 'The internet connection may have dropped for a moment. Your responses so far are still saved on this device. Check the connection, then press the button below.',
@@ -1212,6 +1219,7 @@ T2D.i18n.add({
     'gc.confirm.restartUnsent': '{n} answer(s) not yet sent will be kept separately and sent later.',
     'gc.err.restart': 'Could not start over. Check this device’s storage and try again.',
     'gc.toast.restarted': 'The previous validation was cleared; starting again from the start screen.',
+    'gc.toast.restartedNew': 'The answers you sent stay saved. Starting anew from the start screen.',
     'gc.banner.preview': 'Preview — runs on this device only; responses are not sent to the server.'
   }
 });

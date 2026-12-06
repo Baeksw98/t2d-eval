@@ -194,6 +194,7 @@ const SITE_PAGES = ['/', '/about/', '/qr/', '/qr/main/', '/qr/ca/', '/qr/gc/'];
     ['gc-preview-eval', { 'gc:state:v2': { v: 2, screen: 'eval', part: 'A', set_id: GCSET, preview: true, outbox: [] } }, []],
     ['gc-preview-final-old', { 'gc:state:v2': { v: 2, screen: 'final', part: 'A', set_id: OLDSET, preview: true, outbox: [] } }, []],
     ['gc-preview-draft', { 'gc:draft:v2': { linked: 'sess', part: 'B', done_parts: ['A'], set_id: GCSET, preview: true } }, []],
+    ['gc-preview-done', { 'gc:state:v2': { v: 2, screen: 'done', part: 'A', set_id: GCSET, preview: true, outbox: [] } }, []],   // no card hint either
     ['gc-done-unsent', { 'gc:state:v2': { v: 2, screen: 'done', part: 'A', outbox: [{ msg_id: 1 }] } }, ['전송되지 않은 가이드라인 부합도 검증 응답이 있습니다']],
     ['gc-done-sent', { 'gc:state:v2': { v: 2, screen: 'done', part: 'A', outbox: [] } }, []],
     // answers of a GC session cleared by 처음부터 다시 (gc/gc.js UNSENT_KEY): an item → gc/ (opening /gc/ sends them)
@@ -225,6 +226,8 @@ const SITE_PAGES = ['/', '/about/', '/qr/', '/qr/main/', '/qr/ca/', '/qr/gc/'];
     'both-orphans': ['/ca/?src=qr', '/gc/?src=qr'], both: ['/ca/?src=qr', '/gc/?resume=1&src=qr'], 'both-en': ['/ca/?src=qr', '/gc/?resume=1&src=qr'] };
   const RESTART = { 'ca-case': ['ca'], 'ca-final': ['ca'], 'gc-eval': ['gc'], 'gc-final': ['gc'], 'gc-orphans-eval': ['gc'], both: ['ca', 'gc'], 'both-en': ['ca', 'gc'],
     'gc-eval-old': ['gc'], 'gc-final-old': ['gc'], 'gc-eval-noset': ['gc'] };
+  const GC_CARD_NEW = new Set(['gc-draft', 'gc-draft-old', 'gc-draft-old-en', 'gc-starting-old', 'gc-draft-old-orphans', 'gc-done-unsent', 'gc-done-sent',
+    'gc-orphans-done', 'gc-orphans-draft']);
   const NO_UNSENT = new Set(['gc-eval', 'gc-final', 'gc-draft', 'gc-orphans-eval', 'gc-orphans-draft', 'both', 'both-en',
     'gc-eval-old', 'gc-final-old', 'gc-draft-old', 'gc-draft-old-en', 'gc-starting-old', 'gc-draft-old-orphans']);   // no 'not sent' item
   // text that must not appear: the old set's continuation ('Part B 준비됨') and the 'saved' suffix on the 'validation has changed' item
@@ -249,13 +252,15 @@ const SITE_PAGES = ['/', '/about/', '/qr/', '/qr/main/', '/qr/ca/', '/qr/gc/'];
       // CA in progress (case/final) and GC in progress (eval/final): a second action 처음부터 다시 → /ca|gc/?restart=1;
       // each makes its own card say that it starts over (the cards always link to /ca/?restart=1 · /gc/?restart=1)
       const wantRs = (RESTART[name] || []).map(tr => [`/${tr}/?restart=1&src=qr`, name === 'both-en' ? 'Start over' : '처음부터 다시']);
-      const caOpen = (RESTART[name] || []).includes('ca'), gcOpen = (RESTART[name] || []).includes('gc');
+      // the GC card's hint also shows for a finished session, a next-Part draft or a stopped continuation start (PI 2026-12-06: the card
+      //   clears those too — only the banner's 「이어서 하기」 continues); never for unsent answers alone
+      const caOpen = (RESTART[name] || []).includes('ca'), gcOpen = (RESTART[name] || []).includes('gc') || GC_CARD_NEW.has(name);
       const rs = await p.$$eval('#resume a[data-restart]', as => as.map(a => [a.getAttribute('href'), a.textContent.trim()]));
       ok(JSON.stringify(rs) === JSON.stringify(wantRs), `${name}: start-over action ${JSON.stringify(rs)}`);
       ok((await p.isVisible('#pcCaRestart')) === caOpen, `${name}: CA card "starts over" hint ${caOpen ? 'shown' : 'hidden'}`);
       ok((await p.getAttribute('.pick-card.ca', 'href')) === '/ca/?restart=1&src=qr', `${name}: CA card links to /ca/?restart=1`);
       ok((await p.isVisible('#pcGcRestart')) === gcOpen, `${name}: GC card "starts over" hint ${gcOpen ? 'shown' : 'hidden'}`);
-      if (gcOpen) ok((await p.innerText('#pcGcRestart')).trim() === (name === 'both-en' ? 'Starts over from the beginning' : '누르면 처음부터 새로 시작합니다'),
+      if (gcOpen) ok((await p.innerText('#pcGcRestart')).trim() === (/-en$/.test(name) ? 'Starts over from the beginning' : '누르면 처음부터 새로 시작합니다'),
         `${name}: GC card hint text`);
       ok((await p.getAttribute('.pick-card.gc', 'href')) === '/gc/?restart=1&src=qr', `${name}: GC card links to /gc/?restart=1`);
       if (name === 'both') {   // the banner follows a language switch without a reload

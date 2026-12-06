@@ -7,9 +7,11 @@
   unfinished evaluation (CA case/final: two actions, 이어서 하기 → `ca/` and 처음부터 다시 → `ca/?restart=1`; GC eval/final likewise:
   `gc/?resume=1` / `gc/?restart=1` — a session of an archived GC set: 이어서 하기 → plain `gc/`, which asks; an archived next-Part draft:
   「가이드라인 부합도 검증 방식이 바뀌었습니다」 → `gc/`; preview sessions are not listed —, site `gc-v7.0`, see "GC restart"). Both cards
-  start over: the GC card links to `gc/?restart=1` (PI request 2026-12-06: an unfinished GC session of any set is cleared without a
-  question, unsent answers kept and sent, a finished one kept; hint 「누르면 처음부터 새로 시작합니다」 `#pcGcRestart` while one is
-  unfinished; plain `/gc/` still asks; contract "Restart" → Landing). The CA card links to
+  start over: the GC card links to `gc/?restart=1` (PI request 2026-12-06 「이어서 하기를 누르는 게 아니면 … 무조건 다 초기화되어서
+  새로 시작」: whatever GC session of any set is stored — unfinished, finished (`done`), a next-Part draft or a stopped start — is
+  cleared without a question, unsent answers kept and sent; a finished Part stays done and the next session is linked to it; hint
+  「누르면 처음부터 새로 시작합니다」 `#pcGcRestart` while one is stored; plain `/gc/` still asks; contract "Restart" → Landing / Links).
+  The CA card links to
   `ca/?restart=1`, so it always starts over (PI request 2026-11-24): `app.js` clears an unfinished CA session (intro/case/final), moves its
   unsent outbox to `t2d-ca:T2D-CA-2026:v3:unsent` (sent on the next `/ca/` visit), keeps a finished (`done`) session (other-Type
   continuation), and the next session's `entry.restart_of` = the cleared session id (RawJSON only). Plain `/ca/` and reloads still resume.
@@ -63,7 +65,7 @@
 - Payload values stay canonical (Korean label + code) in any UI language; every payload carries `ui_lang` and `set_id`.
 
 ## Backends and redeploys
-- `gas/Code.gs` (CA, `BACKEND_VERSION …ca-backend-v6`) and `gas/GcCode.gs` (GC, `GC_BACKEND_VERSION 2026-12-06.gc-backend-v9.1`; deployed: v8 — **v9.1 must be pasted before set v7 goes live**, see GC set v7) are generated with
+- `gas/Code.gs` (CA, `BACKEND_VERSION …ca-backend-v6`) and `gas/GcCode.gs` (GC, `GC_BACKEND_VERSION 2026-12-06.gc-backend-v9.2`; deployed: v8 — **v9.2 must be pasted before set v7 goes live**, see GC set v7) are generated with
   `python3 tools/build_gas.py` (run by build_cases). The PI pastes a generated file into Apps Script and redeploys it by hand, so always
   say whether a change needs a redeploy:
   - **Content changes (cases, models, sets, switching the active set) need no repaste.** CA reads models from the data; GC fetches each
@@ -158,7 +160,7 @@
     `GC_Judgments`), `GC_Sessions.Kind` appended at the right end (column 60). **Deployed 2026-12-05 as a new deployment** (its own `/exec` URL, now
     `gc/gc-config.js` ENDPOINT; same project, same sheet). The old deployment's URL still answers with backend v5 on the same sheet but
     the site no longer uses it. The deployed v8 was built while `gc_set` was v3, so its embedded fallback `GC_ITEMS` is v3 (used only if
-    the site JSON cannot be fetched; then the site's values are kept with a `ClientMismatch` note); backend v9.1 (set v7, below) goes
+    the site JSON cannot be fetched; then the site's values are kept with a `ClientMismatch` note); backend v9.2 (set v7, below) goes
     in as a new version of this deployment. Live switch done in this order: frozen →
     `gc_set` = `v6` → build → og:description time (static in `gc/index.html`) → `qr/gc-*`, `qr/main-*` re-rendered → tests → deploy.
   - **Sessions of an archived set and links to another Part (site `gc-v6.0.1`):** a browser that holds a session of an older set (e.g. an
@@ -175,7 +177,7 @@
     parks a session another tab stored meanwhile instead of overwriting it (contract "Sessions of an archived set").
 - **GC = set v7 (built 2026-12-05, `"status": "draft"` until go-live, then frozen; PI 2026-12-05: humans check only where the AI audit
   objected — sensitivity analyses run with AI, not humans; humans do only the main evaluation):** Part kind **`audit_check`**
-  (`docs/GC_CONTRACT.md` "Set v7 — audit check", site `gc-v7.0`, instrument `ak7`, backend v9.1). Part A = P051, Part B = P011 × the 4
+  (`docs/GC_CONTRACT.md` "Set v7 — audit check", site `gc-v7.0`, instrument `ak7`, backend v9.2). Part A = P051, Part B = P011 × the 4
   CDSS, v6's Latin-square orders; Rater `haiku` + one audit `opus` (the v6 Part documents' audit 1); CA sources = v6's; no pilot Parts.
   - Flow per CDSS answer, shown as **모델 A–D** (position in the session order, never a name): choice screen (patient record — full for
     모델 A, key summary after —, cards '조합 1–3' with drug chips + 「처방 자세히」; no combination name, count or AI verdict) → the
@@ -206,7 +208,7 @@
   - Payloads: `kind: "audit_check"` + `choices[]` on every payload; judgment `audit_agree`, `audit_reasons` [one], `phys_verdict`,
     `verdict_source`, `cell`, `stratum*`, no `rater_agree`. **Safety net:** an audit_check POST counts as delivered only if the answer
     carries `backend` ≥ `gc-backend-v9`; the deployed v8 answers without it → the payload stays in the outbox (retried later).
-  - **Backend v9.1** (`2026-12-06.gc-backend-v9.1` = v9 of 2026-12-05 + two summary rules; v9 was never pasted; new
+  - **Backend v9.2** (`2026-12-06.gc-backend-v9.2` = v9 of 2026-12-05 + the v9.1 summary rules + v9.2; v9 / v9.1 were never pasted; new
     `gas/gc/gc_check.gs`): `backend` in every doPost/view answer; audit_check rows →
     `GC_Judgments` (+ `Kind` col 85, `VerdictSource` 86; Rater columns blank); `GC_Sessions` + `Choices`, `ChoicesN`, `RestartOf` (cols
     61–63; ItemsTotal = the chosen combinations' judgments); new sheet `GC_Choices` (session × answer, upsert); GC_Summary [7-1]–[7-5]
@@ -217,11 +219,12 @@
     `RestartOf`, **v9.1: only when both are the same physician** — same `EvaluatorId`, else same `EvaluatorCode`; another physician
     who took over on the device leaves the old session counted as it was, with a note) is not a drop-out (out of started / in progress
     / the completion denominator / 「이어서 검증한 세션」; right-end column + note when present); [2] and the per-physician columns read
-    the replacing session first. [0] (v9.1): 「기기」 = distinct `DeviceId`s (v9 counted evaluator ids). Tests: `tools/test_gc_v9.js`
-    (run by `tools/test_summary.js`).
+    the replacing session first. [0] (v9.1): 「기기」 = distinct `DeviceId`s (v9 counted evaluator ids). **v9.2:** GC_Raw logs a
+    re-sent response (same `msg_id`, handled without error in the last 6 h, CacheService) only once — the sheets upsert as before;
+    [1] 참여율 = sessions not replaced ÷ devices (as 완료율). Tests: `tools/test_gc_v9.js` (run by `tools/test_summary.js`).
     **Repaste BEFORE the site switch:** paste `gas/GcCode.gs` → `setup()` → 배포 관리 → ✏️ on the current (v8) deployment → 새 버전
-    (same `/exec` URL; never 새 배포) → `/exec` shows `"backend":"2026-12-06.gc-backend-v9.1"`.
-  - Go-live order: v9.1 pasted + checked → v7 frozen, rebuild, tests → push after PI approval → whoever has a v6 session in progress
+    (same `/exec` URL; never 새 배포) → `/exec` shows `"backend":"2026-12-06.gc-backend-v9.2"`.
+  - Go-live order: v9.2 pasted + checked → v7 frozen, rebuild, tests → push after PI approval → whoever has a v6 session in progress
     reloads `/gc/` and picks 「처음부터 다시 하기」 (「이어서 하기」 finishes it on v6). Preview: `/gc/?preview=v7` (sends nothing).
 - **GC restart (every set — archived v3/v6 and preview sessions too; site `gc-v7.0`, contract "Restart (처음부터 다시)"; PI: always
   resuming is a problem too):** a stored session at `eval`/`final` first shows 「하던 검증이 있습니다」 (Part, start date, progress —
@@ -236,15 +239,22 @@
   `entry.restart_of` (→ `GC_Sessions.RestartOf`) and the old `evaluator_id` if the name is the same. **Restart info = the device's
   restart record** (localStorage, one per kind: `gc:restart:v2` real / `gc:preview:restart:v2` preview; `{at, of, ev, pf}`; 7-day
   TTL; read and removed when the next session of that kind starts, in any tab or window — KakaoTalk opens each link in a new window).
-  `?resume=1` resumes and `?restart=1` restarts without asking (eval/final only — a `done` session is
-  kept; both are stripped from the URL); the app's own reloads (takeover, load-fail retry, unpark) set `gc:resume_once` = that session id, so
+  `?resume=1` resumes and `?restart=1` starts over without asking (both are stripped from the URL; only sessions/drafts of the link's
+  kind): eval/final as 「처음부터 다시 하기」; **since the PI request of 2026-12-06 also a `done` session, a next-Part draft and a stopped
+  continuation start** (`noteFresh`: unsent answers to the queue, record with `of` '' — no `restart_of` — and `pf.cont` (same set:
+  finished Part shown done, the one Part left preselected, the next session linked, ordinal 2; every Part done → unlinked) or
+  `pf.changed` (another set); toast 「보내신 답은 그대로 저장되어 있습니다. 시작 화면부터 새로 시작합니다.」); the app's own reloads (takeover, load-fail retry, unpark) set `gc:resume_once` = that session id, so
   the reload does not ask. Landing banner: GC eval/final → `gc/?resume=1` + 「처음부터 다시」 `gc/?restart=1` (an archived set's
-  session: 이어서 하기 → plain `gc/`); only unsent GC answers → `gc/`; the GC card → `gc/?restart=1` (always starts over). **Set switch (decisions D1/D6/D7):** a finished session of
-  another set offers the page set's Parts as a new evaluation (「검증 방식이 바뀌었습니다」, 「Part A 시작하기」 + time → unsent answers
+  session: 이어서 하기 → plain `gc/`); only unsent GC answers → `gc/`; the GC card → `gc/?restart=1` (always starts over; its hint
+  shows for a real eval/final/done session, a stopped continuation start or a real next-Part draft). **Set switch (decisions D1/D6/D7):** a finished session of
+  another set (= another set than the one of the session's kind: the active set for a real session on any link — a real v7 session
+  on an old `?preview=v6` link keeps its continuation, which goes on on the real link —, the preview link's set for a preview
+  session; review LC-1) offers the page set's Parts as a new evaluation (「검증 방식이 바뀌었습니다」, 「Part A 시작하기」 + time → unsent answers
   to the queue, the session removed, record with `pf.changed` and no `restart_of`, `/gc/?part=A`; prefilled, unlinked, eligibility +
   consent again); an archived next-Part draft or stopped continuation start is never continued on real links (its unsent answers
   go to the queue, the active set's start screen with 「가이드라인 부합도 검증 방식이 바뀌었습니다 …」; landing item → `gc/`);
-  「새 검증 시작」 keeps unsent answers (confirm 「보내지 못한 답 {n}건은 이 기기에 보관했다가 연결되면 보냅니다. …」); a parked
+  「새 검증 시작」 keeps unsent answers (confirm 「보내지 못한 답 {n}건은 이 기기에 보관했다가 연결되면 보냅니다. …」) and removes the
+  device's restart record of its kind (LC-3: never prefills/links another physician); a parked
   session of another set is shown as 「예전 방식 Part A」.
   Rules added by the v7 review (all in the contract): a restarted continuation keeps its link (the record's `pf.cont`: finished Part
   shown done, next session linked, ordinal 2; another name → unlinked); name match ignores spaces and case (= `EvaluatorCode`);
@@ -255,7 +265,17 @@
   instead of writing over it (its unsent answers go to the queue); after a confirm the page acts only once other tabs' changes made
   while it was open have arrived (`afterDialog`; Chromium returns old values right after a dialog), and a start screen drawn before
   another tab stored a session never overwrites it. Another name on the restart start screen gets a new evaluator id
-  (`restart_of` is still sent; backend v9.1 does not count it as a replacement); [0] shows a split if the profile changed.
+  (`restart_of` is still sent; backend v9.1+ does not count it as a replacement); [0] shows a split if the profile changed.
+  Fix round 2 (review VR1/VR2/LC-1–LC-4): a payload being POSTed is marked in `gc:state:v2:inflight` and another tab holding a copy
+  waits for it instead of POSTing it again (a page closed mid-POST → backend v9.2 logs the copy in GC_Raw once); for 450 ms after
+  「이어서 하기」 / 「Part B 이어서 검증하기」 a tap where that button was is ignored (ghost tap of a double tap: no pop-up, answer or
+  start); a real session's D1 new evaluation / next-Part continuation on a preview page goes on on the real link (`test=1` kept for a
+  test session), and preview pages ignore real next-Part drafts.
+  Fix round 3: real and preview next-Part drafts never remove or overwrite each other (N3: a preview draft waits in
+  `gc:preview:draft:v2` while a real one holds `gc:draft:v2`; a start removes only its own kind's draft with the same `linked`); a real
+  start another window began < 20 s ago (`START_TIMEOUT_MS` + 5 s) is waited for — 「다른 탭(창)에서 검증을 시작하고 있습니다」
+  `#waitStartCard`, reload when it finishes (→ the question) or after 20 s (→ settled) — instead of being settled (RS1; the tab's own
+  start is marked in sessionStorage `gc:starting`).
 - **GC screen words (site `gc-v4.0.1`):** `screenTerms` in `gc/gc.js` shows 'Rater' as 'AI 채점' and rubric field names in reasons/opinions
   as screen words (`guideline_text` → 가이드라인 원문, `guideline_quote` → 가이드라인 인용, `deduct_if` → 감점 기준, particle fixed;
   since `gc-v6.1` also '항목(의) (전체) source' → '… 가이드라인 출처' — none in v3; since `gc-v7.0` also the quote field `where` +
@@ -300,18 +320,22 @@ Every evaluation screen must let the respondent take in the information quickly 
 ## Invariants
 - GC screens never show model names or run ids (blinding).
 - Changing the CA site must not break a respondent's in-progress session (`localStorage` state) or a continuation into the other Type.
-- Tests: `python3 tools/test_cases.py`, `node tools/test_summary.js` (runs `tools/test_gc_v9.js`, backend v9.1), `node tools/test_gc.js`
+- Tests: `python3 tools/test_cases.py`, `node tools/test_summary.js` (runs `tools/test_gc_v9.js`, backend v9.2), `node tools/test_gc.js`
   (runs test_summary too), mock backend `node tools/mock_gas_server.js <port>` (serves the site; UrlFetchApp serves repository files;
   `/__gcbackend?v=8` makes `/gc-exec` answer like the deployed v8 for the v7 safety net, `?v=9` restores), and the e2e suites `tools/e2e.js`
   (site root → `/ca/`) and `tools/e2e_gc.js` (sets v1–v5; prints SKIPPED for a tracks set) / `tools/e2e_gc_tracks.js` (tracks sets: preview
   mode on any mock, default `--set=v6` through `?preview=v6` with the pilot gate opened by page.route; `--backend` on a mock whose
   `gc_set` is the tracks set) / `tools/e2e_gc_v7.js` (set v7 + the GC restart: preview mode on any mock — incl. runs `restart`,
-  `tabs`, `bfcache` (own full-Chromium browser with the back/forward cache on), `cont-restart`, `preview-guard`, `live-v6`, `unpark`,
+  `tabs`, `bfcache` (own full-Chromium browser with the back/forward cache on), `cont-restart`, `card-new` (?restart=1 on a finished
+  Part / a next-Part draft), `ghost-tap` (double tap on 「이어서 하기」 / 'Part B 이어서 검증하기'), `preview-guard`, `live-v6`, `unpark`,
   `live-done` (D1/D7), `live-draft` (D6, states written by the live revision's code), `restart-info` (the restart record),
   `tabs-race` (a late confirm / a stale start screen in a second tab never deletes or overwrites another tab's session),
+  `draft-guard` (a preview session leaves the real next-Part draft and its unsent answers alone; another window's young start is
+  waited for), `lc1`,
   `peer-rules` (static: the cite rules on the shared cases), `peers` / `peers-se` / `peers-desk` (together every cited judgment's
   pop-up, all 32; `peers-desk` also the dialog by keyboard) / `peers-en` —,
-  `--backend` on a mock whose `gc_set` is v7: `be-a-b`, `be-restart`, `be-card` (the landing GC card starts over; 「이어서 하기」 continues), `be-inflight`, `be-askflush`, `be-live-v6`, `be-live-inflight`, `be-safety`); landing redirects/resume banner: `node tools/test_site.js <mock url>`; CA resume/restart
+  `--backend` on a mock whose `gc_set` is v7: `be-a-b`, `be-restart`, `be-card` (the landing GC card starts over, also after a finished Part with unsent answers; 「이어서 하기」 continues), `be-inflight`, `be-askflush`, `be-live-v6`, `be-live-inflight`, `be-start-race` (two windows on one next-Part start screen: one
+  start, one server row), `be-safety`); landing redirects/resume banner: `node tools/test_site.js <mock url>`; CA resume/restart
   flow: `node tools/e2e_restart.js <mock url>`; CA set switch (a session started on the live set resumes on it):
   `node tools/e2e_set_switch.js <mock url> [live rev = origin/main]` — run it before deploying any change of `cases/active.json` `set`.
 - The landing banner (`assets/site.js`) hardcodes the CA key `t2d-ca:T2D-CA-2026:v3`: change it there too if `STUDY_ID` or the key suffix changes.
