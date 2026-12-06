@@ -1114,10 +1114,12 @@ async function openExtras(R, sess, it, label) {
 }
 
 // the restart question of a v7 session: '{M월 D일}에 시작한 Part A · 모델 B · 2/4 · 판정 n건 완료' (decision D3: the model letter).
-//   n = judgments confirmed with [다음] (or [이전]) — an answer only picked on the screen is not counted (finding F5). done defaults to
-//   the complete judgments of the simulation (every caller reloads before the open judgment is complete, except the F5 check)
-function akLine(sess, uNow, done) {
-  if (done === undefined) done = Object.keys(sess.sim).filter(id => simState(ITEM[id], sess.sim[id]).gap === '').length;
+//   n = judgments confirmed with [다음] (or [이전]) — an answer only picked on the screen is not counted (finding F5; gc.js itemsDone =
+//   complete + sent). done defaults to the complete judgments of the simulation without the open one (open = its id): a caller that
+//   reloads on a judgment not yet left passes it, since its plan can make it complete before the last act (another reason or verdict
+//   first, e.g. K % 7 === 3) — counting it then depended on the random model order of the preview session
+function akLine(sess, uNow, done, open) {
+  if (done === undefined) done = Object.keys(sess.sim).filter(id => id !== open && simState(ITEM[id], sess.sim[id]).gap === '').length;
   const lab = PART(sess.part).label.ko.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return new RegExp(`^\\d{1,2}월 \\d{1,2}일에 시작한 ${lab} · 모델 ${LET[uNow - 1]} · ${uNow}/${sess.order.length} · 판정 ${done}건 완료$`);
 }
@@ -1165,7 +1167,7 @@ async function resumeMidItem(R, sess, u, it, k, n, label) {
   const before = await S(page), snap0 = await pressedSnapshot(page);
   await page.reload();
   await page.waitForFunction(() => window.__GC_APP__ && window.__GC_APP__.state(), null, { timeout: 15000 });
-  await passResumeAsk(R, label, { where: T('gc.resume.at.akItem', { m: LET[u], k }), line: akLine(sess, u + 1) });
+  await passResumeAsk(R, label, { where: T('gc.resume.at.akItem', { m: LET[u], k }), line: akLine(sess, u + 1, undefined, it.id) });
   sess.sim[it.id].visits++;
   const after = await S(page), snap1 = await pressedSnapshot(page);
   R.check(after.stepIdx === before.stepIdx && after.itemId === before.itemId, `[${label}] resumed on ${after.itemId}, not ${before.itemId}`);
@@ -2025,7 +2027,7 @@ async function runRestart(browser) {
     page = R.page = watchPage(R, await R.ctx.newPage());
     await page.goto(`${BASE}/gc/?preview=${SET}&src=e2e`);
     await page.waitForFunction(() => window.__GC_APP__ && window.__GC_APP__.state(), null, { timeout: 15000 });
-    await passResumeAsk(R, '(a) new page', { where: T('gc.resume.at.akItem', { m: 'A', k: 2 }), line: akLine(sess, 1) });
+    await passResumeAsk(R, '(a) new page', { where: T('gc.resume.at.akItem', { m: 'A', k: 2 }), line: akLine(sess, 1, undefined, it2.id) });
     sess.sim[it2.id].visits++;
     const s1 = await S(page);
     R.check(s1.itemId === it2.id && s1.j.a_agree === false && s1.session_id === sess.sessionId && !!raw0, `[(a)] resumed on ${s1.itemId} with a_agree ${s1.j && s1.j.a_agree}`);
