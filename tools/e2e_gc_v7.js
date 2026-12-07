@@ -322,6 +322,7 @@ const reasonGap = (list, codes, other) => { const p = pickedOf(list, codes); ret
 const q1Opts = (it) => ['same'].concat(VERDICT_IDS.filter(v => v !== it.rater.verdict));
 const q1OptLabel = (it, id, lang) => (id === 'same' ? (lang === 'en' ? TE : T)('gc.q1.same', { v: vLabel(it.rater.verdict, lang) }) : vLabel(id, lang));
 const AK_PNL = { crit: 'gcAkCrit', r: 'gcAkCiteR', a: 'gcAkCiteA' };
+const srcSegs = (it) => it && it.source && it.source.quote ? String(it.source.quote).split(' … ') : [];   // gc.js srcSegs: the excerpts of the element's guideline text
 function natCmp(a, b) {
   const x = String(a || '').match(/\d+|\D+/g) || [], y = String(b || '').match(/\d+|\D+/g) || [];
   for (let i = 0; i < Math.min(x.length, y.length); i++) {
@@ -1004,58 +1005,109 @@ async function revisitChoice(R, sess, u, it) {
 // Judgment screen
 // ---------------------------------------------------------------------------------------------------------------------------
 async function itemInfo(page) {
-  return page.evaluate(() => {
+  return page.evaluate((pnlIds) => {
     const tx = (sel) => { const e = document.querySelector(sel); return e ? e.textContent : null; };
+    const cls = (sel) => (document.querySelector(sel) || { className: null }).className;
+    const noMk = (sel) => { const e = document.querySelector(sel); if (!e) return null; const c = e.cloneNode(true); c.querySelectorAll('.gc-mks').forEach(x => x.remove()); return c.textContent; };
+    const tgls = (sel) => Array.from(document.querySelectorAll(sel + ' .gc-ak-tgls > button')).map(b => ({ id: b.id, akt: b.getAttribute('data-akt'),
+      lab: b.firstElementChild ? b.firstElementChild.textContent : null, n: (b.querySelector('.gc-ak-n') || {}).textContent || null,
+      ex: b.getAttribute('aria-expanded'), ctl: b.getAttribute('aria-controls') }));
+    const pnl = (id) => { const p = document.getElementById(id); return p ? { hidden: p.hidden, role: p.getAttribute('role'), lab: p.getAttribute('aria-labelledby'),
+      tab: p.getAttribute('tabindex'), guide: p.hasAttribute('data-guide'), ents: p.querySelectorAll(':scope > ul.gc-ak-ents > li.gc-ak-ent').length,
+      step: (p.closest('li.gc-step') || {}).id || null } : null; };
+    const P = {};
+    pnlIds.forEach(id => { P[id] = pnl(id); });
     return {
-      pills: Array.from(document.querySelectorAll('#main .case-head .pill')).map(e => e.textContent), h1: tx('#gcTitle'),
-      h1sr: (document.querySelector('#gcTitle') || { className: '' }).className,
+      pills: Array.from(document.querySelectorAll('#main .case-head .pill')).map(e => e.textContent), h1: tx('#gcTitle'), h1sr: cls('#gcTitle') || '',
       steps: Array.from(document.querySelectorAll('ol.gc-steps > li')).map(li => li.id),
-      s1h: tx('#gcS1h'), s2h: tx('#gcS2h'), s1cls: (document.querySelector('#gcStep1 > section') || { className: '' }).className,
-      mk: tx('#gcStep1 .gc-step-aside .mk'), line: tx('#gcStep1 .gc-ak-line'), cat: tx('#gcStep1 .gc-cat'), hint: tx('#gcStep1 .gc-mk-hint'),
-      sum: tx('#gcStep2 .gc-ak-sum'), elemT: tx('#gcStep2 .gc-ak-elem-t'), where: tx('#gcStep2 .gc-ak-where'),
-      raterVd: tx('#gcStep2 .gc-ak-rater-h .vd'), s2ok: (document.querySelector('#gcStep2 > section') || { className: '' }).className,
-      drugs: Array.from(document.querySelectorAll('#gcStep2 .gc-ak-ans .cc-drugs .drug b')).map(b => b.textContent),
-      qTag: tx('#gcQ1 .gc-q-tag'), ask: tx('#gcQ1h'),
-      srcAll: Array.from(document.querySelectorAll('#gcStep2 [data-ref].gc-src-all')).map(b => b.textContent),
-      srcChips: document.querySelectorAll('#gcStep2 .gc-src-chip').length,
+      s1h: tx('#gcS1h'), s2h: tx('#gcS2h'), s3h: tx('#gcS3h'), s1cls: cls('#gcStep1 > section') || '', s2cls: cls('#gcStep2 > section') || '', s3cls: cls('#gcStep3 > section') || '',
+      // ① CDSS 답변: the regimen, the question, the answer (+ the AI audit's marks once it is open)
+      rxK: tx('#gcStep1 .gc-ak-rx > h3'), drugs: Array.from(document.querySelectorAll('#gcStep1 .gc-ak-rx .cc-drugs .drug b')).map(b => b.textContent),
+      qK: tx('#gcStep1 .gc-ak-q > h3'), qt: tx('#gcStep1 .gc-ak-q .gc-ak-qt'), ansK: tx('#gcStep1 .gc-ak-ans > h3'), ans: tx('#gcStep1 .gc-ak-ans > .gc-ans-body'),
+      ansAll: tx('#gcStep1 details[data-track="full_answer"] > summary'), aLegend: !!document.querySelector('#gcStep1 .gc-hl-legend mark.gc-hl.a'),
+      aMarks1: Array.from(document.querySelectorAll('#gcStep1 mark.gc-hl.a')).filter(m => !m.closest('.gc-hl-legend')).length,
+      // ② AI 채점
+      rVd: tx('#gcStep2 .gc-step-aside .vd'), elemK: tx('#gcStep2 .gc-ak-elem > h3'), elemT: tx('#gcStep2 .gc-ak-elem-t'), rCat: tx('#gcStep2 .gc-cat'),
+      rWhyK: tx('#gcStep2 h3.mini'), rWhy: noMk('#gcStep2 p.gc-why'), tglR: tgls('#gcStep2'), tglA: tgls('#gcStep3'), P,
+      srcBtn: tx('#gcAkCrit .gc-ak-srcbtn'), critCt: Array.from(document.querySelectorAll('#gcAkCritB > p.gc-ak-ct')).map(p => p.textContent),
+      critFull: tx('#gcAkCritB > details[data-akm="crit"] p.gc-ak-ct'),
+      // the AI audit's marks anywhere, the pop-up buttons, marker hints
+      aMarks: document.querySelectorAll('#main mark.gc-hl.a').length, aCq: document.querySelectorAll('#main blockquote.gc-ak-cq.a').length,
+      refs: Array.from(document.querySelectorAll('#main [data-ref]')).map(b => ({ cls: b.className, inPnl: !!b.closest('.gc-ak-pnl') })),
+      refmk: Array.from(document.querySelectorAll('#main .gc-refmk')).map(b => b.className), hints: document.querySelectorAll('#main .gc-mk-hint').length,
+      // the locked place of ③ / ③ AI 감사
+      slot: tx('#gcAuditSlot'), mk3: tx('#gcStep3 .gc-step-aside .mk'), line3: tx('#gcStep3 .gc-ak-line'), cat3: tx('#gcStep3 .gc-cat'), why3: noMk('#gcStep3 p.gc-why'),
       kicker: tx('#dock .dock-kicker > span'), next: tx('#dock [data-act="next"]'), back: !!document.querySelector('#dock [data-act="back"]'),
       top: document.getElementById('topbarProgress').textContent, patientBtn: !document.getElementById('patientBtn').hidden,
       topFit: (() => { const e = document.getElementById('topbarProgress'); return e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().width > 0; })()
     };
-  });
+  }, Object.values(AK_PNL));
 }
+// the judgment screen as the physician enters it (every panel closed): pills, ① CDSS 답변 (regimen, question without exam field names,
+// answer) → ② AI 채점 (verdict, element, type, reason, the toggles 「감점 기준」 / 「인용 출처 n」) → 질문 1 → the locked ③ until question 1 is
+// complete, then ③ AI 감사 (mark, line, type, opinion, 「인용 출처 n」) → 질문 2; panels, pop-up buttons, peer markers, dock, top bar
 async function checkItem(R, sess, u, it, k, n, label, review) {
-  const page = R.page, m = LET[u], a = it.audits[0], kind = auditKind(it), rv = it.rater.verdict, fin = it.final;
+  const page = R.page, m = LET[u], a = it.audits[0], rv = it.rater.verdict, s = sess.sim[it.id] || newSim(), rev = !!s.revealed;
   const d = await itemInfo(page);
-  const s = await S(page);
-  R.check(s.itemId === it.id && s.review === !!review, `[${label}] on ${s.itemId} review ${s.review} (expected ${it.id})`);
+  const st = await S(page);
+  R.check(st.itemId === it.id && st.review === !!review, `[${label}] on ${st.itemId} review ${st.review} (expected ${it.id})`);
   R.check(JSON.stringify(d.pills) === JSON.stringify([T('gc.ak.pillMC', { m, c: it.combo }), T('gc.ak.pillPtQ', { p: it.patient, q: it.question }), T('gc.ak.pillK', { k, n })]),
     `[${label}] pills ${JSON.stringify(d.pills)}`);
   R.check(d.h1 === T('gc.ak.itemH1', { m, c: it.combo, k, n, el: it.element }) && /\bsr-only\b/.test(d.h1sr), `[${label}] h1 "${d.h1}"`);
-  R.check(JSON.stringify(d.steps) === JSON.stringify(['gcStep1', 'gcStep2', 'gcQ1']), `[${label}] steps ${JSON.stringify(d.steps)} (audit first)`);
-  R.check(d.s1h === T('gc.step.sr', { n: 1 }) + T('gc.ak.s1') && d.s2h === T('gc.step.sr', { n: 2 }) + T(kind === 'ok' ? 'gc.ak.s2ok' : 'gc.ak.s2'),
-    `[${label}] step headings "${d.s1h}" / "${d.s2h}"`);
-  R.check(/gc-ak-audit/.test(d.s1cls) && new RegExp('\\b' + markKey(a.mark) + '\\b').test(d.s1cls) && d.mk === MARK[markKey(a.mark)] + ' ' + T(`gc.instrument.mark.${markKey(a.mark)}.label`),
-    `[${label}] audit mark "${d.mk}" (${d.s1cls})`);
-  const line = akLineText(it, 'ko');   // the same expectation as the pop-up of a checked peer (inspectPeer)
-  R.check(d.line === line, `[${label}] audit line "${d.line}" (expected "${line}")`);
-  R.check(a.category ? d.cat === T('gc.ak.type') + screenTerms(a.category) : d.cat === null, `[${label}] category "${d.cat}"`);
-  // no hint line under the markers (PI 2026-12-06, concise: the markers are buttons)
-  R.check(d.hint === null, `[${label}] marker hint "${d.hint}" (expected none)`);
-  const sum = kind === 'major' ? TX('gc.ak.sumMajorHtml', { r: vLabel(rv), a: vLabel(fin), ro: josa(vLabel(fin), 'ro') })
-    : kind === 'minor' ? (a.category ? TX('gc.ak.sumMinorHtml', { cat: screenTerms(a.category) }) : T('gc.ak.sumMinorNoCat')) : null;
-  R.check(d.sum === sum, `[${label}] conflict summary "${d.sum}" (expected "${sum}")`);
-  R.check(kind === 'ok' ? /\bok\b/.test(d.s2ok) : !/\bok\b/.test(d.s2ok), `[${label}] ② class ${d.s2ok} for ${kind}`);
-  R.check(d.elemT === `${it.element} · ${it.title}`, `[${label}] element "${d.elemT}"`);
-  R.check(String(d.where || '').startsWith(T('gc.ak.ansWhere', { m, c: it.combo, q: it.question })), `[${label}] answer location "${d.where}"`);
-  R.check(d.raterVd === vLabel(rv), `[${label}] AI 채점 verdict "${d.raterVd}"`);
-  R.check(JSON.stringify(d.drugs) === JSON.stringify(rxDrugs(it.unit, it.combo)), `[${label}] drugs ${JSON.stringify(d.drugs)}`);
-  R.check(d.qTag === T('gc.ak.qTag') && d.ask === T('gc.ak.ask') + '*', `[${label}] question "${d.qTag}" / "${d.ask}"`);
-  // ② 채점 항목: one guideline-source button (the chips are inside its pop-up), not a chip per source between 감점 기준 and the answer
-  const sm = G.sources && G.sources[it.element], hasSrc = !!(it.source && it.source.label && sm && it.source.quote);
-  R.check(hasSrc ? (JSON.stringify(d.srcAll) === JSON.stringify([T('gc.ak.srcBtn', { n: sm.items.length })]) && d.srcChips === 0) : !d.srcAll.length,
-    `[${label}] ② source button ${JSON.stringify(d.srcAll)}, chips ${d.srcChips}`);
-  await checkPeerMarks(R, it, label, 'ko');
+  const wantSteps = ['gcStep1', 'gcStep2', 'gcQ1'].concat(rev ? ['gcStep3', 'gcQ2'] : ['gcAuditSlot']);
+  R.check(JSON.stringify(d.steps) === JSON.stringify(wantSteps), `[${label}] steps ${JSON.stringify(d.steps)} (expected ${JSON.stringify(wantSteps)}: answer → AI 채점 → 질문 1 → ${rev ? 'AI 감사 → 질문 2' : 'AI 감사 locked'})`);
+  // ① CDSS 답변
+  R.check(d.s1h === T('gc.step.sr', { n: 1 }) + T('gc.ak.ansK') && /\bgc-ak-answer\b/.test(d.s1cls), `[${label}] ① heading "${d.s1h}" (${d.s1cls})`);
+  R.check(d.rxK === T('gc.ak.rxK', { c: it.combo }) && JSON.stringify(d.drugs) === JSON.stringify(rxDrugs(it.unit, it.combo)), `[${label}] ① regimen "${d.rxK}" drugs ${JSON.stringify(d.drugs)}`);
+  const qt = it.question_text ? questionText(it.question_text) : '';
+  R.check(d.qK === T('gc.ak.qK', { q: it.question }) + ' · ' + T('ca.instrument.q.' + it.question) && d.qt === (qt || null),
+    `[${label}] ① question "${d.qK}" / "${d.qt}" (expected "${qt}")`);
+  const at = ansText(it.unit, it.combo, it.question);
+  R.check(d.ansK === T('gc.ak.ansHereK') && String(d.ans || '').includes(at.text) && d.ansAll === T('gc.ak.ansAll'), `[${label}] ① answer "${d.ansK}" / full "${d.ansAll}" / text ${String(d.ans || '').includes(at.text)}`);
+  // ② AI 채점
+  R.check(d.s2h === T('gc.step.sr', { n: 2 }) + T('gc.ak.raterK') && /\bgc-ak-raterstep\b/.test(d.s2cls) && d.rVd === vLabel(rv), `[${label}] ② "${d.s2h}" verdict "${d.rVd}"`);
+  R.check(d.elemK === T('gc.ak.elemK') && d.elemT === `${it.element} · ${it.title}`, `[${label}] ② element "${d.elemK}" "${d.elemT}"`);
+  R.check(rv === 'deducted' && it.rater.type ? d.rCat === T('gc.rater.type') + screenTerms(it.rater.type) : d.rCat === null, `[${label}] ② type "${d.rCat}"`);
+  R.check(d.rWhyK === T('gc.rater.reason') && d.rWhy === (screenTerms(it.rater.reason || '').trim() || '—'), `[${label}] ② reason "${String(d.rWhy).slice(0, 60)}…"`);
+  // ② toggles: 「감점 기준」 iff the element has a criterion, 「인용 출처」 iff its panel has entries; the count only from 2 entries
+  const crit = String(it.criterion || '').trim(), P = d.P;
+  const wantT = (crit ? ['crit'] : []).concat(P[AK_PNL.r] ? ['r'] : []);
+  R.check(JSON.stringify(d.tglR.map(b => b.akt)) === JSON.stringify(wantT) && !!P[AK_PNL.crit] === !!crit, `[${label}] ② toggles ${JSON.stringify(d.tglR.map(b => b.akt))} (criterion ${!!crit})`);
+  if (!(it.rater.refs || []).length) R.check(!P[AK_PNL.r], `[${label}] 「인용 출처」 for an AI rater without references`);
+  const tglOk = (b, step, lab) => {
+    const p = P[AK_PNL[b.akt]];
+    R.check(!!p && b.id === AK_PNL[b.akt] + 'T' && b.ctl === AK_PNL[b.akt] && b.lab === lab && b.ex === 'false' && p.hidden && p.role === 'region' && p.lab === b.id &&
+      p.tab === '-1' && p.step === step, `[${label}] toggle ${b.akt}: ${JSON.stringify(b)} panel ${JSON.stringify(p)} (expected "${lab}", closed, in ${step})`);
+    if (p && b.akt !== 'crit') R.check(p.ents >= 1 && b.n === (p.ents >= 2 ? String(p.ents) : null), `[${label}] toggle ${b.akt}: count "${b.n}" for ${p.ents} entries`);
+    else R.check(b.n === null, `[${label}] 「감점 기준」 with a count "${b.n}"`);
+  };
+  d.tglR.forEach(b => tglOk(b, 'gcStep2', T(b.akt === 'crit' ? 'gc.ak.tglCrit' : 'gc.ak.tglCite')));
+  if (P[AK_PNL.crit]) {
+    R.check(d.critCt.length === 1 && (d.critFull !== null ? d.critFull : d.critCt[0]) === String(it.criterion), `[${label}] the criterion in 「감점 기준」: ${JSON.stringify(d.critCt).slice(0, 80)} full ${d.critFull !== null}`);
+    const sm = G.sources && G.sources[it.element];
+    const wantSrc = sm && srcSegs(it).length ? T('gc.ak.critSrc', { n: sm.items.length }) : null;
+    R.check(d.srcBtn === wantSrc, `[${label}] guideline-source button "${d.srcBtn}" (expected "${wantSrc}")`);
+  }
+  // pop-up buttons: the peer markers in the texts and the guideline-source button inside 「감점 기준」 only — no evidence chips, no hints
+  const badRef = d.refs.filter(r => !(/\bgc-ak-srcbtn\b/.test(r.cls) ? r.inPnl : /\bk-peer\b/.test(r.cls) && !r.inPnl));
+  R.check(!badRef.length && d.refmk.every(c => /\bk-peer\b/.test(c)) && !d.hints, `[${label}] pop-up buttons ${JSON.stringify(badRef)} markers ${JSON.stringify(d.refmk)} hints ${d.hints}`);
+  if (!rev) {
+    R.check(!!d.slot && d.slot.includes(T('gc.audit.title')) && d.slot.includes(T('gc.q2.locked')) && d.s3h === null && !d.tglA.length && !P[AK_PNL.a],
+      `[${label}] the locked AI 감사 "${d.slot}" (③ ${d.s3h})`);
+    R.check(!d.aMarks && !d.aCq && !d.aLegend, `[${label}] the AI audit's marks before question 1 is complete: ${d.aMarks} marks, ${d.aCq} quotes, legend ${d.aLegend}`);
+  } else {
+    const mk = markKey(a.mark), ex = screenTerms(a.explanation || '').trim();
+    R.check(d.slot === null && d.s3h === T('gc.step.sr', { n: 3 }) + T('gc.audit.title') && /\bgc-ak-audit\b/.test(d.s3cls) && new RegExp('\\b' + mk + '\\b').test(d.s3cls) &&
+      d.mk3 === MARK[mk] + ' ' + T(`gc.instrument.mark.${mk}.label`), `[${label}] ③ "${d.s3h}" mark "${d.mk3}" (${d.s3cls})`);
+    R.check(d.line3 === akLineText(it, 'ko'), `[${label}] ③ line "${d.line3}" (expected "${akLineText(it, 'ko')}")`);
+    R.check(a.category ? d.cat3 === T('gc.ak.type') + screenTerms(a.category) : d.cat3 === null, `[${label}] ③ type "${d.cat3}"`);
+    R.check(d.why3 === (ex || null), `[${label}] ③ opinion "${String(d.why3).slice(0, 60)}…"`);
+    R.check(JSON.stringify(d.tglA.map(b => b.akt)) === JSON.stringify(P[AK_PNL.a] ? ['a'] : []), `[${label}] ③ toggles ${JSON.stringify(d.tglA.map(b => b.akt))}`);
+    d.tglA.forEach(b => tglOk(b, 'gcStep3', T('gc.ak.tglCite')));
+    R.check((d.aMarks1 > 0) === d.aLegend, `[${label}] ① marks of the AI audit ${d.aMarks1}, legend ${d.aLegend}`);
+  }
+  await checkPanels(R, it, label, rev);
+  await checkPeerMarks(R, it, label, 'ko', rev);
   R.check(d.kicker === T('gc.ak.kickerItem', { m, k, n }), `[${label}] dock kicker "${d.kicker}"`);
   const next = review ? T('gc.dock.saveBack') : k < n ? T('gc.dock.next') : u < sess.order.length - 1 ? T('gc.ak.nextModel') : T('gc.ak.toFinal');
   R.check(d.next === next && d.back === !review, `[${label}] dock "${d.next}" back ${d.back} (expected "${next}")`);
@@ -1063,73 +1115,245 @@ async function checkItem(R, sess, u, it, k, n, label, review) {
   R.check(d.topFit, `[${label}] the top bar "${d.top}" does not fit (cut with an ellipsis)`);
   await checkScreen(R, label);
 }
+// the panels' entries (closed or open): before question 1 none of the AI audit's marks; after it a guideline passage both cite is shown
+// once, in ② (with the audit's marks), ③ pointing there (「② 「인용 출처」에 표시」) — and the audit's marks are in the panel it points to
+async function panelInfo(page) {
+  return page.evaluate(() => {
+    const n = (sel) => document.querySelectorAll(sel).length;
+    const ents = (id) => { const p = document.getElementById(id); return p ? Array.from(p.querySelectorAll(':scope > ul.gc-ak-ents > li.gc-ak-ent')).map(li => {
+      const go = li.querySelector('[data-akgo]');
+      const ps = Array.from(li.querySelectorAll('p.gc-psg-t')).map(x => x.textContent.replace(/^…\s*|\s*…$/g, '')).sort((a, b) => b.length - a.length);
+      return { go: go ? go.getAttribute('data-akgo') : null, goCtl: go ? go.getAttribute('aria-controls') : null, src: (li.querySelector(':scope > .gc-ak-ent-src') || {}).textContent || null,
+        psg: ps[0] || null, pt: li.querySelectorAll('.gc-ak-ptbtn').length };
+    }) : null; };
+    return { r: ents('gcAkCiteR'), a: ents('gcAkCiteA'), critA: n('#gcAkCritB mark.gc-hl.a') + n('#gcAkCritB blockquote.gc-ak-cq.a'),
+      citeRA: n('#gcAkCiteR mark.gc-hl.a') + n('#gcAkCiteR blockquote.gc-ak-cq.a'), pt: Array.from(document.querySelectorAll('#main .gc-ak-ptbtn')).map(b => b.textContent) };
+  });
+}
+async function checkPanels(R, it, label, rev) {
+  const p = await panelInfo(R.page);
+  R.check(p.pt.every(t => t === T('gc.ak.ptOpen')), `[${label}] patient-record buttons ${JSON.stringify(p.pt)}`);
+  if (!rev) { R.check(!p.critA && !p.citeRA && !p.a, `[${label}] AI audit marks in ② before question 1: ${p.critA} / ${p.citeRA}`); return p; }
+  const key = (e) => e.src + '|' + e.psg;
+  const rKeys = new Set((p.r || []).filter(e => e.psg).map(key));
+  const dup = (p.a || []).filter(e => e.psg && rKeys.has(key(e)));
+  R.check(!dup.length, `[${label}] a guideline passage in both 「인용 출처」 panels: ${dup.map(e => e.src).join(' | ')}`);
+  const gos = (p.a || []).map(e => e.go), first = gos.filter(Boolean);
+  R.check(JSON.stringify(gos.slice(0, first.length)) === JSON.stringify(first) && first.every(g => g === 'crit' || g === 'r') && (p.a || []).every(e => !e.go || e.goCtl === AK_PNL[e.go]),
+    `[${label}] ③ go entries ${JSON.stringify(gos)} (first, pointing at ②)`);
+  if (first.includes('r')) R.check(p.citeRA > 0, `[${label}] ③ points to ② 「인용 출처」 but ② shows no mark / quote of the AI audit`);
+  if (first.includes('crit')) R.check(p.critA > 0, `[${label}] ③ points to ② 「감점 기준」 but it shows no mark / quote of the AI audit`);
+  return p;
+}
 
-// the question as the simulator expects it: pressed buttons, reasons (single choice), 기타 text, the explicit verdicts, the record line,
-// the app state and the dock
+// the questions as the simulation expects them: question 1 (agree / disagree → the correct verdict + reasons, several, 기타 text),
+// the locked ③ or ③ + question 2 (agree / disagree → reasons by the audit's kind, 기타 text, the conflict notice), the app state, the dock
 async function checkQ(R, sess, it, label) {
-  const s = sess.sim[it.id], st = simState(it, s);
+  const s = sess.sim[it.id], st = simState(it, s), rv = it.rater.verdict;
   const d = await R.page.evaluate(() => {
-    const q = document.getElementById('gcQ1');
-    const bs = (a) => Array.from(q.querySelectorAll(`[${a}]`)).map(b => ({ id: b.getAttribute(a), p: b.getAttribute('aria-pressed'), t: (b.querySelector('b') || b).textContent }));
-    const tx = (sel) => { const e = q.querySelector(sel); return e ? e.textContent : null; };
-    const o = q.querySelector('#gcQ1o');
-    return { aka: bs('data-aka'), akr: bs('data-akr'), akv: bs('data-akv'), rK: tx('#gcQ1rK'), vK: tx('#gcQ1vK'), other: o ? o.value : null,
-      rec: tx('#gcAkRec'), hint: !!document.querySelector('#dock [data-act="to-q"]'),
+    const box = (q) => {
+      const r = document.getElementById('gcQ' + q);
+      if (!r) return null;
+      const bs = (a) => Array.from(r.querySelectorAll(`[${a}]`)).map(b => ({ id: b.getAttribute(a), p: b.getAttribute('aria-pressed'), t: (b.querySelector('b') || b).textContent }));
+      const tx = (sel) => { const e = r.querySelector(sel); return e ? e.textContent : null; };
+      const o = r.querySelector('#gcQ' + q + 'o');
+      return { tag: tx('.gc-q-tag'), ask: tx('#gcQ' + q + 'h'), sub: tx('.gc-q-sub'), ch: bs('data-q' + q), v: bs('data-q' + q + 'v'), r: bs('data-q' + q + 'r'),
+        vK: tx('#gcQ' + q + 'vK'), rK: tx('#gcQ' + q + 'rK'), other: o ? o.value : null, conflict: tx('.gc-conflict') };
+    };
+    const h = document.querySelector('#dock [data-act="to-q"]');
+    return { q1: box(1), q2: box(2), slot: !!document.getElementById('gcAuditSlot'), step3: !!document.getElementById('gcStep3'), hint: h ? h.textContent : null,
       nextDis: (document.querySelector('#dock [data-act="next"]') || { getAttribute: () => 'missing' }).getAttribute('aria-disabled') };
   });
   const j = (await S(R.page)).j || {};
-  R.check(JSON.stringify(d.aka.map(b => b.id + ':' + b.p)) === JSON.stringify(['1:' + (st.agree === true), '0:' + (st.agree === false)]), `[${label}] agree buttons ${JSON.stringify(d.aka)}`);
-  if (st.agree === false) {
-    R.check(d.rK === T('gc.ak.reasonsHead') + '*', `[${label}] reasons heading "${d.rK}"`);
-    R.check(JSON.stringify(d.akr.map(b => b.id)) === JSON.stringify(st.list.map(r => r.id)) && d.akr.every((b, i) => b.t === st.list[i].label),
-      `[${label}] reasons ${JSON.stringify(d.akr.map(b => b.id + ' ' + b.t))}`);
-    R.check(d.akr.filter(b => b.p === 'true').map(b => b.id).join() === st.code, `[${label}] pressed reasons ${d.akr.filter(b => b.p === 'true').map(b => b.id)} (expected ${st.code || 'none'})`);
-  } else R.check(!d.akr.length && d.rK === null, `[${label}] reasons shown while ${st.agree}`);
-  R.check(st.code === 'other' ? d.other === s.a_other : d.other === null, `[${label}] 기타 text ${JSON.stringify(d.other)}`);
-  if (st.needV) {
-    R.check(d.vK === T('gc.ak.verdictHead') + '*' && JSON.stringify(d.akv.map(b => b.id)) === JSON.stringify(VERDICT_IDS) &&
-      d.akv.every(b => b.t === vLabel(b.id)), `[${label}] explicit verdicts ${JSON.stringify(d.akv)}`);
-    R.check(d.akv.filter(b => b.p === 'true').map(b => b.id).join() === st.phys, `[${label}] pressed verdict ${d.akv.filter(b => b.p === 'true').map(b => b.id)} (expected ${st.phys || 'none'})`);
-  } else R.check(!d.akv.length && d.vK === null, `[${label}] explicit verdicts shown`);
-  R.check(st.phys ? d.rec === TX('gc.ak.recHtml', { vd: vLabel(st.phys), ro: josa(vLabel(st.phys), 'ro') }) : d.rec === null, `[${label}] record line "${d.rec}" (phys ${st.phys})`);
-  R.check(j.a_agree === s.a_agree && JSON.stringify(j.a_reasons) === JSON.stringify(s.a_reasons) && (j.a_other || '') === s.a_other &&
-    (j.ak_verdict || null) === s.ak_verdict && j.changes === s.changes,
-  `[${label}] state ${JSON.stringify([j.a_agree, j.a_reasons, j.a_other, j.ak_verdict, j.changes])} (expected ${JSON.stringify([s.a_agree, s.a_reasons, s.a_other, s.ak_verdict, s.changes])})`);
-  R.check(d.hint === !!st.gap && (d.nextDis === 'true') === !!st.gap, `[${label}] dock hint ${d.hint} / [다음] aria-disabled ${d.nextDis} with gap '${st.gap}'`);
+  const chs = (v) => JSON.stringify(['1:' + (v === true), '0:' + (v === false)]);
+  const head = T('gc.q.reasons') + '*' + ' ' + T('gc.q.multi');
+  const reasonsOk = (box, list, agree, codes, other, q) => {
+    if (agree === false) {
+      R.check(box.rK === head && JSON.stringify(box.r.map(b => b.id + ' ' + b.t)) === JSON.stringify(list.map(r => r.id + ' ' + r.label)),
+        `[${label}] question ${q} reasons "${box.rK}" ${JSON.stringify(box.r.map(b => b.id))}`);
+      R.check(box.r.filter(b => b.p === 'true').map(b => b.id).join() === pickedOf(list, codes).join(), `[${label}] question ${q} pressed reasons ${box.r.filter(b => b.p === 'true').map(b => b.id)} (expected ${pickedOf(list, codes)})`);
+      R.check(pickedOf(list, codes).includes('other') ? box.other === other : box.other === null, `[${label}] question ${q} 기타 text ${JSON.stringify(box.other)}`);
+    } else R.check(!box.r.length && box.rK === null && box.other === null, `[${label}] question ${q} reasons shown while ${agree}`);
+  };
+  const q1 = d.q1;
+  if (!R.check(!!q1, `[${label}] no question 1`)) return;
+  R.check(q1.tag === T('gc.q1.tag') && q1.ask === T('gc.q1.ask') + '*' && q1.sub === TX('gc.q1.subAkHtml', { nb: '2', vd: vLabel(rv) }), `[${label}] question 1 "${q1.tag}" / "${q1.ask}" / "${q1.sub}"`);
+  R.check(JSON.stringify(q1.ch.map(b => b.id + ':' + b.p)) === chs(s.r_agree) && q1.ch.every(b => b.t === T(b.id === '1' ? 'gc.instrument.agree' : 'gc.instrument.disagree')),
+    `[${label}] question 1 buttons ${JSON.stringify(q1.ch)} (expected ${s.r_agree})`);
+  if (s.r_agree === false) {
+    const opts = q1Opts(it);
+    R.check(q1.vK === T('gc.q1.verdict') + '*' && JSON.stringify(q1.v.map(b => b.id)) === JSON.stringify(opts) && q1.v.every(b => b.t === q1OptLabel(it, b.id)),
+      `[${label}] the correct verdict "${q1.vK}" ${JSON.stringify(q1.v.map(b => b.id + ' ' + b.t))}`);
+    R.check(q1.v.filter(b => b.p === 'true').map(b => b.id).join() === (s.r_verdict || ''), `[${label}] pressed verdict ${q1.v.filter(b => b.p === 'true').map(b => b.id)} (expected ${s.r_verdict})`);
+  } else R.check(!q1.v.length && q1.vK === null, `[${label}] the correct verdict shown while question 1 is ${s.r_agree}`);
+  reasonsOk(q1, st.rl, s.r_agree, s.r_reasons, s.r_other, 1);
+  if (s.revealed) {
+    const q2 = d.q2;
+    if (R.check(!!q2 && !d.slot && d.step3, `[${label}] the AI audit did not open: question 2 ${!!q2} slot ${d.slot} ③ ${d.step3}`)) {
+      const a = it.audits[0], mk = markKey(a.mark);
+      const op = a.corrected && a.corrected !== rv ? TX('gc.q2.op.changedHtml', { from: vLabel(rv), to: vLabel(it.final) })
+        : TX(a.mark === 'major' ? 'gc.q2.op.majorKeptHtml' : 'gc.q2.op.keptHtml', { vd: vLabel(rv) });
+      const sub = TX('gc.q2.subHtml', { op: `${MARK[mk]} ${T(`gc.instrument.mark.${mk}.label`)} ${op}` });
+      R.check(q2.tag === T('gc.q2.tag') && q2.ask === T('gc.q2.ask') + '*' && q2.sub === sub, `[${label}] question 2 "${q2.tag}" / "${q2.ask}" / "${q2.sub}" (expected "${sub}")`);
+      R.check(JSON.stringify(q2.ch.map(b => b.id + ':' + b.p)) === chs(s.a_agree) && q2.ch.every(b => b.t === T(b.id === '1' ? 'gc.instrument.agree' : 'gc.instrument.disagree')) && !q2.v.length,
+        `[${label}] question 2 buttons ${JSON.stringify(q2.ch)} (expected ${s.a_agree})`);
+      reasonsOk(q2, st.al, s.a_agree, s.a_reasons, s.a_other, 2);
+      const note = st.note === 'verdict' ? TX('gc.q.noteVerdictHtml', { pv: vLabel(st.phys), af: vLabel(it.final) }) : st.note === 'basis' ? T('gc.q.noteBasis') : null;
+      R.check(q2.conflict === note, `[${label}] conflict notice "${q2.conflict}" (expected "${note}")`);
+    }
+  } else R.check(!d.q2 && d.slot && !d.step3, `[${label}] question 2 / ③ shown before question 1 is complete (slot ${d.slot})`);
+  const jr = { r_agree: j.r_agree, r_verdict: j.r_verdict || null, r_reasons: j.r_reasons || [], r_other: j.r_other || '', a_agree: j.a_agree, a_reasons: j.a_reasons || [],
+    a_other: j.a_other || '', revealed: !!j.revealed, pre: j.pre_audit ? { r_agree: j.pre_audit.r_agree, phys: j.pre_audit.phys_verdict } : null, changes: j.changes };
+  const sr = { r_agree: s.r_agree, r_verdict: s.r_verdict, r_reasons: s.r_reasons, r_other: s.r_other, a_agree: s.a_agree, a_reasons: s.a_reasons, a_other: s.a_other,
+    revealed: s.revealed, pre: s.pre, changes: s.changes };
+  R.check(JSON.stringify(jr) === JSON.stringify(sr), `[${label}] state ${JSON.stringify(jr)} (expected ${JSON.stringify(sr)})`);
+  const hint = st.pending ? T(st.pending === 1 ? 'gc.dock.hintQ1' : 'gc.dock.hintQ2') + ' ↑' : null;
+  R.check(d.hint === hint && (d.nextDis === 'true') === !st.complete, `[${label}] dock hint "${d.hint}" (expected "${hint}") / [다음] aria-disabled ${d.nextDis} (complete ${st.complete})`);
 }
 
+// one planned act: a gap walk ([다음] while something is missing) or an answer; returns true when it opened the AI audit
 async function doAct(R, sess, it, a, label) {
   const page = R.page, s = sess.sim[it.id];
-  if (a[0] === 'gap') { await blocked(R, a[1], GAP[a[1]], T('gc.ak.hintQ'), label); return; }
-  if (a[0] === 'agree') { await page.click(`#gcQ1 [data-aka="${a[1] ? 1 : 0}"]`); simAgree(s, a[1]); }
-  else if (a[0] === 'reason') { await page.click(`#gcQ1 [data-akr="${a[1]}"]`); simReason(s, it, a[1]); }
-  else if (a[0] === 'text') { await page.fill('#gcQ1o', a[1]); s.a_other = a[1]; }
-  else if (a[0] === 'verdict') { await page.click(`#gcQ1 [data-akv="${a[1]}"]`); simVerdict(s, it, a[1]); }
+  if (a[0] === 'gap') {
+    const st = simState(it, s);
+    if (!R.check(!!st.gap && st.gap[0] === a[1], `[${label}] the plan walks ${a[1]} but the first gap is ${st.gap && st.gap[0]}`)) return false;
+    await blocked(R, a[1], st.gap[1], T(st.pending === 1 ? 'gc.dock.hintQ1' : 'gc.dock.hintQ2'), label);
+    return false;
+  }
+  const [t, v] = a, q = t[1];
+  const list = q === '1' ? raterList(it) : reasonList(it), had = pickedOf(list, q === '1' ? s.r_reasons : s.a_reasons);
+  if (t === 'q1o' || t === 'q2o') await page.fill(`#gcQ${q}o`, v);
+  else await page.click(t === 'q1' || t === 'q2' ? `#gcQ${q} [data-q${q}="${v ? 1 : 0}"]` : `#gcQ${q} [data-${t}="${v}"]`);
+  const opened = simAct(it, s, a);
+  if (opened) await page.waitForSelector('#gcStep3', { timeout: 4000 }).catch(() => {});
+  if ((t === 'q1r' || t === 'q2r') && v === 'other' && !had.includes('other')) {   // 기타 newly picked: the focus is in its text field
+    const f = await page.evaluate(() => document.activeElement && document.activeElement.id);
+    R.check(f === `gcQ${q}o`, `[${label}] 기타 picked in question ${q}: focus on "${f}" (expected its text field)`);
+  }
   await checkQ(R, sess, it, `${label} ${a.join(':')}`);
+  return opened;
+}
+// answers whatever is still missing with plain choices (agree / 'same' + 근거 / the first reason / 기타 text)
+async function completeJudgment(R, sess, it, label) {
+  for (let x = 0; x < 8; x++) {
+    const s = sess.sim[it.id], st = simState(it, s);
+    if (st.complete || !st.gap) return;
+    const g = st.gap[0];
+    const a = g === 'gc.err.q1' ? ['q1', true] : g === 'gc.err.q1verdict' ? ['q1v', 'same'] : g === 'gc.err.q1reason' ? ['q1r', 'support']
+      : g === 'gc.err.q2' ? ['q2', true] : g === 'gc.err.q2reason' ? ['q2r', st.al.find(r => r.id !== 'other').id]
+      : [st.gap[1] === '#gcQ1o' ? 'q1o' : 'q2o', `e2e 기타 ${it.element}`];
+    await doAct(R, sess, it, a, label);
+  }
 }
 
-// reference pop-ups of a judgment: source chips, all sources, the audit's markers (① who = AI 감사), the AI 채점 markers (②)
-async function refButtons(page) {
-  return page.evaluate(() => {
-    const chips = Array.from(document.querySelectorAll('#main .gc-src-chip'));
-    return Array.from(document.querySelectorAll('#main [data-ref]')).map(b => ({
-      idx: b.getAttribute('data-ref'),
-      type: b.classList.contains('gc-src-chip') ? 'src' : b.classList.contains('gc-src-all') ? 'srcAll' : (b.getAttribute('data-kind') || 'other'),
-      where: b.closest('#gcStep1') ? 'audit' : b.closest('.gc-ak-rater') ? 'rater' : b.closest('.gc-ak-elem') ? 'elem' : '', chipK: chips.indexOf(b),
-      peer: b.getAttribute('data-peer')
-    }));
-  });
+// ② 「감점 기준」 / 「인용 출처 n」 and ③ 「인용 출처 n」: open state of each panel (aria-expanded, visible, guideline passages inside)
+async function tglInfo(page) {
+  return page.evaluate((ids) => Object.fromEntries(ids.map(id => {
+    const p = document.getElementById(id), b = document.getElementById(id + 'T');
+    return [id, p ? { open: !p.hidden, ex: b ? b.getAttribute('aria-expanded') : null, guide: p.hasAttribute('data-guide'), shown: p.getClientRects().length > 0 } : null];
+  })), Object.values(AK_PNL));
 }
-async function openRefs(R, sess, u, it, mode, label) {
-  if (!mode || mode === 'none') return;
-  const btns = await refButtons(R.page);
-  if (!R.check(btns.length > 0, `[${label}] no reference buttons`)) return;
-  let pick;
-  if (mode === 'all') pick = btns;
-  else {   // one of each type × place
-    const seen = new Set(); pick = [];
-    btns.forEach(b => { const t = b.type + '@' + b.where; if (!seen.has(t)) { seen.add(t); pick.push(b); } });
+async function checkOpened(R, sess, it, L) {
+  const o = ((await S(R.page)).j || {}).opened || {}, rec = sess.opened[it.id];
+  R.check(!!o.criterion === rec.criterion && !!o.full_answer === rec.full_answer && !!o.patient === rec.patient && !!o.source === rec.source &&
+    (Number(o.refs) || 0) === rec.refs && (Number(o.peers) || 0) === rec.peers && (Number(o.cites) || 0) === rec.cites,
+  `[${L}] opened ${JSON.stringify(o)} (expected ${JSON.stringify(rec)})`);
+}
+// one toggle click: its panel opens / closes (aria-expanded = shown); opening one of ②'s two closes the other, ③'s leaves ② alone;
+//   counted as the app counts it (opened.criterion; 「인용 출처」: opened.cites + opened.source when the panel holds guideline passages)
+async function clickTgl(R, sess, it, key, label) {
+  const page = R.page, rec = sess.opened[it.id], id = AK_PNL[key];
+  const b0 = await tglInfo(page);
+  if (!R.check(!!b0[id], `[${label}] no panel ${id}`)) return false;
+  await page.click(`#${id}T`);
+  const b1 = await tglInfo(page), open = !b0[id].open;
+  R.check(b1[id].open === open && b1[id].shown === open && b1[id].ex === String(open), `[${label}] toggle ${key}: open ${b1[id].open} shown ${b1[id].shown} aria-expanded ${b1[id].ex} (expected ${open})`);
+  const other = key === 'crit' ? AK_PNL.r : key === 'r' ? AK_PNL.crit : null;
+  Object.values(AK_PNL).filter(x => x !== id && b0[x]).forEach(x => {
+    const want = open && x === other ? false : b0[x].open;
+    R.check(b1[x].open === want && b1[x].ex === String(want), `[${label}] toggle ${key}: ${x} open ${b1[x].open} aria-expanded ${b1[x].ex} (expected ${want})`);
+  });
+  if (open) { if (key === 'crit') rec.criterion = true; else { rec.cites++; if (b1[id].guide) rec.source = true; } }
+  await checkOpened(R, sess, it, `${label} toggle ${key}`);
+  return open;
+}
+// ③'s first entries → ② (a pointer click): the ② panel opens (the other ② panel closes), is scrolled to and gets the focus; ③ stays open
+async function clickGo(R, sess, it, key, label) {
+  const page = R.page, rec = sess.opened[it.id], id = AK_PNL[key];
+  const b0 = await tglInfo(page);
+  await page.click(`#${AK_PNL.a} [data-akgo="${key}"]`);
+  await page.waitForFunction((pid) => document.activeElement && document.activeElement.id === pid, id, { timeout: 3000 }).catch(() => {});
+  await settleScroll(page);
+  const b1 = await tglInfo(page);
+  const v = await page.evaluate((pid) => { const p = document.getElementById(pid), r = p.getBoundingClientRect(), tb = document.getElementById('topbar').getBoundingClientRect();
+    return { f: document.activeElement && document.activeElement.id, top: Math.round(r.top), bottom: Math.round(r.bottom), tb: Math.round(tb.bottom), h: innerHeight }; }, id);
+  R.check(b1[id].open && b1[id].shown && b1[id].ex === 'true' && v.f === id, `[${label}] ③ → ② ${key}: open ${b1[id].open} aria-expanded ${b1[id].ex} focus "${v.f}" (expected ${id})`);
+  R.check(v.top < v.h && v.bottom > v.tb, `[${label}] ③ → ② ${key}: the panel is not on screen (${v.top}–${v.bottom}, top bar ${v.tb}, height ${v.h})`);
+  const other = key === 'crit' ? AK_PNL.r : AK_PNL.crit;
+  if (b1[other]) R.check(!b1[other].open, `[${label}] ③ → ② ${key}: ${other} still open`);
+  R.check(b1[AK_PNL.a].open, `[${label}] ③ → ② ${key} closed ③ 「인용 출처」`);
+  if (!b0[id].open) { if (key === 'crit') rec.criterion = true; else { rec.cites++; if (b1[id].guide) rec.source = true; } }
+  await checkOpened(R, sess, it, `${label} go ${key}`);
+}
+// 「환자 기록 보기」 inside a 「인용 출처」 panel: the patient drawer (opened.patient)
+async function ptFromPanel(R, sess, it, id, label) {
+  const page = R.page, sel = `#${id} .gc-ak-ptbtn`;
+  if (!(await page.$(sel))) return false;
+  await page.click(sel);
+  const shown = await page.waitForSelector('#drawer:not([hidden])', { timeout: 4000 }).then(() => true, () => false);
+  if (!R.check(shown, `[${label}] 「환자 기록 보기」 in ${id} did not open the patient record`)) return false;
+  const t = await page.$eval('#drawerTitle', e => e.textContent);
+  R.check(t === T('gc.drawer.titleId', { id: it.patient }), `[${label}] drawer title "${t}"`);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#drawer', { state: 'hidden' });
+  sess.opened[it.id].patient = true;
+  R.ptPanel = (R.ptPanel || 0) + 1;
+  await checkOpened(R, sess, it, `${label} patient`);
+  return true;
+}
+// the toggles of one judgment: 'pre' (before question 1) ② 「감점 기준」 (+ its guideline-source pop-up) → 「인용 출처」 (the first closes; its
+//   patient button) → 「감점 기준」 again (the second closes) → closed; 'post' (the audit open) ③ 「인용 출처」 (its patient button, its go
+//   entries to ②) → everything closed again
+async function exerciseToggles(R, sess, u, it, label, phase, refsMode) {
+  const page = R.page, L = `${label} ${phase}`, has = await tglInfo(page);
+  (R.tglItems = R.tglItems || new Set()).add(`${it.id}:${phase}`);
+  if (phase === 'pre') {
+    if (has[AK_PNL.crit]) {
+      await clickTgl(R, sess, it, 'crit', L);
+      if (refsMode && refsMode !== 'none') { const b = (await refButtons(page)).find(x => x.type === 'src' && x.visible); if (b) await openOneRef(R, sess, u, it, b, L); }
+      if (!R.tglShot) { R.tglShot = true; await shot(R, `tgl_crit_${it.id.split('|').join('_')}`); }
+    }
+    if (has[AK_PNL.r]) {
+      await clickTgl(R, sess, it, 'r', L);
+      await ptFromPanel(R, sess, it, AK_PNL.r, L);
+      if (!R.tglShotR) { R.tglShotR = true; await page.$eval('#' + AK_PNL.r, e => e.scrollIntoView({ block: 'center' })); await shot(R, `tgl_cite_${it.id.split('|').join('_')}`); }
+      if (has[AK_PNL.crit]) await clickTgl(R, sess, it, 'crit', L);
+    }
+  } else if (has[AK_PNL.a]) {
+    await clickTgl(R, sess, it, 'a', L);
+    await ptFromPanel(R, sess, it, AK_PNL.a, L);
+    const gos = await page.$$eval(`#${AK_PNL.a} [data-akgo]`, els => els.map(e => e.getAttribute('data-akgo')));
+    for (const g of gos) await clickGo(R, sess, it, g, L);
+    if (gos.length && !R.goShot) { R.goShot = true; await shot(R, `tgl_go_${it.id.split('|').join('_')}`); }
   }
+  for (const key of ['crit', 'r', 'a']) {   // everything closed again
+    const t = await tglInfo(page);
+    if (t[AK_PNL[key]] && t[AK_PNL[key]].open) await clickTgl(R, sess, it, key, L + ' close');
+  }
+}
+
+// reference pop-ups: the peer markers (② AI 채점 reason, ③ AI 감사 opinion) and the guideline-source button inside 「감점 기준」
+async function refButtons(page) {
+  return page.evaluate(() => Array.from(document.querySelectorAll('#main [data-ref]')).map(b => ({
+    idx: b.getAttribute('data-ref'), type: b.classList.contains('gc-ak-srcbtn') ? 'src' : (b.getAttribute('data-kind') || 'other'),
+    where: b.closest('#gcAkCrit') ? 'crit' : b.closest('#gcStep3') ? 'audit' : b.closest('#gcStep2') ? 'rater' : b.closest('#gcStep1') ? 'answer' : '',
+    peer: b.getAttribute('data-peer'), visible: b.getClientRects().length > 0
+  })));
+}
+async function openRefs(R, sess, u, it, mode, label, where) {   // the visible peer markers of one step (mode 'all' | 'kinds' | 'none')
+  if (!mode || mode === 'none') return;
+  const btns = (await refButtons(R.page)).filter(b => b.visible && b.type === 'peer' && b.where === where);
+  const pick = mode === 'all' ? btns : btns.slice(0, 1);
   for (const b of pick) await openOneRef(R, sess, u, it, b, label);
 }
 async function openOneRef(R, sess, u, it, b, label, inspect) {   // inspect = more checks while the pop-up is open
@@ -1147,7 +1371,7 @@ async function openOneRef(R, sess, u, it, b, label, inspect) {   // inspect = mo
   }), null, { timeout: 4000 }).catch(() => {});
   await sleep(60);
   rec.refs++;
-  if (b.type === 'src' || b.type === 'srcAll') rec.source = true;
+  if (b.type === 'src') rec.source = true;
   if (b.type === 'peer') rec.peers = (rec.peers || 0) + 1;
   const d = await page.evaluate(() => {
     const dlg = document.getElementById('refDlg'), who = document.getElementById('refDlgWho'), a = document.activeElement, body = document.getElementById('refDlgBody');
@@ -1161,21 +1385,16 @@ async function openOneRef(R, sess, u, it, b, label, inspect) {   // inspect = mo
   R.check(d.inDlg && d.sw <= d.cw + 1, `[${L}] focus ${d.active} in dialog ${d.inDlg}, body ${d.sw}/${d.cw}`);
   const bm = d.text.match(BLIND.re);
   R.check(!bm, `[${L}] blinding: "${bm && bm[0]}" in the pop-up`);
-  if (b.type === 'src' || b.type === 'srcAll') {
-    R.check(d.title === T('gc.refdlg.srcTitle', { el: it.element }) && d.who === null, `[${L}] title "${d.title}" who "${d.who}"`);
-  } else if (b.type === 'peer') {   // the judgment an audit opinion / AI rater reason cites (checked in full by the 'peers' run)
+  if (b.type === 'src') {
+    R.check(d.title === T('gc.refdlg.srcTitle', { el: it.element }) && d.who === null && b.where === 'crit', `[${L}] title "${d.title}" who "${d.who}" in ${b.where}`);
+  } else if (b.type === 'peer') {   // the judgment an audit opinion / AI rater reason cites (checked in full by the 'peers' runs)
     const p = (it.peers || [])[Number(b.peer)];
     if (R.check(!!p && p.by === b.where, `[${L}] marker data-peer ${b.peer} in ${b.where}: ${p && p.by}`)) {
       const want = T(p.by === 'rater' ? 'gc.refdlg.peerTitleR' : 'gc.refdlg.peerTitle');
       const who = peerWho(T, u, p);
       R.check(d.title === want && d.who === who && d.active === 'refDlgClose', `[${L}] title "${d.title}" who "${d.who}" (expected "${want}" / "${who}") focus ${d.active}`);
     }
-  } else {
-    const want = b.type === 'answer' ? T('gc.refdlg.t.answerM', { m: LET[u] }) : T('gc.refdlg.t.' + b.type);
-    const who = T('gc.refdlg.who', { who: b.where === 'audit' ? T('gc.audit.name') : T('gc.rater.who') });
-    R.check(d.title === want, `[${L}] title "${d.title}" (expected "${want}")`);
-    R.check(d.who === who && d.active === 'refDlgClose', `[${L}] who "${d.who}" (expected "${who}") focus ${d.active}`);
-  }
+  } else R.fail(`[${L}] an unexpected pop-up button (${b.type}, title "${d.title}")`);
   if (inspect) await inspect();
   if (R.refN <= 3 || (inspect && R.refN <= 8)) await shot(R, `dlg_${b.type}`);
   if (how === 'escape') await page.keyboard.press('Escape');
@@ -1195,25 +1414,12 @@ async function openOneRef(R, sess, u, it, b, label, inspect) {   // inspect = mo
   R.check(c.hidden && c.bd && !c.inert, `[${L}] not closed by ${how}: ${JSON.stringify(c)}`);
   R.check(c.back, `[${L}] focus did not return to the opener after ${how}`);
   await page.evaluate(() => document.querySelectorAll('[data-e2e-opener]').forEach(e => e.removeAttribute('data-e2e-opener')));
-  const s = await S(page);
-  R.check(s.j.opened.refs === rec.refs && !!s.j.opened.source === rec.source && (s.j.opened.peers || 0) === (rec.peers || 0),
-    `[${L}] opened.refs ${s.j.opened.refs} / source ${s.j.opened.source} / peers ${s.j.opened.peers} (expected ${rec.refs} / ${rec.source} / ${rec.peers || 0})`);
+  await checkOpened(R, sess, it, L);
 }
-// 감점 기준 전체 보기 · 전체 답변 보기 · the patient drawer (opened.criterion / full_answer / patient)
+// 전체 답변 보기 (①) · the patient drawer of the top bar (opened.full_answer / patient)
 async function openExtras(R, sess, it, label) {
   const page = R.page, rec = sess.opened[it.id];
-  const crit = await page.$('#gcStep2 [data-act="crit"]');
-  if (crit) {
-    await crit.click();
-    const c1 = await page.evaluate(() => ({ hidden: document.getElementById('gcCritRest').hidden, t: document.querySelector('[data-act="crit"]').textContent,
-      ex: document.querySelector('[data-act="crit"]').getAttribute('aria-expanded') }));
-    R.check(!c1.hidden && c1.t === T('gc.ak.critLess') && c1.ex === 'true', `[${label}] 감점 기준 전체 보기: ${JSON.stringify(c1)}`);
-    await page.click('#gcStep2 [data-act="crit"]');
-    const c2 = await page.evaluate(() => ({ hidden: document.getElementById('gcCritRest').hidden, t: document.querySelector('[data-act="crit"]').textContent }));
-    R.check(c2.hidden && c2.t === T('gc.ak.critAll'), `[${label}] 접기: ${JSON.stringify(c2)}`);
-    rec.criterion = true;
-  }
-  await page.click('#gcStep2 details[data-track="full_answer"] > summary');
+  await page.click('#gcStep1 details[data-track="full_answer"] > summary');
   rec.full_answer = true;
   await page.click('#patientBtn');
   await page.waitForSelector('#drawer:not([hidden])');
@@ -1223,17 +1429,15 @@ async function openExtras(R, sess, it, label) {
   await page.keyboard.press('Escape');
   await page.waitForSelector('#drawer', { state: 'hidden' });
   rec.patient = true;
-  const s = await S(page), o = s.j.opened;
-  R.check(o.criterion === rec.criterion && o.full_answer === true && o.patient === true, `[${label}] opened ${JSON.stringify(o)}`);
+  await checkOpened(R, sess, it, label + ' extras');
 }
-
 // the restart question of a v7 session: '{M월 D일}에 시작한 Part A · 모델 B · 2/4 · 판정 n건 완료' (decision D3: the model letter).
 //   n = judgments confirmed with [다음] (or [이전]) — an answer only picked on the screen is not counted (finding F5; gc.js itemsDone =
 //   complete + sent). done defaults to the complete judgments of the simulation without the open one (open = its id): a caller that
 //   reloads on a judgment not yet left passes it, since its plan can make it complete before the last act (another reason or verdict
 //   first, e.g. K % 7 === 3) — counting it then depended on the random model order of the preview session
 function akLine(sess, uNow, done, open) {
-  if (done === undefined) done = Object.keys(sess.sim).filter(id => id !== open && simState(ITEM[id], sess.sim[id]).gap === '').length;
+  if (done === undefined) done = Object.keys(sess.sim).filter(id => id !== open && simState(ITEM[id], sess.sim[id]).complete).length;
   const lab = PART(sess.part).label.ko.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return new RegExp(`^\\d{1,2}월 \\d{1,2}일에 시작한 ${lab} · 모델 ${LET[uNow - 1]} · ${uNow}/${sess.order.length} · 판정 ${done}건 완료$`);
 }
@@ -1286,7 +1490,7 @@ async function resumeMidItem(R, sess, u, it, k, n, label) {
   const after = await S(page), snap1 = await pressedSnapshot(page);
   R.check(after.stepIdx === before.stepIdx && after.itemId === before.itemId, `[${label}] resumed on ${after.itemId}, not ${before.itemId}`);
   R.check(after.session_id === before.session_id && after.resumes === before.resumes + 1, `[${label}] session ${after.session_id} resumes ${after.resumes}`);
-  const keys = ['a_agree', 'a_reasons', 'a_other', 'ak_verdict', 'changes', 'opened'];
+  const keys = ['r_agree', 'r_verdict', 'r_reasons', 'r_other', 'a_agree', 'a_reasons', 'a_other', 'revealed', 'pre_audit', 'changes', 'opened'];
   const diff = keys.filter(x => JSON.stringify(before.j[x]) !== JSON.stringify(after.j[x]));
   R.check(!diff.length, `[${label}] answers changed by the reload: ${diff.map(x => x + ' ' + JSON.stringify(before.j[x]) + '→' + JSON.stringify(after.j[x])).join('; ')}`);
   R.check(JSON.stringify(snap0) === JSON.stringify(snap1), `[${label}] screen after the reload differs: ${JSON.stringify(snap0)} → ${JSON.stringify(snap1)}`);
@@ -1301,32 +1505,62 @@ async function pressedSnapshot(page) {
   }));
 }
 
+// the runs whose final answers make up the answer coverage (the three preview chains)
+const COVER_RUNS = ['a-b-iphone', 'b-a-desktop', 'se-dark'];
 async function runItem(R, sess, u, it, k, n) {
   const page = R.page, cfg = sess.cfg, m = LET[u], label = `${sess.part} ${m}${k}`;
   sess.k++;
   const K = sess.k;
   const s = sess.sim[it.id] = newSim();
   s.visits = 1;
-  sess.opened[it.id] = { criterion: false, full_answer: false, patient: false, source: false, refs: 0, peers: 0 };
+  sess.opened[it.id] = { criterion: false, full_answer: false, patient: false, source: false, refs: 0, peers: 0, cites: 0 };
   await checkItem(R, sess, u, it, k, n, label);
   await checkQ(R, sess, it, label + ' start');
   if (k === 1 && cfg.revisit && cfg.revisit(u)) await revisitChoice(R, sess, u, it);
   if (cfg.shots && cfg.shots(u, k)) await shot(R, `item_${label}`, true);
-  if (cfg.refs) await openRefs(R, sess, u, it, cfg.refs(K), label);
-  if (cfg.peers && (it.peers || []).length) await checkPeerDialogs(R, sess, u, it, label, !!cfg.kbd);
+  const tgl = !!(cfg.toggles && cfg.toggles(K)), refs = cfg.refs ? cfg.refs(K) : 'none';
+  // before question 1: ② only (the AI audit is locked) — its toggles, its peer markers
+  if (tgl) await exerciseToggles(R, sess, u, it, label, 'pre', refs);
+  await openRefs(R, sess, u, it, refs, label, 'rater');
+  if (cfg.peers && (it.peers || []).some(p => p.by === 'rater')) await checkPeerDialogs(R, sess, u, it, label, !!cfg.kbd, 'rater');
   if (cfg.extras && cfg.extras(K)) await openExtras(R, sess, it, label);
   const plan = sess.planner(it, K);
   const resumeHere = cfg.resumeAt && cfg.resumeAt.u === u && cfg.resumeAt.k === k;
   for (const [i, a] of plan.acts.entries()) {
     if (resumeHere && i === plan.acts.length - 1) await resumeMidItem(R, sess, u, it, k, n, label + ' reload');
-    await doAct(R, sess, it, a, label);
+    if (await doAct(R, sess, it, a, label)) {
+      // question 1 complete: ③ AI 감사 + question 2 open (once) — the screen again, ③'s toggles and peer markers
+      await checkItem(R, sess, u, it, k, n, label + ' audit open');
+      if (tgl) await exerciseToggles(R, sess, u, it, label, 'post', refs);
+      await openRefs(R, sess, u, it, refs, label + ' audit', 'audit');
+      if (cfg.peers && (it.peers || []).some(p => p.by === 'audit')) await checkPeerDialogs(R, sess, u, it, label + ' audit', !!cfg.kbd, 'audit');
+      if (cfg.shots && cfg.shots(u, k)) await shot(R, `item_${label}_audit`, true);
+    }
   }
   const st = simState(it, s);
-  R.check(st.gap === '', `[${label}] plan left a gap '${st.gap}'`);
-  sess.ans[it.id] = { final: plan.final, u, k, n };
-  COVER.pairs.add(`${st.kind}:${plan.final}`);
-  if (st.source === 'explicit') COVER.verdicts.add(st.phys);
-  COVER.items.add(it.id);
+  R.check(st.complete, `[${label}] the plan left the judgment incomplete (gap ${JSON.stringify(st.gap)})`);
+  sess.ans[it.id] = { u, k, n };
+  if (COVER_RUNS.includes(R.name)) {   // what was finally sent
+    if (s.r_agree === true) COVER.q1.add(`${it.rater.verdict}:agree`);
+    else {
+      COVER.q1.add(`${it.rater.verdict}:${s.r_verdict}`);
+      const rc = pickedOf(st.rl, s.r_reasons);
+      rc.forEach(c => COVER.raterCodes.add(c));
+      if (rc.length > 1) COVER.multiR++;
+    }
+    if (s.a_agree === true) COVER.auditPairs.add(`${st.kind}:agree`);
+    else {
+      const ac = pickedOf(st.al, s.a_reasons);
+      ac.forEach(c => COVER.auditPairs.add(`${st.kind}:${c}`));
+      if (ac.length > 1) COVER.multiA++;
+    }
+    if (st.note) COVER.notes.add(st.note);
+    if (s.changes) COVER.flips++;
+    if (s.pre && (s.pre.r_agree !== s.r_agree || s.pre.phys !== st.phys)) COVER.preDiff = (COVER.preDiff || 0) + 1;
+    if (tgl) COVER.tglItems.add(it.id);
+    COVER.items.add(it.id);
+    COVER.blocks.add(`${it.unit}|C${it.combo}`);
+  }
   sess.sent[it.id] = (sess.sent[it.id] || 0) + 1;   // completed → one gc_judgment when it is left
   // [이전] inside a model (from judgment k ≥ 2): the previous judgment with its answers, then forward again
   if (cfg.backAt && cfg.backAt.u === u && cfg.backAt.k === k && k >= 2) {
@@ -1380,25 +1614,27 @@ function splitSentsT(text) {   // gc.js splitSents
   if (s.slice(st).trim()) out.push(s.slice(st));
   return out;
 }
-// the displayed text of ① (audit opinion) / ② (AI rater reason) as gc.js passes it to the marker code
-const peerText = (it, by) => (by === 'audit' ? screenTerms(it.audits[0].explanation || '').trim()
-  : (screenTerms(it.rater.reason || '').trim() ? screenTerms(it.rater.reason || '') : ''));
-// every peer marker: in the right step, after the right sentence (the one holding the first cite of its combination × element in the
-// displayed text), with its label; the hint lines of ① and ② (lang = 'ko' | 'en')
-async function checkPeerMarks(R, it, label, lang) {
+// the displayed text of ③ (audit opinion) / ② (AI rater reason) as gc.js passes it to the marker code (screenTerms, trimmed)
+const peerText = (it, by) => screenTerms((by === 'audit' ? it.audits[0].explanation : it.rater.reason) || '').trim();
+// every peer marker: in the right step (② the AI rater's reason; ③ the AI audit's opinion, only once the audit is open — rev), after
+// the right sentence (the one holding the first cite of its combination × element in the displayed text), with its label; no hint
+// lines under the markers (lang = 'ko' | 'en')
+async function checkPeerMarks(R, it, label, lang, rev) {
   const TT = lang === 'en' ? TE : T;
   const d = await R.page.evaluate(() => Array.from(document.querySelectorAll('#main .gc-refmk.k-peer')).map(m => {
     const p = m.closest('p.gc-why'), span = m.closest('.gc-mks');
     let before = '';
     if (p) for (const nd of p.childNodes) { if (nd === span) break; if (nd.nodeType === 3) before += nd.data; }
-    return { n: m.getAttribute('data-peer'), where: m.closest('#gcStep1') ? 'audit' : m.closest('.gc-ak-rater') ? 'rater' : '',
+    return { n: m.getAttribute('data-peer'), where: m.closest('#gcStep3') ? 'audit' : m.closest('#gcStep2') ? 'rater' : '',
       lab: (m.querySelector('.gc-mk-k') || {}).textContent || null, before, last: !!span && !span.nextSibling,
       inSpan: !!span && span.parentNode === p, lang: span && span.getAttribute('lang') };
-  }).concat([{ hints: ['#gcStep1 .gc-mk-hint', '#gcStep2 .gc-ak-rater .gc-mk-hint'].map(s => { const e = document.querySelector(s); return e ? e.textContent : null; }) }]));
-  const hints = d.pop().hints, peers = it.peers || [];
-  R.check(d.length === peers.length && JSON.stringify(d.map(x => x.n)) === JSON.stringify(peers.map((_, n) => String(n))),
-    `[${label}] peer markers ${JSON.stringify(d.map(x => x.n))} (expected ${peers.length}, in data order)`);
-  ['audit', 'rater'].forEach(by => {
+  }).concat([{ hints: document.querySelectorAll('#main .gc-mk-hint').length }]));
+  const hints = d.pop().hints, peers = it.peers || [], bys = rev ? ['rater', 'audit'] : ['rater'];
+  const want = [];
+  bys.forEach(by => peers.forEach((p, n) => { if (p.by === by) want.push(String(n)); }));
+  R.check(JSON.stringify(d.map(x => x.n)) === JSON.stringify(want),
+    `[${label}] peer markers ${JSON.stringify(d.map(x => x.n))} (expected ${JSON.stringify(want)}: ② AI 채점${rev ? ', then ③ AI 감사' : ' only — ③ is locked'})`);
+  bys.forEach(by => {
     const text = peerText(it, by), sents = splitSentsT(text), cs = citesOf(text, it.combo, it.element);
     peers.forEach((p, n) => {
       if (p.by !== by) return;
@@ -1410,13 +1646,13 @@ async function checkPeerMarks(R, it, label, lang) {
       let end = 0, k = 0;
       for (; k < sents.length; k++) { end += sents[k].length; if (c.pos < end) break; }
       const want = sents.slice(0, Math.min(k, sents.length - 1) + 1).join('');
-      R.check(m.where === by && m.inSpan && m.before === want, `[${label}] peer ${n} (${p.cite}) marker in ${m.where} after "…${m.before.slice(-40)}" (expected after "…${want.slice(-40)}")`);
+      R.check(m.where === by && m.inSpan && m.before === want, `[${label}] peer ${n} (${p.cite}) marker in ${m.where} after "…${m.before.slice(-40)}" (expected ${by}, after "…${want.slice(-40)}")`);
       const lab = p.same_element ? TT('gc.mk.peerCombo', { k: p.combo }) : TT('gc.mk.peerEl', { el: p.element });
       R.check(m.lab === lab && m.lang === lang, `[${label}] peer ${n} label "${m.lab}" lang ${m.lang} (expected "${lab}" ${lang})`);
     });
   });
-  // no hint line under the markers of ① or ② (PI 2026-12-06, concise)
-  R.check(hints[0] === null && hints[1] === null, `[${label}] marker hints ${JSON.stringify(hints)} (expected none)`);
+  // no hint line under the markers (PI 2026-12-06, concise)
+  R.check(hints === 0, `[${label}] ${hints} marker hint lines (expected none)`);
 }
 // the pop-up line of peer p ('모델 A · 조합 1 · 다른 채점 항목', + ' · 판정 n' when the physician checks it in this combination)
 const peerWho = (TT, u, p) => TT(p.same_element ? 'gc.refdlg.peerSame' : 'gc.refdlg.peerOther', { m: LET[u], k: p.combo }) +
@@ -1431,14 +1667,17 @@ function akLineText(it, lang) {
 }
 // the cited judgment of a checked peer (a screen item of the same answer and combination), else null
 const peerCited = (it, p) => (p.checked ? ITEM[`${it.unit}|C${p.combo}|${p.element}`] || null : null);
-// the physician's own answer to it as the pop-up states it, from the run's simulation (gc.js peerMineHTML = akState)
+// the physician's own answer to it as the pop-up states it, from the run's simulation (gc.js peerMineHTML): '선생님 답: AI 채점 동의 ·
+//   AI 감사 비동의 · 선생님 판정 충족' — question 2 only once its audit is open, the verdict only when the judgment is complete
 function peerMineText(ci, s, lang) {
-  const TT = lang === 'en' ? TE : T, st = simState(ci, s || newSim());
-  if (st.agree === null) return TT('gc.refdlg.peerMineNone');
-  const r = st.code ? st.list.find(x => x.id === st.code) : null;
-  const rl = r ? (lang === 'en' && r.en && r.en.label ? r.en.label : r.label) : '';
-  return `${TT('gc.refdlg.peerMine')} ${TT(st.agree ? 'gc.instrument.agree' : 'gc.instrument.disagree')}` + (r ? ' · ' + rl : '') + ' · ' +
-    (st.phys ? `${TT('gc.refdlg.peerMineRec')} ${vLabel(st.phys, lang)}` : TT('gc.refdlg.peerMineOpen'));
+  const TT = lang === 'en' ? TE : T;
+  s = s || newSim();
+  const st = simState(ci, s);
+  if (s.r_agree !== true && s.r_agree !== false) return TT('gc.refdlg.peerMineNone');
+  const res = (k, ok) => `${TT(k)} ${TT(ok ? 'gc.instrument.agree' : 'gc.instrument.disagree')}`;
+  const a = s.revealed && (s.a_agree === true || s.a_agree === false) ? s.a_agree : null;
+  return `${TT('gc.refdlg.peerMine')} ${res('gc.recap.r', s.r_agree)}` + (a !== null ? ' · ' + res('gc.recap.a', a) : '') + ' · ' +
+    (st.complete && st.phys ? `${TT('gc.recap.yours')} ${vLabel(st.phys, lang)}` : TT('gc.refdlg.peerMineOpen'));
 }
 // where the AI rater of a cited judgment quoted the answer: per quote 'here' (its question) or the first other question of its
 // combination that has it (gc.js findQuote), '' = nowhere
@@ -1565,14 +1804,17 @@ async function peerKeys(R, L) {
   R.log(`keyboard: pop-up body ${g.sh}/${g.ch} px scrolled by PageDown / End / Home; Tab / Shift+Tab stay inside (${n} focusable)`);
   return true;
 }
-// open every peer marker of the judgment with the full pop-up check (openOneRef: dialog, focus, close, back-focus, opened counts)
-async function checkPeerDialogs(R, sess, u, it, label, kbd) {
-  const btns = (await refButtons(R.page)).filter(b => b.type === 'peer');
-  R.check(btns.length === it.peers.length, `[${label}] ${btns.length} peer markers (expected ${it.peers.length})`);
+// open every peer marker of one step (where = 'rater' ② | 'audit' ③) with the full pop-up check (openOneRef: dialog, focus, close,
+// back-focus, opened counts)
+async function checkPeerDialogs(R, sess, u, it, label, kbd, where) {
+  const btns = (await refButtons(R.page)).filter(b => b.type === 'peer' && b.where === where);
+  const n = (it.peers || []).filter(p => p.by === where).length;
+  R.check(btns.length === n, `[${label}] ${btns.length} peer markers in ${where} (expected ${n})`);
   if ((R.peerShots = (R.peerShots || 0) + 1) <= 5) {   // the text with its markers (screenshots for review)
-    await R.page.evaluate(() => { const m = document.querySelector('#main .gc-refmk.k-peer'); if (m) m.scrollIntoView({ block: 'center' }); });
+    await R.page.evaluate((sel) => { const m = document.querySelector(sel); if (m) m.scrollIntoView({ block: 'center' }); },
+      `${where === 'audit' ? '#gcStep3' : '#gcStep2'} .gc-refmk.k-peer`);
     await sleep(150);
-    await shot(R, `peer_marks_${it.id.split('|').join('_')}`);
+    await shot(R, `peer_marks_${where}_${it.id.split('|').join('_')}`);
   }
   for (const b of btns) {
     const p = it.peers[Number(b.peer)];
@@ -1584,7 +1826,6 @@ async function checkPeerDialogs(R, sess, u, it, label, kbd) {
     (R.peersSeen = R.peersSeen || new Set()).add(it.id + '#' + b.peer);
   }
 }
-
 // ---------------------------------------------------------------------------------------------------------------------------
 // One Part: models (choice → judgments) → final → done
 // ---------------------------------------------------------------------------------------------------------------------------
