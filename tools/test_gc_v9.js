@@ -13,7 +13,7 @@
  *      RestartOf / counts; progress; the payload-kind fallback when the server cannot read the session's set
  *   3) v1 / v3 / v5 / v6 (main + RC + AC) payloads: rows of every sheet and the summary sheets identical to backend v8 (the same
  *      payloads through git 6075729:gas/GcCode.gs), apart from BackendVersion, timestamps and the new columns / codebook rows
- *   4) buildGcSummary: [7-1]–[7-5] against numbers computed here from the study plan (latest choice per physician × answer, latest
+ *   4) buildGcSummary: [7-1]–[7-6] against numbers computed here from the study plan (latest choice per physician × answer, latest
  *      answer per physician × judgment, test and pilot-wave sessions excluded, a restarted session whose dropped combination's
  *      judgments are left out of [7-2]–[7-5] with a note but kept in GC_Adjudication), the restart in [1] (own column, not a
  *      drop-out) and [2] (the restarted session's corrected profile), v7 judgments kept out of [4] / [4-2] / [4-3], codebook rows
@@ -29,7 +29,10 @@
  *      (rater_agree …) → the two-question columns (RaterAgree / RaterReasons* / RaterOther, PhysVerdict = question 1, AuditAgree with
  *      several reasons, PreAudit*, ConsistencyNote, AuditRevealSec / AuditTTFDSec), VerdictSource q1, ClientMismatch blank for a
  *      consistent answer and a note for an inconsistent one; the single-question path (sections 2 and 4, site v7.0) unchanged;
- *      [7-3] / [7-4] / [7-5] question-1 columns and rows against numbers computed here; [4] · [4-2] still leave audit_check out
+ *      [7-3] / [7-4] / [7-5] question-1 columns and rows against numbers computed here; [4] · [4-2] still leave audit_check out;
+ *      [7-6] (question-1 disagreement reasons — several per judgment, 기타 — and ConsistencyNote verdict / basis per cell × model)
+ *      against numbers computed here, on the [7-2]–[7-5] population (a restart's replaced combination left out, v7.0 rows left out);
+ *      the same v6 main answers with and without v7.1 sessions give the same [4]–[4-13] (the tables the [4] note lists)
  * Run by tools/test_summary.js (so also by tools/test_gc.js). No network. Prints PASS/FAIL lines; exit 1 on failure.
  */
 'use strict';
@@ -943,7 +946,7 @@ function wantRow(C, ph, m, a, itemOrder) {
   const k8 = new Set(c8.map(key));
   const added = c9.filter(r => !k8.has(key(r))).map(key);
   const ADDED = NEW_SESS.map(c => 'GC_Sessions.' + c).concat(NEW_JUDG.map(c => 'GC_Judgments.' + c), H_CHOICES.map(c => 'GC_Choices.' + c),
-    ['[7-1]', '[7-2]', '[7-3]', '[7-4]', '[7-5]'].map(c => 'GC_Summary.' + c));
+    ['[7-1]', '[7-2]', '[7-3]', '[7-4]', '[7-5]', '[7-6]'].map(c => 'GC_Summary.' + c));
   eq('GC_Codebook: added rows = the new columns, the GC_Choices sheet and the [7-x] tables', added.slice().sort().join(','), ADDED.slice().sort().join(','));
 })();
 
@@ -1035,7 +1038,9 @@ function wantRow(C, ph, m, a, itemOrder) {
   const b4 = sec7(S, '[4] AI 판정과 전문의 판정의 일치', '[4-3]');
   const r4 = b4.find(r => r[0] === '전체') || [], r42 = b4.filter(r => r[0] === '전체')[1] || [];
   ok('[4] 전체 n 0 and [4-2] 전체 0 judgments: only v7 audit-check answers exist in this world', r4[2] === 0 && r42[1] === 0, JSON.stringify([r4, r42]));
-  ok('[4] note: AI 감사 확인 judgments are not pooled into [4] · [4-2] · [4-3] · [4-5]', b4.some(r => /AI 감사 확인 Part\(세트 v7~\)의 판정은 \[4\] · \[4-2\] · \[4-3\] · \[4-5\] 에 넣지 않습니다/.test(String(r[0]))));
+  ok('[4] note: AI 감사 확인 judgments are not pooled into [4] · [4-2]–[4-7] · [4-12] (sample differs; [7-2]–[7-6])', b4.some(r => /^※ AI 감사 확인 Part\(세트 v7~\)의 판정은 \[4\] · \[4-2\]–\[4-7\] · \[4-12\] 에 넣지 않습니다 — 표본\(고른 조합의 이의 · ✓ 판정\)이 달라 \[7-2\]–\[7-6\] 에서 따로 봅니다\.$/.test(String(r[0]))),
+    JSON.stringify(b4.filter(r => /^※/.test(String(r[0])))));
+  ok('[4] note no longer describes the v7.0 instrument (AI 감사 의견 먼저 · 질문 하나)', !S.some(r => /AI 감사 의견 먼저|질문 하나\)/.test(String(r[0]))));
   const b43 = sec7(S, '[4-3]', '[4-4]');
   ok('[4-3] no v7 judgment counted (판정 n 0 on every row)', blockRows(b43).filter(r => typeof r[3] === 'number').every(r => r[3] === 0), JSON.stringify(b43.slice(0, 6)));
 
@@ -1155,6 +1160,10 @@ function wantRow(C, ph, m, a, itemOrder) {
   want75.forEach((w, i) => ok('[7-5] ' + w[0].slice(0, 22) + ' / ' + w[1] + ': ' + JSON.stringify(w.slice(2)), !!rows75[i] && vals(rows75[i], w), JSON.stringify(rows75[i])));
   ok('[7-5] note: weighted estimates are conditional on the combinations the physicians chose',
     b75.some(r => /전문의가 고르지 않은 조합에는 일반화되지 않으며/.test(String(r[0]))));
+  // [7-6]: only two-question rows (site v7.1) — this world has v7.0 single-question rows only → every row n 0
+  const rows76s = blockRows(sec7(S, '[7-6]', '[8]'));
+  ok('[7-6]: v7.0 single-question rows (no 질문 1) are left out — 40 rows (8 groups × 4 models + 전체), every n 0',
+    rows76s.length === 40 && rows76s.every(r => r[2] === 0 && r[3] === 0 && r[4] === 0 && r[5] === ''), JSON.stringify(rows76s.slice(0, 2)));
 
   // existing tables still use the v7 rows sensibly: GC_Adjudication AuditAgreeN = 동의 votes; RaterAgreeN blank
   const ADJ = objs(env.SS, 'GC_Adjudication');
@@ -1178,7 +1187,7 @@ function wantRow(C, ph, m, a, itemOrder) {
     /audit_check/.test((cbRow('GC_Sessions', 'Kind') || [])[3]));
   ok('GC_Codebook: SampleWeight / [7-2] say the weighted estimates generalise only to the chosen combinations',
     /고르지 않은 조합에는 일반화되지 않음/.test((cbRow('GC_Judgments', 'SampleWeight') || [])[2]) && /고르지 않은 조합에는 일반화되지 않음/.test((cbRow('GC_Summary', '[7-2]') || [])[2]));
-  eq('GC_Codebook: [7-1]–[7-5] rows present, InSheet Y', ['[7-1]', '[7-2]', '[7-3]', '[7-4]', '[7-5]'].map(k => (cbRow('GC_Summary', k) || [])[4]).join(','), 'Y,Y,Y,Y,Y');
+  eq('GC_Codebook: [7-1]–[7-6] rows present, InSheet Y', ['[7-1]', '[7-2]', '[7-3]', '[7-4]', '[7-5]', '[7-6]'].map(k => (cbRow('GC_Summary', k) || [])[4]).join(','), 'Y,Y,Y,Y,Y,Y');
 
   // ---- including tests: the test session's choices / answers are counted ----
   C.buildGcSummary(true);
@@ -1197,8 +1206,8 @@ function wantRow(C, ph, m, a, itemOrder) {
   let err = '';
   try { e7.ctx.buildGcSummary(false); } catch (e) { err = e.message; }
   const S7 = read(e7.SS, 'GC_Summary') || [];
-  ok('active v7, no responses: summary builds, [7-1]–[7-5] present with n 0', !err && ['[7-1]', '[7-2]', '[7-3]', '[7-4]', '[7-5]'].every(k => S7.some(r => String(r[0]).startsWith(k))) &&
-    blockRows(sec7(S7, '[7-1]', '[7-2]')).every(r => r[3] === 0), err);
+  ok('active v7, no responses: summary builds, [7-1]–[7-6] present with n 0', !err && ['[7-1]', '[7-2]', '[7-3]', '[7-4]', '[7-5]', '[7-6]'].every(k => S7.some(r => String(r[0]).startsWith(k))) &&
+    blockRows(sec7(S7, '[7-1]', '[7-2]')).every(r => r[3] === 0) && blockRows(sec7(S7, '[7-6]', '[8]')).every(r => r[2] === 0 && r[4] === 0), err);
 })();
 
 // =====================================================================
@@ -1646,6 +1655,139 @@ function wantRow(C, ph, m, a, itemOrder) {
   const CB = (read(e.SS, 'GC_Codebook') || []).slice(1);
   const vs = CB.find(r => r[0] === 'GC_Judgments' && r[1] === 'VerdictSource') || [];
   ok('v9.3 GC_Codebook: VerdictSource lists q1 (질문 1) next to agree / reason / explicit', /q1/.test(vs[3]) && /질문 1/.test(vs[3]) && /agree/.test(vs[3]), JSON.stringify(vs));
+  const cb76 = CB.find(r => r[0] === 'GC_Summary' && r[1] === '[7-6]') || [];
+  ok('v9.3 GC_Codebook: [7-6] described (질문 1 비동의 이유 · ConsistencyNote), InSheet Y', /질문 1/.test(cb76[2]) && /ConsistencyNote/.test(cb76[2]) && cb76[4] === 'Y',
+    JSON.stringify(cb76));
+
+  // ---- [7-6] 질문 1 (AI 채점) 비동의 이유 · 확인 알림: cell × model, two-question rows of the [7-2]–[7-5] population ----
+  const RLIST = C.GC_REASONS.rater;
+  const CATS76 = C.GC_AC_CELLS.map(([c, label]) => [label, x => x.m.cell === c])
+    .concat([['이의 전체 (✗ + △)', x => OBJ.includes(x.m.cell)], ['✓ 전체', x => OKC.includes(x.m.cell)], ['전체', () => true]]);
+  const HEAD76 = ['감사 칸', '모델', '판정 n', '전문의 n', '질문 1 비동의 n', '비율'].concat(...RLIST.map(([code, lab]) => [lab + ' (' + code + ') n', '비율']),
+    ['확인 알림: 판정 다름 (verdict) n', '비율', '✓ 인데 질문 1 비동의 (basis) n', '비율']);
+  /** expected [7-6] rows from the counted votes (x.two, x.rAgree, x.a.rCodes, x.a.note) */
+  const want76 = list => {
+    const A2 = list.filter(x => x.two), out = [];
+    CATS76.forEach(([label, cf]) => mg.forEach(([g, fn]) => {
+      const arr = A2.filter(x => cf(x) && fn(x)), n = arr.length, dis = arr.filter(x => x.rAgree === false);
+      const r = [label, g, n, nEv(arr), dis.length, pct(dis.length, n)];
+      RLIST.forEach(([code]) => { const k = dis.filter(x => x.a.rCodes.includes(code)).length; r.push(k, pct(k, dis.length)); });
+      const nv = arr.filter(x => x.a.note === 'verdict').length, nb = arr.filter(x => x.a.note === 'basis').length;
+      out.push(r.concat([nv, pct(nv, n), nb, pct(nb, n)]));
+    }));
+    return out;
+  };
+  const check76 = (tag, SS, list) => {
+    const blk = sec7(SS, '[7-6]', '[8]'), rows = blockRows(blk), w = want76(list);
+    ok(tag + ' [7-6] title + header (one column pair per GC_REASONS.rater code, 기타 incl.)', /^\[7-6\] 질문 1 \(AI 채점\) 비동의 이유 · 확인 알림/.test(String((blk[0] || [])[0])) &&
+      /이유는 여럿 고를 수 있어 이유 비율의 합이 1 을 넘을 수 있음/.test(String((blk[0] || [])[0])) && JSON.stringify((blk[1] || []).filter(h => h !== '')) === JSON.stringify(HEAD76),
+      JSON.stringify(blk.slice(0, 2)));
+    eq(tag + ' [7-6] rows (8 groups × (4 models + 전체))', rows.length, w.length);
+    let badN = 0;
+    w.forEach((x, i) => { if (!rows[i] || !vals(rows[i], x)) { badN++; if (badN <= 4) ok(tag + ' [7-6] ' + x[0].slice(0, 12) + ' / ' + x[1], false, 'got ' + JSON.stringify(rows[i]) + ' want ' + JSON.stringify(x)); } });
+    ok(tag + ' [7-6] every row = hand-computed (' + w.length + ' rows)', badN === 0, badN + ' rows differ');
+    ok(tag + ' [7-6] note: unweighted, v7.0 rows left out, ConsistencyNote explained', blk.some(r => /원 비율\(가중치 없음\)/.test(String(r[0])) &&
+      /사이트 v7\.0 의 한 질문 행\(질문 1 없음\)은 뺍니다/.test(String(r[0])) && /verdict/.test(String(r[0])) && /basis/.test(String(r[0]))));
+    return { rows, w };
+  };
+  const m76 = check76('v9.3 main world:', S, votes);
+  const all76 = m76.w.find(x => x[0] === '전체' && x[1] === '전체');
+  const RC0 = 6, RCOL = code => RC0 + 2 * RLIST.findIndex(x => x[0] === code);
+  ok('v9.3 [7-6] main world covers: several reasons on one judgment counted in each (reason sum > 비동의 n), 기타 (other) > 0, verdict > 0, basis > 0, ' +
+    'v7.0 rows left out (전체 n = two-question votes only)',
+    m76.w.some(x => RLIST.reduce((s, r, i) => s + x[RC0 + 2 * i], 0) > x[4]) && all76[RCOL('other')] > 0 &&
+    all76[RC0 + 2 * RLIST.length] > 0 && all76[RC0 + 2 * RLIST.length + 2] > 0 && all76[2] === two.length && leg.length > 0, JSON.stringify(all76));
+
+  // ---- [7-6] keeps only each physician's latest choice per answer (as [7-2]–[7-5]); v7.0 rows of another physician left out ----
+  const g = makeEnv();
+  const counted = [], replaced = [];
+  const feed71 = (env, ph, p, picks, sink) => {
+    start7(env, ph);
+    ph.order.forEach(u => { if (picks[u]) choose(ph, u, picks[u], { at: T() }); });
+    sessionItems(ph).forEach((m, k) => {
+      const a = plan(p, k, m);
+      const r = post71(env, ph, m, a, k + 1);
+      if (!r.ok) ok('v9.3 [7-6] world: post ' + m.id, false, JSON.stringify(r));
+      (typeof sink === 'function' ? sink(m) : sink).push({ ph, m, a, two: true, rAgree: a.rAgree });
+    });
+  };
+  const R1 = physician('다시고름', 'A');
+  feed71(g, R1, 5, { P051_claude: 1, P051_gpt: 2 }, m => (m.unit === 'P051_claude' ? replaced : counted));
+  const R2 = physician(R1.name, 'A', { evId: R1.evId, dev: R1.dev, restartOf: R1.sid });
+  feed71(g, R2, 7, { P051_claude: 2 }, counted);   // restart: another combination for P051_claude (P051_gpt C2 of the first session stays)
+  const O1 = physician('옛문항둘', 'A');
+  start7(g, O1);
+  choose(O1, O1.order[0], 3, { at: T() });
+  sessionItems(O1).forEach((m, k) => judge(g, O1, m, { agree: k % 2 === 0, code: 'other', explicit: 'met', at: T() }, k + 1));
+  g.ctx.buildGcSummary(false);
+  const Sg = read(g.SS, 'GC_Summary') || [];
+  const r76 = check76('v9.3 restart world:', Sg, counted);
+  const withOld = want76(counted.concat(replaced));
+  ok('v9.3 [7-6] restart world: the replaced combination (P051_claude C1, ' + replaced.length + ' judgments, ' + replaced.filter(x => x.rAgree === false).length +
+    ' 질문 1 비동의) is not counted — it would change the table', replaced.length > 0 && replaced.some(x => x.rAgree === false) &&
+    JSON.stringify(withOld) !== JSON.stringify(r76.w) && counted.some(x => x.ph === R1) && counted.some(x => x.ph === R2));
+  const n74g = (blockRows(sec7(Sg, '[7-4]', '[7-5]')).find(r => r[0] === '전체') || [])[1], n76g = (r76.rows.find(r => r[0] === '전체' && r[1] === '전체') || [])[2];
+  ok('v9.3 [7-6] restart world: the v7.0 rows that [7-4] counts are left out of [7-6] (전체 n ' + n74g + ' vs ' + n76g + ')',
+    n76g === counted.length && n74g === counted.length + sessionItems(O1).length, JSON.stringify([n74g, n76g, counted.length]));
+
+  // ---- the tables the [4] note lists leave the v7.1 rows out: the same v6 main answers with and without v7.1 sessions → the same [4]–[4-13] ----
+  const S6 = setJson('v6');
+  const feed6 = env => {
+    let n6 = 0;
+    const did = () => { const h = crypto.createHash('sha1').update('t2d-gc-v93-v6-' + (++n6)).digest('hex');
+      return h.slice(0, 8) + '-' + h.slice(8, 12) + '-4' + h.slice(13, 16) + '-8' + h.slice(17, 20) + '-' + h.slice(20, 32); };
+    ['육가', '육나', '육다'].forEach((name, i) => {
+      const part = i === 1 ? 'B' : 'A', P = S6.parts.find(x => x.id === part);
+      const ph = { sid: did(), evId: did(), visit: did(), seq: null, order: null };
+      const pl = (action, extra) => Object.assign({ action, msg_id: did(), client_time: iso(1), study_id: 'T2D-GC-2026', app_version: 'gc-v6.1',
+        data_version: S6.data_version, instrument_version: 'v6', session_id: ph.sid, is_test: false,
+        evaluator: { name, role: 'endo', eligible: true, fields: { board_years: '5–9년', setting: '종합병원', ai_freq: '주 3–6회' },
+          codes: { board_years: 2, setting: 2, ai_freq: 4 } },
+        evaluator_id: ph.evId, device_id: 'dev-' + name, visit_id: ph.visit, session_ordinal: 1, linked_session_id: null, part,
+        sequence_index: ph.seq, seq_source: 'server', order: ph.order, n_sequences: P.sequences.length, kind: 'main',
+        entry: { src: 'qr', site: '', wave: 'main', part_preselected: false, in_app: '', referrer_origin: '' },
+        consent: { version: 'c1', at: iso(0), inherited: false }, incentive: '', ui_lang: 'ko', set_id: 'v6' }, extra || {});
+      const r = env.post(pl('gc_start', { device: DEVICE }));
+      ph.seq = r.seq_index; ph.order = P.sequences[r.seq_index].slice();
+      P.sequences[0].reduce((acc, u) => acc.concat(S6.units[u].items), []).forEach((m, k) => {   // canonical order → the same answers in both worlds
+        const v = (k + i) % 3 === 1 ? (NEG(m.final) || 'met') : m.final, rAgree = v === m.rater_verdict;
+        env.post(pl('gc_judgment', { judgment: { item_id: m.id, base_id: m.base_id, kind: 'main', unit: m.unit, unit_order: ph.order.indexOf(m.unit) + 1,
+          item_order: k + 1, patient: m.patient, combo: m.combo, question: m.question, element: m.element, target_key: m.target_key,
+          audit_mark: m.audit_mark, audit_category: m.audit_category || '', rater_verdict: m.rater_verdict, audit_corrected: m.audit_corrected,
+          ai_final: m.final, agree: v === m.final, phys_verdict: v, rater_agree: rAgree, rater_reasons: rAgree ? [] : ['missed', 'support'],
+          rater_reasons_ko: [], rater_other: '', audit_agree: k % 2 === 0, audit_kind: kindOf(m), audit_reasons: k % 2 === 0 ? [] : ['other'],
+          audit_reasons_ko: [], audit_other: k % 2 === 0 ? '' : '감사 기타', pre_audit_rater_agree: k % 4 ? rAgree : !rAgree,
+          pre_audit_phys_verdict: v, consistency_note: k % 5 === 2 ? 'verdict' : k % 5 === 4 ? 'basis' : '', answered_at: iso(400000 + 60000 * k + i),
+          item_ms: 30000, active_ms: 20000, ttfd_ms: 8000, reveal_ms: 9000, audit_ttfd_ms: 3000, changes: 0,
+          opened: { criterion: true, full_answer: false, basis: false, patient: false }, n_audits: 1,
+          stratum: m.stratum, stratum_N: m.stratum_N, stratum_n: m.stratum_n } }));
+      });
+    });
+  };
+  const X = makeEnv(), Y = makeEnv();
+  feed6(X); feed6(Y);
+  feed71(Y, physician('칠일가', 'A'), 1, { P051_claude: 1, P051_gpt: 2, P051_glm: 3, P051_deepseek: 1 }, []);
+  feed71(Y, physician('칠일나', 'B'), 2, { P011_claude: 2, P011_gpt: 3, P011_glm: 1, P011_deepseek: 2 }, []);
+  X.ctx.buildGcSummary(false); Y.ctx.buildGcSummary(false);
+  const SX = read(X.SS, 'GC_Summary') || [], SY = read(Y.SS, 'GC_Summary') || [];
+  const b4X = sec7(SX, '[4] AI 판정과 전문의 판정의 일치', '[5] 전문의 간 일치도'), b4Y = sec7(SY, '[4] AI 판정과 전문의 판정의 일치', '[5] 전문의 간 일치도');
+  const ids4 = b4X.map(r => (/^\[4(-\d+)?\]/.exec(String(r[0])) || [''])[0]).filter(Boolean);
+  const diff4 = [];
+  for (let i = 0; i < Math.max(b4X.length, b4Y.length); i++) if (JSON.stringify(b4X[i]) !== JSON.stringify(b4Y[i])) diff4.push(i + ': ' + JSON.stringify(b4X[i]).slice(0, 90) + ' vs ' + JSON.stringify(b4Y[i]).slice(0, 90));
+  ok('v9.3: [4] · [4-2]–[4-7] · [4-12] identical with and without ' + objs(Y.SS, 'GC_Judgments').filter(x => x.Kind === 'audit_check').length +
+    ' v7.1 audit_check rows (' + ids4.join(' ') + '; ' + b4X.length + ' rows)', diff4.length === 0 && ['[4]', '[4-2]', '[4-3]', '[4-4]', '[4-5]', '[4-6]', '[4-7]', '[4-12]'].every(k => ids4.includes(k)),
+    diff4.slice(0, 3).join(' | '));
+  const n44 = (blockRows(sec7(SX, '[4-4]', '[4-5]')).find(r => r[0] === '전체' && r[1] === '전체') || [])[2];
+  ok('v9.3: the v6 world fills those tables (the comparison is not empty): [4-4] 전체 n = ' + n44, n44 > 0 && objs(Y.SS, 'GC_Judgments').some(x => x.Kind === 'audit_check' && x.RaterAgree === false));
+  // [8] comment ratios (질문 1 / 질문 2 비동의 중 "기타") leave the audit_check judgments out, as the contract says (their 기타 is in [7-2] / [7-6])
+  const r8 = SS => SS.filter(r => /^질문 [12] 비동의 중 "기타" 내용을 적은 비율$/.test(String(r[0])));
+  const r8X = r8(SX), r8Y = r8(SY);
+  ok('v9.3: [8] 질문 1 · 질문 2 "기타" ratios identical with and without the v7.1 audit_check rows (both rows present, denominators > 0)',
+    r8X.length === 2 && JSON.stringify(r8X) === JSON.stringify(r8Y) && r8X.every(r => r[3] > 0) &&
+    objs(Y.SS, 'GC_Judgments').some(x => x.Kind === 'audit_check' && x.AuditAgree === false && x.AuditOther !== ''), JSON.stringify([r8X, r8Y]));
+  // [0]: the v7 line names [7-1]–[7-6]
+  const r0 = SY.find(r => /AI 감사 확인 Part \(세트 v7~\) 검증 대상 판정 수/.test(String(r[0]))) || [];
+  ok('v9.3: [0] v7 line points to [7-1]–[7-6] (질문 1 비동의 이유 incl.)', /질문 1 비동의 이유는 \[7-1\]–\[7-6\]$/.test(String(r0[2])), JSON.stringify(r0));
 })();
 
 console.log(`\n${passes} passed, ${failures} failed`);

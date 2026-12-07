@@ -53,7 +53,7 @@
  *    (v9.2 = v9 + 요약 규칙: 「처음부터 다시 하기」의 대체는 같은 전문의일 때만 · [0] 의 기기 수 = DeviceId 수 · [1] 참여율은 대체된
  *     세션을 빼고 셈 + 같은 응답(msg_id)을 다시 받으면 GC_Raw 에 한 번만 적음, 2026-12-06. v9.3 = v9.2 + 세트 v7 판정 화면 v7.1
  *     (PI 2026-12-07: 판정마다 질문 1 AI 채점 → 질문 2 AI 감사, 전문의 판정 = 질문 1 → RaterAgree … 칸에 기록, VerdictSource q1,
- *     [7-3]–[7-5] 에 질문 1 열), 2026-12-07. v9 · v9.1 · v9.2 는 붙여 넣은 적이 없으므로 v8 → v9.3 한 번이면 됩니다)
+ *     [7-3]–[7-5] 에 질문 1 열 · [7-6] 질문 1 비동의 이유와 확인 알림), 2026-12-07. v9 · v9.1 · v9.2 는 붙여 넣은 적이 없으므로 v8 → v9.3 한 번이면 됩니다)
  *    setup 은 GC_Sessions 오른쪽 끝에 Choices · ChoicesN · RestartOf, GC_Judgments 오른쪽 끝에 Kind · VerdictSource 열만 덧붙이고,
  *    조합 선택 시트 GC_Choices 를 만듭니다. 기존 응답 · 열 위치는 그대로입니다.
  *    ⚠️ v9.3 을 먼저 붙여 넣고, 그다음에 사이트를 세트 v7 로 바꾸세요. 사이트(v7.1~)는 세트 v7 의 답을 응답의 "backend" 가 v9.3 이상일
@@ -67,7 +67,9 @@
  *   Visits          GC 소개 화면 방문 1건당 1행 (참여 흐름 분모)
  *   GC_Sessions     검증 세션(Part 1개) 1건당 1행: 전문의 정보(Eval_*), 진행 상태, 소요 시간, 마지막 문항(End_*)
  *   GC_Judgments    세션 × 검증 대상 판정 1행: 질문 1–3 의 답·이유, 전문의 판정, 판정별 시간, 층화 표본 가중치(세트 v4~);
- *                   세트 v7 의 AI 감사 확인 판정(Kind = audit_check: 질문 하나 = AI 감사 의견에 동의?, VerdictSource)
+ *                   세트 v7 의 AI 감사 확인 판정(Kind = audit_check, 고른 조합의 판정): 사이트 v7.1~ 은 두 질문 — 질문 1 AI 채점
+ *                   (RaterAgree …) → 질문 2 AI 감사 (AuditAgree …), PhysVerdict = 질문 1, VerdictSource q1. 사이트 v7.0 의 한 질문
+ *                   행(AI 감사 의견에 동의?, 실제 응답 없음)은 질문 1 칸이 빈칸이고 판정은 표(gcAcDerive_)로 — VerdictSource agree / reason / explicit
  *   GC_Pilot        사전 검증 Part(트랙 세트 v6~: AI Rater 비교 RC · AI Audit 비교 AC)의 세션 × 판정 1행: 올바른 판정, 화면 자리 A·B 의
  *                   정체(서버 계산), 더 나은 쪽 · 이유, AC 의 감사별 동의 (백엔드 v8~; 본평가 시트 · 요약에는 들어가지 않음)
  *   GC_Choices      AI 감사 확인 Part(세트 v7~, kind audit_check)의 세션 × CDSS 모델(답변) 1행: 전문의가 고른 처방 조합, 고른 시각 ·

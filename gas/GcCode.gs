@@ -53,7 +53,7 @@
  *    (v9.2 = v9 + 요약 규칙: 「처음부터 다시 하기」의 대체는 같은 전문의일 때만 · [0] 의 기기 수 = DeviceId 수 · [1] 참여율은 대체된
  *     세션을 빼고 셈 + 같은 응답(msg_id)을 다시 받으면 GC_Raw 에 한 번만 적음, 2026-12-06. v9.3 = v9.2 + 세트 v7 판정 화면 v7.1
  *     (PI 2026-12-07: 판정마다 질문 1 AI 채점 → 질문 2 AI 감사, 전문의 판정 = 질문 1 → RaterAgree … 칸에 기록, VerdictSource q1,
- *     [7-3]–[7-5] 에 질문 1 열), 2026-12-07. v9 · v9.1 · v9.2 는 붙여 넣은 적이 없으므로 v8 → v9.3 한 번이면 됩니다)
+ *     [7-3]–[7-5] 에 질문 1 열 · [7-6] 질문 1 비동의 이유와 확인 알림), 2026-12-07. v9 · v9.1 · v9.2 는 붙여 넣은 적이 없으므로 v8 → v9.3 한 번이면 됩니다)
  *    setup 은 GC_Sessions 오른쪽 끝에 Choices · ChoicesN · RestartOf, GC_Judgments 오른쪽 끝에 Kind · VerdictSource 열만 덧붙이고,
  *    조합 선택 시트 GC_Choices 를 만듭니다. 기존 응답 · 열 위치는 그대로입니다.
  *    ⚠️ v9.3 을 먼저 붙여 넣고, 그다음에 사이트를 세트 v7 로 바꾸세요. 사이트(v7.1~)는 세트 v7 의 답을 응답의 "backend" 가 v9.3 이상일
@@ -67,7 +67,9 @@
  *   Visits          GC 소개 화면 방문 1건당 1행 (참여 흐름 분모)
  *   GC_Sessions     검증 세션(Part 1개) 1건당 1행: 전문의 정보(Eval_*), 진행 상태, 소요 시간, 마지막 문항(End_*)
  *   GC_Judgments    세션 × 검증 대상 판정 1행: 질문 1–3 의 답·이유, 전문의 판정, 판정별 시간, 층화 표본 가중치(세트 v4~);
- *                   세트 v7 의 AI 감사 확인 판정(Kind = audit_check: 질문 하나 = AI 감사 의견에 동의?, VerdictSource)
+ *                   세트 v7 의 AI 감사 확인 판정(Kind = audit_check, 고른 조합의 판정): 사이트 v7.1~ 은 두 질문 — 질문 1 AI 채점
+ *                   (RaterAgree …) → 질문 2 AI 감사 (AuditAgree …), PhysVerdict = 질문 1, VerdictSource q1. 사이트 v7.0 의 한 질문
+ *                   행(AI 감사 의견에 동의?, 실제 응답 없음)은 질문 1 칸이 빈칸이고 판정은 표(gcAcDerive_)로 — VerdictSource agree / reason / explicit
  *   GC_Pilot        사전 검증 Part(트랙 세트 v6~: AI Rater 비교 RC · AI Audit 비교 AC)의 세션 × 판정 1행: 올바른 판정, 화면 자리 A·B 의
  *                   정체(서버 계산), 더 나은 쪽 · 이유, AC 의 감사별 동의 (백엔드 v8~; 본평가 시트 · 요약에는 들어가지 않음)
  *   GC_Choices      AI 감사 확인 Part(세트 v7~, kind audit_check)의 세션 × CDSS 모델(답변) 1행: 전문의가 고른 처방 조합, 고른 시각 ·
@@ -437,7 +439,8 @@ function showGcCounter() {
  *   GC_Concordance   TargetKey 별 부합도: AI Rater 원판정 → AI 감사 → 전문의 확정 반영 (ConcordanceScore)
  *   GC_Summary       논문용 표 (참여 흐름, 검증자 특성, 판정별 결과, 일치도, 점수표, 소요 시간, 마지막 문항)
  *   GC_PilotSummary  사전 검증 Part 의 요약 [P-0]… (GC_Pilot 행이 있을 때만, 백엔드 v8~). 위 세 시트에는 사전 검증 판정·세션이 들어가지 않음
- *   (GC_Summary [7-1]–[7-5]: AI 감사 확인 Part(세트 v7~)의 조합 선택 · AI 감사 이의의 타당성 · ✓ 확인 · 전문의 판정(질문 1) · 시간, 백엔드 v9~)
+ *   (GC_Summary [7-1]–[7-6]: AI 감사 확인 Part(세트 v7~)의 조합 선택 · AI 감사 이의의 타당성 · ✓ 확인 · 전문의 판정(질문 1) · 시간 ·
+ *    질문 1 비동의 이유와 확인 알림, 백엔드 v9~; 이 판정은 [4] · [4-2]–[4-7] · [4-12] 에 넣지 않음)
  *   GC_Codebook      모든 GC 시트의 컬럼 설명
  *   CA 연결: GC_Concordance 의 TargetKey·ConcordanceScore 를 CA 스프레드시트의 Concordance 시트에 붙여 넣으면
  *   CA Summary [14] 에 나란히 표시된다 (두 프로젝트는 서로의 시트를 읽지 않음).
@@ -561,7 +564,8 @@ function gcJudgHeaders_() {
     // 감사 제시 순서 (백엔드 v7~, 세트 v5~): 1-2 = 감사 1 이 먼저 / 2-1 = 감사 2 가 먼저. Audit* = 감사 1, Audit2* = 감사 2 (보인 순서와 무관)
     'AuditOrder', 'PreAuditAudit2Agree',
     // 백엔드 v9~: 판정의 kind (트랙 세트: main / audit_check; 빈칸 = 트랙 세트가 아님) · 전문의 판정의 출처 (audit_check:
-    // agree = 감사 의견에 동의, reason = 비동의 이유로 정해짐, explicit = 기타에서 직접 고름; 그 밖 = 빈칸)
+    // q1 = 질문 1(AI 채점)의 답 (사이트 v7.1~ · 백엔드 v9.3~); 사이트 v7.0 의 한 질문 문항(실제 응답 없음) = agree 감사 의견에 동의 /
+    // reason 비동의 이유로 정해짐 / explicit 기타에서 직접 고름; 그 밖 = 빈칸)
     'Kind', 'VerdictSource'];
 }
 
@@ -1347,7 +1351,7 @@ function gc_load_(ss, includeTests) {
       j.note2 = sm_str_(j.o.ConsistencyNote2);
       // 감사 제시 순서 (세트 v5~; 빈칸 = 감사 1개 또는 순서 고정 = 1-2) · 감사 1 이 열리던 순간의 감사 2 답 (감사 2 가 먼저 보인 판정)
       j.order = sm_str_(j.o.AuditOrder); j.preA2 = sm_bool_(j.o.PreAuditAudit2Agree);
-      j.vsrc = sm_str_(j.o.VerdictSource);   // AI 감사 확인 (세트 v7~): 전문의 판정의 출처 agree / reason / explicit
+      j.vsrc = sm_str_(j.o.VerdictSource);   // AI 감사 확인 (세트 v7~): 전문의 판정의 출처 q1 (v7.1~) / agree / reason / explicit (v7.0)
       // 어떤 감사도 보기 전의 질문 1 답 = 먼저 보인 감사가 열리던 순간의 답 (2-1 이면 PreAudit2*, 그 밖 = PreAudit*)
       j.indepAgree = j.order === '2-1' ? j.pre2Agree : j.preAgree; j.indepV = j.order === '2-1' ? j.pre2V : j.preV;
       // GC_Adjudication.Comments: 판정 의견(이전 문항) + 질문 1·2(·3) '기타' 내용
@@ -1498,7 +1502,7 @@ function gc_loadSets_(G) {
         it.final2 = it.two2 ? (m.final2 || m.audit2_corrected || m.rater_verdict) : '';
         it.kind2 = it.two2 ? gcAuditKind_(m.audit2_mark, m.audit2_corrected, m.rater_verdict) : '';
         it.weight = (m.stratum && Number(m.stratum_n) > 0) ? Number(m.stratum_N) / Number(m.stratum_n) : '';
-        // AI 감사 확인 (세트 v7~): 판정의 칸 major / minor-content / minor-quote / met-ok / notmet-ok ([7-2]–[7-5])
+        // AI 감사 확인 (세트 v7~): 판정의 칸 major / minor-content / minor-quote / met-ok / notmet-ok ([7-2]–[7-6])
         it.ac = unit.ac || String(m.kind || '') === GC_AC_KIND;
         it.cell = it.ac ? gcAcCell_(m, it.kind) : '';
         unit.items.push(it);
@@ -1721,7 +1725,7 @@ function gc_s0_(o, G) {
   }
   if (G.items.some(function (it) { return it.ac; })) {
     o.add(['AI 감사 확인 Part (세트 v7~) 검증 대상 판정 수 — 세 조합 전체', G.items.filter(function (it) { return it.ac; }).length,
-      '전문의는 답변마다 고른 조합의 판정만 봅니다. 조합 선택 · 감사 이의의 타당성 · ✓ 확인 · 시간은 [7-1]–[7-5]']);
+      '전문의는 답변마다 고른 조합의 판정만 봅니다. 조합 선택 · 감사 이의의 타당성 · ✓ 확인 · 전문의 판정 · 시간 · 질문 1 비동의 이유는 [7-1]–[7-6]']);
   }
   o.add(['동명이인 의심 (같은 EvaluatorCode 에 EvaluatorId 2개 이상)', G.same.flagged.length,
     G.same.flagged.map(function (f) {
@@ -1869,7 +1873,7 @@ function gc_s4_(o, G) {
     var ca = sm_wilson_(a, n), cr = sm_wilson_(r, n);
     o.add([label, level, n, a, n ? r3_(a / n) : '', r3_(ca[0]), r3_(ca[1]), r, n ? r3_(r / n) : '', r3_(cr[0]), r3_(cr[1])]);
   };
-  // AI 감사 확인 Part(세트 v7~)의 판정은 문항(AI 감사 먼저 · 질문 하나)과 표본이 달라 [7-2]–[7-4] 에서 따로 본다
+  // AI 감사 확인 Part(세트 v7~)의 판정은 표본(고른 조합의 이의 · ✓)이 달라 [7-2]–[7-6] 에서 따로 본다 ([4-3] · [4-4]–[4-7] · [4-12] 도 뺌)
   var V = G.counted.filter(function (v) { return !v.item.ac; }), I = G.items.filter(function (it) { return !it.ac; });
   row('전체', '', V);
   GC_MARKS.forEach(function (k) { row('감사 표시', GC_MARK_KO[k], V.filter(function (v) { return v.item.m.audit_mark === k; })); });
@@ -1888,7 +1892,7 @@ function gc_s4_(o, G) {
     });
   }
   o.note('△·✓ 판정은 AI 감사가 판정을 바꾸지 않았으므로 AI 최종 = AI Rater 원판정입니다. ✗ 판정에서 두 동의율의 차이가 AI 감사의 수정이 전문의 판단과 맞는 정도를 보여 줍니다. 질문별(AI 채점 · AI 감사) 동의율은 [4-4].');
-  if (I.length < G.items.length) o.note('AI 감사 확인 Part(세트 v7~)의 판정은 [4] · [4-2] · [4-3] · [4-5] 에 넣지 않습니다 — 문항(AI 감사 의견 먼저, 질문 하나)과 표본(고른 조합의 이의 · ✓)이 달라 [7-2]–[7-4] 에서 따로 봅니다.');
+  if (I.length < G.items.length) o.note('AI 감사 확인 Part(세트 v7~)의 판정은 [4] · [4-2]–[4-7] · [4-12] 에 넣지 않습니다 — 표본(고른 조합의 이의 · ✓ 판정)이 달라 [7-2]–[7-6] 에서 따로 봅니다.');
   o.gap();
   o.sub('[4-2] 판정(문항) 단위 — 확정·잠정 판정 중 AI 최종 / AI Rater 원판정과 같은 비율');
   o.head(['구분', '확정·잠정 판정 수', 'AI 최종과 같음', '비율', '95% CI 하한', '95% CI 상한', 'AI Rater 원판정과 같음', '비율']);
@@ -1926,7 +1930,7 @@ function gc_s4AiFreq_(o, G) {
 
 // [4-4]–[4-7] AI 채점 · AI 감사 성능 (두 질문 문항) — 모델(CDSS 답변)별. 단위: 전문의 × 판정 (최신 1건)
 function gc_s9_(o, G) {
-  // AI 감사 확인 Part(세트 v7~)의 판정은 [7-2]–[7-4] (질문 1 이 없어 두 질문 행 V2 에는 원래 없음; [4-5] 도 뺌)
+  // AI 감사 확인 Part(세트 v7~)의 판정은 [4-4]–[4-7] 에서 뺀다 (사이트 v7.1~ 의 행은 두 질문 문항이지만 표본이 다름) → [7-2]–[7-6]
   var V = G.counted.filter(function (v) { return !v.item.ac; }), V2 = V.filter(function (v) { return v.two; });
   var models = sm_uniq_(G.items.filter(function (it) { return !it.ac; }).map(function (it) { return it.model; }));
   var groups = models.map(function (md) { return [md || '(없음)', function (v) { return v.item.model === md; }]; });
@@ -2015,7 +2019,7 @@ function gc_s9_(o, G) {
 function gc_s9b_(o, G) {
   if (!G.items.some(function (it) { return it.two2; })) {   // 감사 2 가 있는 세트가 없음
     // 감사가 하나인 층화 표본 세트(v6 본평가 Part A · B, 백엔드 v8~)도 [4-12] 가중 추정은 낸다 (감사 2 열은 빈칸)
-    var W1 = G.counted.filter(function (v) { return v.item.weight !== '' && !v.item.ac; });   // AI 감사 확인 판정은 [7-2]–[7-4]
+    var W1 = G.counted.filter(function (v) { return v.item.weight !== '' && !v.item.ac; });   // AI 감사 확인 판정의 가중 추정은 [7-2]–[7-4]
     if (W1.length) gc_s9w_(o, W1);
     return;
   }
@@ -2274,7 +2278,7 @@ function gc_s8_(o, G) {
   });
   o.gap();
   o.head(['의견', '값', '해당 n', '분모']);
-  var V1 = G.counted.filter(function (v) { return !v.two && !v.item.ac; }), V2 = G.counted.filter(function (v) { return v.two; });
+  var V1 = G.counted.filter(function (v) { return !v.two && !v.item.ac; }), V2 = G.counted.filter(function (v) { return v.two && !v.item.ac; });
   var dis = V1.filter(function (v) { return v.v !== v.item.final; });
   var cm = function (arr) { return arr.filter(function (v) { return v.comment !== ''; }).length; };
   if (V1.length) {
@@ -2328,7 +2332,7 @@ function gc_codebook_(G) {
   GC_PILOT_SUM_CB.forEach(function (x) {
     rows.push([GC_SHEET.PILOT_SUM, x[0], x[1], '표 (요약)', G.pilotSummary ? 'Y' : '(GC_Pilot 에 판정이 생기면 요약 실행 시 생성)']);
   });
-  // GC_Summary 의 [7-1]–[7-5] (백엔드 v9~: AI 감사 확인 세트를 읽었거나 조합 선택이 있을 때 buildGcSummary 가 만듦)
+  // GC_Summary 의 [7-1]–[7-6] (백엔드 v9~: AI 감사 확인 세트를 읽었거나 조합 선택이 있을 때 buildGcSummary 가 만듦)
   GC_AC_SUM_CB.forEach(function (x) {
     rows.push([GC_SHEET.SUMMARY, x[0], x[1], '표 (요약)', G.acBlock ? 'Y' : '(AI 감사 확인 세트(v7~)가 활성이거나 조합 선택이 생기면 요약 실행 시 생성)']);
   });
@@ -2582,8 +2586,9 @@ function gcCbDefs_(a) {
  * 기록: GC_Judgments (Kind = audit_check, VerdictSource q1 (한 질문 문항: agree / reason / explicit), RaterAgree … · AuditKind · AuditAgree ·
  *   AuditReason*; 한 질문 문항의 행은 질문 1 칸이 빈칸),
  *   GC_Choices (세션 × 답변 1행, upsert SessionId + UnitKey), GC_Sessions.Choices · ChoicesN · ItemsTotal (고른 조합의 판정 수 합).
- * 요약: GC_Summary [7-1]–[7-5] (gc_v7_). 가중치 = 그 답변 · 고른 조합 · 칸(cell)의 자격 판정 수 N ÷ 고른 수 n.
- *   [4] · [4-2] · [4-3] · [4-5] (AI 채점 · 감사 분석)에는 audit_check 판정을 넣지 않음 — 질문 1 의 결과는 [7-3] · [7-4] 에 있음.
+ * 요약: GC_Summary [7-1]–[7-6] (gc_v7_). 가중치 = 그 답변 · 고른 조합 · 칸(cell)의 자격 판정 수 N ÷ 고른 수 n.
+ *   [4] · [4-2]–[4-7] · [4-12] (AI 채점 · 감사 분석)에는 audit_check 판정을 넣지 않음 (표본이 다름) — 질문 1 의 결과는 [7-3] · [7-4],
+ *   질문 1 비동의 이유와 확인 알림(ConsistencyNote)은 [7-6].
  */
 
 var GC_AC_KIND = 'audit_check';
@@ -2786,7 +2791,7 @@ function gcAcCellKo_(c) {
 }
 
 // ============================================================
-// SUMMARY [7-1]–[7-5] (GC_Summary, buildGcSummary → gc_summary_)
+// SUMMARY [7-1]–[7-6] (GC_Summary, buildGcSummary → gc_summary_)
 // ============================================================
 /** 조합 선택 (GC_Choices): 테스트 · 파일럿(Wave=pilot) 세션 제외, 전문의 × 세트 × 답변마다 가장 최근 선택 1건. all = 제외 후 모든 행 */
 function gc_acChoices_(G) {
@@ -2835,7 +2840,7 @@ function gc_wRate_(arr, f) {
 function gc_wSum_(arr) { return sm_round_(arr.reduce(function (a, v) { return a + (v.item.weight === '' ? 1 : v.item.weight); }, 0), 2); }
 
 /**
- * AI 감사 확인 판정 중 [7-2]–[7-5] 에 넣을 것: 전문의 × 판정 최신 1건(G.counted) 가운데, 그 전문의가 그 답변에서 가장 최근에 고른 조합
+ * AI 감사 확인 판정 중 [7-2]–[7-6] 에 넣을 것: 전문의 × 판정 최신 1건(G.counted) 가운데, 그 전문의가 그 답변에서 가장 최근에 고른 조합
  * ([7-1] 과 같은 기준, CH = gc_acChoices_().latest)의 판정. 「처음부터 다시 하기」로 같은 답변의 다른 조합을 고른 전문의의 이전 조합 판정은
  * 빼고 그 수를 돌려준다 (GC_Judgments · GC_Adjudication · [3] 에는 남음). 조합 선택 행이 없는 판정은 넣는다.
  */
@@ -2852,7 +2857,7 @@ function gc_acCurrent_(G, CH) {
 }
 
 /**
- * [7-1]–[7-5] AI 감사 확인 (세트 v7~, kind audit_check). 대상 = 테스트 · 파일럿 외 세션의 audit_check 판정, 전문의 × 판정 최신 1건
+ * [7-1]–[7-6] AI 감사 확인 (세트 v7~, kind audit_check). 대상 = 테스트 · 파일럿 외 세션의 audit_check 판정, 전문의 × 판정 최신 1건
  * (G.counted) 중 그 전문의가 그 답변에서 가장 최근에 고른 조합의 판정 (gc_acCurrent_). AI 감사 확인 세트를 읽었거나 조합 선택이 있을
  * 때만 만든다 (그 밖의 요약은 이전과 같음).
  */
@@ -2940,7 +2945,7 @@ function gc_v7_(o, G) {
   o.note('동의 = 질문 2 "AI 감사의 의견에 동의하십니까?" 에 동의 — AI 감사의 이의가 맞다고 본 판정(✗: 감사의 보정 판정, △: 근거의 오류 지적). ' +
     '이의 전체 = ✗ + △ 내용 + △ 인용. "기타" 내용 원문은 ' +
     'GC_Judgments.AuditOther 와 GC_Adjudication.Comments ([감사 기타]).');
-  o.note('[7-2]–[7-5] 의 판정 = 전문의 × 판정 최신 1건 중 그 전문의가 그 답변(모델)에서 가장 최근에 고른 조합의 판정 ([7-1] 과 같은 선택). ' +
+  o.note('[7-2]–[7-6] 의 판정 = 전문의 × 판정 최신 1건 중 그 전문의가 그 답변(모델)에서 가장 최근에 고른 조합의 판정 ([7-1] 과 같은 선택). ' +
     '「처음부터 다시 하기」 뒤 같은 답변에서 다른 조합을 고르면 이전 조합의 판정은 뺍니다' +
     (cur.superseded.length ? ' — 이번 집계에서 뺀 판정 ' + cur.superseded.length + '건 (전문의 ' + nEv(cur.superseded) + '명; GC_Judgments · GC_Adjudication · [3] 에는 남음).' : '.'));
   o.gap();
@@ -3035,19 +3040,49 @@ function gc_v7_(o, G) {
     '전문의가 고르지 않은 조합에는 일반화되지 않으며, 조합 선택이 무작위가 아니므로(이 환자에게 가장 적합하다고 본 조합) 모든 추정은 "전문의가 고른 조합" 조건부입니다. ' +
     '✗ 는 조합마다 모두(최대 6건) 보므로 가중치 1, △ 는 이의 6건을 채울 만큼, ✓ 는 칸마다 1건이므로 가중치가 큽니다. CI 는 Wilson(전문의 군집 · 층 미보정) — 보고용 CI 는 부트스트랩 등으로 따로 계산하세요.');
   o.gap();
+
+  // [7-6] 질문 1 (AI 채점) 비동의 이유 · 확인 알림 (ConsistencyNote): [7-2]–[7-5] 와 같은 판정 중 두 질문 문항(사이트 v7.1~)의 행만
+  var A2 = A.filter(function (v) { return v.two; });
+  var q1Cats = GC_AC_CELLS.map(function (c) { return [c[1], cellIn([c[0]])]; })
+    .concat([['이의 전체 (✗ + △)', cellIn(GC_AC_OBJ)], ['✓ 전체', cellIn(GC_AC_OK)], ['전체', function () { return true; }]]);
+  o.title('[7-6] 질문 1 (AI 채점) 비동의 이유 · 확인 알림 — 고른 조합의 판정, 감사 칸 × 모델 (사이트 v7.1~ 의 두 질문 문항; ' +
+    '이유는 여럿 고를 수 있어 이유 비율의 합이 1 을 넘을 수 있음; 이유 비율의 분모 = 질문 1 비동의 n)');
+  var head76 = ['감사 칸', '모델', '판정 n', '전문의 n', '질문 1 비동의 n', '비율'];
+  GC_REASONS.rater.forEach(function (x) { head76.push(x[1] + ' (' + x[0] + ') n', '비율'); });
+  o.head(head76.concat(['확인 알림: 판정 다름 (verdict) n', '비율', '✓ 인데 질문 1 비동의 (basis) n', '비율']));
+  q1Cats.forEach(function (cat) {
+    mgroups.forEach(function (g) {
+      var arr = A2.filter(cat[1]).filter(g[1]), n = arr.length;
+      var dis = arr.filter(function (v) { return v.rAgree === false; });
+      var r = [cat[0], g[0], n, nEv(arr), dis.length, pct(dis.length, n)];
+      GC_REASONS.rater.forEach(function (x) {
+        var k = dis.filter(function (v) { return v.rCodes.indexOf(x[0]) >= 0; }).length;
+        r.push(k, pct(k, dis.length));
+      });
+      var nv = arr.filter(function (v) { return v.note === 'verdict'; }).length, nb = arr.filter(function (v) { return v.note === 'basis'; }).length;
+      o.add(r.concat([nv, pct(nv, n), nb, pct(nb, n)]));
+    });
+  });
+  o.note('질문 1 비동의 = "AI 채점의 판정과 근거에 동의하십니까?" 에 비동의 (판정은 "그대로" 두고 근거만 문제 삼은 답 포함). 원 비율(가중치 없음). ' +
+    '사이트 v7.0 의 한 질문 행(질문 1 없음)은 뺍니다. 확인 알림(ConsistencyNote; 비율의 분모 = 판정 n) = 질문 2 에 동의했지만 질문 1 의 판정이 ' +
+    'AI 최종 판정과 다름(verdict), 또는 ✓ 인데 질문 1 에 비동의(basis) — 화면은 막지 않습니다. "기타" 내용 원문은 GC_Judgments.RaterOther 와 ' +
+    'GC_Adjudication.Comments ([채점 기타]).');
+  o.gap();
 }
 
 // [7-x] 표 설명 (GC_Codebook)
 var GC_AC_SUM_CB = [
   ['[7-1]', '조합 선택: AI 감사 확인 Part × 답변(모델)마다 전문의가 고른 조합의 분포 · 조합 1(CDSS 첫 제시) 비율(Wilson CI) · 선택 시간 (GC_Choices, 전문의 × 답변 최신 선택)'],
   ['[7-2]', 'AI 감사 이의(✗ · △ 내용 · △ 인용 · 이의 전체)의 타당성: 모델별 동의율(Wilson CI) · 가중 동의율(N/n) · 비동의 이유 분포. ' +
-    '가중 추정은 전문의가 고른 조합의 판정 모집단에 대한 값 (고르지 않은 조합에는 일반화되지 않음, 조합 선택 조건부). [7-2]–[7-5] 의 판정 = ' +
+    '가중 추정은 전문의가 고른 조합의 판정 모집단에 대한 값 (고르지 않은 조합에는 일반화되지 않음, 조합 선택 조건부). [7-2]–[7-6] 의 판정 = ' +
     '전문의 × 판정 최신 1건 중 그 전문의가 그 답변에서 가장 최근에 고른 조합([7-1])의 판정 — 처음부터 다시 해서 바꾼 이전 조합의 판정은 뺌'],
   ['[7-3]', 'AI 감사가 문제 없다고 본 판정(✓): 동의율 · 판정 오류를 놓침(missed_verdict) · 근거 문제를 놓침(missed_basis) 비율 (원 비율 · 가중; ' +
     '가중 = 고른 조합의 ✓ 판정 전체에 대한 추정) + 질문 1 로 정한 전문의 판정이 AI 채점과 다른 비율 (사이트 v7.1~)'],
   ['[7-4]', '전문의 판정(질문 1) vs AI 최종 판정(Agree) · AI 채점 판정, 감사 칸별 · 모델별 (원 비율 · 가중), 전문의 판정 분포와 판정 출처(VerdictSource), ' +
     '질문 1 (AI 채점) 동의율 · 감사 의견을 본 뒤 질문 1 을 바꾼 판정'],
-  ['[7-5]', '소요 시간: 감사 칸별 판정 화면 시간(ItemSec · ActiveSec · TTFDSec · AuditRevealSec), 조합 선택 화면 시간(ChoiceSec), 완료 세션의 총 시간 · 판정 수']
+  ['[7-5]', '소요 시간: 감사 칸별 판정 화면 시간(ItemSec · ActiveSec · TTFDSec · AuditRevealSec), 조합 선택 화면 시간(ChoiceSec), 완료 세션의 총 시간 · 판정 수'],
+  ['[7-6]', '질문 1 (AI 채점) 비동의 n · 비율과 이유(RaterReasonCodes, 여럿 고를 수 있어 비율 합이 1 을 넘을 수 있음) · 확인 알림(ConsistencyNote verdict · basis), ' +
+    '감사 칸 × 모델, 원 비율 — [7-2]–[7-5] 와 같은 판정 중 두 질문 문항(사이트 v7.1~)의 행만']
 ];
 
 /** GC_Codebook 설명 (백엔드 v9~): GC_Choices · GC_Judgments.Kind · VerdictSource · GC_Sessions.Choices · ChoicesN · RestartOf */
@@ -3065,7 +3100,7 @@ function gcCbCheckDefs_(a, V) {
     '기록 그대로 — 원자료). 같은 전문의의 두 세션은 요약에서 전문의 × 판정 최신 1건으로 셈. 앞 세션이 같은 전문의(같은 EvaluatorId, 어느 한쪽에 ' +
     '없으면 같은 EvaluatorCode)의 것일 때만 대체로 봄(백엔드 v9.1~): 대체된 세션은 [1] 의 시작만 · 진행 중 · 완료율 분모 · 참여율(v9.2~)에서 빠지고(오른쪽 끝 열에 ' +
     '따로), [2] 의 전문의 특성은 대체한 세션의 값을 먼저 씀. 다른 전문의가 같은 기기에서 이어받은 경우는 대체가 아님 — 앞 세션은 원래 상태(중도 ' +
-    '이탈)로 셈 ([1] 노트). AI 감사 확인(세트 v7~): [7-2]–[7-5] 는 가장 최근에 고른 조합의 판정만', 'UUID / 빈칸');
+    '이탈)로 셈 ([1] 노트). AI 감사 확인(세트 v7~): [7-2]–[7-6] 은 가장 최근에 고른 조합의 판정만', 'UUID / 빈칸');
   J('Kind', '판정의 종류 (백엔드 v9~): audit_check = AI 감사 확인 (세트 v7~: 고른 조합의 판정; 사이트 v7.1~ · 백엔드 v9.3~ 은 두 질문 문항 — ' +
     '질문 1 RaterAgree … · 질문 2 AuditAgree …, 전문의 판정 = 질문 1; 사이트 v7.0 의 한 질문 문항은 질문 1 칸이 빈칸), main = 트랙 세트(v6)의 본평가. ' +
     '사전 검증 판정은 GC_Pilot', 'audit_check / main / 빈칸 = 트랙 세트가 아님 (v1–v5)');
