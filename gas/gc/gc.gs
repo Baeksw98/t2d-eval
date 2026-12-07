@@ -1001,7 +1001,8 @@ function gc_load_(ss, includeTests) {
       G.rows.push(j);
       if (!j.item) { G.unknownItems++; return; }
       var prev = j.item.byIdent[j.ident];
-      if (!prev || gc_later_(j, prev)) j.item.byIdent[j.ident] = j;   // 같은 전문의는 가장 최근 판정만
+      // 같은 전문의는 가장 최근 판정만 (백엔드 v9.4~: 「처음부터 다시 하기」로 대체한 세션의 답이 시계와 무관하게 우선 — gc_newerRow_)
+      if (!prev || gc_newerRow_(G, j, s.id, prev, sm_str_(prev.o.SessionId))) j.item.byIdent[j.ident] = j;
     });
   });
   G.items.forEach(function (it) {

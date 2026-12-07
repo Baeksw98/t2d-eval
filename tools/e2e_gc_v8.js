@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * End-to-end test of GC set v8 (kind audit_check, screen 'ak8', verdict_style 'deduct', site gc-v8.0 = APP_VERSION
- * 2026-12-07.gc-v8.0, instrument ak7, backend v9.3). Every expectation is derived from the set's data (gc/data/sets/v8/gc_items.js,
+ * 2026-12-07.gc-v8.0, instrument ak8, backend v9.4). Every expectation is derived from the set's data (gc/data/sets/v8/gc_items.js,
  * data/sets/v8/cases.js, data/sets/v8/design.js) and the i18n dictionaries — nothing about the items is hard-coded.
  *
  *   node tools/mock_gas_server.js 8801 &
@@ -98,6 +98,11 @@
  *   be-go-card  an unfinished v7 session (iPad dark) → the landing GC card (gc/?restart=1; the banner's 「이어서 하기」 = plain gc/)
  *             → a BLANK v8 start screen → the same name → restart_of = the v7 session, the same evaluator id (a real session: the
  *             card's link has no test=1).
+ *   be-go-park  an unfinished v7 session with an unsent judgment (web app unreachable) → /gc/?test=1&part=B: parked, its unsent
+ *             answers copied to the queue and delivered once; 「이전 검증 이어서 하기」 resumes it and POSTs nothing twice.
+ *   be-go-park-done  a finished v7 Part A with its finish payload unsent (iPhone SE dark) → /gc/?test=1&part=B: not parked (D1: the
+ *             prefilled start screen with 「검증 방식이 바뀌었습니다」, Part B preselected), the unsent answers delivered once,
+ *             GC_Sessions v7 completed.
  */
 'use strict';
 const { chromium, devices } = require('playwright');
@@ -154,7 +159,7 @@ const PARTS = DESIGN.gc.parts;
 const PART = (id) => PARTS.find(p => p.id === id);
 const ITEM = {}, IDX = {};
 Object.values(G.units).forEach(u => u.items.forEach((it, i) => { ITEM[it.id] = it; IDX[it.id] = i; }));
-const AKV = GC_CONFIG.INSTRUMENT_VERSIONS.ak7;
+const AKV = GC_CONFIG.INSTRUMENT_VERSIONS.ak8;
 const BACKEND_V9 = '2026-12-07.gc-backend-v9.4';   // the current backend (v9.4 = v9.3 + the counts of a changed combination)
 const outOf = (key) => CADATA.outputs[(G.units[key] && G.units[key].out) || key];
 // the Part card's time: one value when both ends are equal (gc.js minutesRange — set v8: '약 40분')
@@ -2684,6 +2689,92 @@ async function runBeGoCard(browser) {
   return R;
 }
 
+// be-go-park / be-go-park-done (review of the v8 go-live, finding T1): a v7 session that still holds unsent answers (the deployed
+// backend v8 keeps every v7 audit_check answer in the outbox) meets a link to the other Part (/gc/?part=B). Before the fix the session
+// was parked whole and its outbox was never sent (nothing flushes a parked session; a finished Part was parked too and offered as
+// 「이전 검증 이어서 하기」). Now: the unsent answers are copied to the device's queue (sent at boot, once); an unfinished session is
+// still parked (unpark resumes it and sends nothing twice); a finished one is dropped as in decision D1 (prefilled start screen with
+// 「검증 방식이 바뀌었습니다」, Part B preselected, no parked card).
+async function blockExec(R) {   // the web app unreachable (as the deployed v8 is for v7 answers: nothing counts as delivered)
+  R.execRoute = (u) => /\/gc-exec$/.test(u.pathname);
+  await R.ctx.route(R.execRoute, route => route.abort());
+}
+async function runBeGoPark(browser) {
+  const R = makeRun('be-go-park');
+  const page = await newPage(browser, R, 'iPhone 13');
+  try {
+    const s0 = await liveV7Start(R, 'test=1');
+    await page.waitForFunction(() => !window.__GC_APP__.state().outbox.length, null, { timeout: 10000 }).catch(() => {});
+    await blockExec(R);
+    await page.click('#gcQ1 [data-q1="1"]');   // a third judgment the web app never receives
+    await page.waitForSelector('#gcQ2 [data-q2="1"]');
+    await page.click('#gcQ2 [data-q2="1"]');
+    await clickNext(R, 'live 3 (unsent)');
+    await sleep(700);
+    const ob = await outboxOf(page), jm = ob.filter(p => p.action === 'gc_judgment').map(p => p.msg_id);
+    R.check(jm.length === 1, `[be-go-park] the live outbox holds the unsent judgment: ${ob.map(p => p.action)}`);
+    await R.ctx.unroute(R.liveRoute);
+    await page.goto(`${BASE}/gc/?test=1&part=B&src=e2e`);
+    await page.waitForSelector('#parkedCard', { timeout: 15000 });
+    const a = await page.evaluate((sid) => ({ parked: localStorage.getItem('gc:parked:v2:' + sid), st: localStorage.getItem('gc:state:v2'),
+      q: JSON.parse(localStorage.getItem('gc:state:v2:unsent') || '[]').map(x => x.msg_id) }), s0.session_id);
+    R.check(!!a.parked && a.st === null && ob.every(p => a.q.indexOf(p.msg_id) >= 0),
+      `[be-go-park] parked ${!!a.parked}, the unsent answers copied to the queue: ${a.q.length} of ${ob.length}`);
+    await checkScreen(R, 'be-go-park start');
+    const np = R.posts.length;
+    await execBack(R);
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    R.check(await waitQueueEmpty(page), '[be-go-park] the queue was not delivered');
+    let D = await sheetsNow();
+    R.check(D.JUD.filter(r => r.SessionId === s0.session_id).length === 3, `[be-go-park] the parked v7 session's 3 judgments in GC_Judgments: ${D.JUD.filter(r => r.SessionId === s0.session_id).length}`);
+    // unpark: the v7 session resumes; its outbox still lists the judgment, which flush recognises as sent (no second POST)
+    await page.click('#parkedCard [data-act="unpark"]');
+    await page.waitForFunction(() => window.GC_DATA && window.GC_DATA.set_id === 'v7' && window.__GC_APP__.state() && !window.__GC_APP__.asking(), null, { timeout: 20000 });
+    await page.waitForFunction(() => !window.__GC_APP__.state().outbox.length, null, { timeout: 10000 }).catch(() => {});
+    await sleep(800);
+    const again = R.posts.slice(np).filter(p => jm.indexOf(p.msg_id) >= 0).length;
+    const s1 = await S(page);
+    R.check(s1.session_id === s0.session_id && s1.set_id === 'v7' && !s1.outbox.length && again === 1,
+      `[be-go-park] unparked ${s1.session_id === s0.session_id} set ${s1.set_id}, outbox ${s1.outbox.length}, POSTs of the judgment after the block ${again} (expected 1)`);
+    D = await sheetsNow();
+    R.check(jm.every(id => D.RAW.filter(r => r.MsgId === id).length === 1), '[be-go-park] the unsent judgment is not in GC_Raw exactly once');
+  } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
+  await R.ctx.close();
+  return R;
+}
+async function runBeGoParkDone(browser) {
+  const R = makeRun('be-go-park-done');
+  const page = await newPage(browser, R, 'iPhone SE', { colorScheme: 'dark' });
+  try {
+    const s0 = await liveV7Start(R, 'test=1');
+    const fin = await liveV7Finish(R, 'live v7 A', { failAtFinal: true });
+    const ob = await outboxOf(page);
+    R.check(fin.screen === 'done' && ob.some(p => p.action === 'gc_finish'), `[be-go-park-done] the live v7 session ${fin.screen}, outbox ${ob.map(p => p.action)}`);
+    await R.ctx.unroute(R.liveRoute);
+    await page.goto(`${BASE}/gc/?test=1&part=B&src=e2e`);
+    await page.waitForFunction(() => window.GC_DATA && window.GC_DATA.set_id === 'v8' && document.getElementById('eligCard'), null, { timeout: 20000 });
+    const a = await page.evaluate(() => ({ parked: Object.keys(localStorage).filter(k => k.indexOf('gc:parked:v2:') === 0), card: !!document.getElementById('parkedCard'),
+      q: JSON.parse(localStorage.getItem('gc:state:v2:unsent') || '[]').map(x => x.msg_id) }));
+    R.check(!a.parked.length && !a.card && ob.every(p => a.q.indexOf(p.msg_id) >= 0),
+      `[be-go-park-done] not parked (${a.parked.length}, card ${a.card}); unsent answers in the queue: ${a.q.length} of ${ob.length}`);
+    const rec = (await rsGet(page)) || {};
+    R.check(rec.of === '' && rec.ev === s0.evaluator_id && rec.pf && rec.pf.changed === true, `[be-go-park-done] record ${JSON.stringify({ of: rec.of, pf: rec.pf && { changed: rec.pf.changed } })}`);
+    await execBack(R);
+    await checkV8MethodStart(R, 'be-go-park-done', { part: 'B' });
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    R.check(await waitQueueEmpty(page), '[be-go-park-done] the queue was not delivered');
+    const { s, start } = await startV8(R, 'be-go-park-done', '');
+    R.check(s.part === 'B' && !s.ro && s.ev === s0.evaluator_id && !s.linked && s.ord === 1 && start && !start.entry.restart_of && !start.entry.parked_of,
+      `[be-go-park-done] v8 session ${JSON.stringify({ part: s.part, restart_of: s.ro, linked: s.linked, ord: s.ord, parked_of: start && start.entry.parked_of })}`);
+    const { D } = await sessRow(page, s.sid);
+    const old = D.SESS.find(r => r.SessionId === s0.session_id) || {};
+    R.check(old.SetId === 'v7' && old.Status === 'completed', `[be-go-park-done] the v7 session in GC_Sessions: ${old.SetId} ${old.Status}`);
+    R.check(ob.every(p => D.RAW.filter(r => r.MsgId === p.msg_id).length === 1), '[be-go-park-done] a v7 payload is not in GC_Raw exactly once');
+  } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
+  await R.ctx.close();
+  return R;
+}
+
 // ---------------------------------------------------------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -2702,7 +2793,7 @@ const PREVIEW_RUNS = {
 };
 const BACKEND_FIRST = { 'be-switch': (b) => runBeSwitch(b) };
 const BACKEND_RUNS = { 'be-b': (b) => runBeB(b), 'be-live-v7': (b) => runBeLiveV7(b), 'be-go-restart': (b) => runBeGoRestart(b), 'be-go-done': (b) => runBeGoDone(b),
-  'be-go-draft': (b) => runBeGoDraft(b), 'be-go-card': (b) => runBeGoCard(b) };
+  'be-go-draft': (b) => runBeGoDraft(b), 'be-go-card': (b) => runBeGoCard(b), 'be-go-park': (b) => runBeGoPark(b), 'be-go-park-done': (b) => runBeGoParkDone(b) };
 
 (async () => {
   const t0 = Date.now();

@@ -268,7 +268,7 @@
   function instrumentVersion() {   // 감사 수 ('1' · '2'), 감사가 둘이고 제시 순서를 바꾸는 세트(v5~)는 '2o', 트랙 세트(v6~)는 Part 의 kind
     var V = CFG.INSTRUMENT_VERSIONS || {}, k = String(nAud());
     if (isTracks()) {
-      var sk = sessKind(), tk = sk === 'rater_compare' ? 'rc6' : sk === 'audit_compare' ? 'ac6' : sk === 'audit_check' ? 'ak7' : 'main6';
+      var sk = sessKind(), tk = sk === 'rater_compare' ? 'rc6' : sk === 'audit_compare' ? 'ac6' : sk === 'audit_check' ? (isAK8() && V.ak8 ? 'ak8' : 'ak7') : 'main6';
       return V[tk] || CFG.INSTRUMENT_VERSION || '';
     }
     var v = (k === '2' && usesAuditOrder() && V['2o']) || V[k];
@@ -6187,11 +6187,21 @@
       if (String(s.set_id || 'v1') === ACTIVE_SET) return;
       var finished = nothingToKeep(s);
       if (!finished && s.part === URL_PART) return;
+      // 마친 세션(done)은 보내지 못한 응답이 있어도 보관하지 않는다 — 그 응답은 아래에서 보관함으로 옮기고 세션은 지운다 (결정 D1 과 같음).
+      //   예전에는 보관해 두어 그 세션을 되살릴 때까지 응답이 보내지지 않았고, 시작 화면은 마친 Part 를 「이전 검증 이어서 하기」로 보였다
+      //   (v8 전환 검토)
+      var keep = !finished && s.screen !== 'done';
       try {
-        if (!finished) localStorage.setItem(PARK_PREFIX + String(s.session_id || 'unknown'), raw);   // 실패하면 아래는 실행되지 않음
+        // 보내지 못한 응답은 먼저 이 기기의 보관함(gc:state:v2:unsent — flushUnsent 가 부팅 · 온라인 · 30초마다 보냄)으로 복사한다 (v8 전환
+        //   검토: 보관한 세션의 보관함은 아무도 보내지 않았다). 보관하는 세션의 보관함은 그대로 둔다 — 되살리면 flush 가 이미 보낸 것(보낸 기록
+        //   gc:state:v2:sent)은 건너뛴다. 복사하지 못하면 아무것도 바꾸지 않는다
+        var sent0 = sentSet(s.sent_ids || []);
+        var ob0 = mergeUnsent([], s.outbox || []).filter(function (x) { return !sent0[x.msg_id]; });
+        if (online(s) && ob0.length && !writeUnsent(mergeUnsent(readUnsent(), ob0))) return;
+        if (keep) localStorage.setItem(PARK_PREFIX + String(s.session_id || 'unknown'), raw);   // 실패하면 아래는 실행되지 않음
         localStorage.removeItem(STORE_KEY);
-        if (!finished) ENTRY.parked_of = String(s.session_id || '');   // 새 세션의 entry (GC_Raw 에만 남음)
-        // 마친 이전 세트의 세션(보낼 것 없음 — 지움): 마친 화면에서 새 방식을 고른 것과 같이 이름·검증자 정보·검증자 id 를 넘긴다 (결정 D1)
+        if (keep) ENTRY.parked_of = String(s.session_id || '');   // 새 세션의 entry (GC_Raw 에만 남음)
+        // 마친 이전 세트의 세션(지움): 마친 화면에서 새 방식을 고른 것과 같이 이름·검증자 정보·검증자 id 를 넘긴다 (결정 D1)
         else if (s.screen === 'done' && !s.preview) {
           var ev0 = s.evaluator || {};
           writeRestartRec(false, { of: '', ev: String(s.evaluator_id || ''),

@@ -47,7 +47,10 @@ What changed from v7 (PI 2026-12-07, verbatim requests in quotes):
   judgments for every physician) → 16 per session whatever the choices, 48 per Part in the data; time = 4 × 2.5 + 16 × 1.8 = 38.8 →
   **약 40분** per Part (`minutes` [40, 40]; one value shown when both ends are equal — `gc.js minutesRange`, `assets/site.js`,
   `qr/qr.js`).
-- **Verdict words 감점 / 감점 없음** (`gc.verdict_style` = `deduct`) and **screen `ak8`** (`gc.screen`): "Screen v8" below.
+- **Verdict words 감점 / 감점 없음** (`gc.verdict_style` = `deduct`) and **screen `ak8`** (`gc.screen`): "Screen v8" below. Instrument
+  string `INSTRUMENT_VERSIONS.ak8` ('GC physician validation v8 (per CDSS answer, 2 models x 2 patients: pick one of three regimens,
+  changeable; …)', 295 characters) in every payload of a v8 session (`instrumentVersion()`: `isAK8()`); a v7 session keeps `ak7`.
+  Payload fields = instrument `ak7`'s ("Payloads (instrument `ak7`)") + the combination-change fields below.
 - **Korean translations** of every cited guideline passage, shown above the English original ("Korean translations" below).
 - **The combination can be changed** after it was chosen ("Combination change (v8)" below).
 
@@ -84,6 +87,11 @@ What changed from v7 (PI 2026-12-07, verbatim requests in quotes):
 
   ✗ is no longer a full census: P051_deepseek C3 (Part A) and P051_glm C3 (Part B) have 5 ✗ each and 3 are taken (weight 5/3).
   12 combinations have fewer than 3 objections and are filled with ✓. The tool reports both.
+  **Strata with no judgment:** 17 strata with N > 0 have n = 0 (226 judgments): ✓ 12 strata / 216 judgments (`met-ok` 9 / 59,
+  `notmet-ok` 3 / 157 — mostly the 12 combinations with a single ✓, whose other ✓ cell is not taken) and objections 5 / 10
+  (`minor-quote` 4 / 8, `minor-content` 1 / 2). They enter no weighted N/n estimate, so a weighted rate estimates the rate among the
+  sampled strata only (v7 had one such stratum: Part A `minor-quote`, 3 judgments). GC_Summary [7-3] / [7-5] say so per set (backend
+  v9.4 `GC_AC_DESIGN_`; `tools/test_gc_v9.js` "10)" recounts the numbers from `cases/sets/<id>.json`).
 - **Checks** (in addition to v7's): `[bad-audit-check-rule]` for a malformed fixed-number rule (`ok` not an integer, `total` < objections
   + ok, unknown key) · `[wrong-count]` an answer × combination without exactly `total` judgments (fewer only when its frame is
   smaller) · `[too-many-objections]` / `[too-many-ok]` against the fixed-number limits.
@@ -244,8 +252,18 @@ carry no new version string):
   every answered judgment (as v9.3). The codebook (GC_Codebook) states the current-choice rule for the count columns.
 - `gas/GcCode.gs` embeds `GC_ITEMS` = v8 (the fallback when the set JSON cannot be fetched). `python3 tools/build_gas.py --check`
   exits 1 when `gas/Code.gs` or `gas/GcCode.gs` differs from what the sources generate (run by `tools/test_summary.js`; review R5-6).
-- Tests: `tools/test_gc_v9.js` "8) backend v9.4" and "9) v9.4 review fixes" (counts across switch / late judgment / switch back,
-  clock moved back, recount spy, by-set split).
+- **Final review (2026-12-07):** a `gc_progress` that changed or added a GC_Choices row (a switch) marks the summary for the next
+  `refreshGcSummaryIfDirty` (before: only `gc_judgment` / `gc_finish`, so a switch with no judgment after it left [7-1]–[7-6] stale;
+  an unchanged beacon still marks nothing, test sessions never); for one physician × answer, a choice of a session that replaced
+  another through 「처음부터 다시 하기」 (`RestartOf` chain, up to 100 links) wins over the replaced session's whatever the `ChosenAt`
+  (`gc_restartOf_`) — the same rule (`gc_newerRow_`) picks a physician's latest answer to a judgment (G.counted: [3], GC_Adjudication,
+  [4]–[7-6]; with normal clocks the result is unchanged); [7-1]: column 4 「n (선택)」, a right-end column 「전문의 n」 (distinct physicians), and the totals per set
+  ('v8 · 전체', 'v7 · 전체', each over that set's models only) when choices of more than one set are present — no pooled 「전체」 row
+  then; [7-3] / [7-5] notes describe each set's sampling design and its strata with no judgment ("Selection of set v8").
+- Tests: `tools/test_gc_v9.js` "8) backend v9.4", "9) v9.4 review fixes" (counts across switch / late judgment / switch back,
+  clock moved back, recount spy, by-set split) and "10) final review" (dirty flag, restart with an earlier clock for a choice and
+  for re-answered judgments, [7-1] header and per-set totals, design-note numbers recounted from `cases/sets/<id>.json`, instrument
+  strings ≤ 300 characters).
 
 ## Set v7 — audit check (site `gc-v7.1`, backend `2026-12-07.gc-backend-v9.3`)
 **Status:** built 2026-12-05, live 2026-12-07 (site v7.1), frozen; **superseded by v8 the same day** (sessions started on v7 finish on v7 with the screens below). Before that: `"status": "draft"` until it went live (data_version `v7.gc-a37f4b2a`
@@ -680,9 +698,12 @@ set v7** — otherwise the safety net keeps the answers on the physicians' devic
   only the judgments of that latest choice (a restart that chose another combination for the same answer drops the first
   combination's judgments from [7-2]–[7-6] — they stay in GC_Judgments, GC_Adjudication and [3]; a note after [7-2] gives 「이번 집계에서
   뺀 판정 n건 (전문의 m명 …)」), so [7-1] and [7-2]–[7-6] describe the same choices:
-  - **[7-1] 조합 선택** per Part × answer (+ per model and overall when there is more than one Part): physicians, n and % per
-    combination, the share of combination 1 (the CDSS's first-listed) with Wilson CI (1/3 if random), choice rows of all sessions,
-    median ChoiceSec.
+  - **[7-1] 조합 선택** per Part × answer (+ per model and overall when there is more than one Part): n = choices (the latest per
+    physician × answer; an answer's row = its physicians), n and % per combination, the share of combination 1 (the CDSS's
+    first-listed) with Wilson CI (1/3 if random; totals treat one physician's several choices as independent — an approximation),
+    choice rows of all sessions, median ChoiceSec, physicians (backend v9.4: header 'n (선택)', the column '전문의 n' appended at the
+    right end; the totals per set — 'v8 · 전체' — when choices of more than one audit_check set are present; a 「처음부터 다시 하기」
+    session's choice wins over the session it replaced (RestartOf chain) whatever the device clocks say).
   - **[7-2] validity of the AI audit's objections:** cell (✗, △ content, △ quote, all objections) × model and overall — judgments,
     physicians, agree n, raw %, Wilson CI, weighted % (N/n), weight sum; then the distribution of the disagreement reasons (v7.1:
     several per judgment, so the shares can sum over 1; denominator = that cell's disagreements; per model).
@@ -936,8 +957,8 @@ and **evidence markers inside the reasoning text** (below); no backend change.
 | a start that never finished — continuation (`linked_session_id`) | any (`?part=` = another Part of the active set: parked first, as below) | back to its continuation draft (`gc:draft:v2`: evaluator, consent, `done_parts`, the previous Part's unsent answers as `pending`) on its own set; [시작] sends them with the new session (before `gc-v6.1` the state was removed with those answers). Of an archived set, on a real link (site `gc-v7.0`, decision D6): that draft is then retired as in the last row |
 | session of the active set | any | resumes (the link's `?part=` is ignored) |
 | session of an archived set (e.g. v3) | `/gc/` (no part) or `?part=` = its own Part | resumes on its own set (unchanged) |
-| unfinished session of an archived set, or finished with unsent answers | `?part=` = another visible Part of the active set | moved byte-for-byte to `gc:parked:v2:<session_id>`; the link's Part starts; the start screen shows 「이전 검증 이어서 하기」 |
-| finished session of an archived set, nothing unsent | `?part=` = another visible Part of the active set | dropped (all answers are on the server); the link's Part starts, its start screen prefilled with the 'method changed' notice (site `gc-v7.0`, decision D1: restart record with `pf.changed`, no `restart_of`) |
+| unfinished session of an archived set | `?part=` = another visible Part of the active set | its unsent answers are first copied to `gc:state:v2:unsent` (sent once at boot by `flushUnsent`; site `gc-v8.0`, v8 go-live review T1 — before, nothing sent a parked session's outbox until it was unparked), then moved byte-for-byte to `gc:parked:v2:<session_id>`; the link's Part starts; the start screen shows 「이전 검증 이어서 하기」 (unparked, `flush` skips what the queue delivered — the device's sent ring) |
+| finished session of an archived set (with or without unsent answers) | `?part=` = another visible Part of the active set | its unsent answers → `gc:state:v2:unsent`, the session dropped (site `gc-v8.0`: before, a finished session with unsent answers was parked and offered as 「이전 검증 이어서 하기」); the link's Part starts, its start screen prefilled with the 'method changed' notice (site `gc-v7.0`, decision D1: restart record with `pf.changed`, no `restart_of`). If the copy to the queue fails, nothing changes |
 | no session, only an archived set's continuation draft (`gc:draft:v2`, `linked`) | any link without `?preview=` (site `gc-v7.0`, decision D6; before: a `?part=` link removed it, a plain link continued it on the archived set) | `retireArchived`: its `pending` answers → `gc:state:v2:unsent` (sent once), draft removed, restart record (`pf.changed`) → the active set's start screen prefilled with 「가이드라인 부합도 검증 방식이 바뀌었습니다 …」, unlinked; if the move fails the draft stays and is ignored |
 
 「이전 검증 이어서 하기」 (start screen only, no session in progress; the evaluator's name is not shown; a session of another set than the page's is
@@ -948,7 +969,8 @@ If another tab stored a session on this browser after the start screen was drawn
 preview session goes to `gc:preview:state:v2`) instead of overwriting it (site `gc-v6.1`). `tools/e2e_gc_tracks.js` run `starting`
 checks the two stopped-start rows, parking a stopped continuation and this swap. A real start of the active set that another window began less than 20 s ago is
 waited for, not settled (site `gc-v7.0`, review finding RS1 — 'A start in another window' under "Restart").
-`?preview=` links never park. Checked end to end with states written by the 12-02 site (`gc-v3.0.1`) and by origin/main.
+`?preview=` links never park. Checked end to end with states written by the 12-02 site (`gc-v3.0.1`) and by origin/main;
+`tools/e2e_gc_v8.js` runs `be-go-park` / `be-go-park-done` check the two archived-set rows with v7 states the live code left unsent.
 
 **Preview sessions continue only on preview links (site `gc-v6.1`).** Before, a session started from `/gc/?preview=<set>` (stored in
 `gc:state:v2` with `preview: true`, never sent) was resumed by any later link on that browser, so an evaluator who had looked at a
@@ -1343,7 +1365,7 @@ web-app URL and its own Google Sheet. The CA project/spreadsheet is not touched 
 | file | role |
 |---|---|
 | `gc/index.html`, `gc/gc.js`, `gc/gc.css` | GC site (vanilla JS, reuses `../styles.css` tokens/components) |
-| `gc/gc-config.js` | `window.GC_CONFIG` (ENDPOINT, STUDY_ID `T2D-GC-2026`, APP_VERSION `2026-12-07.gc-v7.1`, INSTRUMENT_VERSIONS (`1`, `2`, `2o` by number of audits — `2o` = two audits in counterbalanced order —, `main6`, `rc6`, `ac6` by Part kind of set v6, `ak7` = audit_check), PARTS, PROFILE_FIELDS, VERDICTS, VERDICT_STYLES, RATER_REASONS, AUDIT_REASONS, PREF_REASONS, END_ITEMS …) |
+| `gc/gc-config.js` | `window.GC_CONFIG` (ENDPOINT, STUDY_ID `T2D-GC-2026`, APP_VERSION `2026-12-07.gc-v8.0`, INSTRUMENT_VERSIONS (`1`, `2`, `2o` by number of audits — `2o` = two audits in counterbalanced order —, `main6`, `rc6`, `ac6` by Part kind of set v6, `ak7` = audit_check of set v7, `ak8` = audit_check with screen `ak8` (set v8~); each ≤ 300 characters), PARTS, PROFILE_FIELDS, VERDICTS, VERDICT_STYLES, RATER_REASONS, AUDIT_REASONS, PREF_REASONS, END_ITEMS …) |
 | `gc/data/gc_items.js` | `window.GC_DATA` of the active case set, generated by `tools/build_cases.py` from `cases/sources/gc/*.md` (archives `gc/data/sets/<id>/gc_items.js`) |
 | `gc/data/sets/<id>.json` | the backend copy of a set (compact items + `concordance_base` + `parts`), fetched by the GC Apps Script; `gc/data/sets/index.json` = `{active, sets}` |
 | `../data/design.js` | `window.T2D_DESIGN` — `gc.parts[{id, label, sequences, items, minutes}]` of the active set (tracks sets add `kind`, `pilot`; audit_check Parts `items_range`, and `gc.minutes_per_choice`) (fallback: `GC_CONFIG.PARTS`) |

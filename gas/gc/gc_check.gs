@@ -38,6 +38,26 @@ var GC_AC_CELLS = [
 ];
 var GC_AC_OBJ = ['major', 'minor-content', 'minor-quote'];   // AI 감사의 이의 (✗ · △)
 var GC_AC_OK = ['met-ok', 'notmet-ok'];                       // AI 감사가 문제 없다고 본 판정 (✓)
+// 세트별 표본 설계 ([7-3] · [7-5] 주석; cases/sets/<세트>.json gc.sampling — 숫자는 tools/test_gc_v9.js 가 그 파일에서 다시 세어 맞춰 봄).
+//   zeroOk / zeroObj = N > 0 인데 한 건도 뽑히지 않은(n = 0) ✓ · 이의 층의 [층 수, 판정 수] — 어떤 가중 추정(N/n)에도 들어가지 않음
+var GC_AC_DESIGN_ = {
+  v7: { ok: '✓ 는 조합마다 두 칸(AI 채점 감점 · 충족)에서 1건씩', obj: '✗ 는 조합마다 모두(최대 6건, 가중치 1), △ 는 이의 6건을 채울 만큼',
+    zeroOk: [0, 0], zeroObj: [1, 3] },
+  v8: { ok: '✓ 는 조합마다 4건에서 이의 수를 뺀 만큼(최소 1건; 첫 ✓ 의 칸 = 환자 × 모델 × 조합의 체커보드, 그다음은 감점 · 감점 없음 칸을 번갈아) — ' +
+    '✓ 가 1건인 조합은 ✓ 두 칸 중 한 칸만 뽑힘', obj: '조합마다 이의 3건까지(✗ → △ 내용 → △ 인용 순; ✗ 는 P051_deepseek · P051_glm 의 조합 3 에서 5건 중 3건 → 가중치 5/3, ' +
+    '그 밖에는 모두)', zeroOk: [12, 216], zeroObj: [5, 10] }
+};
+/** [7-3] · [7-5] 주석의 세트별 설계 문장 (sids = 표에 나온 세트; 없으면 최신 세트). what = 'ok' | 'all' */
+function gc_acDesignNote_(sids, what) {
+  return sids.map(function (sid) {
+    var d = GC_AC_DESIGN_[sid], pre = sids.length > 1 ? sid + ': ' : '';
+    if (!d) return pre + '표본 설계는 cases/sets/' + sid + '.json gc.sampling 을 보세요.';
+    var z = what === 'ok' ? d.zeroOk : [d.zeroOk[0] + d.zeroObj[0], d.zeroOk[1] + d.zeroObj[1]];
+    return pre + (what === 'ok' ? d.ok : d.obj + ', ' + d.ok) + '. ' + (z[0] ? '한 건도 뽑히지 않은 ' + (what === 'ok' ? '✓ ' : '') + '층 ' + z[0] +
+      '개(판정 ' + z[1] + '건)는 어떤 가중 추정에도 들어가지 않으므로 가중 비율은 뽑힌 층의 판정에 대한 추정입니다.' :
+      '한 건도 뽑히지 않은 ' + (what === 'ok' ? '✓ ' : '') + '층은 없습니다.');
+  }).join(' ');
+}
 
 /** GC_Choices 컬럼 (새 열은 오른쪽 끝에만 덧붙인다) */
 function gcChoiceHeaders_() {
@@ -249,9 +269,35 @@ function gc_acChoices_(G) {
     };
     all.push(c);
     var k = c.ident + '\u0001' + c.setId + '\u0001' + unit;
-    if (!sm_has_(by, k) || gc_later_(c, by[k])) by[k] = c;
+    if (!sm_has_(by, k)) { by[k] = c; return; }
+    if (gc_newerRow_(G, c, c.sid, by[k], by[k].sid)) by[k] = c;
   });
   return { latest: Object.keys(by).map(function (k) { return by[k]; }), all: all };
+}
+/**
+ * 같은 전문의의 두 행(조합 선택 · 판정) 중 a 가 더 최근인가 (백엔드 v9.4~): 「처음부터 다시 하기」로 이어진 두 세션(RestartOf 사슬)이면 기기
+ * 시계와 무관하게 다시 시작한 세션의 행 (리뷰 결과: 시계가 뒤로 간 기기에서 버린 세션의 선택 · 답이 남았다). 그 밖에는 이전과 같이
+ * 기기 시각(ChosenAt · AnsweredAt) → 서버 시각 → 행 순서 (gc_later_). 시계가 정상이면 다시 시작한 세션의 행이 늘 나중이므로 결과는 같다
+ */
+function gc_newerRow_(G, a, sa, b, sb) {
+  if (sa && sb && sa !== sb) {
+    if (gc_restartOf_(G, sa, sb)) return true;
+    if (gc_restartOf_(G, sb, sa)) return false;
+  }
+  return gc_later_(a, b);
+}
+/** 세션 a 가 「처음부터 다시 하기」로 세션 b 를 (사슬을 거쳐서라도) 대체했는가 — GC_Sessions.RestartOf 를 따라감 */
+function gc_restartOf_(G, a, b) {
+  var seen = {}, x = a;
+  for (var n = 0; n < 100 && x && !sm_has_(seen, x); n++) {
+    seen[x] = 1;
+    var s = sm_has_(G.sessBy, x) ? G.sessBy[x] : null;
+    var r = s ? sm_str_(s.row && s.row.RestartOf) : '';
+    if (!r) return false;
+    if (r === b) return true;
+    x = r;
+  }
+  return false;
 }
 
 /** AI 감사 확인 Part 의 묶음 [{ key, label, units: [UnitKey] }]: 세트 자료의 Part (첫 순서의 답변 순) + 선택에만 있는 Part */
@@ -329,6 +375,9 @@ function gc_v7_(o, G) {
     if (ms.length > 1) mg.push(['전체', function () { return true; }]);
     return { pre: sid + ' · ', sid: sid, models: ms, mg: mg, f: function (v) { return v.item.set === sid; } };
   }) : [{ pre: '', sid: null, models: models, mg: mgroups, f: function () { return true; } }];
+  var dSets = setIds.length ? setIds : setOrd.filter(function (sid) {   // 설계 주석의 세트: 표에 나온 세트, 판정이 없으면 AI 감사 확인 세트 중 첫(최신) 세트
+    return G.items.some(function (it) { return it.ac && it.set === sid; });
+  }).slice(0, 1);
 
   // [7-1] 조합 선택
   var parts = gc_acParts_(G, CH);
@@ -336,15 +385,18 @@ function gc_v7_(o, G) {
   CH.forEach(function (c) { if (combos.indexOf(c.combo) < 0) combos.push(c.combo); });
   combos.sort(function (a, b) { return a - b; });
   o.title('[7-1] 조합 선택 — AI 감사 확인 Part (세트 v7~): CDSS 모델(답변)마다 전문의가 고른 처방 조합 (전문의 × 답변, 가장 최근 선택)');
-  var head = ['Part', '답변 (UnitKey)', '모델', 'n (전문의)'];
+  // n = 선택 수 (전문의 × 답변, 가장 최근 선택 1건): 답변 줄은 그 답변을 고른 전문의 수, (Part 전체) · 전체 줄은 전문의 × 답변 수 —
+  //   그래서 머리글은 'n (선택)', 전문의 수는 맨 오른쪽 열 (백엔드 v9.4~, 리뷰 결과: 'n (전문의)' 가 합계 줄에서 맞지 않았다)
+  var head = ['Part', '답변 (UnitKey)', '모델', 'n (선택)'];
   combos.forEach(function (k) { head.push('조합 ' + k + ' n', '조합 ' + k + ' %'); });
-  o.head(head.concat(['조합 1 (CDSS 첫 제시) 비율', '95% CI 하한', '95% CI 상한', '선택 행 n (세션 모두)', '선택 시간 중앙값 (초)']));
+  o.head(head.concat(['조합 1 (CDSS 첫 제시) 비율', '95% CI 하한', '95% CI 상한', '선택 행 n (세션 모두)', '선택 시간 중앙값 (초)', '전문의 n']));
   var chRow = function (label, unitLabel, model, arr, allArr) {
     var n = arr.length, r = [label, unitLabel, model, n];
     combos.forEach(function (k) { var x = arr.filter(function (c) { return c.combo === k; }).length; r.push(x, pct(x, n)); });
     var one = arr.filter(function (c) { return c.combo === 1; }).length;
     var secs = arr.map(function (c) { return c.sec; }).filter(sm_fin_);
-    o.add(r.concat([pct(one, n)]).concat(ci(one, n)).concat([allArr.length, secs.length ? sm_round_(median_(secs), 1) : '']));
+    o.add(r.concat([pct(one, n)]).concat(ci(one, n)).concat([allArr.length, secs.length ? sm_round_(median_(secs), 1) : '',
+      sm_uniq_(arr.map(function (c) { return c.ident; })).length]));
   };
   var modelOf = function (setId, unit) {
     var md = '';
@@ -361,16 +413,27 @@ function gc_v7_(o, G) {
     });
     chRow(P.label, '(Part 전체)', '', CH.filter(inP), chs.all.filter(inP));
   });
-  if (parts.length > 1) {
+  // 전체 줄: 세트가 둘 이상이면 세트마다 ('v8 · 전체' — 세트마다 답변 · 환자 구성이 달라 한데 모으지 않음; 백엔드 v9.4~, 리뷰 결과)
+  var chSets = sm_uniq_(CH.map(function (c) { return c.setId; })).sort(function (a, b) {
+    var so = G.sets.map(function (st) { return st.id; }), ia = so.indexOf(a), ib = so.indexOf(b);
+    return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib) || (a < b ? -1 : a > b ? 1 : 0);
+  });
+  var totGroups = chSets.length > 1 ? chSets.map(function (sid) { return [sid + ' · 전체', function (c) { return c.setId === sid; }]; })
+    : (parts.length > 1 ? [['전체', function () { return true; }]] : []);
+  totGroups.forEach(function (tg) {
+    var inS = tg[1], CHs = CH.filter(inS), alls = chs.all.filter(inS);
+    var ms = sm_uniq_(CHs.map(function (c) { return modelOf(c.setId, c.unit); }));
     models.forEach(function (md) {
+      if (chSets.length > 1 && ms.indexOf(md) < 0) return;   // 세트별 전체: 그 세트의 모델만
       var f = function (c) { return modelOf(c.setId, c.unit) === md; };
-      chRow('전체', '(모델별)', md || '(없음)', CH.filter(f), chs.all.filter(f));
+      chRow(tg[0], '(모델별)', md || '(없음)', CHs.filter(f), alls.filter(f));
     });
-    chRow('전체', '', '', CH, chs.all);
-  }
+    chRow(tg[0], '', '', CHs, alls);
+  });
   o.note('조합 1 = CDSS 가 처음 제시한 조합(답변의 첫 조합). 화면은 조합 이름(1순위 등)을 보이지 않고 "조합 1 · 2 · 3" 과 약물 · 처방만 보입니다. ' +
-    'n = 그 답변의 조합을 고른 전문의 수(같은 전문의가 처음부터 다시 해서 다시 고르면 가장 최근 선택, ChosenAt). 선택 행 n = 모든 세션의 선택(GC_Choices 행). ' +
-    'CI = Wilson (조합 1 비율의 기댓값은 무작위 선택이면 1/3).');
+    'n = 선택 수: 전문의 × 답변마다 가장 최근 선택 1건(같은 전문의가 처음부터 다시 해서 다시 고르면 다시 시작한 세션의 선택, 그 밖에는 ChosenAt) — ' +
+    '답변 줄은 그 답변을 고른 전문의 수, (Part 전체) · 전체 줄은 전문의 × 답변 수(전문의 수는 맨 오른쪽 열). 선택 행 n = 모든 세션의 선택(GC_Choices 행). ' +
+    'CI = Wilson (조합 1 비율의 기댓값은 무작위 선택이면 1/3; 합계 줄은 한 전문의의 여러 선택을 독립으로 본 근사).');
   o.gap();
 
   // [7-2] AI 감사 이의(✗ · △)의 타당성
@@ -436,8 +499,8 @@ function gc_v7_(o, G) {
     });
   }); });
   o.note('판정 오류를 놓침 비율 = AI 감사가 문제 없다고 본 판정 중 전문의가 AI 채점의 판정이 틀렸다고 본 비율 — 감사가 표시하지 않은 판정을 ' +
-    'AI 판정 그대로 쓰는 방식의 위험 추정에 씁니다(0건이어도 95% CI 상한을 함께 보고). ✓ 는 조합마다 두 칸(AI 채점 감점 · 충족)에서 1건씩 뽑았으므로 ' +
-    '가중치(N/n)가 큽니다 — 가중 비율이 그 조합의 ✓ 판정 전체에 대한 추정입니다. 오른쪽 끝 "전문의 판정 ≠ AI 채점 판정" = 질문 1(AI 채점)의 답으로 정한 ' +
+    'AI 판정 그대로 쓰는 방식의 위험 추정에 씁니다(0건이어도 95% CI 상한을 함께 보고). ✓ 는 조금만 뽑으므로 가중치(N/n)가 큽니다 — ' +
+    gc_acDesignNote_(dSets, 'ok') + ' 오른쪽 끝 "전문의 판정 ≠ AI 채점 판정" = 질문 1(AI 채점)의 답으로 정한 ' +
     '전문의 판정이 AI 채점과 다른 ✓ 판정(사이트 v7.1~ 의 두 질문 문항; 감사 의견을 보기 전의 판단은 [7-4] 의 "감사 후 질문 1 변경") — 감사가 놓친 판정 오류의 ' +
     '직접 추정이며, 질문 2 의 "판정 오류를 놓침" 이유와 함께 봅니다.');
   o.gap();
@@ -510,9 +573,9 @@ function gc_v7_(o, G) {
     o.add(sm_descRow_('AI 감사 확인 세션 시작~제출 경과 시간 (분)', lab, dn.map(function (s) { return sm_num_(s.row.TotalWallMin); }).filter(sm_fin_), 1));
     o.add(sm_descRow_('AI 감사 확인 세션의 판정 수 (ItemsTotal = 고른 조합의 판정 수 합)', lab, dn.map(function (s) { return sm_num_(s.row.ItemsTotal); }).filter(sm_fin_), 1));
   });
-  o.note('가중 추정(N/n)의 모집단: 답변마다 전문의가 고른 조합의 Phase 3–5 판정 중 같은 감사 칸의 판정 전체(cases/sets/v7.json gc.sampling.strata). ' +
+  o.note('가중 추정(N/n)의 모집단: 답변마다 전문의가 고른 조합의 Phase 3–5 판정 중 같은 감사 칸의 판정 전체(cases/sets/<세트>.json gc.sampling.strata). ' +
     '전문의가 고르지 않은 조합에는 일반화되지 않으며, 조합 선택이 무작위가 아니므로(이 환자에게 가장 적합하다고 본 조합) 모든 추정은 "전문의가 고른 조합" 조건부입니다. ' +
-    '✗ 는 조합마다 모두(최대 6건) 보므로 가중치 1, △ 는 이의 6건을 채울 만큼, ✓ 는 칸마다 1건이므로 가중치가 큽니다. CI 는 Wilson(전문의 군집 · 층 미보정) — 보고용 CI 는 부트스트랩 등으로 따로 계산하세요.');
+    gc_acDesignNote_(dSets, 'all') + ' CI 는 Wilson(전문의 군집 · 층 미보정) — 보고용 CI 는 부트스트랩 등으로 따로 계산하세요.');
   o.gap();
 
   // [7-6] 질문 1 (AI 채점) 비동의 이유 · 확인 알림 (ConsistencyNote): [7-2]–[7-5] 와 같은 판정 중 두 질문 문항(사이트 v7.1~)의 행만

@@ -134,8 +134,9 @@ function doPost(e) {
     var result = { ok: true };
     var dup = gcSeenMsg_(p.msg_id);   // 이미 받아 처리한 응답 (사이트가 다시 보냄)
     gcHandle_(ss, db, p, result);   // GC_Sessions · GC_Judgments 기록(flush 포함) — 같은 응답은 같은 값으로 덮어쓰므로 다시 처리해도 같음
-    // 새 실제 판정이 있으면 표시만 해 두고, 요약은 10분 주기 트리거(refreshGcSummaryIfDirty)가 다시 만든다
-    if (!p.is_test && (p.action === 'gc_judgment' || p.action === 'gc_finish')) {
+    // 새 실제 판정이 있으면 표시만 해 두고, 요약은 10분 주기 트리거(refreshGcSummaryIfDirty)가 다시 만든다. 백엔드 v9.4~: 조합을 고르거나
+    //   바꾼 gc_progress 도 (GC_Choices 행이 새로 생기거나 바뀜 = _choicesN > 0 — [7-1] 의 선택과 [7-2]–[7-6] 에 드는 판정이 바뀜; 리뷰 결과)
+    if (!p.is_test && (p.action === 'gc_judgment' || p.action === 'gc_finish' || (p.action === 'gc_progress' && p._choicesN > 0))) {
       PropertiesService.getScriptProperties().setProperty('GC_SUMMARY_DIRTY', '1');
     }
     if (!dup) gcLogRaw_(ss, p, Date.now() - t0, '');

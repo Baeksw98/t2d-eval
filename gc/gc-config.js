@@ -30,7 +30,10 @@ window.GC_CONFIG = {
     'ac6': 'GC pilot v6 audit comparison (Q1 AI rater, Q2-A/B two AI audits side by side, Q3 preference; counterbalanced sides)',
     // 세트 v7~: Part kind audit_check — 모델마다 처방 조합 하나를 고르고, 판정마다 CDSS 답변 → AI 채점 → 질문 1 → AI 감사(질문 1 뒤에
     //   열림) → 질문 2 (문항 v7.1, PI 2026-12-07; 질문 하나였던 v7 문항은 실제로 쓰이지 않았음)
-    'ak7': 'GC physician validation v7.1 (per CDSS model: physician picks one of three regimens; per judgment of that regimen: CDSS answer, Q1 AI rater, then the AI audit opens, Q2 AI audit; structured reasons; physician verdict = Q1)'
+    'ak7': 'GC physician validation v7.1 (per CDSS model: physician picks one of three regimens; per judgment of that regimen: CDSS answer, Q1 AI rater, then the AI audit opens, Q2 AI audit; structured reasons; physician verdict = Q1)',
+    // 세트 v8~ (화면 ak8): 답변(2 모델 × 2 환자)마다 조합 하나 — 고른 뒤에도 바꿀 수 있음 —, 감점 / 감점 없음, 인용 출처 = 국문 번역 위 + 원문.
+    //   v7 세트로 시작한 세션은 v7 화면이므로 'ak7' 그대로
+    'ak8': 'GC physician validation v8 (per CDSS answer, 2 models x 2 patients: pick one of three regimens, changeable; per judgment: CDSS answer, Q1 AI rater, then the AI audit opens, Q2 AI audit; deduction wording; passages in Korean above the English original; structured reasons; physician verdict = Q1)'
   },
   CONSENT_VERSION: 'gc-2026-11-19-v2',
   IRB_NO: '',

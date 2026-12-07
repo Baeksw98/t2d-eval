@@ -175,8 +175,9 @@
   - **Sessions of an archived set and links to another Part (site `gc-v6.0.1`):** a browser that holds a session of an older set (e.g. an
     unfinished v3 session) resumes it on a plain `/gc/` link or a link to the same Part (sessions started on v3 finish on v3). A link that
     names a *different* Part of the active set (`/gc/?part=RC`) moves that session intact to `gc:parked:v2:<session id>` (a finished
-    session with nothing unsent is dropped instead) and opens the link's Part; the start screen then shows 「이전 검증 이어서 하기」, which
-    restores it (unsent answers inside it are sent then). The new session's `entry.parked_of` = the parked session id (GC_Raw only).
+    session is dropped instead — D1 —; since site `gc-v8.0` the unsent answers of either go to `gc:state:v2:unsent` first and are sent at
+    boot, v8 go-live review T1) and opens the link's Part; the start screen then shows 「이전 검증 이어서 하기」, which
+    restores it. The new session's `entry.parked_of` = the parked session id (GC_Raw only).
     Sessions of the active set are never parked. Checked against the 12-02 site code (`gc-v3.0.1`) and origin/main state formats.
     If an archived set's files (`design.js` included) cannot be loaded (network), the page retries twice and then shows only 「다시 시도」
     (site `gc-v6.1`): the stored state is untouched and never opened with the active set's data (`load()` refuses a `set_id` that
