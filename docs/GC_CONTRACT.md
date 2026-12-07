@@ -205,7 +205,9 @@ PI 「조합1을 골라서 … 뒤로가기해서 조합2로 변경하면 조합
 - **The run after a switch** (not in review; `S.switchRun` = that answer, review R2-2): 「다음」 on the new combination's judgments goes
   to its unfinished judgments, then to the session's first unfinished step (another answer's choice screen or judgment), then to the
   summary — never through screens already answered. The dock names the jump: 「하던 곳으로 →」 (`gc.ak8.toTodo`) to another answer,
-  「마무리 →」 (`gc.ak.toFinal`) to the summary. The run ends when the page leaves that answer.
+  「마무리 →」 (`gc.ak.toFinal`) to the summary. The run ends when the page leaves that answer. A screen reached with 「이전」 inside
+  the run: 「다음」 goes back through the screens of that answer already passed in this run, one by one (이전 and 다음 undo each
+  other; `S.switchRunMax` = the furthest step of the run), and skips only from there on.
 - **A summary with judgments left** (after a switch from the summary, or back from a review judgment; review R4-pi.0): the title is
   「확인하지 않은 판정이 n건 있습니다」 (`gc.ak8.fin.leftTitle`, n = unfinished judgments of the current choices) and one button 「남은
   판정 확인 →」 (`gc.ak8.fin.todo`, `[data-act="todo"]`) opens the first one, in place of the lead line; 제출 is refused (toast) and the

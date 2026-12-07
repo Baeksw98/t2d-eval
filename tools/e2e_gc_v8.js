@@ -1997,6 +1997,20 @@ async function runSwitchRun(browser) {
       const want = k < 4 ? TE('gc.dock.next') : TE('gc.ak8.toTodo');
       R.check(d.next === want, `[sr] model A ${'C' + cA2} judgment ${k}/4: dock "${d.next}" (expected "${want}")`);
       await quickJudgment(R, sess, 0, a2[k - 1], k, 4);
+      if (k === 2) {
+        // 「Previous」 twice inside the run, then 「Next」 goes back through the screens passed, one by one (no skip; switchRunMax)
+        await clickBack(R, 'sr back in run 1');
+        await clickBack(R, 'sr back in run 2');
+        s = await S(page);
+        R.check(s.itemId === a2[0].id, `[sr] back in the run: on ${s.itemId} (expected ${a2[0].id})`);
+        for (const [x, lab] of [[1, 'sr fwd 1'], [2, 'sr fwd 2']]) {
+          d = await dockOf(page);
+          R.check(d.next === TE('gc.dock.next'), `[sr] ${lab}: dock "${d.next}" (expected "${TE('gc.dock.next')}")`);
+          await clickNext(R, lab);
+          s = await S(page);
+          R.check(s.itemId === a2[x].id, `[sr] ${lab}: on ${s.itemId} (expected ${a2[x].id}, no skip)`);
+        }
+      }
     }
     // 「Back to where you were →」 → model B's judgment 3 (the first unfinished step), not model B's choice screen
     s = await S(page);
