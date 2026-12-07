@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 /**
- * End-to-end test of GC set v7 (kind audit_check, site gc-v7.0, backend v9) and of the restart question of site gc-v7.0
- * ('하던 검증이 있습니다': 「이어서 하기」 / 「처음부터 다시 하기」, ?resume=1, ?restart=1).
+ * End-to-end test of GC set v7 (kind audit_check, site gc-v7.1 = APP_VERSION 2026-12-07.gc-v7.1, instrument ak7, backend v9.3 =
+ * 2026-12-07.gc-backend-v9.3) and of the restart question ('하던 검증이 있습니다': 「이어서 하기」 / 「처음부터 다시 하기」, ?resume=1,
+ * ?restart=1). Site v7.1 (PI 2026-12-07) replaced v7.0's audit-first one-question screen (never live) by the two questions of
+ * instrument v3: ① CDSS 답변 → ② AI 채점 (+ toggles 「감점 기준」 / 「인용 출처 n」) → 질문 1 (AI 채점) → ③ AI 감사 (locked until
+ * 질문 1 is answered; 「인용 출처 n」) → 질문 2 (AI 감사); the physician's verdict = 질문 1.
  *
  *   node tools/mock_gas_server.js 8801 &
  *   node tools/e2e_gc_v7.js [baseUrl=http://localhost:8801] [outDir] [--jobs=3] [--only=run,run] [--quick] [--live=6075729]
@@ -14,38 +17,43 @@
  *
  * Preview mode (default; any mock): sessions run through /gc/?preview=v7 and the test fails on any request to the GC web app (except
  * the runs 'unpark', 'preview-guard', 'live-done', 'live-draft', 'restart-info', 'tabs-race', 'draft-guard' and 'lc1', which stub it — answers like
- * backend v9 — and check
+ * backend v9.3 — and check
  * that their preview sessions send nothing). Runs (in parallel with --jobs; --only=<names> picks some, an unknown name is
  * an error; --quick = a-b-iphone + restart, with --backend be-a-b + be-restart + be-safety):
- *   a-b-iphone   iPhone 13 (390 px), light: start screen (one group, Part A/B cards: label, '약 30–50분', 'P0xx · CDSS 모델 4개', no
+ *   a-b-iphone   iPhone 13 (390 px), light: start screen (one group, Part A/B cards: label, the time of the set's design — Part A
+ *                '약 30–60분', Part B '약 30–55분' since v7.1 —, 'P0xx · CDSS 모델 4개', no
  *                judgment count; the how-box of the chosen Part) → Part A → done → 'Part B 이어서 검증하기' (consent inherited, A
- *                disabled) → Part B → done → /gc/?restart=1 clears the finished session too (toast 「… 새로 시작합니다」, a
+ *                disabled) → Part B → done → /gc/?restart=1 clears the finished session too (no toast — PI 2026-12-06 —, a
  *                BLANK start screen: no name, profile, Part, no 'A 완료'). Part A: [다음] without a pick (toast, focus on the
  *                first card), arrow keys move the focus between the cards without picking (wrapping), Enter / Space pick, a reload
  *                in the middle of model B's second judgment (restart question → 「이어서 하기」: the same step, the same answers),
  *                [이전] to model A's choice from its first judgment (the locked choice: '고른 조합', the others muted and disabled,
- *                「계속」), [이전] inside model C, and a [수정] of model B's first judgment from the final recap.
+ *                「계속」), [이전] inside model C, and a [수정] of model B's first judgment from the final recap (질문 2 and 질문 1
+ *                turned round there; the audit stays open, pre_audit_* keep the first answer).
  *   b-a-desktop  1366×900, light: Part B → Part A; Part B reloads on model C's choice after the pick (the pick comes back) and
- *                goes back to model D's locked choice.
+ *                goes back to model D's locked choice. The toggles are exercised on EVERY judgment of both Parts (checked per Part).
  *   se-dark      iPhone SE (320 px), dark through prefers-color-scheme: Part A → Part B; Part B reloads on the final screen
- *                (restart question '마무리 화면부터', 모델 4/4).
+ *                (restart question '마무리 화면부터', 모델 4/4) and edits a judgment from the recap.
  *   ipad         iPad (gen 7), dark through the theme setting ('t2d:theme'): the first choice and judgment screens (screenshots).
- *   en           English UI (?lang=en): choice screen, judgment screen, the answer-quote pop-up title 'Quote from model A’s answer';
- *                the restart question of a page that loads in English gets the focus on its h1 (after i18n.js shows the page).
- *   restart      (a) a page closed in the middle of a judgment, a new page: the restart question (line '… · 모델 A · 1/4 · 판정 1건
- *                완료', where, the preview note, nothing saved while it shows) → 「이어서 하기」 → the same judgment with its answers;
- *                (c) ?resume=1 resumes without the question (toast, the parameter removed from the address, the others and the hash
+ *   en           English UI (?lang=en): choice screen, judgment screens (pills, ① 'CDSS answer', ② 'AI rater', question 1 / 2 asks,
+ *                ③ heading + audit line) until each toggle was seen: ② 'Deduction criterion' / 'Cited sources' and ③ 'Cited
+ *                sources' (labels, aria-expanded, the panel opens, the guideline-source button 'Guideline sources of this criterion
+ *                (n)', 'Open the patient record'); the restart question of a page that loads in English gets the focus on its h1.
+ *   restart      (a) a page closed in the middle of a judgment (question 1 disagreed, no correct verdict yet — the audit still
+ *                locked), a new page: the restart question (line '… · 모델 A · 1/4 · 판정 1건
+ *                완료', where, no note, nothing saved while it shows) → 「이어서 하기」 → the same judgment with its answers;
+ *                (c) ?resume=1 resumes without the question (no toast, the parameter removed from the address, the others and the hash
  *                kept); (F5) a judgment answered on the screen but not confirmed with [다음] is not counted ('판정 2건 완료');
  *                (b)/(e) 「처음부터 다시 하기」 dismissed → nothing changes; accepted → the start screen prefilled with the name, profile
  *                and Part (consent asked again), gc:state:v2 gone, nothing moved to gc:state:v2:unsent and nothing sent (preview), the
  *                preview restart record gc:preview:restart:v2 (no restart_of / evaluator id; no real record, nothing in sessionStorage),
  *                used up by the new session, which has no restart_of and a new evaluator id; (c) ?restart=1 on a session in progress
- *                → a BLANK start screen (the landing card, PI 「완전 초기화」) + toast, parameter removed, record {of, ev, pf {name, blank}}.
+ *                → a BLANK start screen (the landing card, PI 「완전 초기화」), no toast, parameter removed, record {of, ev, pf {name, blank}}.
  *   tabs         (d)/(f) two tabs (finding robust-F3): the first tab in the background saves nothing on the timer; a second tab
  *                shows the restart question and keeps it — also while the first tab comes back and works (it does not stop and
  *                saves nothing); 「이어서 하기」 there continues from the first tab's latest state (its next judgment, answered) and
  *                the first tab stops, and so does a third tab on the question ('다른 탭에서 진행 중' — a resume elsewhere);
- *                its 「이 탭에서 이어서 하기」 reloads without asking again (resumed toast) and the second tab
+ *                its 「이 탭에서 이어서 하기」 reloads without asking again (no toast) and the second tab
  *                stops; ?restart=1 in a third tab clears the session and the active tab stops.
  *   bfcache      (its own full-Chromium browser with the back/forward cache on; Playwright turns it off by default) session X →
  *                /gc/?restart=1 in the same tab → session Y → Back: the cached X page stops ('이 기기에 저장된 검증이 바뀌었습니다',
@@ -58,9 +66,10 @@
  *                keeps its Part B continuation, which goes on on the real link (?test=1); a real v6 done session (live code) on
  *                ?preview=v7 → D1 → the real link with the REAL record (no preview record), the notice, name prefilled.
  *   ghost-tap    a double tap on 「이어서 하기」 and on 'Part B 이어서 검증하기' (VR2): the second tap, where the button was, is
- *                ignored for 450 ms (no pop-up, answer, choice, Part or field change); a tap there afterwards acts.
+ *                ignored for 450 ms (no toggle opened on the judgment screen — ② 「감점 기준」 / 「인용 출처」, recorded as opened —, no
+ *                answer, choice, Part or field change); a tap there afterwards acts.
  *   card-new     the landing card / ?restart=1 on a finished Part and on a next-Part draft (PI 2026-12-06: only 「이어서 하기」
- *                continues; 「완전 초기화」): the start screen without a question, toast 「… 새로 시작합니다」, BLANK (no name,
+ *                continues; 「완전 초기화」): the start screen without a question, no toast, BLANK (no name,
  *                profile, Part, no 'A 완료', no notice), the record {of '', ev, pf {name, blank}}; Part A can be taken again, unlinked
  *                (ordinal 1, no restart_of, no patients seen before); ?resume=1 on a finished session keeps it; a real parked
  *                old-method session is cleared (unsent answers to the queue); a real start another window is making is left alone
@@ -77,10 +86,10 @@
  *                '묶음 1/3 · 판정 3/36'); a reload → 「처음부터 다시 하기」 reloads into the v7 preview start screen (the 'method
  *                changed' notice, name prefilled, Part A preselected) and a v7 session starts.
  *   unpark       (d) a v6 test session of the live code, then /gc/?test=1&part=B: parked ('이전 검증(… 시작 · 예전 방식 Part A)', finding
- *                EF8) → unpark resumes it on v6 without asking (resumed toast). The GC web app is stubbed (answers as backend v9).
+ *                EF8) → unpark resumes it on v6 without asking (no toast). The GC web app is stubbed (answers as backend v9.3).
  *   live-done    decision D1 on finished sessions of the live code: (1) a v6 preview session opened with /gc/?preview=v7, (2) a v6
  *                ?test=1 session whose finish payload was not sent, opened with /gc/?test=1 — the done screen offers the v7 Parts as a
- *                new evaluation ('검증 방식이 바뀌었습니다', 'Part A 시작하기 약 30–50분', no 'Part B 이어서 검증하기'); a Part button →
+ *                new evaluation ('검증 방식이 바뀌었습니다', 'Part A 시작하기 약 30–60분', no 'Part B 이어서 검증하기'); a Part button →
  *                /gc/?…&part=<id> with the other parameters kept, the record (pf.changed, no restart_of), the v7 start screen with the
  *                notice (prefilled, eligibility + consent again, that Part preselected); the new session is unlinked (ordinal 1), keeps
  *                the evaluator id (real), has no restart_of; the unsent answers are queued and delivered once. (3) decision D7:
@@ -112,50 +121,81 @@
  *   peer-rules   (static, first) the oracle's cite parser = the shared cases tools/fixtures/gc_peer_cites.json; the three peers
  *                runs together open every cited judgment's pop-up (all 32 of v7, the 3 checked ones included).
  *   peers        iPhone 13 (390 px), light: Part A → Part B choosing the combinations whose judgments cite other judgments
- *                (item.peers, PLANS.peers): every peer marker opened — pop-up blocks in order (채점 항목 → AI 채점 → CDSS 답변 →
+ *                (item.peers, PLANS.peers): every peer marker opened — the AI rater's markers in ② before question 1, the audit's
+ *                in ③ once it opened — pop-up blocks in order (채점 항목 → AI 채점 → [checked: AI 감사 → 선생님 답] → CDSS 답변 →
  *                note), title / line ('모델 A · 조합 1 · 같은 채점 항목'), element, criterion (same element: first sentence +
  *                「감점 기준 전체 보기」 toggle), the cited AI rater's verdict and reason (no nested markers), the answer of that
  *                combination with the rater's quotes highlighted (other answers when the quotes are there), drug chips, legend,
  *                note; a cited judgment the physician checks in the same combination (peer 'checked', decision D4a): line
- *                '… · 판정 n', its AI 감사 mark + line (as its ①) and the physician's own answer from the run ('선생님 답: 동의 ·
- *                기록된 판정 …' / '비동의 · <reason> · …') after AI 채점, note 「이 판정은 이 조합의 판정 n에서 검증합니다.」; the
- *                body is in the Tab order (tabindex 0, region); Escape / backdrop / button return the focus; opened.refs and
- *                opened.peers in the state and the payloads.
+ *                '… · 판정 n', its AI 감사 mark + line (as its ③) only once that judgment's audit is open (asserted on every
+ *                opening: the block iff the run's simulation opened it — the cited Q3.8-11 always precedes Q3.8-15, so it is
+ *                open in practice), and the physician's own answer from the run, live ('선생님 답: AI 채점 동의 · AI 감사 비동의 ·
+ *                선생님 판정 …'; 'AI 감사' only once its audit is open, the verdict only when complete), note 「이 판정은 이 조합의
+ *                판정 n에서 검증합니다.」; the body is in the Tab order (tabindex 0, region); Escape / backdrop / button return the
+ *                focus; opened.refs and opened.peers in the state and the payloads.
  *   peers-se     the same on an iPhone SE (320 px), dark, with other combinations (incl. the AI rater's cite of P051 deepseek C1 and
  *                the checked P051 gpt C1 / glm C2).
  *   peers-desk   the same on a desktop with the rest (P051 deepseek C3: the checked Q3.8-15 → Q3.8-11 = 판정 3, answered one screen
  *                before; P011 claude C3, glm C2), plus the keyboard (finding S2): Tab from the close button reaches the pop-up
  *                body, PageDown / End / Home scroll it, Tab / Shift+Tab stay in the dialog.
- *   peers-en     English: marker labels ('Regimen 1 verdict' / 'Q3.8-11 verdict'), no hint line, pop-up title / line / note / legend,
- *                the checked P051 glm C2 ('… · verdict 3', 'Your answer: Agree · recorded verdict …', its note).
- *   Every judgment screen of every run: one peer marker per item.peers entry, after the sentence that holds its cite (the cite parser
- *   of tools/cases_lib/peers.py, ported, run on the displayed text), label, and no hint line under ① or ② (PI 2026-12-06).
+ *   peers-en     English: marker labels ('Regimen 1 verdict' / 'Q3.8-11 verdict') — the AI rater's before question 1, the
+ *                audit's after it —, no hint line, pop-up title / line / block headings / note / legend, the checked P051 glm C2
+ *                ('… · verdict 3', 'Your answer: AI rater Agree · AI audit Agree · Your verdict …', its audit line, its note).
+ *   Every judgment screen of every run: one peer marker per item.peers entry — the AI rater's in ②, the audit's in ③ (only once
+ *   question 1 opened it) —, after the sentence that holds its cite (the cite parser of tools/cases_lib/peers.py, ported, run on the
+ *   displayed text), label, and no hint line (PI 2026-12-06).
  * Every v7 session: per model the choice screen (pill '모델 A · 1/4', h1, one lead line while choosing, model 1: full patient record
  *   (the how-to is on the start screen only — PI 2026-12-06, concise), later models:
  *   key summary + 「전체 환자 기록 펼치기」; three cards '조합 k' with drug chips and 「처방 자세히」 tables (약물(계열), 용량, 복용법,
  *   결정, 조절 계획, 급여 · 월 비용); no combination name, no '순위', no judgment count, no AI verdict; dock '조합을 골라 주세요'
  *   (disabled) → '조합 k로 시작 →' + '시작하면 조합을 바꿀 수 없습니다.'; the lock has no dialog; S.choices = combo, the
- *   「처방 자세히」 opened, pick changes); every judgment of the chosen combination in the app's order (question, element): pills
- *   '모델 A · 조합 2', 'P051 · Q3.4', '판정 3/5', ① AI 감사 의견 (mark, the ✗ 'before → after' / △ / ✓ line, 유형, evidence markers)
- *   → ② 충돌 지점 ('AI 채점이 판정한 곳' for ✓; summary, element, answer location, drugs, AI 채점 verdict) → the question (agree /
- *   disagree → one reason (single choice) → 기타: text + 올바른 판정 out of three); the derived verdict line '이 판정은 … 기록됩니다';
- *   [다음] blocked at every gap (toast, dock hint, focus); top bar '모델 B · 2/4 · 조합 고르기' / '모델 B · 2/4 · 판정 3/5' (decision D3;
- *   never cut with an ellipsis — iPhone SE 320 px in se-dark, English: 'Model B · Verdict 3/5' on phones); dock kicker and
- *   button (다음 / 다음 모델 / 마무리); reference pop-ups (title incl. '모델 A 답변의 인용', who, focus, close by Escape / backdrop /
- *   button), 감점 기준 전체 보기, 전체 답변, the patient drawer; final screen (title, stats, recap per model, end items, comment), done
- *   screen (status, stats, JSON download blinded), payloads (gc_judgment per completed or changed judgment, gc_finish: every judgment
- *   with the derived phys_verdict, verdict_source, agree, audit_kind, reasons (code + Korean label), changes, visits, opened; kind,
- *   set_id, instrument ak7, choices on every payload). Every screen: no horizontal scroll, no overlap in the top bar, blinding (tools/blinding_regex.js + the AI
- *   models of cases/models.json + run ids of v6/v7), no console error, <html data-theme> as configured. With all three Part chains
- *   (a-b-iphone, b-a-desktop, se-dark): every combination of every model (24), all 118 judgments, every reason of every audit kind,
- *   agree for every kind and the three explicit verdicts are answered at least once.
+ *   「처방 자세히」 opened, pick changes); every judgment of the chosen combination in the app's order (question, element):
+ *   - the screen (site v7.1, checked on entering, after the audit opens, after a reload / [이전] / [수정]): pills '모델 A · 조합 2',
+ *     'P051 · Q3.4', '판정 3/5'; steps in the order ① → ② → 질문 1 → (locked AI 감사 | ③ → 질문 2); ① CDSS 답변 (「조합 k 처방」 +
+ *     drug chips, 「문항 q · label」 + the question text without exam field names, the answer, 「전체 답변 보기」); ② AI 채점 (verdict,
+ *     채점 항목, 감점 유형, 판정 사유); NO evidence chips at sentence ends (the only pop-up buttons: peer markers in the texts and the
+ *     guideline-source button inside 「감점 기준」), no marker hints; none of the AI audit's marks (answer, panels, legend) before
+ *     question 1 is complete; ③ AI 감사 (mark, the ✗ 'before → after' / △ / ✓ line, 유형, opinion); the patient-record buttons;
+ *   - toggles on every screen: ② 「감점 기준」 iff the element has a criterion, 「인용 출처」 iff its panel has entries, ③ 「인용 출처」
+ *     iff the audit cites; the count badge only from 2 entries; aria-expanded / aria-controls, panels role=region, tabindex -1,
+ *     aria-labelledby the toggle, closed on entering; a guideline passage cited by both is shown once (② — never also in ③), ③'s
+ *     first entries point to ② (「② 「인용 출처」에 표시」 / 「② 「감점 기준」에 표시」) and ② then shows the audit's marks. On a subset
+ *     of the judgments of every chain (CFG_BASE.toggles) and on EVERY judgment of 'b-a-desktop' they are clicked: open / close,
+ *     ②'s two exclusive, ③'s independent, the pointers (② opens, scrolled to, focused; ③ stays open), the patient button inside a
+ *     panel, the guideline-source pop-up — j.opened.criterion / cites / source / patient as the app counts them;
+ *   - the two questions (instrument v3): 질문 1 agree / disagree → 올바른 판정 ('그대로' + the other verdicts) + reasons
+ *     (RATER_REASONS, several, 기타 + text with the focus there); 질문 2 agree / disagree → reasons by the audit's kind (AUDIT_REASONS
+ *     ok / minor / major, several, 기타); the AI audit opens the first time 질문 1 is complete and stays open (pre_audit_* = 질문 1
+ *     then); changed answers (agree ↔ disagree first, another verdict, a reason picked and dropped, 질문 1 changed after the audit
+ *     opened); the conflict notice under 질문 2 ('verdict' / 'basis'); every gap walked with [다음] (toast, dock hint
+ *     '질문 1에 답해 주세요 ↑' / '질문 2에 답해 주세요 ↑', focus) in the app's order; the app state compared with the test's simulation after every act;
+ *   - top bar '모델 B · 2/4 · 조합 고르기' / '모델 B · 2/4 · 판정 3/5' (decision D3; never cut with an ellipsis — iPhone SE 320 px in
+ *     se-dark); dock kicker and button (다음 / 다음 모델 / 마무리); reference pop-ups (title, who, focus, close by Escape / backdrop /
+ *     button), 전체 답변, the patient drawer;
+ *   final screen (title, stats 'AI 감사 동의 · 비동의', recap per model '모델 A · 조합 2' with rows k · element · title — no audit
+ *   mark — 'AI 채점 동의/비동의', 'AI 감사 동의/비동의', '선생님 판정' + verdict; end items, comment), done screen (status, stats,
+ *   JSON download blinded), payloads (gc_judgment per completed or changed judgment, gc_finish: every judgment with exactly the
+ *   fields of gc.js buildJudgment — rater_agree, rater_verdict_agree, rater_reasons (+ _ko, rater_other), audit_agree, audit_kind,
+ *   audit_reasons (+ _ko, audit_other), agree, phys_verdict = 질문 1, comment, pre_audit_rater_agree, pre_audit_phys_verdict,
+ *   consistency_note, the times (reveal_ms ≥ ttfd_ms, audit_ttfd_ms), changes, visits, ui_lang*, opened {criterion, full_answer,
+ *   basis, patient, source, refs, peers, cites}, n_audits, stratum*, kind, base_id, cell — and no verdict_source; kind, set_id,
+ *   instrument ak7, choices on every payload). Every screen: no horizontal scroll, no overlap in the top bar, blinding
+ *   (tools/blinding_regex.js + the AI models of cases/models.json + run ids of v6/v7), no console error, <html data-theme> as
+ *   configured. Coverage with all three Part chains (a-b-iphone, b-a-desktop, se-dark; asserted at the end, the answers as finally
+ *   sent): every combination of every model (24), all 118 judgments; 질문 1 agreed and every verdict option per AI-rater verdict,
+ *   every RATER_REASONS code (기타 included); 질문 2 agreed and every AUDIT_REASONS code (기타 included) for each kind ok / minor /
+ *   major; several reasons at once on both questions; both conflict notices; changed answers (질문 1 after the audit opened).
  * Backend mode (--backend; the server's repository must have cases/active.json gc_set = v7, else the run prints SKIPPED): normal
  *   ?test=1 sessions; /__sheets?app=gc:
  *   be-a-b       Part A → Part B (desktop): GC_Sessions (Kind audit_check, ItemsTotal blank before a choice, then Σ chosen
- *                combination sizes, Choices '1:<unit>=C<k> > …', ChoicesN, Status, ItemsDone, AgreeN, AuditAgreeN, RestartOf blank),
- *                GC_Choices (one row per model), GC_Judgments (one row per judgment: Kind, AuditKind, AuditAgree, reasons, PhysVerdict
- *                (+ _code), Agree*, VerdictSource, stratum and weight, ItemOrder, UnitOrder, empty ClientMismatch, no RaterAgree).
- *                Part A opens every cited judgment's pop-up (peers): GC_Raw.Payload keeps opened.peers / opened.refs as sent.
+ *                combination sizes, Choices '1:<unit>=C<k> > …', ChoicesN, Status, ItemsDone, AgreeN / DisagreeN, RaterAgreeN /
+ *                RaterDisagreeN (질문 1), AuditAgreeN / AuditDisagreeN (질문 2), BackendVersion v9.3, RestartOf blank), GC_Choices
+ *                (one row per model), GC_Judgments (one row per judgment, the v9.3 two-question columns: RaterAgree, RaterReasons /
+ *                RaterReasonCodes (several), RaterOther, AuditKind, AuditAgree, AuditReasons / AuditReasonCodes (several),
+ *                AuditOther, PhysVerdict (+ _code) = 질문 1, VerdictSource 'q1', Agree*, PreAuditRaterAgree, PreAuditPhysVerdict,
+ *                ConsistencyNote, AuditRevealSec / AuditTTFDSec in seconds, BackendVersion, Kind, stratum and weight, ItemOrder,
+ *                UnitOrder, empty ClientMismatch). Part A opens every cited judgment's pop-up (peers): GC_Raw.Payload keeps
+ *                opened.peers / opened.refs as sent.
  *   be-restart  answers sent while offline stay in the outbox; 「처음부터 다시 하기」 (the confirm names the unsent count) moves them
  *                to gc:state:v2:unsent; back online in two tabs at once they are delivered once (one tab sends: Web Locks; GC_Raw
  *                MsgId once, one GC_Judgments row per judgment); the next session: entry.restart_of = the old id, the same evaluator
@@ -184,8 +224,11 @@
  *                (LinkedSessionId = the draft's previous session, SessionOrdinal 2).
  *   be-safety    (last, alone) /__gcbackend?v=8 (the mock answers like the deployed backend v8, without `backend`, and does not
  *                store audit_check payloads): gc_start falls back to a local order, every payload stays in the outbox with
- *                gc.net.oldBackend, no sheet row; /__gcbackend?v=9 + 'online' → delivered once; a restart during v8 keeps the
- *                answers in gc:state:v2:unsent until v9. The mock flag is always restored (v=9).
+ *                gc.net.oldBackend, no sheet row; /__gcbackend?v=9 + 'online' → delivered once; an answer that carries
+ *                '2026-12-06.gc-backend-v9.2' (the backend before v9.3, through a page route) does not count either: the judgment
+ *                stays in the outbox with gc.net.oldBackend, nothing reaches the sheets, and it is delivered once when the answer
+ *                carries v9.3 again; a restart during v8 keeps the answers in gc:state:v2:unsent until v9. The mock flag is always
+ *                restored (v=9).
  * Exit code 1 on any failure.
  */
 'use strict';
@@ -973,7 +1016,7 @@ async function runChoice(R, sess, u) {
   const list = akItems(key, combo);
   R.check(s3.nItems === sess.items.length + list.length && s3.itemId === list[0].id, `[${label}] after the lock: ${s3.nItems} judgments, on ${s3.itemId} (expected ${list[0].id})`);
   sess.choice[key] = ch;
-  COVER.blocks.add(`${key}:C${combo}`);
+  if (COVER_RUNS.includes(R.name)) COVER.blocks.add(`${key}:C${combo}`);
   list.forEach((it, i) => { sess.ord[it.id] = sess.items.length + i + 1; });
   sess.items.push(...list);
   sess.nBefore.push(sess.items.length);
@@ -1559,7 +1602,6 @@ async function runItem(R, sess, u, it, k, n) {
     if (s.pre && (s.pre.r_agree !== s.r_agree || s.pre.phys !== st.phys)) COVER.preDiff = (COVER.preDiff || 0) + 1;
     if (tgl) COVER.tglItems.add(it.id);
     COVER.items.add(it.id);
-    COVER.blocks.add(`${it.unit}|C${it.combo}`);
   }
   sess.sent[it.id] = (sess.sent[it.id] || 0) + 1;   // completed → one gc_judgment when it is left
   // [이전] inside a model (from judgment k ≥ 2): the previous judgment with its answers, then forward again
@@ -1712,31 +1754,35 @@ async function inspectPeer(R, sess, u, it, p, L) {
       cited: Array.from(D.querySelectorAll('.gc-rd-peer .gc-cited-row')).map(r => r.getAttribute('data-q')), citedK: tx('.gc-rd-peer .gc-cited .mini'),
       legend: tx('.gc-rd-peer .gc-hl-legend'), miss: D.querySelectorAll('.gc-rd-peer .qloc.miss').length, note: tx('.gc-rd-peer-note'),
       auK: tx('.gc-rd-peer-audit .gc-ak-k'), auMk: tx('.gc-rd-peer-audit .mk'), auLine: tx('.gc-rd-peer-audit .gc-ak-line'),
-      mine: tx('.gc-rd-peer-audit .gc-rd-peer-mine'), mineVd: tx('.gc-rd-peer-mine .vd'),
+      mine: tx('.gc-rd-peer > .gc-rd-peer-mine'), mineVd: tx('.gc-rd-peer > .gc-rd-peer-mine .vd'),
       body: { tab: D.getAttribute('tabindex'), role: D.getAttribute('role'), lab: D.getAttribute('aria-labelledby') }
     };
   });
-  const ci = peerCited(it, p), ca = ci && ci.audits[0];
+  // the cited judgment's AI audit only once the physician opened it there (question 1 of that judgment complete — gc.js peerDlgHTML
+  //   keeps question 1 free of the audit); the physician's own answer line for every checked peer
+  const ci = peerCited(it, p), cs0 = ci ? sess.sim[ci.id] || newSim() : null, ca = ci && cs0.revealed ? ci.audits[0] : null;
   R.check(!p.checked || !!ci, `[${L}] checked peer without its judgment on screen`);
   R.check(JSON.stringify(x.order) === JSON.stringify(['gc-ak-blk gc-ak-elem', 'gc-ak-blk gc-ak-rater']
-    .concat(ca ? ['gc-ak-blk gc-rd-peer-audit gc-ak-audit ' + markKey(ca.mark)] : [], ['gc-ak-blk gc-ak-ans', 'gc-rd-peer-note'])),
-    `[${L}] pop-up blocks ${JSON.stringify(x.order)} (checked ${!!p.checked})`);
+    .concat(ca ? ['gc-ak-blk gc-rd-peer-audit gc-ak-audit ' + markKey(ca.mark)] : [], ci ? ['gc-rd-peer-mine'] : [], ['gc-ak-blk gc-ak-ans', 'gc-rd-peer-note'])),
+    `[${L}] pop-up blocks ${JSON.stringify(x.order)} (checked ${!!p.checked}, its audit open ${!!ca})`);
   R.check(x.body.tab === '0' && x.body.role === 'region' && x.body.lab === 'refDlgTitle', `[${L}] pop-up body focusable for the keyboard: ${JSON.stringify(x.body)}`);
-  if (ca) {   // the cited judgment's AI audit as its ① shows it, and the physician's own answer to it (the run's simulation)
-    const mine = peerMineText(ci, sess.sim[ci.id], 'ko'), st = simState(ci, sess.sim[ci.id] || newSim());
+  if (ca) {   // the cited judgment's AI audit as its ① shows it
     R.check(x.auK === T('gc.refdlg.peerAuditK') && x.auMk === MARK[markKey(ca.mark)] + ' ' + T(`gc.instrument.mark.${markKey(ca.mark)}.label`),
       `[${L}] AI 감사 of the checked judgment: "${x.auK}" "${x.auMk}"`);
     R.check(x.auLine === akLineText(ci, 'ko'), `[${L}] its audit line "${x.auLine}" (expected "${akLineText(ci, 'ko')}")`);
-    R.check(x.mine === mine && x.mineVd === (st.phys ? vLabel(st.phys) : null), `[${L}] the physician's answer "${x.mine}" (expected "${mine}")`);
-    (R.checkedSeen = R.checkedSeen || new Map()).set(`${it.id}>${ci.id}`, { mine: x.mine, agree: st.agree, phys: st.phys });
-    if (!R.ckShot) {   // the block for review (screenshot), then back to the top of the pop-up
+  } else R.check(x.auK === null && x.auMk === null && x.auLine === null, `[${L}] an AI 감사 block for ${ci ? 'a judgment whose audit is not open yet' : 'a judgment the physician does not check here'}`);
+  if (ci) {   // '선생님 답: AI 채점 동의 · AI 감사 비동의 · 선생님 판정 X' (the run's simulation, live)
+    const mine = peerMineText(ci, cs0, 'ko'), st = simState(ci, cs0);
+    R.check(x.mine === mine && x.mineVd === (st.complete && st.phys ? vLabel(st.phys) : null), `[${L}] the physician's answer "${x.mine}" / "${x.mineVd}" (expected "${mine}")`);
+    (R.checkedSeen = R.checkedSeen || new Map()).set(`${it.id}>${ci.id}:${ca ? 'open' : 'locked'}`, { mine: x.mine, r_agree: cs0.r_agree, phys: st.phys });
+    if (ca && !R.ckShot) {   // the block for review (screenshot), then back to the top of the pop-up
       R.ckShot = true;
       await page.evaluate(() => { const e = document.querySelector('#refDlgBody .gc-rd-peer-audit'); if (e) e.scrollIntoView({ block: 'center' }); });
       await sleep(200);
       await shot(R, `dlg_peer_checked_${it.id.split('|').join('_')}`);
       await page.evaluate(() => { document.getElementById('refDlgBody').scrollTop = 0; });
     }
-  } else R.check(x.auK === null && x.mine === null, `[${L}] an AI 감사 block for a judgment the physician does not check here`);
+  } else R.check(x.mine === null, `[${L}] the physician's answer line for a judgment not checked here`);
   R.check(x.elemT === `${p.element} · ${p.title}`, `[${L}] element "${x.elemT}"`);
   const crit = String(p.criterion || ''), lbl = /^\s*감점/.test(crit) ? '' : T('gc.elem.crit'), cs = p.same_element ? splitSentsT(crit) : [];
   R.check(x.crit === lbl + crit, `[${L}] criterion "${String(x.crit).slice(0, 60)}…"`);
@@ -1825,6 +1871,23 @@ async function checkPeerDialogs(R, sess, u, it, label, kbd, where) {
     });
     (R.peersSeen = R.peersSeen || new Set()).add(it.id + '#' + b.peer);
   }
+  // a checked judgment whose AI audit is not open yet: its pop-up shows no AI 감사 block and '선생님 답' without question 2 or the
+  //   verdict. The screens cannot reach that state (the cited Q3.8-11 always comes earlier in the combination than Q3.8-15 and an
+  //   audit never closes again), so once per run the app's state is set to it for one opening (S.judgments[cited].revealed = false,
+  //   the simulation likewise) and restored right after — a probe of gc.js peerDlgHTML's rule, marked as such in the labels
+  if (!R.lockedProbe) for (const b of btns) {
+    const p = it.peers[Number(b.peer)], ci = p && peerCited(it, p), sc = ci && sess.sim[ci.id];
+    if (!sc || !sc.revealed) continue;
+    R.lockedProbe = true;
+    const setRev = (v) => R.page.evaluate(([id, rv]) => { window.__GC_APP__.state().judgments[id].revealed = rv; }, [ci.id, v]);
+    await setRev(false); sc.revealed = false;
+    try {
+      await openOneRef(R, sess, u, it, b, `${label} probe: audit of ${ci.element} not open`, async () => {
+        await inspectPeer(R, sess, u, it, p, `${label} peer ${b.peer} ${p.cite} (probe: its audit not open)`);
+      });
+    } finally { sc.revealed = true; await setRev(true); }
+    break;
+  }
 }
 // ---------------------------------------------------------------------------------------------------------------------------
 // One Part: models (choice → judgments) → final → done
@@ -1842,13 +1905,24 @@ async function runPart(R, sess) {
   }
   const s = await S(page);
   R.check(s.screen === 'final', `after the last judgment: screen ${s.screen}`);
+  if (cfg.togglesAll) {   // every judgment of the Part: the toggles before question 1 and once the audit opened
+    const tg = R.tglItems || new Set(), miss = sess.items.filter(it => !tg.has(`${it.id}:pre`) || !tg.has(`${it.id}:post`)).map(it => it.id);
+    R.check(!miss.length, `[${sess.part}] toggles not exercised on ${miss.length} of ${sess.items.length} judgments: ${miss.slice(0, 5).join(', ')}`);
+    R.log(`toggles exercised on all ${sess.items.length} judgments of Part ${sess.part}`);
+  }
   await finishPart(R, sess);
 }
 
+// gc.js counts() over the complete judgments: question 1 / question 2 agreed or not, physician (question 1) = AI final or not
 const agreeCounts = (sess) => {
-  let aA = 0, aD = 0, agree = 0;
-  sess.items.forEach(it => { const st = simState(it, sess.sim[it.id]); if (st.agree) aA++; else aD++; if (st.phys === it.final) agree++; });
-  return { aA, aD, agree, disagree: sess.items.length - agree };
+  let rA = 0, rD = 0, aA = 0, aD = 0, agree = 0;
+  sess.items.forEach(it => {
+    const s = sess.sim[it.id], st = simState(it, s);
+    if (s.r_agree === true) rA++; else rD++;
+    if (s.a_agree === true) aA++; else aD++;
+    if (st.phys === it.final) agree++;
+  });
+  return { rA, rD, aA, aD, agree, disagree: sess.items.length - agree };
 };
 async function checkFinal(R, sess, label) {
   const page = R.page, c = agreeCounts(sess);
@@ -1856,8 +1930,9 @@ async function checkFinal(R, sess, label) {
     h1: (document.querySelector('#main h1') || {}).textContent, stats: Array.from(document.querySelectorAll('#main .stat')).map(x => [x.querySelector('b').textContent, x.querySelector('span').textContent]),
     units: Array.from(document.querySelectorAll('.gc-recap > li.gc-recap-unit')).map(x => x.textContent),
     rows: Array.from(document.querySelectorAll('.gc-recap > li.gc-recap-row')).map(x => ({ no: x.querySelector('.gc-r-no').textContent, t: x.querySelector('.gc-r-t').textContent,
-      res: (x.querySelector('.gc-res') || {}).textContent || null, pv: (x.querySelector('.gc-r-pv .vd') || {}).textContent || null,
-      aria: x.querySelector('[data-edit]').getAttribute('aria-label'), mk: (x.querySelector('.gc-r-t .mk') || {}).textContent || null })),
+      res: Array.from(x.querySelectorAll('.gc-r-res > .gc-res')).map(e => [e.className, e.textContent]), pv: (x.querySelector('.gc-r-pv .vd') || {}).textContent || null,
+      pvK: (x.querySelector('.gc-r-pv small') || {}).textContent || null, pending: !!x.querySelector('.gc-r-res .muted'),
+      aria: x.querySelector('[data-edit]').getAttribute('aria-label'), mk: x.querySelectorAll('.mk').length })),
     order: Array.from(document.querySelectorAll('.gc-recap > li')).map(x => x.classList.contains('gc-recap-unit') ? 'U' : 'R').join(''),
     top: document.getElementById('topbarProgress').textContent, dock: document.getElementById('dock').innerHTML.trim()
   }));
@@ -1866,13 +1941,16 @@ async function checkFinal(R, sess, label) {
   R.check(JSON.stringify(d.units) === JSON.stringify(sess.order.map((k, u) => T('gc.ak.recapModel', { m: LET[u], c: sess.choice[k].combo }))), `[${label}] recap models ${JSON.stringify(d.units)}`);
   const wantOrder = sess.order.map((k, u) => 'U' + 'R'.repeat(sess.nBefore[u + 1] - sess.nBefore[u])).join('');
   R.check(d.order === wantOrder, `[${label}] recap layout ${d.order} (expected ${wantOrder})`);
+  // each row (site v7.1): k · element · title (no audit mark), 'AI 채점 동의/비동의' (question 1), 'AI 감사 동의/비동의' (question 2),
+  //   '선생님 판정' + the verdict of question 1
+  const res = (k, ok) => [`gc-res ${ok ? 'agree' : 'disagree'}`, `${T(k)} ${T(ok ? 'gc.instrument.agree' : 'gc.instrument.disagree')}`];
   let bad = 0;
   sess.items.forEach((it, x) => {
-    const r = d.rows[x] || {}, a = sess.ans[it.id], st = simState(it, sess.sim[it.id]);
-    const ok = r.no === String(a.k) && r.t === `${MARK[markKey(it.audits[0].mark)]} ${T(`gc.instrument.mark.${markKey(it.audits[0].mark)}.label`)} ${it.element} · ${it.title}` &&
-      r.res === `${T('gc.recap.a')} ${T(st.agree ? 'gc.instrument.agree' : 'gc.instrument.disagree')}` && r.pv === vLabel(st.phys) &&
-      r.aria === T('gc.ak.recapEditAria', { m: LET[a.u], k: a.k });
-    if (!ok && ++bad <= 3) R.fail(`[${label}] recap row ${x + 1} ${JSON.stringify(r)} for ${it.id} (k ${a.k}, ${st.agree}, ${st.phys})`);
+    const r = d.rows[x] || {}, a = sess.ans[it.id], s = sess.sim[it.id], st = simState(it, s);
+    const want = JSON.stringify([res('gc.recap.r', s.r_agree === true), res('gc.recap.a', s.a_agree === true)]);
+    const ok = r.no === String(a.k) && r.t === `${it.element} · ${it.title}` && !r.mk && JSON.stringify(r.res) === want && !r.pending &&
+      r.pvK === T('gc.recap.yours') && r.pv === vLabel(st.phys) && r.aria === T('gc.ak.recapEditAria', { m: LET[a.u], k: a.k });
+    if (!ok && ++bad <= 3) R.fail(`[${label}] recap row ${x + 1} ${JSON.stringify(r)} for ${it.id} (expected k ${a.k}, ${want}, ${st.phys})`);
   });
   if (!bad) R.ok();
   R.check(d.top === T('gc.top.final') && !d.dock, `[${label}] top bar "${d.top}" dock "${d.dock.slice(0, 30)}"`);
@@ -1920,13 +1998,19 @@ async function recapEdit(R, sess, u, k) {
   const n = sess.nBefore[u + 1] - sess.nBefore[u];
   await checkItem(R, sess, u, it, k, n, label, true);
   await checkQ(R, sess, it, label + ' answers');
-  const st = simState(it, s);
-  if (st.agree) {
-    await doAct(R, sess, it, ['agree', false], label);
-    const code = reasonList(it).map(r => r.id).find(x => x !== 'other');
-    if (simState(it, s).gap === 'reason') await doAct(R, sess, it, ['reason', code], label);
-  } else await doAct(R, sess, it, ['agree', true], label);
-  R.check(simState(it, s).gap === '', `[${label}] the edited answer is incomplete`);
+  // question 2 turned round (agree → disagree + a reason / disagree → agree), then question 1 (agree → disagree + another verdict + a
+  //   reason / disagree → agree); the audit stays open (pre_audit_* keep the first answer)
+  if (s.a_agree === true) {
+    await doAct(R, sess, it, ['q2', false], label);
+    if (!s.a_reasons.length) await doAct(R, sess, it, ['q2r', reasonList(it).map(r => r.id).find(x => x !== 'other')], label);
+  } else await doAct(R, sess, it, ['q2', true], label);
+  if (s.r_agree === true) {
+    await doAct(R, sess, it, ['q1', false], label);
+    await doAct(R, sess, it, ['q1v', q1Opts(it).find(o => o !== 'same' && o !== s.r_verdict)], label);
+    if (!s.r_reasons.length) await doAct(R, sess, it, ['q1r', 'clinical'], label);
+  } else await doAct(R, sess, it, ['q1', true], label);
+  await completeJudgment(R, sess, it, label);
+  R.check(simState(it, s).complete, `[${label}] the edited answer is incomplete`);
   sess.sent[it.id]++;
   await clickNext(R, label);
   R.check((await S(page)).screen === 'final', `[${label}] '저장하고 요약으로' did not return to the final screen`);
@@ -1958,21 +2042,33 @@ async function checkDone(R, sess) {
 // ---------------------------------------------------------------------------------------------------------------------------
 // Payloads
 // ---------------------------------------------------------------------------------------------------------------------------
+// one gc_judgment as gc.js buildJudgment makes it for an audit_check judgment (site gc-v7.1): question 1 = the AI rater (agree /
+//   disagree → the correct verdict + reasons), question 2 = the AI audit (reasons by its kind), the physician's verdict = question 1,
+//   pre_audit_* = question 1 when the audit opened; no verdict_source (backend v9.3 writes VerdictSource 'q1' itself)
 function expJudgment(sess, it) {
   const s = sess.sim[it.id], st = simState(it, s), a = it.audits[0], o = sess.opened[it.id], ans = sess.ans[it.id];
+  const rDis = s.r_agree === false, aDis = s.a_agree === false;
+  const rc = rDis ? pickedOf(st.rl, s.r_reasons) : [], ac = aDis ? pickedOf(st.al, s.a_reasons) : [];
   return {
     item_id: it.id, base_id: it.base_id || it.id, unit: it.unit, unit_order: ans.u + 1, item_order: sess.ord[it.id], patient: it.patient,
     combo: it.combo, question: it.question, element: it.element, target_key: it.target_key || '', audit_mark: a.mark, audit_category: a.category || '',
-    rater_verdict: it.rater.verdict, audit_corrected: a.corrected || null, ai_final: it.final, audit_kind: st.kind, audit_agree: st.agree === true,
-    audit_reasons: st.code ? [st.code] : [], audit_reasons_ko: st.code ? [st.list.find(r => r.id === st.code).label] : [],
-    audit_other: st.code === 'other' ? String(s.a_other || '').trim() : '', phys_verdict: st.phys, verdict_source: st.source,
-    agree: !!st.phys && st.phys === it.final, kind: 'audit_check', cell: it.cell || '', stratum: it.stratum || '',
+    rater_verdict: it.rater.verdict, audit_corrected: a.corrected || null, ai_final: it.final,
+    rater_agree: s.r_agree === true, rater_verdict_agree: st.phys === it.rater.verdict,
+    rater_reasons: rc, rater_reasons_ko: labelsKo(st.rl, rc), rater_other: rc.includes('other') ? String(s.r_other || '').trim() : '',
+    audit_agree: s.a_agree === true, audit_kind: st.kind,
+    audit_reasons: ac, audit_reasons_ko: labelsKo(st.al, ac), audit_other: ac.includes('other') ? String(s.a_other || '').trim() : '',
+    agree: !!st.phys && st.phys === it.final, phys_verdict: st.phys, comment: '',
+    pre_audit_rater_agree: s.pre && typeof s.pre.r_agree === 'boolean' ? s.pre.r_agree : null, pre_audit_phys_verdict: (s.pre && s.pre.phys) || '',
+    consistency_note: st.note,
+    kind: 'audit_check', cell: it.cell || '', stratum: it.stratum || '',
     stratum_N: it.stratum_N == null ? null : it.stratum_N, stratum_n: it.stratum_n == null ? null : it.stratum_n, n_audits: 1,
     changes: s.changes, visits: s.visits, ui_lang: 'ko', ui_langs: ['ko'], ui_lang_mixed: false,
-    opened: { criterion: o.criterion, full_answer: o.full_answer, patient: o.patient, source: o.source, refs: o.refs, peers: o.peers || 0 }
+    opened: { criterion: o.criterion, full_answer: o.full_answer, basis: false, patient: o.patient, source: o.source, refs: o.refs, peers: o.peers || 0, cites: o.cites || 0 }
   };
 }
-const ANSWER_KEYS = ['audit_agree', 'audit_reasons', 'audit_reasons_ko', 'audit_other', 'phys_verdict', 'verdict_source', 'agree', 'audit_kind'];
+// the answer fields of the last gc_judgment of each judgment (the full record is checked on gc_finish)
+const ANSWER_KEYS = ['rater_agree', 'rater_verdict_agree', 'rater_reasons', 'rater_reasons_ko', 'rater_other', 'audit_agree', 'audit_kind', 'audit_reasons',
+  'audit_reasons_ko', 'audit_other', 'agree', 'phys_verdict', 'pre_audit_rater_agree', 'pre_audit_phys_verdict', 'consistency_note'];
 function checkCommon(R, sess, p, tag) {
   // the gc_start that asks the server for an order has no order yet (order / seq_source null); every other payload has the session's
   const orderOk = (p.action === 'gc_start' && p.order == null && p.seq_source == null) || JSON.stringify(p.order) === JSON.stringify(sess.order);
@@ -1994,8 +2090,18 @@ function checkJudgmentFull(R, sess, j, tag) {
   const e = expJudgment(sess, it), bad = [];
   Object.keys(e).forEach(k => { if (JSON.stringify(j[k]) !== JSON.stringify(e[k])) bad.push(`${k} ${JSON.stringify(j[k])} ≠ ${JSON.stringify(e[k])}`); });
   if (!isoOk(j.answered_at)) bad.push('answered_at ' + j.answered_at);
-  ['item_ms', 'active_ms', 'ttfd_ms'].forEach(k => { if (!numOk(j[k])) bad.push(`${k} ${j[k]}`); });
-  if ('rater_agree' in j || 'pre_audit_rater_agree' in j) bad.push('rater_agree present');
+  // times: reveal_ms = question 1 complete → the audit opened (from the screen start), audit_ttfd_ms = the first answer to question 2
+  ['item_ms', 'active_ms', 'ttfd_ms', 'reveal_ms', 'audit_ttfd_ms'].forEach(k => { if (!numOk(j[k])) bad.push(`${k} ${j[k]}`); });
+  if (numOk(j.reveal_ms) && numOk(j.ttfd_ms) && j.reveal_ms < j.ttfd_ms) bad.push(`reveal_ms ${j.reveal_ms} < ttfd_ms ${j.ttfd_ms}`);
+  // v7.0's fields are gone: the physician's verdict comes from question 1, the backend stores VerdictSource 'q1'
+  if ('verdict_source' in j) bad.push('verdict_source present: ' + j.verdict_source);
+  const keys = Object.keys(j), want = ['item_id', 'unit', 'unit_order', 'item_order', 'patient', 'combo', 'question', 'element', 'target_key', 'audit_mark',
+    'audit_category', 'rater_verdict', 'audit_corrected', 'ai_final', 'rater_agree', 'rater_verdict_agree', 'rater_reasons', 'rater_reasons_ko', 'rater_other',
+    'audit_agree', 'audit_kind', 'audit_reasons', 'audit_reasons_ko', 'audit_other', 'agree', 'phys_verdict', 'comment', 'pre_audit_rater_agree',
+    'pre_audit_phys_verdict', 'consistency_note', 'answered_at', 'item_ms', 'active_ms', 'ttfd_ms', 'reveal_ms', 'audit_ttfd_ms', 'changes', 'visits',
+    'ui_lang', 'ui_langs', 'ui_lang_mixed', 'opened', 'n_audits', 'stratum', 'stratum_N', 'stratum_n', 'kind', 'base_id', 'cell'];
+  const extra = keys.filter(k => !want.includes(k)), missing = want.filter(k => !keys.includes(k) && !(k === 'target_key' || k === 'audit_corrected' || k === 'audit_category'));
+  if (extra.length || missing.length) bad.push(`fields: extra ${extra} missing ${missing}`);
   R.check(!bad.length, `[${tag}] judgment ${j.item_id}: ${bad.slice(0, 6).join('; ')}`);
 }
 function checkPayloads(R, sess, list, tag) {
@@ -2080,8 +2186,10 @@ async function continueTo(R, prev, next, o) {
 }
 
 const every = (n) => (k) => (k - 1) % n === 0;
+// toggles: ② 「감점 기준」 / 「인용 출처」 and ③ 「인용 출처」 opened, closed, exclusive, pointers followed — on a subset of the judgments
+//   of every chain (the first, then every third); the run 'b-a-desktop' does it on every judgment of both Parts (togglesAll)
 const CFG_BASE = {
-  refs: (K) => (K === 1 ? 'all' : K % 6 === 2 ? 'kinds' : 'none'), extras: (K) => K === 1 || K % 13 === 0,
+  refs: (K) => (K === 1 ? 'all' : K % 6 === 2 ? 'kinds' : 'none'), extras: (K) => K === 1 || K % 13 === 0, toggles: (K) => K % 3 === 1,
   shots: (u, k) => (k === undefined ? u === 1 : u === 0 && k === 1)
 };
 const PLANS = {
@@ -2154,9 +2262,10 @@ async function peersChain(browser, name, dev, ctxOpts, o) {
     const ci = peerCited(it, p);
     if (ci) chk.push(`${it.id}>${ci.id}`);
   }))));
-  const cs = R.checkedSeen || new Map(), notAns = chk.filter(x => !cs.has(x) || cs.get(x).agree === null || !cs.get(x).phys);
-  R.check(!notAns.length, `[${name}] checked peers not shown with the physician's earlier answer: ${notAns.join(', ')}`);
-  if (chk.length) R.log(`checked peers: ${chk.map(x => `${x} = "${(cs.get(x) || {}).mine}"`).join(' | ')}`);
+  const cs = R.checkedSeen || new Map(), notAns = chk.filter(x => { const v = cs.get(x + ':open'); return !v || (v.r_agree !== true && v.r_agree !== false) || !v.phys; });
+  R.check(!notAns.length, `[${name}] checked peers not shown with their open AI audit and the physician's earlier answer: ${notAns.join(', ')}`);
+  if (chk.length) R.check([...cs.keys()].some(k => k.endsWith(':locked')), `[${name}] the pop-up of a checked judgment whose audit is not open was never probed`);
+  if (chk.length) R.log(`checked peers: ${chk.map(x => `${x} = "${(cs.get(x + ':open') || {}).mine}"`).join(' | ')}`);
   if (o.kbd) R.check(!!R.kbdDone, `[${name}] no peer pop-up scrolled, so the keyboard was never tried`);
   return R;
 }
@@ -2201,10 +2310,21 @@ async function runPeersEn(browser) {
       for (const it of list) {
         const s = await S(page);
         if (!R.check(s.itemId === it.id, `[en] on ${s.itemId} (expected ${it.id})`)) throw new Error('lost the judgment order');
-        if ((it.peers || []).length) {
-          await checkPeerMarks(R, it, `en ${it.id}`, 'en');
-          await checkScreen(R, `en peers ${it.id}`);
+        const sim = sess.sim[it.id] = sess.sim[it.id] || newSim();
+        if (!sim.visits) sim.visits = 1;
+        sess.opened[it.id] = sess.opened[it.id] || { criterion: false, full_answer: false, patient: false, source: false, refs: 0, peers: 0, cites: 0 };
+        const has = (it.peers || []).length > 0;
+        // ② the AI rater's markers before question 1 (③ locked); question 1 agreed → ③ open: the audit's markers; question 2 agreed
+        for (const by of ['rater', 'audit']) {
+          if (by === 'audit') {
+            await page.click('#gcQ1 [data-q1="1"]'); simAct(it, sim, ['q1', true]);
+            await page.waitForSelector('#gcStep3', { timeout: 4000 });
+          }
+          if (!has) continue;
+          await checkPeerMarks(R, it, `en ${it.id} ${by}`, 'en', by === 'audit');
+          await checkScreen(R, `en peers ${it.id} ${by}`);
           for (const [n, p] of it.peers.entries()) {
+            if (p.by !== by) continue;
             const L = `en ${it.id} peer ${n}`;
             await page.evaluate((sel) => { const e = document.querySelector(sel); if (e) e.setAttribute('data-e2e-opener', '1'); }, `#main .gc-refmk.k-peer[data-peer="${n}"]`);
             await page.click(`#main .gc-refmk.k-peer[data-peer="${n}"]`);
@@ -2214,41 +2334,43 @@ async function runPeersEn(browser) {
               const D = document.getElementById('refDlgBody'), tx = (sl) => { const e = D.querySelector(sl); return e ? e.textContent : null; };
               const w = document.getElementById('refDlgWho');
               return { title: document.getElementById('refDlgTitle').textContent, who: w.hidden ? null : w.textContent, note: tx('.gc-rd-peer-note'),
-                mine: tx('.gc-rd-peer-mine'), auLine: tx('.gc-rd-peer-audit .gc-ak-line'),
+                mine: tx('.gc-rd-peer > .gc-rd-peer-mine'), auLine: tx('.gc-rd-peer-audit .gc-ak-line'),
                 legend: tx('.gc-hl-legend'), toggle: tx('[data-pd]'), where: tx('.gc-ak-where'), k: Array.from(D.querySelectorAll('.gc-ak-k')).map(e => e.textContent),
                 srcNote: !!D.querySelector('.src-note'), text: document.getElementById('refDlg').innerText, sw: D.scrollWidth, cw: D.clientWidth };
             });
             const title = TE(p.by === 'rater' ? 'gc.refdlg.peerTitleR' : 'gc.refdlg.peerTitle');
-            const who = peerWho(TE, u, p), ci = peerCited(it, p);
+            const who = peerWho(TE, u, p), ci = peerCited(it, p), cRev = !!(ci && sess.sim[ci.id] && sess.sim[ci.id].revealed);
             R.check(d.title === title && d.who === who, `[${L}] title "${d.title}" / "${d.who}" (expected "${title}" / "${who}")`);
             const note = p.checked ? TE('gc.refdlg.peerNoteChecked', { n: p.ordinal }) : TE(p.by === 'rater' ? 'gc.refdlg.peerNoteR' : 'gc.refdlg.peerNote');
             R.check(d.note === note && d.srcNote, `[${L}] note "${d.note}" (expected "${note}"), source-language note ${d.srcNote}`);
-            R.check(JSON.stringify(d.k) === JSON.stringify([TE('gc.ak.elemK'), TE('gc.ak.raterK')].concat(ci ? [TE('gc.refdlg.peerAuditK')] : [], [TE('gc.ak.ansK')])),
-              `[${L}] block headings ${JSON.stringify(d.k)}`);
-            if (ci) {   // agreed one screen earlier: 'Your answer: Agree · recorded verdict …'
+            R.check(JSON.stringify(d.k) === JSON.stringify([TE('gc.ak.elemK'), TE('gc.ak.raterK')].concat(cRev ? [TE('gc.refdlg.peerAuditK')] : [], [TE('gc.ak.ansK')])),
+              `[${L}] block headings ${JSON.stringify(d.k)} (the cited judgment's audit open ${cRev})`);
+            if (ci) {   // agreed on both questions one screen earlier: 'Your answer: AI rater Agree · AI audit Agree · Your verdict …'
               const mine = peerMineText(ci, sess.sim[ci.id], 'en');
-              R.check(d.mine === mine && /^Your answer: Agree · recorded verdict /.test(d.mine || '') && d.auLine === akLineText(ci, 'en'),
-                `[${L}] the physician's answer "${d.mine}" (expected "${mine}"), audit line "${d.auLine}" (expected "${akLineText(ci, 'en')}")`);
+              const want = `${TE('gc.refdlg.peerMine')} ${TE('gc.recap.r')} ${TE('gc.instrument.agree')} · ${TE('gc.recap.a')} ${TE('gc.instrument.agree')} · ${TE('gc.recap.yours')} `;
+              R.check(d.mine === mine && String(d.mine || '').startsWith(want) && d.auLine === (cRev ? akLineText(ci, 'en') : null),
+                `[${L}] the physician's answer "${d.mine}" (expected "${mine}", starting "${want}"), audit line "${d.auLine}" (expected "${akLineText(ci, 'en')}")`);
               R.enChecked = true;
-            }
+            } else R.check(d.mine === null && d.auLine === null, `[${L}] an answer line / audit block for a judgment not checked here`);
             R.check(String(d.where || '').startsWith(TE('gc.ak.ansWhere', { m: LET[u], c: p.combo, q: p.question })), `[${L}] answer location "${d.where}"`);
             R.check(d.legend === null || d.legend === TE('gc.ans.legendR') + ' ' + TE('gc.refdlg.peerLegend'), `[${L}] legend "${d.legend}"`);
             R.check(d.toggle === null || d.toggle === TE('gc.ak.critAll'), `[${L}] criterion toggle "${d.toggle}"`);
             R.check(d.sw <= d.cw + 1 && !BLIND.re.test(d.text), `[${L}] pop-up overflow ${d.sw}/${d.cw} or blinding`);
-            if (n === 0) await shot(R, `en_peer_${it.id.split('|').join('_')}`);
+            if (n === 0 || ci) await shot(R, `en_peer_${it.id.split('|').join('_')}_${n}`);
             await page.keyboard.press('Escape');
             await page.waitForSelector('#refDlg', { state: 'hidden', timeout: 3000 }).catch(() => {});
             const back = await page.evaluate(() => !!document.activeElement && document.activeElement.getAttribute('data-e2e-opener') === '1');
             R.check(back, `[${L}] focus did not return to the marker`);
             await page.evaluate(() => document.querySelectorAll('[data-e2e-opener]').forEach(e => e.removeAttribute('data-e2e-opener')));
           }
+        }
+        if (has) {
           const j = (await S(page)).j || {};
           R.check(j.opened && j.opened.peers === it.peers.length && j.opened.refs === it.peers.length, `[en ${it.id}] opened ${JSON.stringify(j.opened)}`);
           targets.delete(it.id);
         }
         if (!targets.size) break;
-        await page.click('#gcQ1 [data-aka="1"]');
-        simAgree(sess.sim[it.id] = sess.sim[it.id] || newSim(), true);   // what the checked peer's pop-up states later
+        await page.click('#gcQ2 [data-q2="1"]'); simAct(it, sim, ['q2', true]);   // what a checked peer's pop-up states later
         await clickNext(R, `en ${it.id} next`);
       }
     }
@@ -2304,37 +2426,47 @@ async function runEn(browser) {
     const d2 = await choiceInfo(page);
     R.check(d2.next === TE('gc.ak.startK', { k: combo, ro: '' }) && d2.note === TE('gc.ak.lockNote'), `[en] dock "${d2.next}" / "${d2.note}"`);
     await clickNext(R, 'en lock');
-    // the first judgment with a CDSS-answer quote marker of the audit (most have one)
-    const list = akItems(key, combo);
-    let found = false;
-    for (let k = 1; k <= list.length && !found; k++) {
+    // the judgments in English until each toggle was seen: ② 「Deduction criterion」 / 「Cited sources」, ③ 「Cited sources」 (labels, count,
+    //   the panel opening, the guideline-source button, the patient button); both questions in English
+    const list = akItems(key, combo), seen = new Set();
+    for (let k = 1; k <= list.length && seen.size < 3; k++) {
       const it = list[k - 1];
       const d3 = await itemInfo(page);
+      const q1h = await page.$eval('#gcQ1h', e => e.textContent).catch(() => null);
       R.check(JSON.stringify(d3.pills) === JSON.stringify([TE('gc.ak.pillMC', { m: 'A', c: combo }), TE('gc.ak.pillPtQ', { p: it.patient, q: it.question }), TE('gc.ak.pillK', { k, n: list.length })]) &&
-        d3.ask === TE('gc.ak.ask') + '*' && d3.s1h === TE('gc.step.sr', { n: 1 }) + TE('gc.ak.s1'), `[en] judgment ${k}: ${JSON.stringify([d3.pills, d3.ask, d3.s1h])}`);
+        d3.s1h === TE('gc.step.sr', { n: 1 }) + TE('gc.ak.ansK') && d3.s2h === TE('gc.step.sr', { n: 2 }) + TE('gc.ak.raterK') && q1h === TE('gc.q1.ask') + '*',
+      `[en] judgment ${k}: ${JSON.stringify([d3.pills, d3.s1h, d3.s2h, q1h])}`);
+      const tLab = (b) => TE(b.akt === 'crit' ? 'gc.ak.tglCrit' : 'gc.ak.tglCite');
+      R.check(d3.tglR.every(b => b.lab === tLab(b) && b.ex === 'false'), `[en] judgment ${k}: ② toggles ${JSON.stringify(d3.tglR.map(b => [b.akt, b.lab, b.n]))}`);
       await checkScreen(R, `en judgment ${k}`);
-      const ans = await page.$('#gcStep1 .gc-refmk[data-kind="answer"]');
-      if (ans) {
-        found = true;
-        await ans.click();
-        await page.waitForSelector('#refDlg:not([hidden])');
-        await page.waitForFunction(() => ['refDlg', 'refBackdrop'].every(id => {   // the screenshot after the opening animation
-          const e = document.getElementById(id);
-          return !e || !e.getAnimations || e.getAnimations().every(a => a.playState !== 'running' && !a.pending);
-        }), null, { timeout: 4000 }).catch(() => {});
-        await sleep(60);
-        const t = await page.$eval('#refDlgTitle', e => e.textContent);
-        R.check(t === TE('gc.refdlg.t.answerM', { m: 'A' }), `[en] answer-quote title "${t}" (expected "${TE('gc.refdlg.t.answerM', { m: 'A' })}")`);
-        await shot(R, 'en_answer_quote');
-        await page.keyboard.press('Escape');
-        await page.waitForSelector('#refDlg', { state: 'hidden' });
+      for (const b of d3.tglR) {
+        await page.click('#' + b.id);
+        const o = await page.evaluate((id) => { const pn = document.getElementById(id.slice(0, -1)), bt = document.getElementById(id);
+          return { open: !pn.hidden, ex: bt.getAttribute('aria-expanded'), src: (pn.querySelector('.gc-ak-srcbtn') || {}).textContent || null,
+            pt: Array.from(pn.querySelectorAll('.gc-ak-ptbtn')).map(x => x.textContent) }; }, b.id);
+        const sm = b.akt === 'crit' && G.sources && G.sources[it.element];
+        R.check(o.open && o.ex === 'true' && (b.akt !== 'crit' || o.src === (sm && srcSegs(it).length ? TE('gc.ak.critSrc', { n: sm.items.length }) : null)) &&
+          o.pt.every(x => x === TE('gc.ak.ptOpen')), `[en] judgment ${k}: ${b.akt} panel ${JSON.stringify(o)}`);
+        if (!seen.has(b.akt)) { seen.add(b.akt); await shot(R, `en_toggle_${b.akt}`); }
+        await page.click('#' + b.id);
       }
-      await page.click('#gcQ1 [data-aka="1"]');
-      const rec = await page.$eval('#gcAkRec', e => e.textContent);
-      R.check(rec === strip(TE('gc.ak.recHtml', { vd: vLabel(auditKind(it) === 'major' ? it.final : it.rater.verdict, 'en'), ro: '' })), `[en] record line "${rec}"`);
-      if (!found && k < list.length) await clickNext(R, `en next ${k}`);
+      await page.click('#gcQ1 [data-q1="1"]');
+      await page.waitForSelector('#gcStep3', { timeout: 4000 });
+      const d4 = await itemInfo(page), q2h = await page.$eval('#gcQ2h', e => e.textContent).catch(() => null);
+      R.check(d4.s3h === TE('gc.step.sr', { n: 3 }) + TE('gc.audit.title') && q2h === TE('gc.q2.ask') + '*' && d4.line3 === akLineText(it, 'en') &&
+        d4.tglA.every(b => b.lab === TE('gc.ak.tglCite')), `[en] judgment ${k}: ③ ${JSON.stringify([d4.s3h, q2h, d4.line3, d4.tglA.map(b => b.lab)])}`);
+      if (d4.tglA.length) {
+        await page.click('#gcAkCiteAT');
+        const o = await page.evaluate(() => ({ open: !document.getElementById('gcAkCiteA').hidden, go: Array.from(document.querySelectorAll('#gcAkCiteA [data-akgo]')).map(b => b.textContent) }));
+        R.check(o.open, `[en] judgment ${k}: ③ panel ${JSON.stringify(o)}`);
+        if (!seen.has('a')) { seen.add('a'); await shot(R, 'en_toggle_a'); }
+        await page.click('#gcAkCiteAT');
+      }
+      await page.click('#gcQ2 [data-q2="1"]');
+      await checkScreen(R, `en judgment ${k} answered`);
+      if (seen.size < 3 && k < list.length) await clickNext(R, `en next ${k}`);
     }
-    R.check(found, '[en] no answer-quote marker in model A\'s judgments');
+    R.check(seen.size === 3, `[en] toggles seen in model A's judgments: ${[...seen]} (expected crit, r, a)`);
     // the restart question of a page that loads in English: the focus lands on its h1 once i18n.js shows the page
     await sleep(700);
     await page.goto(`${BASE}/gc/?preview=${SET}&lang=en&src=e2e`);
@@ -2356,12 +2488,20 @@ async function runEn(browser) {
 async function startQuick(R, part, choice) {
   return intro(R, { part, urlPart: part, planner: makePlanner(2), cfg: { choice, refs: () => 'none' } });
 }
+// a judgment answered with the simulation: question 1 agreed (the audit opens), question 2 agreed — each step checked (checkQ)
 async function answerAgree(R, sess, u, it, k, n) {
   const s = sess.sim[it.id] = sess.sim[it.id] || newSim();
   if (!s.visits) s.visits = 1;
-  sess.opened[it.id] = sess.opened[it.id] || { criterion: false, full_answer: false, patient: false, source: false, refs: 0, peers: 0 };
-  await R.page.click('#gcQ1 [data-aka="1"]'); simAgree(s, true);
-  await checkQ(R, sess, it, `${sess.part} ${LET[u]}${k} agree`);
+  sess.opened[it.id] = sess.opened[it.id] || { criterion: false, full_answer: false, patient: false, source: false, refs: 0, peers: 0, cites: 0 };
+  await doAct(R, sess, it, ['q1', true], `${sess.part} ${LET[u]}${k} agree`);
+  await doAct(R, sess, it, ['q2', true], `${sess.part} ${LET[u]}${k} agree`);
+}
+// a judgment answered without the simulation (quick finishes of the restart / tab runs): question 1 agreed → the audit opens →
+//   question 2 agreed
+async function agreeBoth(page) {
+  await page.click('#gcQ1 [data-q1="1"]');
+  await page.waitForSelector('#gcQ2 [data-q2="1"]', { timeout: 5000 });
+  await page.click('#gcQ2 [data-q2="1"]');
 }
 
 async function runRestart(browser) {
@@ -2374,10 +2514,10 @@ async function runRestart(browser) {
     const list = akItems(key, sess.choice[key].combo);
     await answerAgree(R, sess, 0, list[0], 1, list.length);
     await clickNext(R, 'restart A1 next');
-    // judgment 2: disagree without a reason, then the page is closed (interrupted)
+    // judgment 2: question 1 disagreed without the correct verdict (the audit still locked), then the page is closed (interrupted)
     const it2 = list[1];
     sess.sim[it2.id] = newSim(); sess.sim[it2.id].visits = 1;
-    await page.click('#gcQ1 [data-aka="0"]'); simAgree(sess.sim[it2.id], false);
+    await doAct(R, sess, it2, ['q1', false], '(a) judgment 2');
     await sleep(700);
     const raw0 = await lsGet(page, 'gc:state:v2');
     await page.close();
@@ -2388,14 +2528,13 @@ async function runRestart(browser) {
     await passResumeAsk(R, '(a) new page', { where: T('gc.resume.at.akItem', { m: 'A', k: 2 }), line: akLine(sess, 1, undefined, it2.id) });
     sess.sim[it2.id].visits++;
     const s1 = await S(page);
-    R.check(s1.itemId === it2.id && s1.j.a_agree === false && s1.session_id === sess.sessionId && !!raw0, `[(a)] resumed on ${s1.itemId} with a_agree ${s1.j && s1.j.a_agree}`);
+    R.check(s1.itemId === it2.id && s1.j.r_agree === false && !s1.j.revealed && s1.session_id === sess.sessionId && !!raw0, `[(a)] resumed on ${s1.itemId} with r_agree ${s1.j && s1.j.r_agree}`);
     await checkItem(R, sess, 0, it2, 2, list.length, '(a) resumed');
     await checkQ(R, sess, it2, '(a) resumed answers');
-    const code = reasonList(it2).map(r => r.id).find(x => x !== 'other');
-    await doAct(R, sess, it2, ['reason', code], '(a)');
+    await completeJudgment(R, sess, it2, '(a)');   // 'same' + a reason → the audit opens → question 2 agreed
     sess.ans[it2.id] = { u: 0, k: 2 };
     await clickNext(R, '(a) next');
-    // (c) ?resume=1: no question, the resumed toast, the parameter removed (the others and the hash kept) — also with a leftover
+    // (c) ?resume=1: no question, no toast, the parameter removed (the others and the hash kept) — also with a leftover
     //     card intent of this kind in sessionStorage (gc:restart_once: a wait's reload cut off by Back): it never clears the session
     await page.evaluate((k) => sessionStorage.setItem('gc:restart_once', JSON.stringify({ kind: k, at: Date.now() })), 'p:' + SET);
     await page.goto(`${BASE}/gc/?preview=${SET}&resume=1&src=e2e#e2e`);
@@ -2533,7 +2672,7 @@ async function runTabs(browser) {
     await p4.close();
     R.page = p1;
     await checkScreen(R, 'tab 1 stale');
-    // (d) 「이 탭에서 이어서 하기」 in the first tab: reloads without asking again (resumed toast); the second tab stops
+    // (d) 「이 탭에서 이어서 하기」 in the first tab: reloads without asking again (no toast); the second tab stops
     await p1.click('[data-act="takeover"]');
     await p1.waitForFunction(() => window.__GC_APP__ && window.__GC_APP__.state() && !window.__GC_APP__.asking(), null, { timeout: 15000 });
     await sleep(600);
@@ -2566,7 +2705,7 @@ async function quickFinish(R, plan, label, o = {}) {   // o.beforeSubmit: called
     const s = await S(page);
     if (s.screen === 'final') break;
     if (s.c) { await page.click(`[data-pick="${(plan && plan[s.order[s.u]]) || 1}"]`); await clickNext(R, `${label} pick ${s.u + 1}`); continue; }
-    await page.click('#gcQ1 [data-aka="1"]');
+    await agreeBoth(page);
     await clickNext(R, `${label} judgment ${s.k}`);
   }
   if (o.beforeSubmit) await o.beforeSubmit();
@@ -2608,7 +2747,7 @@ async function runBfcache() {
     R.check(y0.session_id !== sx.sessionId && y0.part === 'A', `[bfcache] session Y ${y0.session_id === sx.sessionId ? 'is X' : 'new'} Part ${y0.part}`);
     await page.click('[data-pick="2"]');
     await clickNext(R, 'bfcache Y pick');
-    await page.click('#gcQ1 [data-aka="1"]');
+    await agreeBoth(page);
     await clickNext(R, 'bfcache Y 1');
     await sleep(900);
     const y1 = await S(page);
@@ -2630,7 +2769,7 @@ async function runBfcache() {
       await shot(R, 'bfcache_stopped');
       await sleep(1200);   // the stopped page writes nothing (its timers keep running)
       R.check(JSON.parse((await lsGet(page, 'gc:state:v2')) || 'null').session_id === y0.session_id, '[bfcache] the stopped X page wrote X over Y');
-      // 「지금 상태 열기」 → Y without the restart question (resumed toast)
+      // 「지금 상태 열기」 → Y without the restart question (no toast)
       await page.click('#staleCard [data-act="takeover"]');
       await page.waitForFunction(() => window.__GC_APP__ && window.__GC_APP__.state() && !window.__GC_APP__.asking(), null, { timeout: 15000 });
       await sleep(600);
@@ -2668,7 +2807,7 @@ async function runContRestart(browser) {
     R.check(b0.linked === sa.sessionId && b0.session_ordinal === 2 && JSON.stringify(b0.done_parts) === '["A"]', `[cont-restart] continuation: linked ${b0.linked === sa.sessionId} ordinal ${b0.session_ordinal} done ${b0.done_parts}`);
     await page.click('[data-pick="1"]');
     await clickNext(R, 'cont B pick');
-    await page.click('#gcQ1 [data-aka="1"]');
+    await agreeBoth(page);
     await clickNext(R, 'cont B 1');
     await sleep(700);
     await page.reload();
@@ -2834,16 +2973,17 @@ async function runGhostTap(browser) {
     await answerAgree(R, sess, 0, list[0], 1, list.length);
     await clickNext(R, 'ghost 1');
     await sleep(700);
-    // (1) 「이어서 하기」 tapped twice: the second tap would open the first evidence marker's pop-up on judgment 2 (VR2)
+    // (1) 「이어서 하기」 tapped twice: the second tap would open judgment 2's first toggle (② 「감점 기준」 / 「인용 출처」, recorded as
+    //   opened) or answer question 1 (VR2)
     await page.reload();
     await page.waitForSelector('#resumeAsk', { timeout: 15000 });
     await sleep(300);
-    await dbl('#resumeBtn', '#main button[data-ref]', 'ghost resume');
+    await dbl('#resumeBtn', '#main .gc-ak-tgl, #gcQ1 [data-q1="1"]', 'ghost resume');
     const s1 = await S(page);
     R.check(s1 && s1.itemId === list[1].id && !s1.asking, `[ghost resume] resumed on ${s1 && s1.itemId}`);
     if (await page.evaluate(() => { const d = document.getElementById('refDlg'); return !!(d && !d.hidden); })) { await page.click('#refDlgClose'); await sleep(200); }
     // (2) 'Part B 이어서 검증하기' tapped twice: the second tap would start Part B at once (「검증 시작」)
-    await page.click('#gcQ1 [data-aka="1"]');
+    await agreeBoth(page);
     await clickNext(R, 'ghost 2');
     await quickFinish(R, PLANS.four.A, 'ghost A');
     await page.waitForSelector('[data-next-part="B"]');
@@ -2874,7 +3014,7 @@ async function runGhostTap(browser) {
 // ---------------------------------------------------------------------------------------------------------------------------
 // The landing card / ?restart=1 on a finished Part and on a next-Part draft (PI 2026-12-06: 「이어서 하기를 누르는 게 아니면 … 무조건 다
 // 초기화되어서 새로 시작」 and, for a finished session, 「완전 초기화」; preview): (a) Part A done → ?restart=1 → the start screen
-// without a question, toast 「… 시작 화면부터 새로 시작합니다」, BLANK (no name, profile, Part, no 'A 완료'), the preview record
+// without a question, no toast, BLANK (no name, profile, Part, no 'A 완료'), the preview record
 // {of '', ev '', pf {name, blank}}; the same physician can take Part A again: the new session is unlinked (ordinal 1, no done Part,
 // no restart_of, no patients seen before). (b) Part A done → 'Part B 이어서 검증하기' (the continuation start screen = the draft) →
 // ?restart=1 → the draft removed, the same blank start screen; Part B started there is unlinked. (c) the banner's 「이어서 하기」
@@ -2962,7 +3102,7 @@ async function runCardNew(browser) {
     //     window closed, the card tapped in a new window): while it is young the card leaves it (the wait screen; nothing settled or
     //     removed, the parked session and the record untouched); when the wait reloads the page, it clears everything as the card
     //     would (review of caac2d8): the stopped start's unsent answer and the parked session's go to the queue, the record is
-    //     blanked (its own time kept), toast 「… 새로 시작합니다」, a BLANK start screen — no 'Part B 이어서' screen, no parked card
+    //     blanked (its own time kept), no toast, a BLANK start screen — no 'Part B 이어서' screen, no parked card
     const now = Date.now();
     const young = { v: 2, session_id: '11111111-2222-4333-8444-5555555555bb', set_id: SET, part: 'B', screen: 'starting',
       started_at: new Date(now - 14000).toISOString(), created_at: new Date(now - 60000).toISOString(),
@@ -3054,7 +3194,7 @@ async function runPreviewGuard(browser) {
     R.check(!r0.preview && r0.is_test, `[guard] real test session: preview ${r0.preview}`);
     await page.click('[data-pick="1"]');
     await clickNext(R, 'guard pick');
-    await page.click('#gcQ1 [data-aka="1"]');
+    await agreeBoth(page);
     await clickNext(R, 'guard 1');
     await sleep(700);
     // (1) ?preview=v7&restart=1: the real session is not dropped — the restart question about it
@@ -3548,7 +3688,7 @@ async function realSession(R, url, part) {   // the start screen of url → prof
   await page.waitForFunction(() => { const s = window.__GC_APP__.state(); return s && s.screen === 'eval'; }, null, { timeout: 20000 });
   await page.click('[data-pick="1"]');
   await clickNext(R, 'rs pick');
-  await page.click('#gcQ1 [data-aka="1"]');
+  await agreeBoth(page);
   await clickNext(R, 'rs 1');
   await sleep(700);
   return S(page);
@@ -3655,7 +3795,7 @@ async function runTabsRace(browser) {
     R.execFail = true;
     await R.page.click('[data-pick="1"]');
     await clickNext(R, `${label} pick`);
-    await R.page.click('#gcQ1 [data-aka="1"]');
+    await agreeBoth(R.page);
     await clickNext(R, `${label} judgment`);
     await sleep(1300);
   };
@@ -3665,7 +3805,7 @@ async function runTabsRace(browser) {
     // ---- (1) a late confirm in tab 1 after tab 2 restarted and started Y ----
     const x = await realSession(R, `${BASE}/gc/?test=1&reset=1&src=e2e`, 'A');
     R.execFail = true;
-    await page.click('#gcQ1 [data-aka="1"]');
+    await agreeBoth(page);
     await clickNext(R, 'race X 2');
     await sleep(1300);
     const xOut = (await outboxOf(page)).map(p => p.msg_id);
@@ -3908,8 +4048,11 @@ function checkSheetsSession(R, sess, D, tag) {
   R.check(row.SeqSource === 'server' && Number(row.SequenceIndex) === sess.seq && row.Order === sess.order.join(' > '),
     `[${tag}] SeqSource "${row.SeqSource}" SequenceIndex ${row.SequenceIndex} Order "${row.Order}"`);
   R.check(row.Choices === choicesStr(sess, 4) && Number(row.ChoicesN) === 4, `[${tag}] Choices "${row.Choices}" ChoicesN ${row.ChoicesN}`);
+  // backend v9.3: question 1 (RaterAgreeN / RaterDisagreeN) and question 2 (AuditAgreeN / AuditDisagreeN) counted per session
   R.check(Number(row.AgreeN) === c.agree && Number(row.DisagreeN) === c.disagree && Number(row.AuditAgreeN) === c.aA && Number(row.AuditDisagreeN) === c.aD &&
-    Number(row.RaterAgreeN || 0) === 0, `[${tag}] AgreeN ${row.AgreeN}/${row.DisagreeN} AuditAgreeN ${row.AuditAgreeN}/${row.AuditDisagreeN} (expected ${c.agree}/${c.disagree} ${c.aA}/${c.aD})`);
+    Number(row.RaterAgreeN) === c.rA && Number(row.RaterDisagreeN) === c.rD,
+  `[${tag}] AgreeN ${row.AgreeN}/${row.DisagreeN} RaterAgreeN ${row.RaterAgreeN}/${row.RaterDisagreeN} AuditAgreeN ${row.AuditAgreeN}/${row.AuditDisagreeN} (expected ${c.agree}/${c.disagree} ${c.rA}/${c.rD} ${c.aA}/${c.aD})`);
+  R.check(row.BackendVersion === BACKEND_V9, `[${tag}] GC_Sessions BackendVersion "${row.BackendVersion}" (expected ${BACKEND_V9})`);
   R.check(blank(row.RestartOf) === !sess.restartOf && (!sess.restartOf || row.RestartOf === sess.restartOf), `[${tag}] RestartOf "${row.RestartOf}"`);
   R.check(row.EvaluatorId === sess.evaluatorId && (sess.linked ? row.LinkedSessionId === sess.linked : blank(row.LinkedSessionId)), `[${tag}] EvaluatorId / LinkedSessionId ${row.LinkedSessionId}`);
   const ch = D.CH.filter(r => r.SessionId === sess.sessionId);
@@ -3931,9 +4074,17 @@ function checkSheetsSession(R, sess, D, tag) {
     const e = expJudgment(sess, it), w = (it.stratum_N && it.stratum_n) ? Math.round(it.stratum_N / it.stratum_n * 10000) / 10000 : '';
     const errs = [];
     const eq = (k, v) => { if (String(r[k]) !== String(v)) errs.push(`${k} ${JSON.stringify(r[k])} ≠ ${JSON.stringify(v)}`); };
-    eq('Kind', 'audit_check'); eq('RaterAgree', ''); eq('AuditKind', e.audit_kind); eq('AuditAgree', e.audit_agree);
+    // backend v9.3: the two-question columns of an audit_check row (질문 1 = RaterAgree …, 질문 2 = AuditAgree …, PhysVerdict = 질문 1)
+    eq('Kind', 'audit_check'); eq('RaterAgree', e.rater_agree); eq('RaterReasonCodes', e.rater_reasons.join(';'));
+    eq('RaterReasons', e.rater_reasons_ko.join('; ')); eq('RaterOther', e.rater_other);
+    eq('AuditKind', e.audit_kind); eq('AuditAgree', e.audit_agree);
     eq('AuditReasonCodes', e.audit_reasons.join(';')); eq('AuditReasons', e.audit_reasons_ko.join('; ')); eq('AuditOther', e.audit_other);
-    eq('PhysVerdict', e.phys_verdict); eq('PhysVerdict_code', VERDICT_IDS.indexOf(e.phys_verdict) + 1); eq('VerdictSource', e.verdict_source);
+    eq('PhysVerdict', e.phys_verdict); eq('PhysVerdict_code', VERDICT_IDS.indexOf(e.phys_verdict) + 1); eq('VerdictSource', 'q1');
+    eq('PreAuditRaterAgree', e.pre_audit_rater_agree === null ? '' : e.pre_audit_rater_agree); eq('PreAuditPhysVerdict', e.pre_audit_phys_verdict);
+    eq('ConsistencyNote', e.consistency_note); eq('BackendVersion', BACKEND_V9);
+    if (typeof r.AuditRevealSec !== 'number' || !(r.AuditRevealSec >= 0)) errs.push(`AuditRevealSec ${JSON.stringify(r.AuditRevealSec)} (expected seconds)`);
+    if (typeof r.AuditTTFDSec !== 'number' || !(r.AuditTTFDSec >= 0)) errs.push(`AuditTTFDSec ${JSON.stringify(r.AuditTTFDSec)} (expected seconds)`);
+    if (typeof r.TTFDSec === 'number' && typeof r.AuditRevealSec === 'number' && r.AuditRevealSec + 0.05 < r.TTFDSec) errs.push(`AuditRevealSec ${r.AuditRevealSec} < TTFDSec ${r.TTFDSec}`);
     eq('Agree', e.phys_verdict === it.final); eq('AgreeWithRater', e.phys_verdict === it.rater.verdict); eq('AgreeWithAIFinal', e.phys_verdict === it.final);
     eq('AIFinal', it.final); eq('RaterVerdict', it.rater.verdict); eq('AuditMark', it.audits[0].mark); eq('Combo', it.combo); eq('UnitKey', it.unit);
     eq('ItemOrder', e.item_order); eq('UnitOrder', e.unit_order); eq('Stratum', it.stratum || ''); eq('StratumN', it.stratum_N == null ? '' : it.stratum_N);
@@ -4087,7 +4238,7 @@ async function runBeRestart(browser) {
 //   the next session restart_of = the old one, the same evaluator (gc_start + GC_Sessions.RestartOf); the old session's confirmed
 //   judgment is in GC_Judgments once. Then the banner's 「이어서 하기」 → that new session at the same place (no question), and the
 //   card once more → cleared again. Then that session finished while the web app is unreachable → the card clears the finished
-//   session too: toast 「… 새로 시작합니다」, its answers delivered once from the queue, a blank start screen, Part A taken again
+//   session too: no toast, its answers delivered once from the queue, a blank start screen, Part A taken again
 //   unlinked (ordinal 1, no RestartOf, no LinkedSessionId, the same evaluator id).
 async function runBeCard(browser) {
   const R = makeRun('be-card');
@@ -4150,7 +4301,7 @@ async function runBeCard(browser) {
     await page.click(`[data-pick="${PLANS.four.A[key2]}"]`);
     await clickNext(R, 'be-card new choice');   // 「조합 k로 시작」
     await page.waitForFunction(() => { const s = window.__GC_APP__.state(); return s && s.choices && Object.keys(s.choices).length === 1; }, null, { timeout: 10000 });
-    await page.click('#gcQ1 [data-aka="1"]');
+    await agreeBoth(page);
     await clickNext(R, 'be-card new 1');
     await sleep(600);
     const before = await S(page);
@@ -4433,7 +4584,7 @@ async function runBeStartRace(browser) {
     await p2.unroute(isExec).catch(() => {});
     await p2.click('[data-pick="1"]');
     await clickNext(R, 'be-start-race pick');
-    await p2.click('#gcQ1 [data-aka="1"]');
+    await agreeBoth(p2);
     await clickNext(R, 'be-start-race judgment 1');
     await sleep(800);
     R.check(!(await p2.$('#staleCard')) && ((await S(p2)) || {}).k === 2, `[be-start-race] window 2 stopped or did not go on (step ${((await S(p2)) || {}).k})`);
@@ -4487,10 +4638,38 @@ async function runBeSafety(browser) {
     const row = D.SESS.find(r => r.SessionId === sess.sessionId) || {};
     R.check(row.SeqSource === 'local' && Number(row.ChoicesN) === 1 && D.CH.filter(r => r.SessionId === sess.sessionId).length === 1 &&
       D.JUD.filter(r => r.SessionId === sess.sessionId).length === 2, `[be-safety] rows after v9: GC_Sessions ${row.SeqSource} ChoicesN ${row.ChoicesN}`);
+    // v9.2 (the backend before the two-question columns of backend v9.3): its answer to an audit_check payload does not count as
+    //   delivered — the judgment stays in the outbox with gc.net.oldBackend (gc.js backendOk ≥ v9.3); once the answer carries v9.3
+    //   again it is delivered, logged once in GC_Raw
+    let n92 = 0;
+    const exec92 = (u) => /\/gc-exec$/.test(u.pathname);
+    await page.route(exec92, (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      n92++;
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, backend: BACKEND_V92 }) });
+    });
+    await answerAgree(R, sess, 0, list[2], 3, list.length);
+    await clickNext(R, 'be-safety 3 (v9.2)');
+    await sleep(1500);
+    const ob92 = await outboxOf(page);
+    s = await S(page);
+    R.check(n92 >= 1 && ob92.length === 1 && ob92[0].action === 'gc_judgment' && ob92[0].judgment.item_id === list[2].id && s.net.status === 'fail' &&
+      s.net.last_error === T('gc.net.oldBackend'), `[be-safety v9.2] ${n92} POSTs answered "${BACKEND_V92}": outbox ${ob92.map(p => p.action)} net ${JSON.stringify(s.net)}`);
+    D = await sheetsNow();
+    R.check(!D.RAW.some(r => ob92[0] && r.MsgId === ob92[0].msg_id) && D.JUD.filter(r => r.SessionId === sess.sessionId).length === 2,
+      `[be-safety v9.2] the judgment reached the sheets through the v9.2 answer`);
+    await page.unroute(exec92);
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await page.waitForFunction(() => !window.__GC_APP__.state().outbox.length, null, { timeout: 15000 }).catch(() => {});
+    s = await S(page);
+    D = await sheetsNow();
+    R.check(s.outbox === 0 && s.net.status === 'ok' && !s.net.last_error && D.RAW.filter(r => r.MsgId === ob92[0].msg_id).length === 1 &&
+      D.JUD.filter(r => r.SessionId === sess.sessionId).length === 3,
+    `[be-safety v9.2 → v9.3] outbox ${s.outbox} net ${JSON.stringify(s.net)} GC_Raw ${D.RAW.filter(r => r.MsgId === ob92[0].msg_id).length} GC_Judgments ${D.JUD.filter(r => r.SessionId === sess.sessionId).length}`);
     // v8 again: a restart keeps the unsent answer in gc:state:v2:unsent until v9
     await getJson(BASE + '/__gcbackend?v=8');
-    await answerAgree(R, sess, 0, list[2], 3, list.length);
-    await clickNext(R, 'be-safety 3');
+    await answerAgree(R, sess, 0, list[3], 4, list.length);
+    await clickNext(R, 'be-safety 4');
     await sleep(1000);
     const ob2 = await outboxOf(page);
     R.check(ob2.length === 1 && ob2[0].action === 'gc_judgment', `[be-safety] outbox ${ob2.map(p => p.action)}`);
@@ -4508,7 +4687,7 @@ async function runBeSafety(browser) {
     await page.waitForFunction(() => localStorage.getItem('gc:state:v2:unsent') === null, null, { timeout: 15000 }).catch(() => {});
     R.check((await lsGet(page, 'gc:state:v2:unsent')) === null, `[be-safety] unsent answer not delivered after v9`);
     D = await sheetsNow();
-    R.check(D.RAW.filter(r => r.MsgId === ob2[0].msg_id).length === 1 && D.JUD.filter(r => r.SessionId === sess.sessionId).length === 3,
+    R.check(D.RAW.filter(r => r.MsgId === ob2[0].msg_id).length === 1 && D.JUD.filter(r => r.SessionId === sess.sessionId).length === 4,
       `[be-safety] the unsent answer: GC_Raw ${D.RAW.filter(r => r.MsgId === ob2[0].msg_id).length} GC_Judgments ${D.JUD.filter(r => r.SessionId === sess.sessionId).length}`);
   } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
   finally { try { await getJson(BASE + '/__gcbackend?v=9'); } catch (_) {} }
@@ -4545,8 +4724,9 @@ async function runBeSafety(browser) {
       B: { rx: (u) => (u === 1 ? [2] : []) }
     }, { urlPart: 'A', tour: true, restartDone: true, offset: 0 }),
     'b-a-desktop': () => chain(browser, 'b-a-desktop', 'desktop', {}, 'B', 'A', {
-      B: { ...base, rx: (u, c) => (u === 2 ? [1, 2, 3] : []), choiceResume: (u) => u === 2, revisit: (u) => u === 3, backAt: { u: 0, k: 2 }, keys: (u) => u === 1 },
-      A: { pre: (u, c) => (u === 1 ? [c === 3 ? 1 : 3] : []) }
+      B: { ...base, rx: (u, c) => (u === 2 ? [1, 2, 3] : []), choiceResume: (u) => u === 2, revisit: (u) => u === 3, backAt: { u: 0, k: 2 }, keys: (u) => u === 1,
+        toggles: () => true, togglesAll: true },
+      A: { pre: (u, c) => (u === 1 ? [c === 3 ? 1 : 3] : []), toggles: () => true, togglesAll: true }
     }, { urlPart: 'B', offset: 1 }),
     'se-dark': () => chain(browser, 'se-dark', 'iPhone SE', { colorScheme: 'dark' }, 'A', 'B', {
       A: { ...base, rx: (u) => (u === 0 ? [3] : []), revisit: (u) => u === 1 },
@@ -4597,19 +4777,32 @@ async function runBeSafety(browser) {
     console.log(`■ be-safety: ${R.passed} passed, ${R.failed} failed (${Math.round((Date.now() - t) / 1000)} s)`);
   }
   await browser.close();
-  // coverage over the three preview chains: every combination of every model, every judgment, every reason, three explicit verdicts
-  if (!BACKEND && ['a-b-iphone', 'b-a-desktop', 'se-dark'].every(n => COVER.chains.has(n))) {
+  // coverage over the three preview chains (the answers as finally sent): every combination of every model (24), every judgment (118);
+  //   question 1: agreed and every verdict option per AI-rater verdict, every rater reason (기타 included), several at once; question 2:
+  //   agreed and every reason per audit kind (기타 included), several at once; both conflict notices; changed answers; toggles
+  if (!BACKEND && COVER_RUNS.every(n => COVER.chains.has(n))) {
     const R = makeRun('coverage');
     const blocks = [];
     Object.keys(G.units).forEach(k => [1, 2, 3].forEach(c => { if (!COVER.blocks.has(`${k}:C${c}`)) blocks.push(`${k}:C${c}`); }));
-    R.check(!blocks.length, `combinations never chosen: ${blocks.join(', ')}`);
+    R.check(!blocks.length && COVER.blocks.size === 3 * Object.keys(G.units).length, `combinations never chosen: ${blocks.join(', ')} (${COVER.blocks.size} chosen)`);
     const items = Object.keys(ITEM).filter(id => !COVER.items.has(id));
-    R.check(!items.length, `${items.length} judgments never answered: ${items.slice(0, 5).join(', ')}`);
+    R.check(!items.length, `${items.length} of ${Object.keys(ITEM).length} judgments never answered: ${items.slice(0, 5).join(', ')}`);
+    const rCodes = GC_CONFIG.RATER_REASONS.map(r => r.id).filter(c => !COVER.raterCodes.has(c));
+    R.check(!rCodes.length, `rater reasons never sent: ${rCodes.join(', ')}`);
+    const q1Want = [];
+    new Set(Object.values(ITEM).map(it => it.rater.verdict)).forEach(rv => ['agree'].concat(q1Opts({ rater: { verdict: rv } })).forEach(o => q1Want.push(`${rv}:${o}`)));
+    const q1Miss = q1Want.filter(x => !COVER.q1.has(x));
+    R.check(!q1Miss.length, `question-1 answers never sent (AI-rater verdict:answer): ${q1Miss.join(', ')}`);
     const pairs = [];
-    Object.entries(GC_CONFIG.AUDIT_REASONS).forEach(([kind, list]) => ['agree'].concat(list.map(r => r.id)).forEach(c => { if (!COVER.pairs.has(`${kind}:${c}`)) pairs.push(`${kind}:${c}`); }));
-    R.check(!pairs.length, `answers never given: ${pairs.join(', ')}`);
-    R.check(VERDICT_IDS.every(v => COVER.verdicts.has(v)), `explicit verdicts never chosen: ${VERDICT_IDS.filter(v => !COVER.verdicts.has(v))}`);
-    console.log(`coverage: ${COVER.blocks.size} combinations, ${COVER.items.size} judgments, ${COVER.pairs.size} kind × answer pairs, explicit verdicts ${[...COVER.verdicts]}`);
+    Object.entries(GC_CONFIG.AUDIT_REASONS).forEach(([kind, list]) => ['agree'].concat(list.map(r => r.id)).forEach(c => { if (!COVER.auditPairs.has(`${kind}:${c}`)) pairs.push(`${kind}:${c}`); }));
+    R.check(!pairs.length, `question-2 answers never sent (kind:answer): ${pairs.join(', ')}`);
+    R.check(COVER.multiR >= 3 && COVER.multiA >= 3, `several reasons at once: question 1 ${COVER.multiR}, question 2 ${COVER.multiA} judgments (expected ≥ 3 each)`);
+    R.check(COVER.notes.has('verdict') && COVER.notes.has('basis'), `conflict notices sent: ${[...COVER.notes]} (expected verdict and basis)`);
+    R.check(COVER.flips >= 5 && (COVER.preDiff || 0) >= 3, `changed answers: ${COVER.flips} judgments, question 1 changed after the audit opened ${COVER.preDiff || 0}`);
+    R.check(COVER.tglItems.size >= 30, `toggles exercised on ${COVER.tglItems.size} judgments`);
+    console.log(`coverage: ${COVER.blocks.size} combinations, ${COVER.items.size}/${Object.keys(ITEM).length} judgments, rater reasons ${COVER.raterCodes.size}/${GC_CONFIG.RATER_REASONS.length}, ` +
+      `question-1 answers ${q1Want.length - q1Miss.length}/${q1Want.length} (${[...COVER.q1].sort().join(' ')}), kind × question-2 answers ${COVER.auditPairs.size}/${pairs.length + COVER.auditPairs.size}, ` +
+      `several reasons q1 ${COVER.multiR} / q2 ${COVER.multiA}, notices ${[...COVER.notes]}, changed ${COVER.flips} (q1 after the audit ${COVER.preDiff || 0}), toggles on ${COVER.tglItems.size} judgments`);
   }
   console.log('\n==== summary ====');
   let P = 0, F = 0;
