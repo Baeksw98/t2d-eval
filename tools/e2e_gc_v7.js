@@ -245,7 +245,8 @@ const ITEM = {}, IDX = {};
 Object.values(G.units).forEach(u => u.items.forEach((it, i) => { ITEM[it.id] = it; IDX[it.id] = i; }));
 const LET = 'ABCD';
 const AKV = GC_CONFIG.INSTRUMENT_VERSIONS.ak7;
-const BACKEND_V9 = '2026-12-06.gc-backend-v9.2';
+const BACKEND_V9 = '2026-12-07.gc-backend-v9.3';
+const BACKEND_V92 = '2026-12-06.gc-backend-v9.2';   // the backend before v9.3: its answer must not count as delivered for audit_check
 const minText = (p) => T('gc.min.range', { lo: p.minutes[0], hi: p.minutes[1] });
 const partPatients = (p) => Array.from(new Set(p.sequences[0].map(k => G.units[k].patient))).join(', ');
 const outOf = (key) => CADATA.outputs[(G.units[key] && G.units[key].out) || key];
@@ -311,22 +312,16 @@ const screenTerms = (s) => String(s == null ? '' : s).replace(/Rater(는|가)?/g
   .replace(/(^|[^A-Za-z_])where(?=[가-힣])/g, '$1출처 표시');   // the audit's 'where' field (v7) → 출처 표시
 const questionText = (s) => String(s == null ? '' : s).replace(/\s*\((?=[^()]*[a-z]+_[a-z_]*(?=[가-힣]))[^()]*\)\s*$/, '');   // gc.js questionText: no exam instruction with field names
 const FIELD_RE = /guideline_text|guideline_quote|deduct_if|항목(?:의)?\s+(?:전체\s+)?source(?![A-Za-z_])|(?:^|[^A-Za-z_])where(?=[가-힣])|next_visit/;
-// akDerive (gc.js) = gcAcDerive_ (gas/gc/gc_check.gs)
-function derive(kind, agree, code, rater, final) {
-  if (agree === true) return { v: (kind === 'major' ? final : rater) || '', source: 'agree' };
-  if (agree !== false || !code) return { v: '', source: '' };
-  if (code === 'other') return { v: '', source: 'explicit' };
-  const neg = rater === 'met' ? 'deducted' : rater === 'deducted' ? 'met' : '';
-  const TB = {
-    major: { wrong_correction: rater, minor_enough: rater, wrong_target: 'not_applicable', wrong_reason: final, misread: rater },
-    minor: { no_problem: rater, needs_change: neg, wrong_reason: rater },
-    ok: { missed_verdict: neg, missed_basis: rater }
-  };
-  const row = TB[kind] || {};
-  if (!Object.prototype.hasOwnProperty.call(row, code)) return { v: '', source: '' };
-  if (row[code] && VERDICT_IDS.includes(row[code])) return { v: row[code], source: 'reason' };
-  return { v: '', source: (code === 'needs_change' || code === 'missed_verdict') && rater === 'not_applicable' ? 'explicit' : '' };
-}
+// the reasons of question 1 (AI 채점, gc.js raterReasonList) and of question 2 (AI 감사 by its kind, auditReasonList); picked codes are
+// kept in the list order (gc.js pickedCodes)
+const raterList = (it) => GC_CONFIG.RATER_REASONS.filter(r => !r.only || r.only === it.rater.verdict);
+const pickedOf = (list, codes) => list.map(r => r.id).filter(id => (codes || []).includes(id));
+const labelsKo = (list, codes) => pickedOf(list, codes).map(c => list.find(r => r.id === c).label);
+const reasonGap = (list, codes, other) => { const p = pickedOf(list, codes); return !p.length ? 'none' : p.includes('other') && !String(other || '').trim() ? 'other' : ''; };
+// question 1 disagreed → 'the correct verdict': the AI rater's verdict as is ('same') + the other verdicts (gc.js q1Inner)
+const q1Opts = (it) => ['same'].concat(VERDICT_IDS.filter(v => v !== it.rater.verdict));
+const q1OptLabel = (it, id, lang) => (id === 'same' ? (lang === 'en' ? TE : T)('gc.q1.same', { v: vLabel(it.rater.verdict, lang) }) : vLabel(id, lang));
+const AK_PNL = { crit: 'gcAkCrit', r: 'gcAkCiteR', a: 'gcAkCiteA' };
 function natCmp(a, b) {
   const x = String(a || '').match(/\d+|\D+/g) || [], y = String(b || '').match(/\d+|\D+/g) || [];
   for (let i = 0; i < Math.min(x.length, y.length); i++) {
@@ -340,73 +335,113 @@ function natCmp(a, b) {
 const akItems = (key, c) => G.units[key].items.filter(it => Number(it.combo) === c)
   .sort((a, b) => natCmp(a.question, b.question) || natCmp(a.element, b.element) || (IDX[a.id] - IDX[b.id]));
 
-// the answers of one judgment as the app keeps them (jm) — changed by the same rules as setAkAgree / setAkReason / setAkVerdict
-const newSim = () => ({ a_agree: null, a_reasons: [], a_other: '', ak_verdict: null, changes: 0, visits: 0, ttfd: false });
+// the answers of one judgment as the app keeps them (jm) — changed by the same rules as setQ1 / setQ1Verdict / toggleReason / setQA /
+// the 기타 text, and maybeReveal (instrument v3 inside audit_check, site gc-v7.1: question 1 = the AI rater, question 2 = the AI audit,
+// which opens the first time question 1 is complete and stays open; the physician's verdict = question 1)
+const newSim = () => ({ r_agree: null, r_verdict: null, r_reasons: [], r_other: '', a_agree: null, a_reasons: [], a_other: '',
+  revealed: false, pre: null, changes: 0, visits: 0 });
 function simState(it, s) {
-  const kind = auditKind(it), list = reasonList(it);
-  const agree = s.a_agree === true || s.a_agree === false ? s.a_agree : null;
-  const code = agree === false ? (list.map(r => r.id).filter(id => (s.a_reasons || []).includes(id))[0] || '') : '';
-  const der = derive(kind, agree, code, it.rater.verdict, it.final);
-  const needV = (agree === true || !!code) && !der.v;
-  const explicit = needV && VERDICT_IDS.includes(s.ak_verdict) ? s.ak_verdict : '';
-  const phys = der.v || explicit;
-  const gap = agree === null ? 'agree' : (agree === false && !code) ? 'reason'
-    : (code === 'other' && !String(s.a_other || '').trim()) ? 'other' : !phys ? 'verdict' : '';
-  return { kind, list, agree, code, phys, source: needV ? 'explicit' : der.source, needV, gap };
+  const kind = auditKind(it), rl = raterList(it), al = reasonList(it), rv = it.rater.verdict;
+  const rGap = s.r_agree === false ? reasonGap(rl, s.r_reasons, s.r_other) : '';
+  const aGap = s.a_agree === false ? reasonGap(al, s.a_reasons, s.a_other) : '';
+  const q1Done = s.r_agree === true || (s.r_agree === false && !!s.r_verdict && !rGap);
+  const qaDone = s.a_agree === true || (s.a_agree === false && !aGap);
+  const phys = s.r_agree === true ? rv : s.r_agree === false ? (s.r_verdict === 'same' ? rv : (s.r_verdict || '')) : '';
+  const complete = q1Done && s.revealed && qaDone;
+  // gc.js gapInfo: the first place still unanswered [message key, the control that gets the focus]
+  const gap = s.r_agree !== true && s.r_agree !== false ? ['gc.err.q1', '#gcQ1 [data-q1]']
+    : s.r_agree === false && !s.r_verdict ? ['gc.err.q1verdict', '#gcQ1 [data-q1v]']
+    : rGap === 'other' ? ['gc.err.other', '#gcQ1o'] : rGap ? ['gc.err.q1reason', '#gcQ1 [data-q1r]']
+    : s.a_agree !== true && s.a_agree !== false ? ['gc.err.q2', '#gcQ2 [data-q2]']
+    : aGap === 'other' ? ['gc.err.other', '#gcQ2o'] : aGap ? ['gc.err.q2reason', '#gcQ2 [data-q2r]'] : null;
+  // gc.js qaConflict: question 2 agreed but at odds with question 1 (a notice under question 2, never a block)
+  const note = s.a_agree !== true || !q1Done ? '' : phys && phys !== it.final ? 'verdict' : it.audits[0].mark === 'ok' && s.r_agree === false ? 'basis' : '';
+  return { kind, rl, al, q1Done, qaDone, phys, complete, gap, note, pending: !q1Done ? 1 : (!s.revealed || !qaDone) ? 2 : 0 };
 }
-function simAgree(s, v) {
-  if (s.a_agree === v) return;
-  if (!s.ttfd) s.ttfd = true; else if (s.a_agree === true || s.a_agree === false) s.changes++;
-  s.a_agree = v;
-}
-function simReason(s, it, code) {
-  if (s.a_agree !== false || !reasonList(it).some(r => r.id === code)) return;
-  const cur = reasonList(it).map(r => r.id).filter(id => (s.a_reasons || []).includes(id))[0] || '';
-  if (cur === code) return;
-  if (cur) s.changes++;
-  s.a_reasons = [code];
-}
-function simVerdict(s, it, id) {
-  if (!VERDICT_IDS.includes(id) || !simState(it, s).needV || s.ak_verdict === id) return;
-  if (s.ak_verdict) s.changes++;
-  s.ak_verdict = id;
+// one answer act on the simulation; returns true when it opened the AI audit (gc.js maybeReveal; pre = question 1 at that moment)
+function simAct(it, s, a) {   // a = ['q1', bool] | ['q1v', id] | ['q1r', code] | ['q1o', text] | ['q2', bool] | ['q2r', code] | ['q2o', text]
+  const [t, v] = a;
+  if (t === 'q1') { if (s.r_agree !== v) { if (s.r_agree !== null) s.changes++; s.r_agree = v; } }
+  else if (t === 'q1v') {
+    if (s.r_agree === false && s.r_verdict !== v && (v === 'same' || (VERDICT_IDS.includes(v) && v !== it.rater.verdict))) { if (s.r_verdict) s.changes++; s.r_verdict = v; }
+  } else if (t === 'q1r' || t === 'q2r') {   // a reason picked or dropped (several at once; no change counted — gc.js toggleReason)
+    const q1 = t === 'q1r', list = q1 ? raterList(it) : reasonList(it), key = q1 ? 'r_reasons' : 'a_reasons';
+    if ((q1 ? s.r_agree : s.a_agree) === false && list.some(r => r.id === v)) {
+      const cur = pickedOf(list, s[key]);
+      s[key] = pickedOf(list, cur.includes(v) ? cur.filter(x => x !== v) : cur.concat([v]));
+    }
+  } else if (t === 'q1o') s.r_other = v;
+  else if (t === 'q2o') s.a_other = v;
+  else if (t === 'q2') { if (s.revealed && s.a_agree !== v) { if (s.a_agree !== null) s.changes++; s.a_agree = v; } }
+  if (s.revealed) return false;
+  const st = simState(it, s);
+  if (!st.q1Done) return false;
+  s.revealed = true; s.pre = { r_agree: s.r_agree, phys: st.phys };
+  return true;
 }
 
-// answer plans: per audit kind a rotation through 'agree' and every reason (the run's offset starts it elsewhere), with gap walks,
-// changed answers (agree ↔ disagree, another reason first, another explicit verdict first) on some judgments
-const GAP = { 'gc.err.ak': '#gcQ1 [data-aka]', 'gc.err.akReason': '#gcQ1 [data-akr]', 'gc.err.other': '#gcQ1o', 'gc.err.akVerdict': '#gcQ1 [data-akv]' };
+// answer plans (the run's offset starts every rotation elsewhere): question 1 agreed on every third judgment, otherwise disagreed with
+// a verdict option rotating per AI-rater verdict ('same' and each other verdict) and 1–3 reasons rotating through the whole list
+// (기타 with its text); question 2 per audit kind a rotation through 'agree' and every reason, a second reason on every other
+// disagreement; gap walks (each message in the order the app asks); changed answers (agree ↔ disagree first, another verdict
+// first, a reason picked and dropped again, question 1 changed after the audit opened → pre_audit_* and the conflict notice)
 function makePlanner(offset) {
-  const cnt = { ok: offset, minor: offset, major: offset }, vc = { n: offset };
-  return function plan(it, k) {
-    const kind = auditKind(it), ids = reasonList(it).map(r => r.id);
-    const opts = ['agree'].concat(ids);
-    const final = opts[cnt[kind]++ % opts.length];
-    const acts = [], walk = k === 1 || k % 4 === 1;
-    if (walk) acts.push(['gap', 'gc.err.ak']);
-    if (final === 'agree') {
-      if (k % 5 === 2) acts.push(['agree', false]);
-      acts.push(['agree', true]);
-    } else {
-      if (k % 5 === 2) acts.push(['agree', true]);
-      acts.push(['agree', false]);
-      if (walk) acts.push(['gap', 'gc.err.akReason']);
-      if (final === 'other') {
-        acts.push(['reason', 'other']);
-        if (walk) acts.push(['gap', 'gc.err.other']);
-        acts.push(['text', `e2e 기타 의견 ${k} ${it.element}`]);
-        if (walk) acts.push(['gap', 'gc.err.akVerdict']);
-        const v = VERDICT_IDS[vc.n++ % 3];
-        if (k % 3 === 0) acts.push(['verdict', v === 'met' ? 'deducted' : 'met']);
-        acts.push(['verdict', v]);
-      } else {
-        if (k % 7 === 3) { const alt = ids.filter(x => x !== final && x !== 'other')[0]; if (alt) acts.push(['reason', alt]); }
-        acts.push(['reason', final]);
+  const cnt = { q1: offset, rr: offset * 2, rv: { met: offset, deducted: offset, not_applicable: offset }, a: { ok: offset, minor: offset, major: offset } };
+  return function plan(it, K) {
+    const kind = auditKind(it), rl = raterList(it).map(r => r.id), al = reasonList(it).map(r => r.id), rv = it.rater.verdict;
+    const walk = K === 1 || K % 4 === 1, q1 = [], q2 = [], after = [];
+    const reasons = (codes, q) => {   // '기타' first (its text field gets the focus; the 기타 gap walked), then the others
+      const out = [], tag = 'q' + q, uniq = [...new Set(codes)];
+      if (uniq.includes('other')) {
+        out.push([tag + 'r', 'other']);
+        if (walk) out.push(['gap', 'gc.err.other']);
+        out.push([tag + 'o', `e2e 기타 의견 질문${q} ${K} ${it.element}`]);
       }
+      uniq.filter(c => c !== 'other').forEach(c => out.push([tag + 'r', c]));
+      return out;
+    };
+    if (walk) q1.push(['gap', 'gc.err.q1']);
+    const r1 = cnt.q1++ % 3 === 0 ? 'agree' : 'disagree';
+    if (r1 === 'agree') {
+      if (K % 5 === 2) q1.push(['q1', false]);
+      q1.push(['q1', true]);
+    } else {
+      if (K % 5 === 2) q1.push(['q1', true]);   // agreed first: the audit opens at once (pre_audit = agree), then disagreed
+      q1.push(['q1', false]);
+      if (walk) q1.push(['gap', 'gc.err.q1verdict']);
+      const opts = q1Opts(it), v = opts[cnt.rv[rv]++ % opts.length];
+      if (K % 3 === 0) q1.push(['q1v', opts.find(o => o !== v)]);
+      q1.push(['q1v', v]);
+      if (walk) q1.push(['gap', 'gc.err.q1reason']);
+      const codes = [];
+      for (let x = 0; x < 1 + (K % 3); x++) codes.push(rl[cnt.rr++ % rl.length]);
+      if (K % 7 === 3) { const extra = rl.find(c => !codes.includes(c) && c !== 'other'); if (extra) q1.push(['q1r', extra], ['q1r', extra]); }   // picked, dropped
+      q1.push(...reasons(codes, 1));
     }
-    return { final, acts };
+    if (walk) q2.push(['gap', 'gc.err.q2']);
+    const opts2 = ['agree'].concat(al), f2 = opts2[cnt.a[kind]++ % opts2.length];
+    if (f2 === 'agree') {
+      if (K % 5 === 4) q2.push(['q2', false]);
+      q2.push(['q2', true]);
+    } else {
+      if (K % 5 === 4) q2.push(['q2', true]);
+      q2.push(['q2', false]);
+      if (walk) q2.push(['gap', 'gc.err.q2reason']);
+      const codes = [f2];
+      if (K % 2 === 0) { const nx = al[(al.indexOf(f2) + 1) % al.length]; if (nx && nx !== f2) codes.push(nx); }   // several reasons at once
+      q2.push(...reasons(codes, 2));
+    }
+    // question 1 changed after the audit opened (and after question 2): pre_audit_* keep the earlier answer
+    if (K % 6 === 5) {
+      if (r1 === 'agree') after.push(['q1', false], ['q1v', 'same'], ['q1r', 'support']);
+      else after.push(['q1', true]);
+    }
+    return { r1, f2, acts: q1.concat(q2, after) };
   };
 }
-const COVER = { pairs: new Set(), verdicts: new Set(), items: new Set(), blocks: new Set(), chains: new Set() };
+// coverage over the three preview chains (final answers as sent): rater codes, kind × audit answer, AI-rater verdict × question-1 verdict
+const COVER = { raterCodes: new Set(), auditPairs: new Set(), q1: new Set(), multiR: 0, multiA: 0, notes: new Set(), flips: 0,
+  items: new Set(), blocks: new Set(), chains: new Set(), tglItems: new Set() };
 
 // ---------------------------------------------------------------------------------------------------------------------------
 // Live site files (git show <rev>) served through Playwright routes
@@ -794,7 +829,7 @@ async function choiceInfo(page) {
           rxSum: (c.querySelector('details.gc-rx > summary') || {}).textContent || null, rxK: (c.querySelector('details.gc-rx') || { getAttribute: () => null }).getAttribute('data-rx') };
       }),
       main: document.getElementById('main').innerText,
-      aiEls: document.querySelectorAll('#main .vd, #main .mk, #main .gc-step, #main .gc-ak-line, #main [data-aka], #main .gc-refmk').length,
+      aiEls: document.querySelectorAll('#main .vd, #main .mk, #main .gc-step, #main .gc-ak-line, #main [data-q1], #main [data-q2], #main .gc-ak-tgl, #main .gc-refmk').length,
       kicker: tx('#dock .dock-kicker > span'), next: tx('#dock [data-act="next"]'),
       nextDis: (document.querySelector('#dock [data-act="next"]') || { getAttribute: () => 'missing' }).getAttribute('aria-disabled'),
       note: tx('#dock .dock-note'), back: !!document.querySelector('#dock [data-act="back"]'),
