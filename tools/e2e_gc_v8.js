@@ -68,6 +68,12 @@
  *   live-v7   a v7 preview session made by the live code (Part A: model A's largest combination, two judgments) opened with /gc/?preview=v8: the restart question
  *             with 「검증 방식이 바뀌었습니다 …」 → 「이어서 하기」 continues it on set v7 with v7's screens (verdicts 'Met (−1)' /
  *             'Not met (0)', pills '모델 A · 조합 k', ③ without its own 「감점 기준」, the full answer as a <details>).
+ *   switchrun English, iPhone SE 320 px — the run after a switch: 「Next」 through the switched answer's unfinished judgments, then
+ *             「Back to where you were →」; 「Previous」 inside the run then 「Next」 walks back one by one; a second switch starts a new
+ *             run (on a fully answered combination 「Back to where you were →」 at once); the English dock kicker fits at 320 px.
+ *   alone     iPhone 13, /gc/ as the first entry of its tab (window.open noopener → history.length 1, like a KakaoTalk link): back on
+ *             the first step / the restart question → entry 0 + 「뒤로 가기를 한 번 더 누르면 나갑니다」, entries {a: 1} kept by a reload,
+ *             a tap refills them; a back right after 「다음」 (inside the tap lock) still steps back.
  * Backend mode (--backend; mock with gc_set v8): 'be-switch' runs first and alone (it reads the summary before and after), then the
  * others in parallel:
  *   be-switch  Part A (?test=1) with the combination change: GC_Choices is upserted to the new combination at once (one row per
@@ -747,9 +753,9 @@ function startUrl(o) {
 const setSeq = (page, seq) => page.evaluate((s) => { if (s === null) sessionStorage.removeItem('e2e:seq'); else sessionStorage.setItem('e2e:seq', String(s)); }, seq == null ? null : seq);
 
 // intro → eligibility → profile → Part → start; returns the session record
-async function intro(R, o) {   // o = { part, seq, name }
+async function intro(R, o) {   // o = { part, seq, name, opened: the page is already on the start URL }
   const page = R.page, en = R.lang === 'en';
-  await page.goto(startUrl({ lang: en ? 'en' : null }));
+  if (!o.opened) await page.goto(startUrl({ lang: en ? 'en' : null }));
   await page.waitForSelector('#eligCard');
   await page.waitForFunction(() => window.GC_DATA && window.__GC_APP__);
   const setNow = await page.evaluate(() => window.GC_DATA.set_id);
@@ -2022,6 +2028,101 @@ async function runSwitchRun(browser) {
     R.check(s.itemId === b[3].id, `[sr] then on as usual: model B's judgment 4 (${s.itemId})`);
     await checkScreen(R, 'sr B j4');
     await shot(R, 'sr_b4');
+    // a second switch starts a new run (review: S.switchRunMax was kept): model A → C3 (unanswered → its judgment 1), two answered,
+    //   「Previous」 back to the choice, C2 again (all answered) → 「Back to where you were →」 already on C2's judgment 1 → model B's judgment 4
+    s = await backTo(R, (x) => x.c && x.u === 0, 'sr back to A 2');
+    const a3 = akItems(k0, 3);
+    for (const [cb, lab, first] of [[3, 'sr switch C3', a3[0]], [cA2, 'sr switch C2 again', a2[0]]]) {
+      if (cb === cA2) {
+        await quickJudgment(R, sess, 0, a3[0], 1, 4);
+        await quickJudgment(R, sess, 0, a3[1], 2, 4);
+        s = await backTo(R, (x) => x.c && x.u === 0, 'sr back to A 3');
+      }
+      await pickCombo(R, cb);
+      await clickNext(R, lab);
+      R.check(!!(await confirmInfo(page)), `[sr] ${lab}: the confirm (the current combination has answers)`);
+      await sleep(400);
+      await page.click('#cfmYes');
+      await page.waitForFunction(() => { const s = window.__GC_APP__.state(), st = window.__GC_APP__.steps()[s.stepIdx]; return st && st.i >= 0; }, null, { timeout: 5000 });
+      sess.choice[k0] = cb;
+      s = await S(page);
+      R.check(s.itemId === first.id && s.choices[k0].combo === cb && !s.review, `[sr] ${lab}: on ${s.itemId} (expected ${first.id}) ${JSON.stringify(s.choices[k0])}`);
+    }
+    d = await dockOf(page);
+    R.check(d.next === TE('gc.ak8.toTodo'), `[sr] a new switch starts a new run: C2 judgment 1 (all answered) dock "${d.next}" (expected "${TE('gc.ak8.toTodo')}")`);
+    await clickNext(R, 'sr to todo 2');
+    s = await S(page);
+    R.check(s.itemId === b[3].id && s.u === 1, `[sr] 「Back to where you were」 → model B's judgment 4 (${s.itemId} u${s.u}, expected ${b[3].id})`);
+  } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
+  await R.ctx.close();
+  return R;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// 'alone' (iPhone 13) — review fixes of 2026-12-07: /gc/ is the first page of its tab (a link opened straight from KakaoTalk:
+//   history.length 1, as every run here that opens /gc/ in a new page). A back with nowhere to go on the page (first step, the
+//   restart question) goes down to the page's first entry and says 「뒤로 가기를 한 번 더 누르면 나갑니다」 — the next back is the
+//   browser's (it closes the window) — instead of history.go(-(n + 1)) out of range doing nothing for seven presses; the entries carry
+//   {a: 1} through a reload; a tap fills them again; a back pressed right after 「다음」 (inside the 450 ms tap lock) still steps back
+// ---------------------------------------------------------------------------------------------------------------------------
+async function runAlone(browser) {
+  const R = makeRun('alone');
+  const opener = await newPage(browser, R, 'iPhone 13');
+  try {
+    // a page opened by window.open(…, 'noopener') starts with history.length 1, like a link opened from KakaoTalk (page.goto in a
+    //   new Playwright page keeps the initial about:blank entry → 2)
+    await opener.goto(`${BASE}/`);
+    const [page] = await Promise.all([R.ctx.waitForEvent('page'), opener.evaluate((u) => { window.open(u, '_blank', 'noopener'); }, startUrl({}))]);
+    R.page = watchPage(R, page);
+    await page.waitForLoadState();
+    await opener.close();
+    const len = await page.evaluate(() => history.length);
+    if (!R.check(len === 1, `[alone] the opened page starts with history.length ${len} (expected 1)`)) throw new Error('not alone');
+    const sess = await intro(R, { part: 'A', seq: 0, plan: planFor(0), opened: true });
+    const k0 = sess.order[0], c1 = akItems(k0, 1);
+    let h = await histOf(page), s, tt;
+    const len0 = await page.evaluate(() => history.length);
+    R.check(h.st && h.st.gc8 === 6 && h.st.a === 1 && len0 === 7, `[alone] the start tap filled the history: state ${JSON.stringify(h.st)}, length ${len0} (expected {gc8: 6, a: 1}, 7)`);
+    // back on the first step (model A's choice screen) → the first entry + the toast, still on the page
+    await phoneBack(R, 'alone back 1');
+    h = await histOf(page); s = await S(page); tt = await toastText(page);
+    R.check(/\/gc\//.test(h.url) && s.screen === 'eval' && s.stepIdx === 0 && h.st && h.st.a === 1 && !h.st.gc8 && tt === T('gc.ak8.backAgain'),
+      `[alone] back on the first step: url ${h.url} step ${s.stepIdx} state ${JSON.stringify(h.st)} toast "${tt}" (expected the first entry, "${T('gc.ak8.backAgain')}")`);
+    await sleep(400);
+    s = await S(page);
+    R.check(s.screen === 'eval' && s.stepIdx === 0 && !(await confirmInfo(page)), `[alone] nothing else happened (step ${s.stepIdx})`);
+    await checkScreen(R, 'alone toast');
+    await shot(R, 'alone_back_toast');
+    // a tap fills the entries again
+    await pickCombo(R, 1);
+    h = await histOf(page);
+    const len1 = await page.evaluate(() => history.length);
+    R.check(h.st && h.st.gc8 === 6 && h.st.a === 1 && len1 === 7, `[alone] a tap fills the history again: ${JSON.stringify(h.st)}, length ${len1}`);
+    await clickNext(R, 'alone start C1');
+    sess.choice[k0] = 1;
+    await quickJudgment(R, sess, 0, c1[0], 1, 4);
+    await quickJudgment(R, sess, 0, c1[1], 2, 4);   // ends with 「다음」 → judgment 3
+    // a back right after 「다음」 (inside the tap lock) → judgment 2
+    await page.goBack({ timeout: 4000 }).catch(() => {});
+    await sleep(300);
+    s = await S(page);
+    R.check(s.itemId === c1[1].id, `[alone] a quick back right after 「다음」 → judgment 2 (${s.itemId}, expected ${c1[1].id})`);
+    // a reload keeps {a: 1}; back on the restart question → the first entry + the toast, the question stays
+    await sleep(300);
+    await page.reload();
+    await page.waitForSelector('#resumeAsk', { timeout: 15000 });
+    h = await histOf(page);
+    R.check(h.st && h.st.a === 1 && h.st.gc8 >= 1, `[alone] after a reload the entry keeps {a: 1}: ${JSON.stringify(h.st)}`);
+    await phoneBack(R, 'alone back on the restart question');
+    h = await histOf(page); tt = await toastText(page);
+    const ask = !!(await page.$('#resumeAsk'));
+    R.check(ask && /\/gc\//.test(h.url) && h.st && h.st.a === 1 && !h.st.gc8 && tt === T('gc.ak8.backAgain'),
+      `[alone] back on the restart question: question ${ask} url ${h.url} state ${JSON.stringify(h.st)} toast "${tt}"`);
+    await page.click('#resumeBtn');
+    await page.waitForFunction(() => !window.__GC_APP__.asking(), null, { timeout: 5000 });
+    await sleep(520);
+    s = await S(page);
+    R.check(s.itemId === c1[1].id || s.itemId === c1[2].id, `[alone] 「이어서 하기」 → judgment ${s.itemId}`);
   } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
   await R.ctx.close();
   return R;
@@ -2596,6 +2697,7 @@ const PREVIEW_RUNS = {
   switch: (b) => runSwitch(b),
   nav: (b) => runNav(b),
   switchrun: (b) => runSwitchRun(b),
+  alone: (b) => runAlone(b),
   'live-v7': (b) => runLiveV7(b)
 };
 const BACKEND_FIRST = { 'be-switch': (b) => runBeSwitch(b) };

@@ -205,7 +205,9 @@
     guideline-sources dialog opens with the source list (no lead line). **Back button** (contract "Screen v8"): up to 6 history entries
     `{gc8: 1…6}`, added only on a user tap / key or a render after one (never in popstate — Chromium skips entries pushed without user
     activation); a back closes the open dialog / drawer / confirm, else 「이전」; with nothing to go back to (first step, summary, done)
-    it leaves the page. Checked with real browser-UI backs: 6 untouched backs stay, the 7th leaves.
+    it leaves the page. Checked with real browser-UI backs: 6 untouched backs stay, the 7th leaves. A page that is the first entry of
+    its tab (link opened straight from KakaoTalk): 'leave' goes down to entry 0 + toast 「뒤로 가기를 한 번 더 누르면 나갑니다」, the
+    next back is the browser's (entries carry `{a: 1}`); a back is never held by the 450-ms tap lock.
   - **Combination change:** a revisited choice screen is not locked (「선택함」 tag; 「조합 k로 바꾸기 →」); if the current combination has
     an answered judgment, an in-page confirm 「조합 k로 바꾸시겠습니까?」 (취소 focused / 바꾸기). `S.choices[unit]` gets `switches` and
     `history`; the old combination's answers stay on the device (restored on switching back, never re-sent); counts, progress, END

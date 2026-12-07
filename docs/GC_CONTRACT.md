@@ -171,6 +171,12 @@ verdict words, `verdict_style` = `deduct`. v1–v7 screens are unchanged (`tools
   WebKit does not skip it, so it keeps stepping; Chromium leaves on the next back either way). A page restored from the back/forward
   cache re-reads its depth and waits for a tap. Checked with real browser-UI backs (`chrome.tabs.goBack`, which respects the skippable
   flag — CDP / Playwright `goBack` does not), 2026-12-07: 6 untouched backs stay on the page, the 7th leaves. v1–v7 add no entry.
+  **A page that is the first entry of its tab / window** (a link opened straight from KakaoTalk or another app: `history.length` 1
+  when the entries are first added; final review 2026-12-07 — `history.go` past the first entry is out of range and does nothing, so
+  it took 7 presses to leave): the entries carry `{a: 1}` (entry 0 is marked by replaceState, so a reload keeps it); 'leave' goes down
+  to entry 0 only (that popstate is ignored, nothing is pushed until the next tap) and shows the toast 「뒤로 가기를 한 번 더 누르면
+  나갑니다」 (`gc.ak8.backAgain`); the next back is the browser's own (it closes the in-app window / tab). A back is never held by the
+  450-ms tap lock of 「이전」 / 「다음」 (that lock is for double taps only; a back right after a screen change still steps back).
 - **The last judgment of an answer:** 「다음 답변 →」 (review A5: the next answer can carry a letter already seen — letters per model).
 - **Prescription order 신규 → 유지 → 감량 → 중단** (PI 「항상 신규가 젤 앞에. 그다음에 유지. 그다음에 중단이 젤 뒤에」, CA as well):
   one stable sort {신규 0, 유지 1, other 1.5, 감량 2, 중단 3} wherever a combination's drugs are listed (chips, rx lists and tables,
@@ -207,7 +213,7 @@ PI 「조합1을 골라서 … 뒤로가기해서 조합2로 변경하면 조합
   summary — never through screens already answered. The dock names the jump: 「하던 곳으로 →」 (`gc.ak8.toTodo`) to another answer,
   「마무리 →」 (`gc.ak.toFinal`) to the summary. The run ends when the page leaves that answer. A screen reached with 「이전」 inside
   the run: 「다음」 goes back through the screens of that answer already passed in this run, one by one (이전 and 다음 undo each
-  other; `S.switchRunMax` = the furthest step of the run), and skips only from there on.
+  other; `S.switchRunMax` = the furthest step of the run, reset by every switch), and skips only from there on.
 - **A summary with judgments left** (after a switch from the summary, or back from a review judgment; review R4-pi.0): the title is
   「확인하지 않은 판정이 n건 있습니다」 (`gc.ak8.fin.leftTitle`, n = unfinished judgments of the current choices) and one button 「남은
   판정 확인 →」 (`gc.ak8.fin.todo`, `[data-act="todo"]`) opens the first one, in place of the lead line; 제출 is refused (toast) and the

@@ -2025,6 +2025,7 @@
     };
     pk.combo = combo;
     S.switchRun = S.review ? null : u;   // 검토가 아니면: 이 답변의 판정을 마친 뒤 하던 곳으로 (runNext)
+    if (S.switchRunMax != null) S.switchRunMax = null;   // 바꿀 때마다 새 실행 (지난 조합에서 간 자리를 이어받지 않음 — 리뷰 결과)
     buildSteps();
     var its = unitItems(k), list = akIdx(k, combo), to = -1;
     for (var x = 0; x < list.length && to < 0; x++) if (!jComplete(its[list[x]])) to = list[x];
@@ -2126,16 +2127,22 @@
   //   읽으며 판정 여러 개를 거슬러 가도 되도록 6; 실제 브라우저 뒤로 가기로 확인, 2026-12-07). 기록이 바닥(0)에 닿으면
   //   하나를 다시 쌓는다: Chromium 은 결과가 같고(다음 뒤로 가기 = 떠남 — 쌓지 않아도 떠남), iOS(WebKit)는 그 기록을 건너뛰지 않으므로
   //   누름 없이도 계속 한 걸음씩 된다
-  var HIST_KEY = 'gc8', HIST_DEPTH = 6, histSeen = false, histDepth = 0, histNoPush = false;
+  //   이 페이지가 탭(창)의 첫 기록이면(카카오톡 등에서 링크를 바로 연 경우 — 그 앞에 갈 기록이 없음) 떠나기 = history.go 가 범위를 벗어나
+  //   아무 일도 하지 않으므로(리뷰 결과: 뒤로 가기를 7번 눌러야 나갔다), 처음 기록으로 내려가 두고 「뒤로 가기를 한 번 더 누르면 나갑니다」 —
+  //   다음 뒤로 가기에 브라우저가 창을 닫는다 (histAlone: 처음 채울 때 history.length 1 이면 참, 기록의 state {a: 1} 로 다시 불러와도 유지)
+  var HIST_KEY = 'gc8', HIST_DEPTH = 6, histSeen = false, histDepth = 0, histNoPush = false, histAlone = false, histParked = false;
   function histReadDepth() { try { var hs = history.state; return (hs && Number(hs[HIST_KEY])) || 0; } catch (_) { return 0; } }
-  histDepth = histReadDepth(); histSeen = histDepth > 0;
+  function histReadAlone() { try { var hs = history.state; return !!(hs && hs.a === 1); } catch (_) { return false; } }
+  histDepth = histReadDepth(); histSeen = histDepth > 0; histAlone = histReadAlone();
+  function histState(n) { return histAlone ? { gc8: n, a: 1 } : { gc8: n }; }
   function histOn() { return !!(S && S.screen === 'eval' && isAK8() && !staleTab && !askResume && !leaving); }
   function histFill() {
     if (!histOn()) return;
     try {
       // 뒤로 가기로 기록 사이를 오갈 때 브라우저가 예전 스크롤 자리로 되돌리지 않게 (화면은 앱이 그림 — 쌓기 전에: 새 기록도 이어받음)
       if ('scrollRestoration' in history && history.scrollRestoration !== 'manual') history.scrollRestoration = 'manual';
-      while (histDepth < HIST_DEPTH) { history.pushState({ gc8: histDepth + 1 }, ''); histDepth += 1; histSeen = true; }
+      if (histDepth === 0 && !histAlone && history.length === 1) { histAlone = true; history.replaceState(histState(0), ''); }
+      while (histDepth < HIST_DEPTH) { history.pushState(histState(histDepth + 1), ''); histDepth += 1; histSeen = true; }
     } catch (_) {}
   }
   // 화면을 그릴 때(render): 이 문서에서 누른 적이 있고(없으면 다시 불러오기 직후 등 — 누를 때 채움) 뒤로 가기 뒤 아직 누르지 않은
@@ -2149,7 +2156,7 @@
   // 누름(사용자 활성화) — 화면의 처리보다 먼저(capture) 기록을 채운다
   function histTap(e) {
     if (!e || e.isTrusted === false) return;
-    histNoPush = false;
+    histNoPush = false; histParked = false;
     histFill();
   }
   document.addEventListener('click', histTap, true);
@@ -2158,13 +2165,22 @@
     histTap(e);
   }, true);
   // 이 페이지를 떠남: 이 페이지가 쌓은 기록(지금 번호만큼)과 처음 기록을 건너뜀 (스크립트의 이동은 Chromium 이 건너뛰기 표시를 쓰지 않음)
-  function histLeave() { try { history.go(-(histDepth + 1)); } catch (_) {} }
+  function histLeave() {
+    try {
+      if (!histAlone) { history.go(-(histDepth + 1)); return; }
+      // 탭(창)의 첫 기록: 처음 기록까지만 내려가 두고(그 popstate 는 무시 — histParked, 다음 누름까지 쌓지 않음) 다음 뒤로 가기는 브라우저 몫
+      histNoPush = true;
+      if (histDepth > 0) { histParked = true; history.go(-histDepth); }
+      toast(t('gc.ak8.backAgain'));
+    } catch (_) {}
+  }
   // 뒤로 · 앞으로 가기 캐시에서 돌아온 페이지: 기록 번호를 다시 읽고 누를 때까지 쌓지 않음
   window.addEventListener('pageshow', function (e) { if (e && e.persisted) { histDepth = histReadDepth(); if (histDepth > 0) histSeen = true; histNoPush = true; } });
   window.addEventListener('popstate', function (e) {
     var d = (e && e.state && Number(e.state[HIST_KEY])) || 0;
     if (d > 0) histSeen = true;
     if (!histSeen || leaving) return;   // 이 페이지가 쌓은 기록이 아님 (v1–v7)
+    if (histParked) { histParked = false; histDepth = d; return; }   // histLeave 가 처음 기록으로 내려간 것 (탭의 첫 기록)
     var prev = histDepth;
     histDepth = d;
     if (d >= prev) return;   // 앞으로 가기로 쌓아 둔 기록에 돌아옴 — 화면 그대로
@@ -2174,9 +2190,9 @@
       else if (refDlgOpen()) closeRef();
       else if (!elDrawer.hidden) closeDrawer();
       else if (S.review) { tick(); commitCurrent(); goFinal(); return; }
-      else if (S.stepIdx > 0) goBack();
+      else if (S.stepIdx > 0) { navLockUntil = 0; goBack(); }   // 뒤로 가기는 겹친 누름이 아님 — 화면이 막 바뀐 뒤(450 ms)에도 한 걸음 (리뷰 결과)
       else { histLeave(); return; }
-      if (histDepth === 0 && histOn()) { try { history.pushState({ gc8: 1 }, ''); histDepth = 1; } catch (_) {} }
+      if (histDepth === 0 && histOn()) { try { history.pushState(histState(1), ''); histDepth = 1; } catch (_) {} }
       return;
     }
     histLeave();
