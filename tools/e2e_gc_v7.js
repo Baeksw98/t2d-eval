@@ -10,6 +10,10 @@
  *   node tools/e2e_gc_v7.js [baseUrl=http://localhost:8801] [outDir] [--jobs=3] [--only=run,run] [--quick] [--live=6075729]
  *   node tools/e2e_gc_v7.js <baseUrl of a mock whose cases/active.json gc_set is v7> [outDir] --backend [--live=…]
  *
+ * The preview runs 'lc1', 'card-new', 'preview-guard', 'live-done', 'live-draft', 'restart-info' and 'draft-guard' also open real
+ * links (the active set's start screen); they print SKIPPED unless the server's cases/active.json gc_set is v7 (since 2026-12-07 the
+ * working tree's is v8: run them on a copy of the repository at the v7 revision with its own mock).
+ *
  * --live=<git rev> (default 6075729 = the site that was live on 2026-12-05, GC set v6, site gc-v6.1): the runs 'live-v6', 'unpark',
  * 'live-done', 'live-draft' and 'be-live-v6' serve that revision's gc/index.html, gc/gc.js, gc/gc.css, gc/gc-config.js, i18n/gc.js and assets/features.js
  * (git show; through Playwright routes, the ENDPOINT rewritten to the mock) to create a session the way the live site stores it, then
@@ -5279,6 +5283,9 @@ async function runBeSafety(browser) {
   return R;
 }
 
+// preview runs that also open REAL links of the active set: meaningful only while the server's gc_set is v7 (else SKIPPED)
+const REAL_SET_RUNS = ['lc1', 'card-new', 'preview-guard', 'live-done', 'live-draft', 'restart-info', 'draft-guard'];
+
 // ---------------------------------------------------------------------------------------------------------------------------
 (async () => {
   const t0 = Date.now();
@@ -5344,6 +5351,15 @@ async function runBeSafety(browser) {
   }
   let names = Object.keys(RUNS).filter(n => !ONLY || ONLY.includes(n));
   if (QUICK && !ONLY) names = names.filter(n => ['a-b-iphone', 'restart', 'be-a-b', 'be-restart'].includes(n));
+  if (!BACKEND) {   // these runs open REAL links (?test=1, ?part=B, the landing card), which load the server's active GC set
+    let gs = null;
+    try { const act = await getJson(BASE + '/cases/active.json'); gs = act.gc_set || act.set; } catch (e) { console.error(`cannot read ${BASE}/cases/active.json: ${e.message}`); await browser.close(); process.exit(1); }
+    if (gs !== SET) {
+      const skip = names.filter(n => REAL_SET_RUNS.includes(n));
+      skip.forEach(n => console.log(`SKIPPED ${n}: it needs a mock whose cases/active.json gc_set is ${SET} (this server: ${gs})`));
+      names = names.filter(n => !REAL_SET_RUNS.includes(n));
+    }
+  }
   let i = 0;
   await Promise.all(Array.from({ length: Math.min(JOBS, names.length) }, async () => {
     while (i < names.length) {
