@@ -29,7 +29,7 @@ window.T2D_FEATURES = window.T2D_FEATURES || { gc: true, gc_pilot: false, about:
         'feat.gc.title': '가이드라인 부합도 검증은 현재 비활성화되어 있습니다',
         'feat.gc.body': '지금은 임상 수용성 평가만 진행하고 있습니다.',
         'feat.about.title': '벤치마크 소개 페이지는 현재 비활성화되어 있습니다',
-        'feat.about.body': '지금은 임상 수용성 평가만 진행하고 있습니다.'
+        'feat.about.body': '아직 열리지 않았습니다.'
       },
       en: {
         'feat.badge': 'Disabled',
@@ -38,7 +38,7 @@ window.T2D_FEATURES = window.T2D_FEATURES || { gc: true, gc_pilot: false, about:
         'feat.gc.title': 'The guideline concordance validation is currently disabled',
         'feat.gc.body': 'Only the clinical acceptability assessment is open at the moment.',
         'feat.about.title': 'The About page is currently disabled',
-        'feat.about.body': 'Only the clinical acceptability assessment is open at the moment.'
+        'feat.about.body': 'It is not open yet.'
       }
     });
   }
@@ -121,7 +121,7 @@ window.T2D_FEATURES = window.T2D_FEATURES || { gc: true, gc_pilot: false, about:
         '<div class="feat-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>' +
         '<h2 id="featTitle"></h2><p id="featBody"></p>' +
         '<div class="feat-act">' +
-          (onCa ? '' : '<a class="feat-primary" data-feat-ca></a>') +
+          (onCa || area !== 'gc' ? '' : '<a class="feat-primary" data-feat-ca></a>') +
           '<button type="button" class="feat-close" data-feat-close></button>' +
         '</div>' +
       '</div>';

@@ -147,6 +147,7 @@ const SITE_PAGES = ['/', '/about/', '/qr/', '/qr/main/', '/qr/ca/', '/qr/gc/'];
     await p.click('.pick-about');
     await p.waitForSelector('.feat-dlg');
     ok(new URL(p.url()).pathname === '/' && /소개/.test(await p.innerText('.feat-dlg h2')), 'About link opens the disabled dialog');
+    ok(!(await p.$('.feat-dlg [data-feat-ca]')) && /아직 열리지/.test(await p.innerText('.feat-dlg p')), 'About dialog: "not open yet", no CA button (GC is open too)');
     await p.click('.feat-dlg [data-feat-close]');
     await p.click('.pick-card.ca');
     await p.waitForTimeout(150);
@@ -433,6 +434,19 @@ const SITE_PAGES = ['/', '/about/', '/qr/', '/qr/main/', '/qr/ca/', '/qr/gc/'];
       await p.goto(base + '/qr/main/', { waitUntil: 'networkidle' });
       ok(!/가이드라인|부합도/.test(await p.inputValue('#msg')), 'main invitation message has no GC line while GC is disabled');
     }
+    // while the About page is disabled (assets/features.js about:false) the main poster step 3 / invitation leave out the About pointer
+    const aboutOn = await p.evaluate(() => !(window.T2D_FEATURES && window.T2D_FEATURES.about === false));
+    if (gcOn && !aboutOn) {
+      await p.evaluate(() => localStorage.removeItem('t2d:lang'));
+      await p.goto(base + '/qr/main/?mode=poster', { waitUntil: 'networkidle' });
+      ok(!/벤치마크 소개/.test(await p.innerText('.sheet')), 'main poster: no About pointer while About is disabled');
+      await p.goto(base + '/qr/main/?lang=ko', { waitUntil: 'networkidle' });   // this context seeds 't2d:lang' = en on every load
+      const mm = await p.inputValue('#msg');
+      ok(!/벤치마크 소개|\/about\//.test(mm) && /가이드라인 부합도 검증/.test(mm), 'main invitation: both evaluations, no About line while About is disabled' + (/가이드라인 부합도 검증/.test(mm) && !/벤치마크 소개|\/about\//.test(mm) ? '' : ' :: ' + mm.slice(0, 400)));
+      await p.goto(base + '/qr/main/?lang=en', { waitUntil: 'networkidle' });
+      ok(!/About the benchmark|\/about\//.test(await p.inputValue('#msg')), 'main invitation in English: no About line while About is disabled');
+      await p.evaluate(() => localStorage.removeItem('t2d:lang'));
+    }
     ok(!errs.length, 'print checks: no console errors ' + errs.join(' | '));
     await c.close();
   }
@@ -455,6 +469,10 @@ const SITE_PAGES = ['/', '/about/', '/qr/', '/qr/main/', '/qr/ca/', '/qr/gc/'];
     const gcMsg = await p.inputValue('#msg');
     await p.goto(base + '/qr/gc/?mode=poster', { waitUntil: 'networkidle' });   // the printed steps (qr/gc-poster-a4.pdf)
     const gcSteps = await p.$$eval('.sheet ol.steps li', els => els.map(e => e.textContent));
+    // set v8~: two answers per model (both patients) → one choice per CDSS answer ('답변마다'), never '모델마다'
+    const perAns = akSet && (ACT.gc.parts || []).some(x => !x.pilot && (x.sequences || [[]])[0].length > new Set((x.sequences || [[]])[0].map(u => String(u).split('_').slice(1).join('_'))).size);
+    ok(!akSet || (perAns ? /CDSS 답변마다/.test(gcMsg) && /CDSS 답변마다/.test(gcSteps[2] || '') && !/모델마다/.test(gcMsg + gcSteps.join(' ')) : true),
+      'QR GC page: a choice per CDSS answer when a model has two answers in a Part (' + (perAns ? 'set v8~' : 'one answer per model') + ')');
     ok(akSet ? (/처방 조합 3개 중 가장 적합한 조합 하나를 고르신 뒤, 그 조합의 판정마다 AI 채점에 동의하시는지, 이어서 AI 감사의 의견에 동의하시는지/.test(gcMsg) &&
                 /처방 조합 3개 중 환자에게 가장 적합한 조합 하나를 고른 뒤, 그 조합의 판정마다 질문 2개에 답합니다 — AI 채점에 동의하는지, 이어서 AI 감사의 의견에 동의하는지/.test(gcSteps[2] || ''))
       : (/AI 채점에 동의하시는지/.test(gcMsg) && !/처방 조합 3개/.test(gcMsg) && /질문 2개/.test(gcSteps[2] || '') && !/처방 조합 3개/.test(gcSteps.join(' '))),

@@ -27,6 +27,8 @@
   // assets/features.js: while the guideline concordance validation is disabled (gc:false), the hub shows only the main + CA QR codes and
   // the main QR's texts (card, poster, message) use the qr.main1.* variants, which describe the clinical acceptability assessment only.
   function gcOpen() { var F = window.T2D_FEATURES; return !(F && F.gc === false); }
+  // while the About page is disabled (about:false) the main step 3 / invitation leave out the About pointer ('.na' texts)
+  function aboutOpen() { var F = window.T2D_FEATURES; return !(F && F.about === false); }
   function shown() { return gcOpen() ? ORDER : ORDER.filter(function (id) { return id !== 'gc'; }); }
   function hasKey(k) { var d = I && I.i18n && I.i18n.dict; return !!(d && d.ko && d.ko[k] !== undefined); }
   var INK = { main: '#14304a', ca: '#b4541a', gc: '#187368' };
@@ -79,6 +81,7 @@
     var one = values.length === 1;
     // GC audit_check sets (v7~): the step / invitation texts of that instrument ('.ak' keys) when the dictionary has them
     var A = function (s) { return id === 'gc' && gc.ak && hasKey('qr.gc.' + s + '.ak') ? s + '.ak' : s; };
+    var N = function (s) { return id === 'main' && !caOnly && !aboutOpen() && hasKey('qr.main.' + s + '.na') ? s + '.na' : s; };
     var k1 = function (s, v) { return (one && id !== 'main' && hasKey('qr.' + id + '.' + s + '.one')) ? t('qr.' + id + '.' + s + '.one', v || vars) : k(s, v); };
     if (id !== 'main') C.foot = k1('foot');
     if (id !== 'main') {
@@ -86,14 +89,14 @@
         none: t('qr.variant.none'), help: k('vhelp') };
     }
     C.steps = function (v) {
-      if (id === 'main') return [k('step1'), k('step2'), k('step3')];
+      if (id === 'main') return [k('step1'), k('step2'), k(N('step3'))];
       return [t('qr.main.step1'), v ? k('step2.v', { v: v }) : (one && hasKey('qr.' + id + '.step2.one') ? t('qr.' + id + '.step2.one', { list: list }) : k('step2.none', { list: list })), k(A('step3'))];
     };
     C.message = function (url, v) {
       var m = { url: url, about: ORIGIN + '/about/', ca_time: caTime, gc_time: gc.time, n: ca.n, lo: ca.lo, hi: ca.hi };
       if (id !== 'main') m.vnote = v ? k('msg.v', { v: v }) : k('msg.none', { list: list });
       if (one && !v && id !== 'main' && hasKey('qr.' + id + '.msg.one')) return t('qr.' + id + '.' + A('msg.one'), m);
-      return k(A('msg'), m);
+      return k(id === 'main' ? N('msg') : A('msg'), m);
     };
     return C;
   }
