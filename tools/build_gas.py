@@ -18,6 +18,8 @@ Why named-helper extraction (and not a shared lib file or hand-made copies):
   - So the GC build takes the top-level declarations of gas/src/*.gs that the GC sources actually reference, plus their
     own dependencies (transitive closure over identifiers, with comments/strings/regex literals stripped first).
     Names defined in gas/gc always win (a GC entry point such as doPost is never taken from CA).
+--check: build in memory and compare with the committed gas/Code.gs and gas/GcCode.gs instead of writing them; exit 1 if either is
+  stale (tools/test_summary.js runs it, so a gas/gc/*.gs change without a rebuild fails the tests).
 Guarantees checked here (the build fails otherwise):
   - no top-level name is declared twice in either output file;
   - no CA entry point, CA trigger or CA spreadsheet setting is pulled into GcCode.gs (CA_ONLY below);
@@ -250,7 +252,14 @@ def gc_block():
 ca_parts = [root / 'src' / 'core.gs'] + sorted(p for p in (root / 'src').glob('*.gs') if p.name != 'core.gs')
 ca_out = '\n'.join(p.read_text(encoding='utf-8').rstrip() + '\n' for p in ca_parts)
 check_unique('gas/Code.gs', top_names(ca_out))
-(root / 'Code.gs').write_text(ca_out, encoding='utf-8')
+STALE = []
+def emit(path, text):
+    if '--check' in sys.argv[1:]:
+        if not path.exists() or path.read_text(encoding='utf-8') != text:
+            STALE.append('gas/' + path.name)
+        return
+    path.write_text(text, encoding='utf-8')
+emit(root / 'Code.gs', ca_out)
 print('built gas/Code.gs (CA) from', [p.name for p in ca_parts], len(ca_out.splitlines()), 'lines')
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -309,7 +318,7 @@ if leak:
 missing = sorted(n for n in identifiers(scan(gc_out)[0]) if n in ca_decl and n not in set(gc_names))
 if missing:
     raise SystemExit('build_gas.py: unresolved CA helpers in gas/GcCode.gs: %s' % ', '.join(missing))
-(root / 'GcCode.gs').write_text(gc_out, encoding='utf-8')
+emit(root / 'GcCode.gs', gc_out)
 entry = [n for n in gc_names if not n.endswith('_') and n == n.strip() and re.match(r'^[a-z]', n)
          and n in set(d[0] for d in gc_decls if d[1] == 'function')]
 print('built gas/GcCode.gs (GC) from', [p.name for p in gc_parts], '+', len(need), 'shared helpers',
@@ -317,3 +326,7 @@ print('built gas/GcCode.gs (GC) from', [p.name for p in gc_parts], '+', len(need
       len(gc_out.splitlines()), 'lines')
 print('  GC Run-dropdown functions:', ', '.join(entry))
 print('  GC_ITEMS (embedded fallback) from gc/data/sets/<active set>.json: data_version %s, %d flagged items (%s)' % (gc_version, gc_total, '; '.join(gc_stats)))
+if '--check' in sys.argv[1:]:
+    if STALE:
+        raise SystemExit('build_gas.py --check: stale %s — run `python3 tools/build_gas.py` and commit the result' % ', '.join(STALE))
+    print('build_gas.py --check: gas/Code.gs and gas/GcCode.gs are up to date')

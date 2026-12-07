@@ -1109,5 +1109,12 @@ function runSession(env, o, cases) {
     (r.stdout || '').split('\n').filter(l => l.startsWith('FAIL')).join(' | ') || r.stderr || ('exit ' + r.status));
 })();
 
+// ---------------- the committed gas/Code.gs and gas/GcCode.gs = a fresh build of gas/src + gas/gc (python3 tools/build_gas.py --check) ----------------
+(function gasUpToDate() {
+  const r = require('child_process').spawnSync('python3', [path.join(ROOT, 'tools', 'build_gas.py'), '--check'], { encoding: 'utf8', cwd: ROOT });
+  ok('gas/Code.gs and gas/GcCode.gs are up to date with their sources (build_gas.py --check)', r.status === 0,
+    ((r.stderr || '') + (r.stdout || '')).trim().split('\n').pop());
+})();
+
 console.log(`\n${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);
