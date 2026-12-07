@@ -330,9 +330,13 @@ def _build_gc_tracks(b, man, models, src_base, problems, where, sid, cases_dir, 
     if gc['expert'].get('sources'):
         d = load_json(pathlib.Path(cases_dir) / gc['expert']['sources'], problems)
         expert_sources = (d or {}).get('elements') or {}
+    translations = None
+    if gc['expert'].get('translations'):   # set v8~: Korean translations of the guideline passages (guideline.attach_translations)
+        d = load_json(pathlib.Path(cases_dir) / gc['expert']['translations'], problems)
+        translations = (d or {}).get('passages') or {}
     if len(problems.errors):
         return None
-    res = tracks.build(man, models, units3, rc_units, expert_sources, problems, where, n_combos=n_combos)
+    res = tracks.build(man, models, units3, rc_units, expert_sources, problems, where, n_combos=n_combos, translations=translations)
     if res is None:
         return None
     gc_units, parts, backend_units, sources, stats = res
@@ -343,6 +347,8 @@ def _build_gc_tracks(b, man, models, src_base, problems, where, sid, cases_dir, 
                  'sources': sources}
     if gc.get('verdict_style'):
         b.gc_data['verdict_style'] = gc['verdict_style']
+    if gc.get('screen'):   # set v8~: the screen generation ('ak8'), gc/gc.js isAK8()
+        b.gc_data['screen'] = gc['screen']
     for p in parts:
         if p['kind'] == 'audit_check':
             p['minutes'] = design.audit_check_minutes(p['items_range'][0], p['items_range'][1], p['choices'],

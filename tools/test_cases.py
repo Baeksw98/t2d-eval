@@ -1425,9 +1425,9 @@ if b7:
         gd = common.read_window_js(f, 'GC_DATA')
         for k, u in gd['units'].items():
             for it in u['items']:
-                if 'peers' in it and (gd.get('set_id') != 'v7' or u.get('kind') != 'audit_check' or it.get('kind') != 'audit_check'):
+                if 'peers' in it and (gd.get('set_id') not in ('v7', 'v8') or u.get('kind') != 'audit_check' or it.get('kind') != 'audit_check'):
                     leak7.append((gd.get('set_id'), it['id']))
-                if gd.get('set_id') != 'v7' and it.get('combo') and it.get('element'):
+                if gd.get('set_id') not in ('v7', 'v8') and it.get('combo') and it.get('element'):
                     # every text of an archived judgment: its AI Rater (and v6 RC's two Raters) and every audit
                     ts = ([(it.get('rater') or {}).get('reason', '')] + [r.get('reason', '') for r in it.get('raters') or []]
                           + [a.get('explanation', '') for a in it.get('audits') or []])
@@ -1436,7 +1436,7 @@ if b7:
                         c_ = cite_other7.setdefault(gd.get('set_id'), [0, 0])
                         c_[0] += 1
                         c_[1] += nt
-    ok('no judgment of another set or Part kind has peers (peers are for audit_check only)', not leak7, leak7[:3])
+    ok('no judgment of another set or Part kind has peers (peers are for audit_check sets v7~ only)', not leak7, leak7[:3])
     eq('archived sets v1–v6: 33 judgments (37 texts: AI Rater reasons incl. v6 RC\'s two Raters, audit opinions) would cite another '
        'judgment under the cite rules — v4 1 (1), v5 3 (3), v6 29 (33); none has peers', cite_other7,
        {'v4': [1, 1], 'v5': [3, 3], 'v6': [29, 33]})
@@ -1647,6 +1647,260 @@ if b7:
        '[model-name-in-text] at its row (%s) once per citing judgment, nothing built' % (tgt7, ncite7, ltgt7),
        bb7 is None and len(Pb7.errors) == ncite7 and all('[model-name-in-text]' in e and ltgt7 in e and '인용된 다른 판정' in e for e in Pb7.errors),
        Pb7.report()[-800:])
+
+# =====================================================================
+# Set v8 (GC main evaluation, PI request 2026-12-07): Part A = P051 + P011 × Claude and DeepSeek, Part B = P051 + P011 × GPT and GLM
+# (kind 'audit_check', screen 'ak8', verdict words 감점 / 감점 없음). Exactly 4 judgments per answer × combination: 3 objections of the
+# AI audit in severity order + 1 ✓ whose cell alternates met-ok / notmet-ok as a checkerboard over patient × model × combination; a
+# combination with fewer objections is filled with ✓ (alternating). Every rule is re-derived here independently of
+# tools/cases_lib/select_audit_check.py; the Korean translations of the guideline passages (cases/expert/gc_translations.json) are
+# attached to every passage of every shown element and checked against the passage text.
+# =====================================================================
+b8, P8 = build_in(common.CASES, 'v8')
+ok('v8 builds without errors or warnings (a provisional translation is a warning)', b8 is not None and P8.ok() and not P8.warnings,
+   P8.report()[:2000] if hasattr(P8, 'report') else '')
+man8 = json.loads((common.CASES / 'sets' / 'v8.json').read_text(encoding='utf-8'))
+man7b = json.loads((common.CASES / 'sets' / 'v7.json').read_text(encoding='utf-8'))
+g8, smp8 = man8['gc'], man8['gc']['sampling']
+ok('v8 status: draft until the go-live (then frozen)', man8.get('status') in ('draft', 'frozen'), man8.get('status'))
+eq('v8: CA sources, patients, models and the ca section = v7 (CA set stays v4); GC sources = v7\'s two Part documents',
+   [man8['sources'], man8['patients'], man8['models'], man8['ca']], [man7b['sources'], man7b['patients'], man7b['models'], man7b['ca']])
+eq('v8: report judges and complexity / source maps = v7, plus the translations file; verdict words 감점 / 감점 없음, screen ak8, no combination groups',
+   [g8['judges'], g8['expert'], g8['verdict_style'], g8['screen'], 'combo_groups' in g8],
+   [man7b['gc']['judges'], dict(man7b['gc']['expert'], translations='expert/gc_translations.json'), 'deduct', 'ak8', False])
+eq('v8 rule: seed, Phases 3–5, every judgment eligible, exactly 4 per combination = 3 objections + 1 ✓, 1.8 min per judgment, 2.5 per choice, 4 answers',
+   [smp8['seed'], smp8['phases'], smp8['eligible'], smp8['audit_check'], g8['minutes_per_item'], g8['minutes_per_choice'], g8['per_session']],
+   ['t2d-eval v8 GC 2026-12-07', [3, 4, 5], 'all', {'objections': 3, 'ok': 1, 'total': 4}, 1.8, 2.5, 4])
+PAIRS8 = {'A': ('claude', 'deepseek'), 'B': ('gpt', 'glm')}
+eq('v8: Parts A / B of kind audit_check, labels "Part A" / "Part B", Rater haiku + one audit opus',
+   [(p['id'], p['kind'], p['label'], p['judges']) for p in g8['parts']],
+   [(x, 'audit_check', {'ko': 'Part ' + x, 'en': 'Part ' + x}, {'rater': 'haiku', 'audits': ['opus']}) for x in ('A', 'B')])
+bad_sq8 = []
+for p in g8['parts']:
+    want = sorted('%s_%s' % (pt, md) for pt in ('P051', 'P011') for md in PAIRS8[p['id']])
+    seqs = p['sequences']
+    if len(seqs) != 4 or any(sorted(s) != want for s in seqs):
+        bad_sq8.append((p['id'], 'answers'))
+        continue
+    if any(sorted(s[i] for s in seqs) != want for i in range(4)):
+        bad_sq8.append((p['id'], 'not a Latin square'))
+    if any(s[0].split('_')[0] != s[1].split('_')[0] or s[2].split('_')[0] != s[3].split('_')[0] for s in seqs):
+        bad_sq8.append((p['id'], 'patient answers not adjacent'))
+    if sorted(s[0].split('_')[0] for s in seqs) != ['P011', 'P011', 'P051', 'P051']:
+        bad_sq8.append((p['id'], 'first patient not balanced'))
+    firsts = [s[i].split('_')[1] for s in seqs for i in (0, 2)]
+    if firsts.count(PAIRS8[p['id']][0]) != 4:
+        bad_sq8.append((p['id'], 'first model inside a patient not balanced'))
+ok('v8 orders: each Part = its two models × P051 + P011, 4 orders, each answer once in every position, the two answers of a patient '
+   'adjacent, first patient 2 / 2, first model inside a patient 4 / 4', not bad_sq8, bad_sq8)
+Pv8 = common.Problems()
+mods8 = common.load_models(Pv8)
+units8 = {}
+for f in man8['sources']['gc']:
+    for u in gc_parse.parse(common.CASES / 'sources' / f, mods8, Pv8):
+        units8[u['key']] = u
+outs8, _pp8, _ll8 = ca_parse.parse_sources([common.CASES / 'sources' / f for f in man8['sources']['ca']], mods8, Pv8)
+ncomb8 = {k: len(o.get('combinations') or []) for k, o in outs8.items()}
+ok('v8 sources parse without errors; every answer of the Parts has 3 drug combinations',
+   not Pv8.errors and all(ncomb8.get(a) == 3 for p in g8['parts'] for a in p['sequences'][0]), Pv8.errors[:3])
+_cxd8, cx8 = select_tracks.load_complexity(common.CASES / smp8['complexity'])
+try:
+    items_t8, strata_t8, notes8 = select_audit_check.select(man8, units8, cx8, ncomb8)
+except Exception as e:  # noqa: BLE001
+    items_t8 = strata_t8 = notes8 = None
+    ok('v8 GC: the selection tool runs on the v8 manifest', False, '%s: %s' % (type(e).__name__, e))
+if items_t8 is not None:
+    eq('v8 GC: gc.items = tools/select_gc_items.py output (reproducible)', g8['items'], items_t8)
+    eq('v8 GC: gc.sampling.strata = tool output', smp8['strata'], strata_t8)
+    eq('v8 GC: the tool reports the 12 combinations with fewer than 3 objections and the 2 with more ✗ than places, nothing else',
+       sorted('short' if '이의(△/✗)가' in n else 'cap' if '✗ (판정 보정)' in n else n for n in notes8), ['cap'] * 2 + ['short'] * 12)
+CELLS8 = ('major', 'minor-content', 'minor-quote', 'met-ok', 'notmet-ok')
+
+
+def cell8(rec):
+    a, v = rec['audits'][0], rec['rater']['verdict']
+    if a['mark'] == 'ok':
+        return 'met-ok' if v == 'deducted' else 'notmet-ok'
+    if a['mark'] == 'major' and a.get('corrected') and a['corrected'] != v:
+        return 'major'
+    return 'minor-quote' if (a.get('category') or '').strip() == '인용 불일치' else 'minor-content'
+
+
+def rk8(i):
+    return (hashlib.sha256(('%s|%s' % (smp8['seed'], i)).encode('utf-8')).hexdigest(), i)
+
+
+def frame8(a, c):
+    return [r for r in units8[a]['all'].values() if r['combo'] == c and int(r['question'].split('.')[0]) in (3, 4, 5)]
+
+
+sel8 = {pid: {i['id']: i for i in lst} for pid, lst in g8['items'].items()}
+exp_strata8, bad8, first8, okcnt8 = {}, [], {}, {}
+for p in g8['parts']:
+    pid, seq0 = p['id'], p['sequences'][0]
+    pats = list(dict.fromkeys(a.split('_')[0] for a in seq0))
+    mdls = list(dict.fromkeys(a.split('_')[1] for a in seq0))
+    exp_strata8[pid] = {}
+    first8[pid] = []
+    for a in seq0:
+        par = (pats.index(a.split('_')[0]) + mdls.index(a.split('_')[1])) % 2
+        exp_strata8[pid][a] = {}
+        for c in (1, 2, 3):
+            fr = frame8(a, c)
+            by = {k: sorted((r['id'] for r in fr if cell8(r) == k), key=rk8) for k in CELLS8}
+            want = {k: 0 for k in CELLS8}
+            room = 3
+            for k in CELLS8[:3]:
+                want[k] = min(room, len(by[k]))
+                room -= want[k]
+            cur = 'met-ok' if (c - 1 + par) % 2 == 0 else 'notmet-ok'
+            first8[pid].append((a, c, cur))
+            for _ in range(4 - sum(want.values())):     # ✓ places, alternating from the checkerboard cell
+                assert want[cur] < len(by[cur]), (a, c, cur)   # never runs out in these documents
+                want[cur] += 1
+                cur = 'notmet-ok' if cur == 'met-ok' else 'met-ok'
+            got = {k: sorted((i for i in sel8[pid] if i.startswith('%s|C%d|' % (a, c)) and sel8[pid][i]['cell'] == k), key=rk8) for k in CELLS8}
+            for k in CELLS8:
+                if got[k] != by[k][:want[k]]:
+                    bad8.append((pid, a, c, k, got[k], by[k][:want[k]]))
+            exp_strata8[pid][a]['C%d' % c] = {k: {'N': len(by[k]), 'n': want[k]} for k in CELLS8}
+            for k in ('met-ok', 'notmet-ok'):
+                okcnt8[(pid, k)] = okcnt8.get((pid, k), 0) + want[k]
+ok('v8 GC: per answer × combination exactly the re-derived judgments (objections ✗ → △ content → △ 인용 불일치 up to 3, then ✓ '
+   'from the checkerboard cell, alternating, to 4; inside a cell the top of sha256("<seed>|<id>"))', not bad8, bad8[:2])
+eq('v8 GC: strata (N of the cell in the frame / n selected; all five cells) recomputed from the records', smp8['strata'], exp_strata8)
+bal8 = {}
+for pid, lst in first8.items():
+    for a, c, cell in lst:
+        for key in (('part', pid), ('model', pid, a.split('_')[1]), ('patient', pid, a.split('_')[0]), ('combo', pid, c)):
+            bal8.setdefault(key, {'met-ok': 0, 'notmet-ok': 0})[cell] += 1
+eq('v8 GC: the first ✓ cell is balanced — 6 / 6 per Part, 3 / 3 per model and per patient, 2 / 2 per combination number',
+   sorted(set(tuple(v.values()) for k, v in bal8.items() if k[0] == 'part')) + sorted(set(tuple(v.values()) for k, v in bal8.items() if k[0] in ('model', 'patient')))
+   + sorted(set(tuple(v.values()) for k, v in bal8.items() if k[0] == 'combo')), [(6, 6), (3, 3), (2, 2)])
+eq('v8 GC: judgments in the data = 48 per Part (4 answers × 3 combinations × 4), 16 per session whatever the choices',
+   [{pid: len(lst) for pid, lst in g8['items'].items()},
+    sorted({sum(1 for i in sel8[pid] if i.startswith('%s|C%d|' % (a, c))) for p in g8['parts'] for pid in [p['id']] for a in p['sequences'][0] for c in (1, 2, 3)})],
+   [{'A': 48, 'B': 48}, [4]])
+eq('v8 GC: cells selected per Part (A: ✗ 15 · △ content 2 · △ quote 5 · ✓ met 13 · ✓ not met 13; B: 13 · 5 · 9 · 9 · 12)',
+   {pid: [sum(1 for x in lst if x['cell'] == k) for k in CELLS8] for pid, lst in g8['items'].items()},
+   {'A': [15, 2, 5, 13, 13], 'B': [13, 5, 9, 9, 12]})
+miss_x8 = [(pid, a, c, st['major']['N'], st['major']['n']) for pid in exp_strata8 for a, cs in exp_strata8[pid].items()
+           for c, st in cs.items() if st['major']['n'] < st['major']['N']]
+eq('v8 GC: ✗ that changes the verdict: a census except the 2 combinations with 5 (3 of 5 taken, weight 5/3)',
+   miss_x8, [('A', 'P051_deepseek', 'C3', 5, 3), ('B', 'P051_glm', 'C3', 5, 3)])
+bad_ord8 = []
+for p in g8['parts']:
+    seq = p['sequences'][0]
+    rec8 = lambda i: units8[i.split('|')[0]]['all'][i]   # noqa: E731
+    keys = [(seq.index(i['id'].split('|')[0]), rec8(i['id'])['combo'], [int(x) for x in rec8(i['id'])['question'].split('.')],
+             rec8(i['id'])['element']) for i in g8['items'][p['id']]]
+    if keys != sorted(keys):
+        bad_ord8.append(p['id'])
+ok('v8 GC: gc.items in answer → combination → reading order', not bad_ord8, bad_ord8)
+if b8:
+    d8 = b8.design['gc']
+    eq('v8 design: Parts (kind, not pilot, 48 in the data, minutes [40, 40] = round5(4 × 2.5 + 16 × 1.8), 16 per session); landing time [40, 40]',
+       [[(p['id'], p['kind'], p['pilot'], p['items'], p['minutes'], p['items_range']) for p in d8['parts']], d8['minutes']],
+       [[(x, 'audit_check', False, 48, [40, 40], [16, 16]) for x in ('A', 'B')], [40, 40]])
+    G8 = common.read_window_js(ROOT / 'gc/data/sets/v8/gc_items.js', 'GC_DATA')
+    B8text = (ROOT / 'gc/data/sets/v8.json').read_text(encoding='utf-8')
+    ok('v8 generated files = this build (screen data, backend copy, design, CA data)', G8 == b8.gc_data and B8text == build.backend_json(b8.gc_backend)
+       and common.read_window_js(ROOT / 'data/sets/v8/design.js', 'T2D_DESIGN') == b8.design
+       and common.read_window_js(ROOT / 'data/sets/v8/cases.js', 'T2D_DATA') == b8.ca_data)
+    eq('v8 screen data: top-level fields incl. verdict_style "deduct" and screen "ak8"', [sorted(G8), G8['verdict_style'], G8['screen']],
+       [sorted(['data_version', 'set_id', 'scope', 'tracks', 'units', 'sources', 'verdict_style', 'screen']), 'deduct', 'ak8'])
+    eq('v8 screen data: units = the 8 CDSS answers, Part A = Claude + DeepSeek, Part B = GPT + GLM, both patients',
+       sorted((k, u['part'], u['kind'], u['patient']) for k, u in G8['units'].items()),
+       sorted((a, p['id'], 'audit_check', a.split('_')[0]) for p in g8['parts'] for a in p['sequences'][0]))
+    bad_i8 = []
+    for k, u in G8['units'].items():
+        for it in u['items']:
+            rec = units8[k]['all'][it['base_id']]
+            st = smp8['strata'][u['part']][k]['C%d' % it['combo']][it['cell']]
+            if (it['cell'] != cell8(rec) or it['kind'] != 'audit_check' or (it['stratum_N'], it['stratum_n']) != (st['N'], st['n'])
+                    or it['rater']['verdict'] != rec['rater']['verdict'] or it['final'] != rec['finals'][0] or len(it['audits']) != 1):
+                bad_i8.append(it['id'])
+    ok('v8 screen data: every judgment = its record (cell, stratum N / n, Rater verdict, final, one audit)', not bad_i8, bad_i8[:3])
+    ok('v8 screen data: the judgments of each Part = its selection', all(
+        sorted(it['base_id'] for u in G8['units'].values() if u['part'] == pid for it in u['items']) == sorted(sel8[pid]) for pid in sel8))
+    from cases_lib import peers as peers8  # noqa: E402
+    bad_pn8 = []
+    for k, u in G8['units'].items():
+        for it in u['items']:
+            texts = {'audit': it['audits'][0].get('explanation', ''), 'rater': it['rater'].get('reason', '')}
+            want = [(by, c['combo'], c['element'], c['cite']) for by in peers8.BY for c in peers8.cites(texts[by], it['combo'], it['element'])]
+            if [(p['by'], p['combo'], p['element'], p['cite']) for p in it.get('peers') or []] != want:
+                bad_pn8.append(it['id'])
+    ok('v8 peers: on a judgment exactly when its audit opinion / AI Rater reason cites another judgment (the cite rules)', not bad_pn8, bad_pn8[:3])
+    ordv8, chk_w8, chk_g8 = {}, {}, {}
+    for k, u in G8['units'].items():
+        for c in sorted({it['combo'] for it in u['items']}):
+            for n, it in enumerate([x for x in u['items'] if x['combo'] == c]):
+                ordv8[it['id']] = n + 1
+    for k, u in G8['units'].items():
+        for it in u['items']:
+            for p in it.get('peers') or []:
+                pid_ = '%s|C%d|%s' % (k, p['combo'], p['element'])
+                if p['combo'] == it['combo'] and pid_ in ordv8:
+                    chk_w8[(it['id'], pid_)] = ordv8[pid_]
+                if 'checked' in p or 'ordinal' in p:
+                    chk_g8[(it['id'], pid_)] = p.get('ordinal') if p.get('checked') is True else ('bad', p.get('checked'))
+    eq('v8 peers: \'checked\' + \'ordinal\' exactly on the cited judgments the physician also checks in that combination', chk_g8, chk_w8)
+    # --- Korean translations of the guideline passages
+    TR8 = json.loads((common.CASES / 'expert' / 'gc_translations.json').read_text(encoding='utf-8'))['passages']
+    els8 = sorted({it['element'] for u in G8['units'].values() for it in u['items']})
+    eq('v8 screen data: sources = exactly the elements of the selected judgments', sorted(G8['sources']), els8)
+    from cases_lib import guideline as gl8  # noqa: E402
+    bad_tr8, n_seg8 = [], 0
+    for k, u in G8['units'].items():
+        for it in u['items']:
+            sm = G8['sources'][it['element']]
+            segs = gl8.segments_of(units8[k]['all'][it['base_id']]['source'])
+            if len(sm['segs']) != len(segs):
+                bad_tr8.append((it['id'], 'segs'))
+                continue
+            for s_, seg in zip(sm['segs'], segs):
+                tr = s_.get('tr')
+                e = TR8.get(hashlib.sha1(seg.encode('utf-8')).hexdigest())
+                if not tr or not e or tr != {'s': e['spans'], 'ko': e['ko']} or [seg[a:b] for a, b in tr['s']] != e['en'] \
+                        or len(tr['ko']) != len(tr['s']) or any(not x.strip() or x.startswith('[임시]') for x in tr['ko']) \
+                        or ''.join(seg[a:b] for a, b in tr['s']).replace(' ', '') != seg.replace(' ', ''):
+                    bad_tr8.append((it['id'], seg[:40]))
+    n_seg8 = sum(len(sm['segs']) for sm in G8['sources'].values())
+    ok('v8 translations: every passage of every shown element (%d) carries tr {s, ko} = cases/expert/gc_translations.json, the '
+       'sentences cover the passage exactly, no empty or provisional Korean sentence' % n_seg8, not bad_tr8, bad_tr8[:3])
+    fr_pass8 = set()
+    for u in units8.values():
+        for c in (1, 2, 3):
+            for r in frame8(u['key'], c):
+                for seg in gl8.segments_of(r['source']):
+                    fr_pass8.add(hashlib.sha1(seg.encode('utf-8')).hexdigest())
+    eq('v8 translations file = the passages of the whole frame (Phases 3–5, every answer × combination): 507, every one checked',
+       [len(fr_pass8), sorted(TR8) == sorted(fr_pass8), sum(1 for h, e in TR8.items() if gl8.translation_error(
+           next(s for u in units8.values() for r in u['all'].values() for s in gl8.segments_of(r['source'])
+                if hashlib.sha1(s.encode('utf-8')).hexdigest() == h), e))], [507, True, 0])
+    ok('v8 backend copy below the Apps Script cache limit; no translations / sources in it', len(B8text) < build.GC_CACHE_MAX_CHARS
+       and '"tr"' not in B8text and '"sources"' not in B8text, len(B8text))
+    gt8 = (ROOT / 'gc/data/sets/v8/gc_items.js').read_text(encoding='utf-8').lower()
+    mj8 = json.loads((common.CASES / 'models.json').read_text(encoding='utf-8'))
+    jw8 = sorted({w for a in mj8.get('ai_models') or [] for w in [a['code'], a['name']] + a.get('aliases', []) if len(w) >= 4}, key=len)
+    ok('v8 screen data: no AI Rater / audit identity (cases/models.json ai_models)', not [w for w in jw8 if w.lower() in gt8],
+       [w for w in jw8 if w.lower() in gt8][:5])
+    c8 = common.read_window_js(ROOT / 'data/sets/v8/cases.js', 'T2D_DATA')
+    c7b = common.read_window_js(ROOT / 'data/sets/v7/cases.js', 'T2D_DATA')
+    ok('v8 CA data = v7 apart from set_id and data_version (the same CDSS answers)',
+       {k: v for k, v in c7b.items() if k not in ('set_id', 'data_version')} == {k: v for k, v in c8.items() if k not in ('set_id', 'data_version')})
+    if GC_ACTIVE == 'v8':
+        dact8 = common.read_window_js(ROOT / 'data/design.js', 'T2D_DESIGN')
+        eq('active data/design.js: GC set v8, Parts A and B about 40 min', [dact8.get('gc_set_id'), dact8['gc']['minutes'],
+           [(p['id'], p['pilot'], p['minutes']) for p in dact8['gc']['parts']]], ['v8', [40, 40], [('A', False, [40, 40]), ('B', False, [40, 40])]])
+# --- the new rule form is validated: malformed {objections, ok, total} and a wrong count per combination are refused
+for bad_rule, why in (({'objections': 3, 'ok': {'met-ok': 1, 'notmet-ok': 1}, 'total': 4}, 'ok must be an integer with total'),
+                      ({'objections': 3, 'ok': 1, 'total': 3}, 'total < objections + ok'),
+                      ({'objections': 3, 'ok': 1, 'total': 4, 'x': 1}, 'unknown key')):
+    ok('select_audit_check.rule_error refuses %s' % why, bool(select_audit_check.rule_error(bad_rule)))
+ok('select_audit_check.rule_error accepts the v7 and v8 forms', not select_audit_check.rule_error({'objections': 6, 'ok': {'met-ok': 1, 'notmet-ok': 1}})
+   and not select_audit_check.rule_error({'objections': 3, 'ok': 1, 'total': 4}))
 
 shutil.rmtree(SCRATCH, ignore_errors=True)
 print('\n%d passed, %d failed' % (passed, failed))

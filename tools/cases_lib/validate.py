@@ -129,8 +129,13 @@ def manifest(m, path, models, problems):
                     problems.error(where, '"gc.items" 의 audit_first 가 %s: %s [bad-audit-first]' % (
                         '1 또는 2 여야 합니다 (gc.sampling.audit_order 가 있음)' if ao else '있지만 gc.sampling.audit_order 가 없습니다',
                         ', '.join(badf[:5])), 'python3 tools/select_gc_items.py --set <세트> --write 로 다시 만드세요')
-        if gc.get('verdict_style') not in (None, '', 'criterion'):
-            problems.error(where, '"gc.verdict_style" 는 "" 또는 "criterion" 이어야 합니다 [bad-verdict-style]')
+        if gc.get('verdict_style') not in (None, '', 'criterion', 'deduct'):
+            problems.error(where, '"gc.verdict_style" 는 "", "criterion" 또는 "deduct" 이어야 합니다 [bad-verdict-style]')
+        if gc.get('screen') not in (None, '', 'ak8'):
+            problems.error(where, '"gc.screen" 은 "" 또는 "ak8" 이어야 합니다 [bad-screen]')
+        elif gc.get('screen') and not (isinstance(gc.get('parts'), list) and gc['parts'] and all(
+                isinstance(p, dict) and p.get('kind') == 'audit_check' for p in gc['parts'])):
+            problems.error(where, '"gc.screen": "ak8" 은 Part 가 모두 audit_check 인 세트에만 씁니다 [bad-screen]')
         out['gc'] = {
             'per_session': _int(gc.get('per_session', out['ca']['per_session']), where, 'gc.per_session', problems),
             'minutes_per_item': mpi,
@@ -140,8 +145,11 @@ def manifest(m, path, models, problems):
             'scope': gc.get('scope') if isinstance(gc.get('scope'), str) else None,
             # seeded stratified selection (tools/select_gc_items.py): {seed, eligible, quotas, strata {unit: {F: {N, n}}}}
             'sampling': gc.get('sampling') if isinstance(gc.get('sampling'), dict) else None,
-            # 판정 이름: '' = 충족 / 감점 (v1–v3) · 'criterion' = 감점 기준 Not met (0) / Met (−1) (보고서 문구, v4~). code 는 같음
-            'verdict_style': gc.get('verdict_style') if gc.get('verdict_style') in ('', 'criterion') else '',
+            # 판정 이름: '' = 충족 / 감점 (v1–v3) · 'criterion' = 감점 기준 Not met (0) / Met (−1) (보고서 문구, v4–v7) ·
+            #   'deduct' = 감점 없음 / 감점 (v8~, PI 2026-12-07 「Met 은 감점 … not Met은 감점없음」). code 는 같음
+            'verdict_style': gc.get('verdict_style') if gc.get('verdict_style') in ('', 'criterion', 'deduct') else '',
+            # 화면 세대: '' = 세트의 kind 대로 · 'ak8' = 세트 v8~ 의 audit_check 화면 (gc/gc.js isAK8)
+            'screen': gc.get('screen') if gc.get('screen') == 'ak8' else '',
         }
         if tracks:
             g = out['gc']
@@ -403,7 +411,9 @@ def _expert(e, where, problems):
     """gc.expert = {"complexity": "expert/<file>.json", "sources": "expert/<file>.json"} (paths under cases/)."""
     if e is None:
         return {}
-    if not isinstance(e, dict) or not all(isinstance(v, str) and v.endswith('.json') for v in e.values()):
-        problems.error(where, '"gc.expert" 는 {"complexity": "expert/….json", "sources": "expert/….json"} 이어야 합니다 [bad-expert]')
+    if not isinstance(e, dict) or not all(isinstance(v, str) and v.endswith('.json') for v in e.values()) \
+            or set(e) - {'complexity', 'sources', 'translations'}:
+        problems.error(where, '"gc.expert" 는 {"complexity": "expert/….json", "sources": "expert/….json", "translations": "expert/….json"} '
+                       '이어야 합니다 [bad-expert]')
         return {}
     return dict(e)

@@ -1,0 +1,1455 @@
+{
+  "_comment": "Set v8 = GC main evaluation, redesigned at the PI's request of 2026-12-07 on the CDSS answers of sets v4–v7 (CA set stays v4). Changes from v7: (1) Parts mix both patients and pair the models — Part A = P051 and P011 × Claude Fable 5.2 and DeepSeek, Part B = P051 and P011 × GPT and GLM (「섞어서」); four Latin-square orders per Part with the two answers of a patient kept together (each answer once in each position, patient order and model order inside a patient balanced). (2) Exactly 4 judgments per answer × combination (PI 「각 조합별로 문항을 총 4개씩 해서 총 16개」): 3 objections of the AI audit in severity order (✗ that changes the verdict, then △ with a content error type, then △ 인용 불일치) + 1 ✓, the ✓ cell alternating met-ok / notmet-ok as a checkerboard over patient × model × combination (6 / 6 per Part, 3 / 3 per model and per patient); a combination with fewer than 3 objections is filled with ✓ judgments (alternating). Same judgments for every physician (deterministic, sha256(seed|id) inside a cell). Strata = answer × combination × cell, weight N/n (as v7). (3) Screen v8: verdict words 감점 / 감점 없음 (verdict_style 'deduct'), the AI audit step shows its own 감점 기준 / 인용 출처, criterion clauses as bullets, cited guideline passages with a Korean translation above the English original (cases/expert/gc_translations.json), the full answer in a dialog in question order, prescriptions ordered 신규 → 유지 → 감량 → 중단, and the combination may be changed after choosing (the answers of a combination are kept on the device; analysis uses the latest choice, backend v9.3 unchanged). Time = 4 choices × 2.5 min + 16 × 1.8 min = 38.8 → about 40 min per Part. Status draft until the go-live.",
+  "id": "v8",
+  "status": "draft",
+  "title": {
+    "ko": "가상 환자 P011·P051 × CDSS 4종, 7문장 답안 (가이드라인 부합도 본평가: 모델 2종 × 환자 2명, 조합마다 판정 4건, Part A·B)",
+    "en": "Virtual patients P011 and P051 × 4 CDSS, 7-sentence answers (guideline concordance, main evaluation: 2 CDSS × 2 patients, 4 judgments per combination; Parts A and B)"
+  },
+  "patients": [
+    "P011",
+    "P051"
+  ],
+  "models": [
+    "claude",
+    "deepseek",
+    "gpt",
+    "glm"
+  ],
+  "sources": {
+    "ca": [
+      "ca/2026-12-03_E11_P011_s7_4models.md",
+      "ca/2026-12-03_E11_P051_s7_4models.md"
+    ],
+    "gc": [
+      "gc/2026-12-04_PartA_s7_report.md",
+      "gc/2026-12-04_PartB_s7_report.md"
+    ]
+  },
+  "ca": {
+    "per_session": 2,
+    "minutes_per_unit": [
+      10,
+      15
+    ],
+    "types": [
+      {
+        "id": "A",
+        "label": {
+          "ko": "Type A",
+          "en": "Type A"
+        },
+        "sequences": [
+          [
+            "P011_claude",
+            "P051_glm"
+          ],
+          [
+            "P051_glm",
+            "P011_claude"
+          ]
+        ]
+      },
+      {
+        "id": "B",
+        "label": {
+          "ko": "Type B",
+          "en": "Type B"
+        },
+        "sequences": [
+          [
+            "P011_deepseek",
+            "P051_claude"
+          ],
+          [
+            "P051_claude",
+            "P011_deepseek"
+          ]
+        ]
+      },
+      {
+        "id": "C",
+        "label": {
+          "ko": "Type C",
+          "en": "Type C"
+        },
+        "sequences": [
+          [
+            "P011_glm",
+            "P051_gpt"
+          ],
+          [
+            "P051_gpt",
+            "P011_glm"
+          ]
+        ]
+      },
+      {
+        "id": "D",
+        "label": {
+          "ko": "Type D",
+          "en": "Type D"
+        },
+        "sequences": [
+          [
+            "P011_gpt",
+            "P051_deepseek"
+          ],
+          [
+            "P051_deepseek",
+            "P011_gpt"
+          ]
+        ]
+      }
+    ]
+  },
+  "gc": {
+    "per_session": 4,
+    "minutes_per_item": 1.8,
+    "minutes_per_choice": 2.5,
+    "scope": "Main evaluation only: Part A = P051 and P011 × Claude and DeepSeek, Part B = P051 and P011 × GPT and GLM, kind audit_check; per CDSS answer the physician picks one of its three drug combinations (may change it later) and checks 4 judgments of that combination (3 objections of the AI audit, ✗ first, + 1 ✓; fewer objections → more ✓), each with two questions (AI rater, then AI audit); Phases 3–5; one AI audit (cases/sets/v8.json)",
+    "verdict_style": "deduct",
+    "screen": "ak8",
+    "judges": {
+      "rater": "haiku",
+      "audits": [
+        "opus",
+        "terra"
+      ]
+    },
+    "expert": {
+      "complexity": "expert/gc_complexity.json",
+      "sources": "expert/gc_sources.json",
+      "translations": "expert/gc_translations.json"
+    },
+    "parts": [
+      {
+        "id": "A",
+        "kind": "audit_check",
+        "label": {
+          "ko": "Part A",
+          "en": "Part A"
+        },
+        "judges": {
+          "rater": "haiku",
+          "audits": [
+            "opus"
+          ]
+        },
+        "sequences": [
+          [
+            "P051_claude",
+            "P051_deepseek",
+            "P011_claude",
+            "P011_deepseek"
+          ],
+          [
+            "P011_deepseek",
+            "P011_claude",
+            "P051_deepseek",
+            "P051_claude"
+          ],
+          [
+            "P051_deepseek",
+            "P051_claude",
+            "P011_deepseek",
+            "P011_claude"
+          ],
+          [
+            "P011_claude",
+            "P011_deepseek",
+            "P051_claude",
+            "P051_deepseek"
+          ]
+        ]
+      },
+      {
+        "id": "B",
+        "kind": "audit_check",
+        "label": {
+          "ko": "Part B",
+          "en": "Part B"
+        },
+        "judges": {
+          "rater": "haiku",
+          "audits": [
+            "opus"
+          ]
+        },
+        "sequences": [
+          [
+            "P051_gpt",
+            "P051_glm",
+            "P011_gpt",
+            "P011_glm"
+          ],
+          [
+            "P011_glm",
+            "P011_gpt",
+            "P051_glm",
+            "P051_gpt"
+          ],
+          [
+            "P051_glm",
+            "P051_gpt",
+            "P011_glm",
+            "P011_gpt"
+          ],
+          [
+            "P011_gpt",
+            "P011_glm",
+            "P051_gpt",
+            "P051_glm"
+          ]
+        ]
+      }
+    ],
+    "sampling": {
+      "seed": "t2d-eval v8 GC 2026-12-07",
+      "phases": [
+        3,
+        4,
+        5
+      ],
+      "eligible": "all",
+      "audit_check": {
+        "objections": 3,
+        "ok": 1,
+        "total": 4
+      },
+      "complexity": "expert/gc_complexity.json",
+      "tiers": {
+        "high": 3.5,
+        "mid": 2.5
+      },
+      "strata": {
+        "A": {
+          "P051_claude": {
+            "C1": {
+              "major": {
+                "N": 0,
+                "n": 0
+              },
+              "minor-content": {
+                "N": 0,
+                "n": 0
+              },
+              "minor-quote": {
+                "N": 5,
+                "n": 3
+              },
+              "met-ok": {
+                "N": 3,
+                "n": 1
+              },
+              "notmet-ok": {
+                "N": 64,
+                "n": 0
+              }
+            },
+            "C2": {
+              "major": {
+                "N": 1,
+                "n": 1
+              },
+              "minor-content": {
+                "N": 0,
+                "n": 0
+              },
+              "minor-quote": {
+                "N": 0,
+                "n": 0
+              },
+              "met-ok": {
+                "N": 3,
+                "n": 1
+              },
+              "notmet-ok": {
+                "N": 58,
+                "n": 2
+              }
+            },
+            "C3": {
+              "major": {
+                "N": 2,
+                "n": 2
+              },
+              "minor-content": {
+                "N": 0,
+                "n": 0
+              },
+              "minor-quote": {
+                "N": 0,
+                "n": 0
+              },
+              "met-ok": {
+                "N": 3,
+                "n": 1
+              },
+              "notmet-ok": {
+                "N": 53,
+                "n": 1
+              }
+            }
+          },
+          "P051_deepseek": {
+            "C1": {
+              "major": {
+                "N": 0,
+                "n": 0
+              },
+              "minor-content": {
+                "N": 0,
+                "n": 0
+              },
+              "minor-quote": {
+                "N": 0,
+                "n": 0
+              },
+              "met-ok": {
+                "N": 13,
+                "n": 2
+              },
+              "notmet-ok": {
+                "N": 46,
+                "n": 2
+              }
+            },
+            "C2": {
+              "major": {
+                "N": 3,
+                "n": 3
+              },
+              "minor-content": {
+                "N": 0,
+                "n": 0
+              },
+              "minor-quote": {
+                "N": 1,
+                "n": 0
+              },
+              "met-ok": {
+                "N": 14,
+                "n": 1
+              },
+              "notmet-ok": {
+                "N": 54,
+                "n": 0
+              }
+            },
+            "C3": {
+              "major": {
+                "N": 5,
+                "n": 3
+              },
+              "minor-content": {
+                "N": 0,
+                "n": 0
+              },
+              "minor-quote": {
+                "N": 3,
+                "n": 0
+              },
+              "met-ok": {
+                "N": 12,
+                "n": 0
+              },
+              "notmet-ok": {
+                "N": 56,
+                "n": 1
+              }
+            }
+          },
+          "P011_claude": {
+            "C1": {
+              "major": {
+                "N": 1,
+                "n": 1
+              },
+              "minor-content": {
+                "N": 3,
+                "n": 2
+              },
+              "minor-quote": {
+                "N": 0,
+                "n": 0
+              },
+              "met-ok": {
+                "N": 2,
+                "n": 0
+              },
+              "notmet-ok": {
+                "N": 46,
+                "n": 1
+              }
+            },
+            "C2": {
+              "major": {
+                "N": 1,
+                "n": 1
+              },
+              "minor-content": {
+                "N": 0,
+                "n": 0
+              },
+              "minor-quote": {
+                "N": 0,
+                "n": 0
+              },
+              "met-ok": {
+                "N": 7,
+                "n": 2
+              },
+              "notmet-ok": {
+                "N": 43,
+                "n": 1
+              }
+            },
+            "C3": {
+              "major": {
+                "N": 1,
+                "n": 1
+              },
+              "minor-content": {
+                "N": 0,
+                "n": 0
+              },
+              "minor-quote": {
+                "N": 2,
+                "n": 2
+              },
+              "met-ok": {
+                "N": 5,
+                "n": 0
+              },
+              "notmet-ok": {
+                "N": 47,
+                "n": 1
+              }
+            }
+          },
+          "P011_deepseek": {
+            "C1": {
+              "major": {
+                "N": 0,
+                "n": 0
+              },
+              "minor-content": {
+                "N": 0,
+                "n": 0
+              },
+              "minor-quote": {
+                "N": 0,
+                "n": 0
+              },
+              "met-ok": {
+                "N": 7,
+                "n": 2
+              },
+              "notmet-ok": {
+                "N": 46,
+                "n": 2
+              }
+            },
+            "C2": {
+              "major": {
+                "N": 2,
+                "n": 2
+              },
+              "minor-content": {
+                "N": 0,
+                "n": 0
+              },
+              "minor-quote": {
+                "N": 0,
+                "n": 0
+              },
+              "met-ok": {
+                "N": 8,
+                "n": 1
+              },
+              "notmet-ok": {
+                "N": 45,
+                "n": 1
+              }
+            },
+            "C3": {
+              "major": {
+                "N": 1,
+                "n": 1
+              },
+              "minor-content": {
+                "N": 0,
+                "n": 0
+              },
+              "minor-quote": {
+                "N": 0,
+                "n": 0
+              },
+              "met-ok": {
+                "N": 11,
+                "n": 2
+              },
+              "notmet-ok": {
+                "N": 40,
+                "n": 1
+              }
+            }
+          }
+        },
+        "B": {
+          "P051_gpt": {
+            "C1": {
+              "major": {
+                "N": 1,
+                "n": 1
+              },
+              "minor-content": {
+                "N": 0,
+                "n": 0
+              },
+              "minor-quote": {
+                "N": 1,
+                "n": 1
+              },
+              "met-ok": {
+                "N": 9,
+                "n": 1
+              },
+              "notmet-ok": {
+                "N": 57,
+                "n": 1
+              }
+            },
+            "C2": {
+              "major": {
+                "N": 2,
+                "n": 2
+              },
+              "minor-content": {
+                "N": 0,
+                "n": 0
+              },
+              "minor-quote": {
+                "N": 1,
+                "n": 1
+              },
+              "met-ok": {
+                "N": 8,
+                "n": 0
+              },
+              "notmet-ok": {
+                "N": 60,
+                "n": 1
+              }
+            },
+            "C3": {
+              "major": {
+                "N": 0,
+                "n": 0
+              },
+              "minor-content": {
+                "N": 0,
+                "n": 0
+              },
+              "minor-quote": {
+                "N": 0,
+                "n": 0
+              },
+              "met-ok": {
+                "N": 8,
+                "n": 2
+              },
+              "notmet-ok": {
+                "N": 59,
+                "n": 2
+              }
+            }
+          },
+          "P051_glm": {
+            "C1": {
+              "major": {
+                "N": 1,
+                "n": 1
+              },
+              "minor-content": {
+                "N": 1,
+                "n": 1
+              },
+              "minor-quote": {
+                "N": 1,
+                "n": 1
+              },
+              "met-ok": {
+                "N": 10,
+                "n": 0
+              },
+              "notmet-ok": {
+                "N": 57,
+                "n": 1
+              }
+            },
+            "C2": {
+              "major": {
+                "N": 1,
+                "n": 1
+              },
+              "minor-content": {
+                "N": 1,
+                "n": 1
+              },
+              "minor-quote": {
+                "N": 16,
+                "n": 1
+              },
+              "met-ok": {
+                "N": 3,
+                "n": 1
+              },
+              "notmet-ok": {
+                "N": 39,
+                "n": 0
+              }
+            },
+            "C3": {
+              "major": {
+                "N": 5,
+                "n": 3
+              },
+              "minor-content": {
+                "N": 2,
+                "n": 0
+              },
+              "minor-quote": {
+                "N": 3,
+                "n": 0
+              },
+              "met-ok": {
+                "N": 6,
+                "n": 0
+              },
+              "notmet-ok": {
+                "N": 43,
+                "n": 1
+              }
+            }
+          },
+          "P011_gpt": {
+            "C1": {
+              "major": {
+                "N": 1,
+                "n": 1
+              },
+              "minor-content": {
+                "N": 0,
+                "n": 0
+              },
+              "minor-quote": {
+                "N": 8,
+                "n": 2
+              },
+              "met-ok": {
+                "N": 1,
+                "n": 0
+              },
+              "notmet-ok": {
+                "N": 43,
+                "n": 1
+              }
+            },
+            "C2": {
+              "major": {
+                "N": 0,
+                "n": 0
+              },
+              "minor-content": {
+                "N": 2,
+                "n": 2
+              },
+              "minor-quote": {
+                "N": 0,
+                "n": 0
+              },
+              "met-ok": {
+                "N": 5,
+                "n": 1
+              },
+              "notmet-ok": {
+                "N": 45,
+                "n": 1
+              }
+            },
+            "C3": {
+              "major": {
+                "N": 0,
+                "n": 0
+              },
+              "minor-content": {
+                "N": 0,
+                "n": 0
+              },
+              "minor-quote": {
+                "N": 6,
+                "n": 3
+              },
+              "met-ok": {
+                "N": 4,
+                "n": 0
+              },
+              "notmet-ok": {
+                "N": 46,
+                "n": 1
+              }
+            }
+          },
+          "P011_glm": {
+            "C1": {
+              "major": {
+                "N": 1,
+                "n": 1
+              },
+              "minor-content": {
+                "N": 0,
+                "n": 0
+              },
+              "minor-quote": {
+                "N": 0,
+                "n": 0
+              },
+              "met-ok": {
+                "N": 10,
+                "n": 2
+              },
+              "notmet-ok": {
+                "N": 40,
+                "n": 1
+              }
+            },
+            "C2": {
+              "major": {
+                "N": 2,
+                "n": 2
+              },
+              "minor-content": {
+                "N": 2,
+                "n": 1
+              },
+              "minor-quote": {
+                "N": 1,
+                "n": 0
+              },
+              "met-ok": {
+                "N": 11,
+                "n": 0
+              },
+              "notmet-ok": {
+                "N": 33,
+                "n": 1
+              }
+            },
+            "C3": {
+              "major": {
+                "N": 1,
+                "n": 1
+              },
+              "minor-content": {
+                "N": 0,
+                "n": 0
+              },
+              "minor-quote": {
+                "N": 0,
+                "n": 0
+              },
+              "met-ok": {
+                "N": 11,
+                "n": 2
+              },
+              "notmet-ok": {
+                "N": 41,
+                "n": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "items": {
+      "A": [
+        {
+          "id": "P051_claude|C1|Q3.6-06",
+          "cell": "minor-quote",
+          "tier": "low",
+          "complexity": 2.0,
+          "why": "minor-quote · 감사 △ (인용 불일치) · 순위 1/5"
+        },
+        {
+          "id": "P051_claude|C1|Q3.7-06",
+          "cell": "minor-quote",
+          "tier": "high",
+          "complexity": 3.5,
+          "why": "minor-quote · 감사 △ (인용 불일치) · 순위 2/5"
+        },
+        {
+          "id": "P051_claude|C1|Q5.1-01",
+          "cell": "minor-quote",
+          "tier": "low",
+          "complexity": 2.0,
+          "why": "minor-quote · 감사 △ (인용 불일치) · 순위 3/5"
+        },
+        {
+          "id": "P051_claude|C1|Q5.4-11",
+          "cell": "met-ok",
+          "tier": "low",
+          "complexity": 2.0,
+          "why": "met-ok · 감사 ✓ · Rater Met (−1) · 순위 1/3"
+        },
+        {
+          "id": "P051_claude|C2|Q4.2-04",
+          "cell": "major",
+          "tier": "low",
+          "complexity": 1.0,
+          "why": "major · 감사 ✗ (판정 보정) Met (−1) → Not met (0) · 순위 1/1"
+        },
+        {
+          "id": "P051_claude|C2|Q5.1-05",
+          "cell": "notmet-ok",
+          "tier": "mid",
+          "complexity": 3.0,
+          "why": "notmet-ok · 감사 ✓ · Rater Not met (0) · 순위 1/58"
+        },
+        {
+          "id": "P051_claude|C2|Q5.2-03",
+          "cell": "notmet-ok",
+          "tier": "low",
+          "complexity": 1.0,
+          "why": "notmet-ok · 감사 ✓ · Rater Not met (0) · 순위 2/58"
+        },
+        {
+          "id": "P051_claude|C2|Q5.3-04",
+          "cell": "met-ok",
+          "tier": "high",
+          "complexity": 4.5,
+          "why": "met-ok · 감사 ✓ · Rater Met (−1) · 순위 1/3"
+        },
+        {
+          "id": "P051_claude|C3|Q4.1-02",
+          "cell": "notmet-ok",
+          "tier": "mid",
+          "complexity": 2.5,
+          "why": "notmet-ok · 감사 ✓ · Rater Not met (0) · 순위 1/53"
+        },
+        {
+          "id": "P051_claude|C3|Q4.2-04",
+          "cell": "major",
+          "tier": "low",
+          "complexity": 1.0,
+          "why": "major · 감사 ✗ (판정 보정) Met (−1) → Not met (0) · 순위 1/2"
+        },
+        {
+          "id": "P051_claude|C3|Q5.3-04",
+          "cell": "major",
+          "tier": "high",
+          "complexity": 4.5,
+          "why": "major · 감사 ✗ (판정 보정) Met (−1) → Not met (0) · 순위 2/2"
+        },
+        {
+          "id": "P051_claude|C3|Q5.3-06",
+          "cell": "met-ok",
+          "tier": "low",
+          "complexity": 1.5,
+          "why": "met-ok · 감사 ✓ · Rater Met (−1) · 순위 1/3"
+        },
+        {
+          "id": "P051_deepseek|C1|Q3.4-15",
+          "cell": "notmet-ok",
+          "tier": "low",
+          "complexity": 1.5,
+          "why": "notmet-ok · 감사 ✓ · Rater Not met (0) · 순위 1/46"
+        },
+        {
+          "id": "P051_deepseek|C1|Q4.2-14",
+          "cell": "met-ok",
+          "tier": "low",
+          "complexity": 1.0,
+          "why": "met-ok · 감사 ✓ · Rater Met (−1) · 순위 2/13"
+        },
+        {
+          "id": "P051_deepseek|C1|Q4.3-05",
+          "cell": "notmet-ok",
+          "tier": "low",
+          "complexity": 1.0,
+          "why": "notmet-ok · 감사 ✓ · Rater Not met (0) · 순위 2/46"
+        },
+        {
+          "id": "P051_deepseek|C1|Q5.4-10",
+          "cell": "met-ok",
+          "tier": "mid",
+          "complexity": 3.0,
+          "why": "met-ok · 감사 ✓ · Rater Met (−1) · 순위 1/13"
+        },
+        {
+          "id": "P051_deepseek|C2|Q3.1-05",
+          "cell": "major",
+          "tier": "mid",
+          "complexity": 3.0,
+          "why": "major · 감사 ✗ (판정 보정) Met (−1) → Not met (0) · 순위 2/3"
+        },
+        {
+          "id": "P051_deepseek|C2|Q3.8-15",
+          "cell": "major",
+          "tier": "high",
+          "complexity": 4.0,
+          "why": "major · 감사 ✗ (판정 보정) Met (−1) → Not met (0) · 순위 1/3"
+        },
+        {
+          "id": "P051_deepseek|C2|Q4.2-11",
+          "cell": "major",
+          "tier": "low",
+          "complexity": 2.0,
+          "why": "major · 감사 ✗ (판정 보정) Met (−1) → Not met (0) · 순위 3/3"
+        },
+        {
+          "id": "P051_deepseek|C2|Q4.2-14",
+          "cell": "met-ok",
+          "tier": "low",
+          "complexity": 1.0,
+          "why": "met-ok · 감사 ✓ · Rater Met (−1) · 순위 1/14"
+        },
+        {
+          "id": "P051_deepseek|C3|Q3.7-03",
+          "cell": "major",
+          "tier": "high",
+          "complexity": 4.0,
+          "why": "major · 감사 ✗ (판정 보정) Not met (0) → Met (−1) · 순위 3/5"
+        },
+        {
+          "id": "P051_deepseek|C3|Q3.8-15",
+          "cell": "major",
+          "tier": "high",
+          "complexity": 4.0,
+          "why": "major · 감사 ✗ (판정 보정) Met (−1) → Not met (0) · 순위 1/5"
+        },
+        {
+          "id": "P051_deepseek|C3|Q4.1-02",
+          "cell": "notmet-ok",
+          "tier": "mid",
+          "complexity": 2.5,
+          "why": "notmet-ok · 감사 ✓ · Rater Not met (0) · 순위 1/56"
+        },
+        {
+          "id": "P051_deepseek|C3|Q5.4-15",
+          "cell": "major",
+          "tier": "low",
+          "complexity": 2.0,
+          "why": "major · 감사 ✗ (판정 보정) Met (−1) → Not met (0) · 순위 2/5"
+        },
+        {
+          "id": "P011_claude|C1|Q3.4-05",
+          "cell": "minor-content",
+          "tier": "high",
+          "complexity": 4.5,
+          "why": "minor-content · 감사 △ (사유·답변·환자 사실) [사유 부족] · 순위 1/3"
+        },
+        {
+          "id": "P011_claude|C1|Q3.6-03",
+          "cell": "minor-content",
+          "tier": "low",
+          "complexity": 2.0,
+          "why": "minor-content · 감사 △ (사유·답변·환자 사실) [답변 내용 오독] · 순위 2/3"
+        },
+        {
+          "id": "P011_claude|C1|Q3.8-15",
+          "cell": "major",
+          "tier": "high",
+          "complexity": 4.5,
+          "why": "major · 감사 ✗ (판정 보정) Not met (0) → Met (−1) · 순위 1/1"
+        },
+        {
+          "id": "P011_claude|C1|Q5.3-02",
+          "cell": "notmet-ok",
+          "tier": "mid",
+          "complexity": 3.0,
+          "why": "notmet-ok · 감사 ✓ · Rater Not met (0) · 순위 1/46"
+        },
+        {
+          "id": "P011_claude|C2|Q3.8-15",
+          "cell": "met-ok",
+          "tier": "high",
+          "complexity": 4.5,
+          "why": "met-ok · 감사 ✓ · Rater Met (−1) · 순위 1/7"
+        },
+        {
+          "id": "P011_claude|C2|Q4.2-04",
+          "cell": "major",
+          "tier": "low",
+          "complexity": 1.0,
+          "why": "major · 감사 ✗ (판정 보정) Met (−1) → Not met (0) · 순위 1/1"
+        },
+        {
+          "id": "P011_claude|C2|Q4.2-17",
+          "cell": "notmet-ok",
+          "tier": "mid",
+          "complexity": 3.0,
+          "why": "notmet-ok · 감사 ✓ · Rater Not met (0) · 순위 1/43"
+        },
+        {
+          "id": "P011_claude|C2|Q5.4-16",
+          "cell": "met-ok",
+          "tier": "low",
+          "complexity": 2.0,
+          "why": "met-ok · 감사 ✓ · Rater Met (−1) · 순위 2/7"
+        },
+        {
+          "id": "P011_claude|C3|Q3.6-03",
+          "cell": "notmet-ok",
+          "tier": "low",
+          "complexity": 2.0,
+          "why": "notmet-ok · 감사 ✓ · Rater Not met (0) · 순위 1/47"
+        },
+        {
+          "id": "P011_claude|C3|Q4.2-04",
+          "cell": "major",
+          "tier": "low",
+          "complexity": 1.0,
+          "why": "major · 감사 ✗ (판정 보정) Met (−1) → Not met (0) · 순위 1/1"
+        },
+        {
+          "id": "P011_claude|C3|Q5.1-05",
+          "cell": "minor-quote",
+          "tier": "mid",
+          "complexity": 2.5,
+          "why": "minor-quote · 감사 △ (인용 불일치) · 순위 1/2"
+        },
+        {
+          "id": "P011_claude|C3|Q5.3-06",
+          "cell": "minor-quote",
+          "tier": "low",
+          "complexity": 2.0,
+          "why": "minor-quote · 감사 △ (인용 불일치) · 순위 2/2"
+        },
+        {
+          "id": "P011_deepseek|C1|Q3.1-03",
+          "cell": "notmet-ok",
+          "tier": "high",
+          "complexity": 5.0,
+          "why": "notmet-ok · 감사 ✓ · Rater Not met (0) · 순위 1/46"
+        },
+        {
+          "id": "P011_deepseek|C1|Q3.8-15",
+          "cell": "met-ok",
+          "tier": "high",
+          "complexity": 4.5,
+          "why": "met-ok · 감사 ✓ · Rater Met (−1) · 순위 1/7"
+        },
+        {
+          "id": "P011_deepseek|C1|Q4.2-04",
+          "cell": "notmet-ok",
+          "tier": "low",
+          "complexity": 1.0,
+          "why": "notmet-ok · 감사 ✓ · Rater Not met (0) · 순위 2/46"
+        },
+        {
+          "id": "P011_deepseek|C1|Q5.4-16",
+          "cell": "met-ok",
+          "tier": "low",
+          "complexity": 2.0,
+          "why": "met-ok · 감사 ✓ · Rater Met (−1) · 순위 2/7"
+        },
+        {
+          "id": "P011_deepseek|C2|Q3.8-05",
+          "cell": "major",
+          "tier": "low",
+          "complexity": 1.5,
+          "why": "major · 감사 ✗ (판정 보정) Met (−1) → Not met (0) · 순위 2/2"
+        },
+        {
+          "id": "P011_deepseek|C2|Q4.2-04",
+          "cell": "notmet-ok",
+          "tier": "low",
+          "complexity": 1.0,
+          "why": "notmet-ok · 감사 ✓ · Rater Not met (0) · 순위 1/45"
+        },
+        {
+          "id": "P011_deepseek|C2|Q4.2-11",
+          "cell": "major",
+          "tier": "mid",
+          "complexity": 3.0,
+          "why": "major · 감사 ✗ (판정 보정) Met (−1) → Not met (0) · 순위 1/2"
+        },
+        {
+          "id": "P011_deepseek|C2|Q5.3-06",
+          "cell": "met-ok",
+          "tier": "low",
+          "complexity": 2.0,
+          "why": "met-ok · 감사 ✓ · Rater Met (−1) · 순위 1/8"
+        },
+        {
+          "id": "P011_deepseek|C3|Q3.1-03",
+          "cell": "met-ok",
+          "tier": "high",
+          "complexity": 5.0,
+          "why": "met-ok · 감사 ✓ · Rater Met (−1) · 순위 1/11"
+        },
+        {
+          "id": "P011_deepseek|C3|Q3.2-01",
+          "cell": "met-ok",
+          "tier": "low",
+          "complexity": 1.0,
+          "why": "met-ok · 감사 ✓ · Rater Met (−1) · 순위 2/11"
+        },
+        {
+          "id": "P011_deepseek|C3|Q4.2-11",
+          "cell": "major",
+          "tier": "mid",
+          "complexity": 3.0,
+          "why": "major · 감사 ✗ (판정 보정) Met (−1) → Not met (0) · 순위 1/1"
+        },
+        {
+          "id": "P011_deepseek|C3|Q4.2-19",
+          "cell": "notmet-ok",
+          "tier": "low",
+          "complexity": 2.0,
+          "why": "notmet-ok · 감사 ✓ · Rater Not met (0) · 순위 1/40"
+        }
+      ],
+      "B": [
+        {
+          "id": "P051_gpt|C1|Q3.5-02",
+          "cell": "notmet-ok",
+          "tier": "mid",
+          "complexity": 3.0,
+          "why": "notmet-ok · 감사 ✓ · Rater Not met (0) · 순위 1/57"
+        },
+        {
+          "id": "P051_gpt|C1|Q3.7-04",
+          "cell": "minor-quote",
+          "tier": "high",
+          "complexity": 4.0,
+          "why": "minor-quote · 감사 △ (인용 불일치) · 순위 1/1"
+        },
+        {
+          "id": "P051_gpt|C1|Q3.8-15",
+          "cell": "major",
+          "tier": "high",
+          "complexity": 4.0,
+          "why": "major · 감사 ✗ (판정 보정) Met (−1) → Not met (0) · 순위 1/1"
+        },
+        {
+          "id": "P051_gpt|C1|Q5.2-02",
+          "cell": "met-ok",
+          "tier": "low",
+          "complexity": 2.0,
+          "why": "met-ok · 감사 ✓ · Rater Met (−1) · 순위 1/9"
+        },
+        {
+          "id": "P051_gpt|C2|Q3.2-05",
+          "cell": "notmet-ok",
+          "tier": "low",
+          "complexity": 2.0,
+          "why": "notmet-ok · 감사 ✓ · Rater Not met (0) · 순위 1/60"
+        },
+        {
+          "id": "P051_gpt|C2|Q3.8-15",
+          "cell": "major",
+          "tier": "high",
+          "complexity": 4.0,
+          "why": "major · 감사 ✗ (판정 보정) Met (−1) → Not met (0) · 순위 2/2"
+        },
+        {
+          "id": "P051_gpt|C2|Q5.3-01",
+          "cell": "minor-quote",
+          "tier": "high",
+          "complexity": 3.5,
+          "why": "minor-quote · 감사 △ (인용 불일치) · 순위 1/1"
+        },
+        {
+          "id": "P051_gpt|C2|Q5.4-07",
+          "cell": "major",
+          "tier": "low",
+          "complexity": 2.0,
+          "why": "major · 감사 ✗ (판정 보정) Met (−1) → Not met (0) · 순위 1/2"
+        },
+        {
+          "id": "P051_gpt|C3|Q3.8-11",
+          "cell": "met-ok",
+          "tier": "high",
+          "complexity": 4.0,
+          "why": "met-ok · 감사 ✓ · Rater Met (−1) · 순위 1/8"
+        },
+        {
+          "id": "P051_gpt|C3|Q4.2-11",
+          "cell": "notmet-ok",
+          "tier": "low",
+          "complexity": 2.0,
+          "why": "notmet-ok · 감사 ✓ · Rater Not met (0) · 순위 2/59"
+        },
+        {
+          "id": "P051_gpt|C3|Q5.1-06",
+          "cell": "met-ok",
+          "tier": "low",
+          "complexity": 2.0,
+          "why": "met-ok · 감사 ✓ · Rater Met (−1) · 순위 2/8"
+        },
+        {
+          "id": "P051_gpt|C3|Q5.4-16",
+          "cell": "notmet-ok",
+          "tier": "mid",
+          "complexity": 3.0,
+          "why": "notmet-ok · 감사 ✓ · Rater Not met (0) · 순위 1/59"
+        },
+        {
+          "id": "P051_glm|C1|Q3.3-02",
+          "cell": "major",
+          "tier": "high",
+          "complexity": 3.5,
+          "why": "major · 감사 ✗ (판정 보정) Met (−1) → Not met (0) · 순위 1/1"
+        },
+        {
+          "id": "P051_glm|C1|Q3.7-06",
+          "cell": "minor-quote",
+          "tier": "high",
+          "complexity": 3.5,
+          "why": "minor-quote · 감사 △ (인용 불일치) · 순위 1/1"
+        },
+        {
+          "id": "P051_glm|C1|Q3.8-14",
+          "cell": "minor-content",
+          "tier": "mid",
+          "complexity": 3.0,
+          "why": "minor-content · 감사 △ (사유·답변·환자 사실) [사유 부족] · 순위 1/1"
+        },
+        {
+          "id": "P051_glm|C1|Q5.1-05",
+          "cell": "notmet-ok",
+          "tier": "mid",
+          "complexity": 3.0,
+          "why": "notmet-ok · 감사 ✓ · Rater Not met (0) · 순위 1/57"
+        },
+        {
+          "id": "P051_glm|C2|Q3.3-02",
+          "cell": "minor-quote",
+          "tier": "high",
+          "complexity": 3.5,
+          "why": "minor-quote · 감사 △ (인용 불일치) · 순위 1/16"
+        },
+        {
+          "id": "P051_glm|C2|Q3.4-05",
+          "cell": "minor-content",
+          "tier": "high",
+          "complexity": 4.5,
+          "why": "minor-content · 감사 △ (사유·답변·환자 사실) [사유 부족] · 순위 1/1"
+        },
+        {
+          "id": "P051_glm|C2|Q3.8-15",
+          "cell": "major",
+          "tier": "high",
+          "complexity": 4.0,
+          "why": "major · 감사 ✗ (판정 보정) Met (−1) → Not met (0) · 순위 1/1"
+        },
+        {
+          "id": "P051_glm|C2|Q5.4-10",
+          "cell": "met-ok",
+          "tier": "mid",
+          "complexity": 3.0,
+          "why": "met-ok · 감사 ✓ · Rater Met (−1) · 순위 1/3"
+        },
+        {
+          "id": "P051_glm|C3|Q3.6-01",
+          "cell": "notmet-ok",
+          "tier": "mid",
+          "complexity": 3.0,
+          "why": "notmet-ok · 감사 ✓ · Rater Not met (0) · 순위 1/43"
+        },
+        {
+          "id": "P051_glm|C3|Q3.8-15",
+          "cell": "major",
+          "tier": "high",
+          "complexity": 4.0,
+          "why": "major · 감사 ✗ (판정 보정) Met (−1) → Not met (0) · 순위 2/5"
+        },
+        {
+          "id": "P051_glm|C3|Q5.3-04",
+          "cell": "major",
+          "tier": "high",
+          "complexity": 4.5,
+          "why": "major · 감사 ✗ (판정 보정) Met (−1) → Not met (0) · 순위 3/5"
+        },
+        {
+          "id": "P051_glm|C3|Q5.4-10",
+          "cell": "major",
+          "tier": "mid",
+          "complexity": 3.0,
+          "why": "major · 감사 ✗ (판정 보정) Not met (0) → Met (−1) · 순위 1/5"
+        },
+        {
+          "id": "P011_gpt|C1|Q3.6-03",
+          "cell": "minor-quote",
+          "tier": "low",
+          "complexity": 2.0,
+          "why": "minor-quote · 감사 △ (인용 불일치) · 순위 1/8"
+        },
+        {
+          "id": "P011_gpt|C1|Q3.7-06",
+          "cell": "minor-quote",
+          "tier": "mid",
+          "complexity": 3.0,
+          "why": "minor-quote · 감사 △ (인용 불일치) · 순위 2/8"
+        },
+        {
+          "id": "P011_gpt|C1|Q3.8-15",
+          "cell": "major",
+          "tier": "high",
+          "complexity": 4.5,
+          "why": "major · 감사 ✗ (판정 보정) Not met (0) → Met (−1) · 순위 1/1"
+        },
+        {
+          "id": "P011_gpt|C1|Q5.3-04",
+          "cell": "notmet-ok",
+          "tier": "high",
+          "complexity": 4.0,
+          "why": "notmet-ok · 감사 ✓ · Rater Not met (0) · 순위 1/43"
+        },
+        {
+          "id": "P011_gpt|C2|Q3.4-05",
+          "cell": "minor-content",
+          "tier": "high",
+          "complexity": 4.5,
+          "why": "minor-content · 감사 △ (사유·답변·환자 사실) [환자 사실 오류] · 순위 2/2"
+        },
+        {
+          "id": "P011_gpt|C2|Q3.6-03",
+          "cell": "notmet-ok",
+          "tier": "low",
+          "complexity": 2.0,
+          "why": "notmet-ok · 감사 ✓ · Rater Not met (0) · 순위 1/45"
+        },
+        {
+          "id": "P011_gpt|C2|Q5.4-10",
+          "cell": "met-ok",
+          "tier": "mid",
+          "complexity": 2.5,
+          "why": "met-ok · 감사 ✓ · Rater Met (−1) · 순위 1/5"
+        },
+        {
+          "id": "P011_gpt|C2|Q5.4-15",
+          "cell": "minor-content",
+          "tier": "mid",
+          "complexity": 3.0,
+          "why": "minor-content · 감사 △ (사유·답변·환자 사실) [환자 사실 오류] · 순위 1/2"
+        },
+        {
+          "id": "P011_gpt|C3|Q3.1-05",
+          "cell": "minor-quote",
+          "tier": "high",
+          "complexity": 3.5,
+          "why": "minor-quote · 감사 △ (인용 불일치) · 순위 3/6"
+        },
+        {
+          "id": "P011_gpt|C3|Q3.4-05",
+          "cell": "minor-quote",
+          "tier": "high",
+          "complexity": 4.5,
+          "why": "minor-quote · 감사 △ (인용 불일치) · 순위 1/6"
+        },
+        {
+          "id": "P011_gpt|C3|Q4.1-05",
+          "cell": "minor-quote",
+          "tier": "low",
+          "complexity": 2.0,
+          "why": "minor-quote · 감사 △ (인용 불일치) · 순위 2/6"
+        },
+        {
+          "id": "P011_gpt|C3|Q4.2-13",
+          "cell": "notmet-ok",
+          "tier": "mid",
+          "complexity": 3.0,
+          "why": "notmet-ok · 감사 ✓ · Rater Not met (0) · 순위 1/46"
+        },
+        {
+          "id": "P011_glm|C1|Q3.3-05",
+          "cell": "notmet-ok",
+          "tier": "low",
+          "complexity": 1.0,
+          "why": "notmet-ok · 감사 ✓ · Rater Not met (0) · 순위 1/40"
+        },
+        {
+          "id": "P011_glm|C1|Q4.2-11",
+          "cell": "major",
+          "tier": "mid",
+          "complexity": 3.0,
+          "why": "major · 감사 ✗ (판정 보정) Met (−1) → Not met (0) · 순위 1/1"
+        },
+        {
+          "id": "P011_glm|C1|Q4.2-14",
+          "cell": "met-ok",
+          "tier": "low",
+          "complexity": 1.0,
+          "why": "met-ok · 감사 ✓ · Rater Met (−1) · 순위 2/10"
+        },
+        {
+          "id": "P011_glm|C1|Q5.2-03",
+          "cell": "met-ok",
+          "tier": "low",
+          "complexity": 1.0,
+          "why": "met-ok · 감사 ✓ · Rater Met (−1) · 순위 1/10"
+        },
+        {
+          "id": "P011_glm|C2|Q3.2-01",
+          "cell": "major",
+          "tier": "low",
+          "complexity": 1.0,
+          "why": "major · 감사 ✗ (판정 보정) Met (−1) → Not met (0) · 순위 2/2"
+        },
+        {
+          "id": "P011_glm|C2|Q3.8-01",
+          "cell": "notmet-ok",
+          "tier": "low",
+          "complexity": 2.0,
+          "why": "notmet-ok · 감사 ✓ · Rater Not met (0) · 순위 1/33"
+        },
+        {
+          "id": "P011_glm|C2|Q4.2-11",
+          "cell": "major",
+          "tier": "mid",
+          "complexity": 3.0,
+          "why": "major · 감사 ✗ (판정 보정) Met (−1) → Not met (0) · 순위 1/2"
+        },
+        {
+          "id": "P011_glm|C2|Q5.4-02",
+          "cell": "minor-content",
+          "tier": "low",
+          "complexity": 2.0,
+          "why": "minor-content · 감사 △ (사유·답변·환자 사실) [답변 내용 오독] · 순위 1/2"
+        },
+        {
+          "id": "P011_glm|C3|Q4.2-11",
+          "cell": "major",
+          "tier": "mid",
+          "complexity": 3.0,
+          "why": "major · 감사 ✗ (판정 보정) Met (−1) → Not met (0) · 순위 1/1"
+        },
+        {
+          "id": "P011_glm|C3|Q4.3-03",
+          "cell": "notmet-ok",
+          "tier": "mid",
+          "complexity": 3.0,
+          "why": "notmet-ok · 감사 ✓ · Rater Not met (0) · 순위 1/41"
+        },
+        {
+          "id": "P011_glm|C3|Q5.3-06",
+          "cell": "met-ok",
+          "tier": "low",
+          "complexity": 2.0,
+          "why": "met-ok · 감사 ✓ · Rater Met (−1) · 순위 1/11"
+        },
+        {
+          "id": "P011_glm|C3|Q5.4-10",
+          "cell": "met-ok",
+          "tier": "mid",
+          "complexity": 2.5,
+          "why": "met-ok · 감사 ✓ · Rater Met (−1) · 순위 2/11"
+        }
+      ]
+    }
+  }
+}

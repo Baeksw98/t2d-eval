@@ -310,8 +310,12 @@ def main_audit_check(argv, sid, path, man, units, models, probs):
         print('오류:', e, file=sys.stderr)
         return 1
     rule = select_audit_check.rule_of(man['gc']['sampling'])
-    print('규칙: 조합마다 이의(✗ → △ 내용 → △ 인용) 최대 %d건 + 감사 ✓ %s · seed %r' % (
-        rule['objections'], ' + '.join('%s %d' % kv for kv in rule['ok'].items()), man['gc']['sampling']['seed']))
+    if rule.get('total'):
+        print('규칙: 조합마다 정확히 %d건 = 이의(✗ → △ 내용 → △ 인용) 최대 %d건 + 감사 ✓ %d건 (met-ok / notmet-ok 번갈아), '
+              '이의가 모자라면 ✓ 로 채움 · seed %r' % (rule['total'], rule['objections'], rule['ok'], man['gc']['sampling']['seed']))
+    else:
+        print('규칙: 조합마다 이의(✗ → △ 내용 → △ 인용) 최대 %d건 + 감사 ✓ %s · seed %r' % (
+            rule['objections'], ' + '.join('%s %d' % kv for kv in rule['ok'].items()), man['gc']['sampling']['seed']))
     for pid, lst in items.items():
         per = {}
         for it in lst:

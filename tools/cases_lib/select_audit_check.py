@@ -28,6 +28,18 @@ Per frame:
                 then minor-content, then minor-quote;
   unproblematic "ok" judgments per ✓ cell (met-ok 1 + notmet-ok 1); a ✓ cell with fewer judgments gives its places to the other
                 ✓ cell (reported); both empty → none (reported).
+Fixed number per frame (set v8~, PI 2026-12-07 「각 조합별로 문항을 총 4개씩」): "audit_check": {"objections": 3, "ok": 1,
+"total": 4} — "ok" an integer = that many ✓ judgments, "total" = judgments per frame (exactly; fewer only when the frame is smaller):
+  objections    up to "objections", in the same severity order;
+  ✓             "ok" judgments; the cell of the first one alternates met-ok / notmet-ok as a checkerboard over patient × model ×
+                combination (parity p = (patient index + model index) % 2, indices = order of first appearance in the Part's first
+                sequence; combination c: met-ok when (c − 1 + p) is even, else notmet-ok), so every Part, model, patient and
+                combination number gets as many met-ok as notmet-ok first ✓ judgments as the counts allow (2 patients × 2 models ×
+                3 combinations: 6 / 6 per Part, 3 / 3 per model and per patient, 2 / 2 per combination number); further ✓ places
+                keep alternating;
+  shortfall     a frame with fewer objections than "objections" fills the places up to "total" with ✓ judgments (continuing the
+                alternation; a ✓ cell that runs out gives its place to the other), then with further objections in severity
+                order (reported).
 Inside a cell the judgments are ranked by sha256("<seed>|<judgment id>") (hex ascending — the rank() of select_tracks.py and
 select_gc_items.py) and taken from the top.
 Strata = answer × combination × cell: gc.sampling.strata[Part][answer]["C<k>"][cell] = {N eligible, n selected} (all five cells,
@@ -73,28 +85,67 @@ def cell_of(rec, k=0):
 
 
 def rule_of(smp):
-    """The manifest's sampling.audit_check rule, completed with the PI's defaults; ValueError when malformed."""
+    """The manifest's sampling.audit_check rule, completed with the PI's defaults; ValueError when malformed.
+    → {'objections': int, 'ok': {cell: int} (per-cell form, v7) | int (alternating form, v8~), 'total': int | None}."""
     r = (smp or {}).get('audit_check')
     if r is None:
-        return {'objections': DEFAULT_RULE['objections'], 'ok': dict(DEFAULT_RULE['ok'])}
+        return {'objections': DEFAULT_RULE['objections'], 'ok': dict(DEFAULT_RULE['ok']), 'total': None}
     err = rule_error(r)
     if err:
         raise ValueError(err)
-    return {'objections': r.get('objections', DEFAULT_RULE['objections']), 'ok': dict(r.get('ok', DEFAULT_RULE['ok']))}
+    ok = r.get('ok', DEFAULT_RULE['ok'])
+    return {'objections': r.get('objections', DEFAULT_RULE['objections']), 'ok': dict(ok) if isinstance(ok, dict) else ok,
+            'total': r.get('total')}
+
+
+def _nat(v):
+    return isinstance(v, int) and not isinstance(v, bool) and v >= 0
 
 
 def rule_error(r):
-    """'' or a Korean message when gc.sampling.audit_check is malformed."""
-    if not isinstance(r, dict) or set(r) - {'objections', 'ok'}:
-        return '"gc.sampling.audit_check" 는 {"objections": 6, "ok": {"met-ok": 1, "notmet-ok": 1}} 형식이어야 합니다'
+    """'' or a Korean message when gc.sampling.audit_check is malformed. Two forms: {"objections": 6, "ok": {"met-ok": 1,
+    "notmet-ok": 1}} (v7) or {"objections": 3, "ok": 1, "total": 4} (v8~: fixed number per combination, ✓ cell alternating)."""
+    if not isinstance(r, dict) or set(r) - {'objections', 'ok', 'total'}:
+        return ('"gc.sampling.audit_check" 는 {"objections": 6, "ok": {"met-ok": 1, "notmet-ok": 1}} 또는 '
+                '{"objections": 3, "ok": 1, "total": 4} 형식이어야 합니다')
     o = r.get('objections', DEFAULT_RULE['objections'])
-    if not isinstance(o, int) or isinstance(o, bool) or o < 0:
+    if not _nat(o):
         return '"gc.sampling.audit_check.objections" 는 0 이상의 정수여야 합니다 — 받은 값 %r' % (o,)
     ok = r.get('ok', DEFAULT_RULE['ok'])
-    if not isinstance(ok, dict) or sorted(ok) != sorted(OK_CELLS) or not all(
-            isinstance(v, int) and not isinstance(v, bool) and v >= 0 for v in ok.values()):
+    if 'total' in r:
+        tot = r['total']
+        if not _nat(ok):
+            return '"total" 이 있으면 "gc.sampling.audit_check.ok" 는 0 이상의 정수여야 합니다 (감사 ✓ 판정 수, 칸은 번갈아) — 받은 값 %r' % (ok,)
+        if not _nat(tot) or tot < 1 or tot < o + ok:
+            return '"gc.sampling.audit_check.total" 은 objections + ok 이상인 1 이상의 정수여야 합니다 — 받은 값 %r' % (tot,)
+        return ''
+    if not isinstance(ok, dict) or sorted(ok) != sorted(OK_CELLS) or not all(_nat(v) for v in ok.values()):
         return '"gc.sampling.audit_check.ok" 는 {"met-ok": 정수, "notmet-ok": 정수} 여야 합니다 — 받은 값 %r' % (ok,)
     return ''
+
+
+def max_ok(rule):
+    """The most ✓ judgments one frame may have under the rule."""
+    return rule['total'] if rule.get('total') else sum(rule['ok'].values())
+
+
+def parity_of(part):
+    """{answer: 0|1} of an audit_check Part for the alternating ✓ cell: (patient index + model index) % 2, indices = order of
+    first appearance in the Part's first sequence (answer key = '<patient>_<model>')."""
+    seq = part['sequences'][0]
+    pats, mods = [], []
+    for a in seq:
+        pt, md = a.split('_', 1)
+        if pt not in pats:
+            pats.append(pt)
+        if md not in mods:
+            mods.append(md)
+    return {a: (pats.index(a.split('_', 1)[0]) + mods.index(a.split('_', 1)[1])) % 2 for a in seq}
+
+
+def first_ok_cell(parity, combo):
+    """The cell of a frame's first ✓ judgment under the alternating rule (met-ok when (combo − 1 + parity) is even)."""
+    return 'met-ok' if (combo - 1 + parity) % 2 == 0 else 'notmet-ok'
 
 
 def frame(unit3, combo, smp):
@@ -114,11 +165,53 @@ def _why(rec, cell, k, pos, size):
     return '%s · %s%s · 순위 %d/%d' % (cell, CELL_TEXT[cell], extra, pos, size)
 
 
-def select_block(answer, combo, recs, smp, rule, k, notes, pid):
-    """One answer × combination. recs = its frame. Returns (picked [(rec, cell, position in the cell)], strata {cell: {N, n}})."""
+def _alt_take(answer, combo, by, rule, parity, notes, pid):
+    """The alternating form (rule['total']): {cell: n} for one frame (see the module docstring)."""
+    take = {c: 0 for c in AK_CELLS}
+    room = rule['objections']
+    for c in OBJECTION_CELLS:
+        take[c] = min(room, len(by[c]))
+        room -= take[c]
+    if len(by['major']) > rule['objections']:
+        notes.append('Part %s %s C%d: ✗ (판정 보정) %d건 중 순위가 높은 %d건만 골랐습니다 (이의 한도 %d)' % (
+            pid, answer, combo, len(by['major']), take['major'], rule['objections']))
+    n_obj = sum(take.values())
+    n_ok = rule['total'] - n_obj             # ✓ places: rule['ok'] + the objections' shortfall
+    cur = first_ok_cell(parity, combo)
+    for _ in range(n_ok):
+        other = OK_CELLS[1 - OK_CELLS.index(cur)]
+        c = cur if take[cur] < len(by[cur]) else other if take[other] < len(by[other]) else None
+        if c is None:
+            break
+        if c != cur:
+            notes.append('Part %s %s C%d: %s 이 모자라 %s 에서 골랐습니다' % (pid, answer, combo, cur, c))
+        take[c] += 1
+        cur = other
+    short = rule['total'] - sum(take.values())
+    if short > 0:                             # ✓ ran out → further objections in severity order
+        for c in OBJECTION_CELLS:
+            more = min(short, len(by[c]) - take[c])
+            if more > 0:
+                take[c] += more
+                short -= more
+                notes.append('Part %s %s C%d: 감사 ✓ 판정이 모자라 이의(%s) %d건을 더 골랐습니다' % (pid, answer, combo, c, more))
+    if short > 0:
+        notes.append('Part %s %s C%d: 판정이 %d건뿐이라 %d건을 덜 골랐습니다' % (pid, answer, combo, sum(len(v) for v in by.values()), short))
+    if n_obj < rule['objections']:
+        notes.append('Part %s %s C%d: 이의(△/✗)가 %d건뿐이라 감사 ✓ %d건으로 채웠습니다' % (pid, answer, combo, n_obj, n_ok - rule['ok']))
+    return take
+
+
+def select_block(answer, combo, recs, smp, rule, k, notes, pid, parity=0):
+    """One answer × combination. recs = its frame; parity = the answer's checkerboard parity (alternating form only).
+    Returns (picked [(rec, cell, position in the cell)], strata {cell: {N, n}})."""
     seed = smp['seed']
     by = {c: sorted((r for r in recs if cell_of(r, k) == c), key=lambda r: (select_tracks.rank(seed, r['id']), r['id']))
           for c in AK_CELLS}
+    if rule.get('total'):
+        take = _alt_take(answer, combo, by, rule, parity, notes, pid)
+        picked = [(r, c, pos) for c in AK_CELLS for pos, r in enumerate(by[c][:take[c]], 1)]
+        return picked, {c: {'N': len(by[c]), 'n': take[c]} for c in AK_CELLS}
     take = {c: 0 for c in AK_CELLS}
     room = rule['objections']
     for c in OBJECTION_CELLS:
@@ -162,6 +255,7 @@ def select_part(part, units3, smp, cx, k, n_combos, notes):
         raise ValueError('Part %s: Phase 1 판정에는 처방 조합이 없어 audit_check 에서 고를 수 없습니다 (gc.sampling.phases)' % pid)
     tiers = smp.get('tiers') or {'high': 3.5, 'mid': 2.5}
     items, strata = [], {}
+    par = parity_of(part)
     for answer in part['sequences'][0]:
         if answer not in units3:
             raise ValueError('Part %s: %s 의 채점·감사 보고서가 없습니다' % (pid, answer))
@@ -171,7 +265,7 @@ def select_part(part, units3, smp, cx, k, n_combos, notes):
         strata[answer] = {}
         for combo in range(1, nc + 1):
             recs = frame(units3[answer], combo, smp)
-            picked, st = select_block(answer, combo, recs, smp, rule, k, notes, pid)
+            picked, st = select_block(answer, combo, recs, smp, rule, k, notes, pid, par[answer])
             strata[answer]['C%d' % combo] = st
             if not picked:
                 notes.append('Part %s %s C%d: 고를 판정이 없습니다 (이 조합을 고르면 확인할 판정이 없음)' % (pid, answer, combo))

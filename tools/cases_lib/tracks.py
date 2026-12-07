@@ -93,10 +93,12 @@ def _slim_audit(a):
     return a
 
 
-def build(man, models, units3, rc_units, expert_sources, problems, where, n_combos=None):
+def build(man, models, units3, rc_units, expert_sources, problems, where, n_combos=None, translations=None):
     """units3 {key: parsed format-3 unit}, rc_units {key: parsed rater-comparison unit} (may be {}),
     expert_sources {element: {seg: {...}}} (cases/expert/gc_sources.json 'elements'),
-    n_combos {answer: number of drug combinations of its CDSS output} (audit_check Parts; None → gc_parse.MAX_COMBOS).
+    n_combos {answer: number of drug combinations of its CDSS output} (audit_check Parts; None → gc_parse.MAX_COMBOS),
+    translations {sha1 of a passage: {en, spans, ko}} (cases/expert/gc_translations.json 'passages', sets with
+    gc.expert.translations, v8~; None = none): every passage of a shown element gets segs[k].tr = {s: spans, ko} (guideline.translation).
     Returns (gc_units {ukey: front-end unit}, parts [design parts], backend {units, parts, judges}, sources {element: map},
     stats) or None on error."""
     gc = man['gc']
@@ -242,6 +244,8 @@ def build(man, models, units3, rc_units, expert_sources, problems, where, n_comb
                 smap = guideline.source_map(rec['source'], el, expert_sources, problems, where)
                 if el in sources and sources[el]['_label'] != rec['source']['label'] + '\n' + rec['source']['quote']:
                     problems.error(where, '%s 의 가이드라인 출처가 환자·모델마다 다릅니다 [source-differs]' % el)
+                if el not in sources and translations is not None:
+                    guideline.attach_translations(smap, rec['source'], el, translations, problems, where)
                 sources.setdefault(el, dict(smap, _label=rec['source']['label'] + '\n' + rec['source']['quote']))
                 refsets = []
                 if 'rater' in it:
@@ -362,12 +366,13 @@ def _ak_rule(gc):
 
 def _ak_complete(part, answers, seen, n_combos, rule, strata, problems, where, units3=None, smp=None, k=0):
     """After an audit_check Part's items: every combination of every answer has judgments, at most rule['objections'] objections
-    (△/✗) and sum(rule['ok']) ✓ judgments each, the strata's n (strata = gc.sampling.strata[Part]) = the judgments taken and,
+    (△/✗) and sum(rule['ok']) ✓ judgments each (fixed-number form, v8~: exactly min(total, frame) judgments, at most total ✓ and
+    more objections only where the ✓ of the frame ran out), the strata's n (strata = gc.sampling.strata[Part]) = the judgments taken and,
     when units3 {answer: parsed format-3 unit} and smp (gc.sampling) are given, the strata's N = the judgments of each cell in the
     frame recomputed from the Part documents (select_audit_check.frame; k = the Part's audit column) — the analysis weights N/n.
     Returns {answer: {combination: n}}."""
     pid = part['id']
-    max_ok = sum(rule['ok'].values())
+    max_ok = select_audit_check.max_ok(rule)
     per = {}
     for a in answers:
         per[a] = {}
@@ -375,12 +380,16 @@ def _ak_complete(part, answers, seen, n_combos, rule, strata, problems, where, u
             got = seen.get((pid, a, c)) or {}
             n = sum(got.values())
             per[a][c] = n
+            fr = None
             if units3 is not None and smp is not None and a in units3:
                 rec_st = (strata.get(a) or {}).get('C%d' % c) or {}
                 try:
                     fr = select_audit_check.frame(units3[a], c, smp)
                 except ValueError:
                     fr = None   # a malformed eligible rule is reported by validate.py
+                if fr is not None and rule.get('total') and n != min(rule['total'], len(fr)):
+                    problems.error(where, 'Part %s: %s 조합 %d 의 판정이 %d건입니다 — 규칙은 조합마다 %d건 (gc.sampling.audit_check.total) [wrong-count]' % (
+                        pid, a, c, n, min(rule['total'], len(fr))), 'python3 tools/select_gc_items.py --set <세트> --write 로 다시 만드세요')
                 if fr is not None:
                     want_n = {cell: 0 for cell in select_audit_check.AK_CELLS}
                     for r in fr:
@@ -397,9 +406,12 @@ def _ak_complete(part, answers, seen, n_combos, rule, strata, problems, where, u
                 continue
             obj = sum(v for cell, v in got.items() if cell in select_audit_check.OBJECTION_CELLS)
             ok = n - obj
-            if obj > rule['objections']:
+            lim = rule['objections']
+            if rule.get('total') and fr is not None:   # fixed number: ✓ that ran out are replaced by further objections
+                lim = max(lim, rule['total'] - sum(1 for r in fr if select_audit_check.cell_of(r, k) in select_audit_check.OK_CELLS))
+            if obj > lim:
                 problems.error(where, 'Part %s: %s 조합 %d 의 이의(△/✗) 판정이 %d건입니다 (최대 %d건) [too-many-objections]' % (
-                    pid, a, c, obj, rule['objections']))
+                    pid, a, c, obj, lim))
             if ok > max_ok:
                 problems.error(where, 'Part %s: %s 조합 %d 의 감사 ✓ 판정이 %d건입니다 (최대 %d건) [too-many-ok]' % (pid, a, c, ok, max_ok))
             rec_st = (strata.get(a) or {}).get('C%d' % c) or {}

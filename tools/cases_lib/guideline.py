@@ -174,3 +174,54 @@ def locate(quote, source, own_label=None, smap=None):
                 return own
         return [pick[0]]
     return sorted(set(h[0] for h in hits))
+
+
+# ---------------------------------------------------------------------------------- Korean translations (set v8~, PI 2026-12-07)
+# 「인용출처는 항상 국문 번역과 원문은 영어로 … 그 해당 paragraph 문단에서 어느 sentence에서 인용을 가져와서 평가하는건지」:
+# cases/expert/gc_translations.json {"passages": {sha1(passage text, exact): {"elements", "en": [sentences], "spans": [[start, end)],
+# "ko": [Korean sentences]}}} — the passage split into sentences (spans = character offsets into the exact passage text,
+# en[i] = text[start:end)), each sentence translated by two independent AI translators and adjudicated by a third (the study
+# team reviews the file). The screen shows the Korean sentences above the English original and marks the Korean sentences whose
+# English sentence holds an AI quote (gc/gc.js).
+def passage_key(text):
+    return hashlib.sha1(text.encode('utf-8')).hexdigest()
+
+
+def translation_error(text, e):
+    """'' or why the translation entry e does not fit the passage text."""
+    if not isinstance(e, dict):
+        return 'entry is not an object'
+    sp, en, ko = e.get('spans'), e.get('en'), e.get('ko')
+    if not (isinstance(sp, list) and isinstance(en, list) and isinstance(ko, list)) or not sp or not (len(sp) == len(en) == len(ko)):
+        return 'spans / en / ko missing or of different lengths'
+    last = 0
+    for i, (a, b) in enumerate(sp):
+        if not (isinstance(a, int) and isinstance(b, int) and last <= a < b <= len(text)):
+            return 'span %d %r out of order or outside the passage' % (i, [a, b])
+        if text[a:b] != en[i]:
+            return 'sentence %d differs from the passage text' % i
+        if text[last:a].strip():
+            return 'text before sentence %d is not covered' % i
+        if not isinstance(ko[i], str) or not ko[i].strip():
+            return 'Korean sentence %d is empty' % i
+        last = b
+    if text[last:].strip():
+        return 'text after the last sentence is not covered'
+    return ''
+
+
+def attach_translations(smap, source, element, translations, problems=None, where=''):
+    """segs[k]['tr'] = {'s': spans, 'ko': [...]} for every passage of the element; [missing-translation] / [bad-translation]."""
+    for k, seg in enumerate(segments_of(source)):
+        e = translations.get(passage_key(seg))
+        err = 'no entry' if e is None else translation_error(seg, e)
+        if err:
+            if problems is not None:
+                code = 'missing-translation' if e is None else 'bad-translation'
+                problems.error(where, '%s 원문 %d 의 국문 번역: %s [%s]' % (element, k, err, code),
+                               'cases/expert/gc_translations.json 에 이 원문(sha1 %s)의 번역을 넣으세요' % passage_key(seg)[:12])
+            continue
+        if problems is not None and any(x.startswith('[임시]') for x in e['ko']):
+            problems.warn(where, '%s 원문 %d 의 국문 번역이 임시본입니다 [provisional-translation]' % (element, k))
+        smap['segs'][k]['tr'] = {'s': [list(x) for x in e['spans']], 'ko': list(e['ko'])}
+
