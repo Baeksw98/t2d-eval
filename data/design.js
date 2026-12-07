@@ -129,11 +129,11 @@ window.T2D_DESIGN = {
  },
  "gc": {
   "per_session": 4,
-  "minutes_per_item": 1.5,
+  "minutes_per_item": 1.8,
   "tracks": true,
   "minutes": [
    30,
-   50
+   60
   ],
   "parts": [
    {
@@ -173,7 +173,7 @@ window.T2D_DESIGN = {
     "items": 62,
     "minutes": [
      30,
-     50
+     60
     ],
     "items_range": [
      12,
@@ -217,7 +217,7 @@ window.T2D_DESIGN = {
     "items": 56,
     "minutes": [
      30,
-     50
+     55
     ],
     "items_range": [
      12,

@@ -3,7 +3,7 @@ window.T2D_DESIGN = {
  "set_id": "v7",
  "data_version": "v7.ca-56e63193",
  "gc_data_version": "v7.gc-a37f4b2a",
- "status": "draft",
+ "status": "frozen",
  "title": {
   "ko": "가상 환자 P011·P051 × CDSS 4종, 7문장 답안 (가이드라인 부합도 본평가: 모델마다 처방 조합을 고른 뒤 AI 감사의 이의 확인, Part A·B)",
   "en": "Virtual patients P011 and P051 × 4 CDSS, 7-sentence answers (guideline concordance, main evaluation: per CDSS one chosen drug combination, then the AI audit's objections; Parts A and B)"
@@ -129,11 +129,11 @@ window.T2D_DESIGN = {
  },
  "gc": {
   "per_session": 4,
-  "minutes_per_item": 1.5,
+  "minutes_per_item": 1.8,
   "tracks": true,
   "minutes": [
    30,
-   50
+   60
   ],
   "parts": [
    {
@@ -173,7 +173,7 @@ window.T2D_DESIGN = {
     "items": 62,
     "minutes": [
      30,
-     50
+     60
     ],
     "items_range": [
      12,
@@ -217,7 +217,7 @@ window.T2D_DESIGN = {
     "items": 56,
     "minutes": [
      30,
-     50
+     55
     ],
     "items_range": [
      12,

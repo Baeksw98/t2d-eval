@@ -652,7 +652,6 @@ details.gc-rd-all { margin-top: 16px; }
 /* 잠긴 화면의 고르지 않은 카드: 글자는 그대로 진하게(대비 유지 — 「처방 자세히」로 비교할 수 있음), 회색 바탕 + 점선 테두리로만 구분 */
 .gc-pick.muted { background: var(--surface-3); border-style: dashed; border-color: var(--line-2); box-shadow: none; }
 .gc-pick.muted .gc-pick-btn { cursor: not-allowed; }
-.gc-ak-src { margin-top: 8px; }
 .gc-ak-letters { margin-top: 8px; }
 .gc-pick-tag { font-size: 12.5px; font-weight: 800; color: #fff; background: var(--accent); border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
 details.gc-rx { margin: 0 16px; border-top: 1px dashed var(--line-2); }
@@ -684,7 +683,8 @@ details.gc-rx[open] { padding-bottom: 14px; }
 .drug.increase em, .badge.increase { background: var(--navy-bg); color: #fff; }
 .dock-note { margin: 0; font-size: 12.5px; color: var(--muted); text-align: center; line-height: 1.4; }
 
-/* ---------- audit_check 판정: ① AI 감사 의견 → ② 충돌 지점(채점 항목 · CDSS 답변 · AI 채점) → 질문 하나 ---------- */
+/* ---------- audit_check 판정 (PI 2026-12-07): ① CDSS 답변 (조합 처방 · 문항 · 답) → ② AI 채점 (채점 항목 · 감점 기준(펼침) · 출처 팝업)
+   → 질문 1 → ③ AI 감사 (질문 1 뒤에 열림) → 질문 2 ---------- */
 .gc-ak-line {
   margin-top: 12px; padding: 9px 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line);
   border-left: 4px solid var(--line-hover); font-size: 15px; font-weight: 600; line-height: 1.75; color: var(--text);
@@ -693,36 +693,85 @@ details.gc-rx[open] { padding-bottom: 14px; }
 .gc-ak-audit.minor .gc-ak-line { border-left-color: var(--amber); }
 .gc-ak-audit.ok .gc-ak-line { border-left-color: var(--teal); }
 .gc-ak-line .vd { vertical-align: 1px; }
-.gc-ak-sum { margin-top: 12px; font-size: 15px; font-weight: 600; line-height: 1.75; color: var(--text); }
-.gc-ak-sum .vd { font-size: 13px; padding: 0 8px; vertical-align: 1px; }
 .gc-ak-blk { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line-2); }
-.gc-ak-sum + .gc-ak-blk { margin-top: 12px; }
 .gc-step-head + .gc-ak-blk { border-top: 0; padding-top: 0; }
 .gc-ak-k { margin: 0 0 6px; font-size: 13px; font-weight: 800; color: var(--navy-2); letter-spacing: .02em; }
 .gc-ak-elem-t { margin: 0; font-size: 16px; font-weight: 700; color: var(--navy); line-height: 1.5; }
 .gc-ak-elem-t .gc-elem-id { vertical-align: 1px; }
 .gc-ak-dot { color: var(--faint); }
-.gc-ak-crit { margin: 8px 0 0; font-size: 14.5px; line-height: 1.65; color: var(--text); }
+.gc-ak-crit { margin: 8px 0 0; font-size: 14.5px; line-height: 1.65; color: var(--text); }   /* 다른 판정 팝업의 감점 기준 */
 .gc-ak-crit-k {
   display: inline-block; font-size: 12px; font-weight: 800; color: var(--muted); background: var(--chip-bg); border-radius: 6px;
   padding: 1px 7px; margin-right: 8px;
 }
-.gc-ak-elem .gc-more-btn { padding-top: 0; min-height: 36px; }
 .gc-ak-elem .gc-src { margin-top: 6px; }
+.gc-ak-raterstep .gc-ak-elem + .mini, .gc-ak-raterstep .gc-ak-elem + .gc-cat { margin-top: 14px; }
 .gc-ak-where { margin: 0; font-size: 14px; font-weight: 700; color: var(--navy); line-height: 1.5; }
 .gc-ak-where .muted { font-weight: 600; }
-.gc-ak-ans .gc-qtext { margin-top: 6px; }
+.gc-ak-rx .cc-drugs { margin-top: 2px; }
+.gc-ak-q .gc-ak-k .gc-ak-dot { font-weight: 600; }
+.gc-ak-qt { margin: 0; font-size: 15.5px; font-weight: 600; line-height: 1.6; color: var(--navy); }
+.gc-ak-ans .gc-ans-body { margin-top: 2px; }
 .gc-ak-ans .cc-drugs { margin-top: 8px; }
 .gc-ak-rater-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
 .gc-ak-rater-h .gc-ak-k { margin: 0; }
 .gc-ak-rater .mini { margin-top: 10px; }
-/* 질문: 이유는 하나만 (동그라미) · 답한 뒤 '이 판정은 … 기록됩니다' */
-.gc-reasons.one .rs-box { border-radius: 50%; }
-.ch.rs.one[aria-pressed="true"] .rs-box::after {
-  width: 10px; height: 10px; border: 0; border-radius: 50%; background: var(--navy-bg); transform: none;
+/* ② · ③ 아래 토글 「감점 기준」 · 「인용 출처 n」 (n = 항목 수, 2개 이상일 때만) → 바로 아래 패널. 노랑 = AI 채점 · 초록 = AI 감사 */
+.gc-ak-tgls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.gc-ak-tgl {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 12px 6px 14px; margin: 0; border-radius: 999px;
+  border: 1px solid var(--line-2); background: var(--card); color: var(--teal-ink); font: inherit; font-size: 14.5px; font-weight: 700;
+  line-height: 1.3; cursor: pointer; touch-action: manipulation; transition: background-color .15s, border-color .15s;
 }
-.gc-ak-rec { margin: 12px 0 0; font-size: 14px; color: var(--muted); line-height: 1.5; }
-.gc-ak-rec b { color: var(--navy); }
+.gc-ak-tgl::after {
+  content: ""; flex: none; width: 7px; height: 7px; margin: -4px 2px 0 2px;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform .15s;
+}
+.gc-ak-tgl[aria-expanded="true"] { background: var(--teal-soft); border-color: var(--teal-soft-line); color: var(--teal-soft-ink); }
+.gc-ak-tgl[aria-expanded="true"]::after { transform: rotate(-135deg); margin-top: 4px; }
+.gc-ak-tgl:hover { border-color: var(--line-hover); }
+.gc-ak-tgl:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.gc-ak-n {
+  display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;
+  background: var(--chip-bg); color: var(--text-2); font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums;
+}
+.gc-ak-pnl {
+  margin-top: 8px; padding: 12px 14px; background: var(--surface-4); border: 1px solid var(--line); border-radius: 12px;
+  scroll-margin-top: calc(var(--topbar-h) + 12px); overflow-wrap: anywhere;
+}
+.gc-ak-pnl[hidden] { display: none; }
+.gc-ak-pnl:focus { outline: none; }
+.gc-ak-pnl:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.gc-ak-pnl > .gc-hl-legend:first-child, .gc-ak-pnl > div > .gc-hl-legend:first-child { margin: 0 0 10px; }
+.gc-ak-ct { margin: 0; font-size: 15px; line-height: 1.75; color: var(--text); }
+.gc-ak-pnl details.gc-more { margin-top: 8px; }
+.gc-ak-pnl details.gc-more > summary { padding-top: 8px; min-height: 40px; }
+.gc-ak-pnl details.gc-more > .gc-ak-ct, .gc-ak-pnl details.gc-more > .gc-psg-t { margin-top: 2px; }
+.gc-ak-pnl .mini { margin-top: 12px; }
+.gc-ak-srcbtn { display: block; margin-top: 4px; text-align: left; }
+.gc-ak-ents { list-style: none; margin: 0; padding: 0; }
+.gc-ak-ent + .gc-ak-ent { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line-2); }
+.gc-ak-ent.go + .gc-ak-ent.go { margin-top: 0; padding-top: 0; border-top: 0; }   /* ③ 의 「② … 에 표시」 줄은 붙여서 */
+.gc-ak-ent-src { margin: 0 0 4px; font-size: 13px; font-weight: 700; color: var(--text-2); line-height: 1.5; }
+.gc-ak-ent .gc-psg-t { font-size: 15px; }
+.gc-ak-ent-t { margin: 0; font-size: 14.5px; line-height: 1.65; color: var(--text); }
+.gc-ak-ent .qloc.miss { margin-top: 6px; }
+.gc-ak-ent .gc-psg { background: var(--card); }
+.gc-ak-est {
+  display: inline-block; margin-left: 4px; padding: 0 5px; border: 1px solid var(--line-2); border-radius: 6px;
+  font-size: 11.5px; font-weight: 800; color: var(--muted); line-height: 1.6; vertical-align: 1px;
+}
+.gc-ak-go, .gc-ak-ptbtn { padding-top: 0; min-height: 40px; text-align: left; }
+.gc-ak-ptbtn { display: block; margin-top: 2px; }
+.gc-ak-cq {
+  margin: 4px 0 0; padding: 8px 12px; border-left: 3px solid var(--hl-r-line); background: var(--quote-r-bg); border-radius: 0 10px 10px 0;
+  font-size: 14.5px; line-height: 1.7; color: var(--text);
+}
+.gc-ak-cq.a { border-left-color: var(--teal); background: var(--quote-a-bg); }
+.gc-ak-cq-who { display: block; margin-bottom: 2px; font-size: 12px; font-weight: 800; color: var(--muted); }
+/* ① 에 표시되지 않은 답변 인용 (다른 조합의 답 · 처방 표 · 답변에서 찾을 수 없음) — 감사의 것은 초록 */
+.gc-ak-amiss { margin-top: 4px; }
+.gc-quotes.a q { border-left-color: var(--teal); background: var(--quote-a-bg); }
 
 /* ---------- 하던 검증이 있습니다 (모든 세트): 이어서 하기 / 처음부터 다시 하기 ---------- */
 .gc-resume .gc-h1 { margin-top: 6px; }

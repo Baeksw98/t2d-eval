@@ -447,19 +447,20 @@ const SITE_PAGES = ['/', '/about/', '/qr/', '/qr/main/', '/qr/ca/', '/qr/gc/'];
     await p.goto(base + '/about/', { waitUntil: 'networkidle' });
     ok(await p.isVisible('#setNow') && (await p.innerText('#setNow')) === `지금 쓰는 케이스 세트 ${ACT.set_id} · 환자 ${ACT_NP}명 × 모델 ${ACT_NM}종`, 'About shows the current case set: ' + (await p.innerText('#setNow')));
     // QR GC page / poster: the step and invitation texts describe the active GC set's instrument (v7~ audit_check: one regimen per
-    // model, then one question per judgment; v1–v6: the two questions)
+    // model, then — site v7.1 — the two questions per judgment of that regimen; v1–v6: the two questions)
     const akSet = !!(ACT.gc && (ACT.gc.parts || []).some(x => !x.pilot && x.kind === 'audit_check'));
     await p.goto(base + '/qr/gc/', { waitUntil: 'networkidle' });
     const gcMsg = await p.inputValue('#msg');
     await p.goto(base + '/qr/gc/?mode=poster', { waitUntil: 'networkidle' });   // the printed steps (qr/gc-poster-a4.pdf)
     const gcSteps = await p.$$eval('.sheet ol.steps li', els => els.map(e => e.textContent));
-    ok(akSet ? (/처방 조합 3개 중 가장 적합한 조합 하나를 고르신 뒤/.test(gcMsg) && !/AI 채점에 동의하시는지/.test(gcMsg) &&
-                /처방 조합 3개 중 환자에게 가장 적합한 조합 하나를 고른 뒤/.test(gcSteps[2] || '') && !/질문 2개/.test(gcSteps.join(' ')))
-      : (/AI 채점에 동의하시는지/.test(gcMsg) && /질문 2개/.test(gcSteps[2] || '')),
-    'QR GC page: step 3 and the invitation follow the GC set\'s instrument (' + (akSet ? 'audit_check: regimen choice + one question' : 'two questions') + ')');
+    ok(akSet ? (/처방 조합 3개 중 가장 적합한 조합 하나를 고르신 뒤, 그 조합의 판정마다 AI 채점에 동의하시는지, 이어서 AI 감사의 의견에 동의하시는지/.test(gcMsg) &&
+                /처방 조합 3개 중 환자에게 가장 적합한 조합 하나를 고른 뒤, 그 조합의 판정마다 질문 2개에 답합니다 — AI 채점에 동의하는지, 이어서 AI 감사의 의견에 동의하는지/.test(gcSteps[2] || ''))
+      : (/AI 채점에 동의하시는지/.test(gcMsg) && !/처방 조합 3개/.test(gcMsg) && /질문 2개/.test(gcSteps[2] || '') && !/처방 조합 3개/.test(gcSteps.join(' '))),
+    'QR GC page: step 3 and the invitation follow the GC set\'s instrument (' + (akSet ? 'audit_check v7.1: regimen choice + two questions' : 'two questions') + ')');
     await p.goto(base + '/qr/gc/?lang=en', { waitUntil: 'networkidle' });
     const gcMsgEn = await p.inputValue('#msg');
-    ok(akSet ? /choose the most appropriate of its three regimens/.test(gcMsgEn) && !/agree with the AI rater/.test(gcMsgEn) : /agree with the AI rater/.test(gcMsgEn),
+    ok(akSet ? /choose the most appropriate of its three regimens; then, for each verdict on that regimen, choose whether you agree with the AI rater and then whether you agree with the AI audit/.test(gcMsgEn)
+      : /agree with the AI rater/.test(gcMsgEn) && !/three regimens/.test(gcMsgEn),
       'QR GC page in English: the invitation follows the GC set\'s instrument');
     await p.evaluate(() => localStorage.removeItem('t2d:lang'));
     // a different active set (served in place of data/design.js) changes the times, the set line and the QR Types without HTML edits

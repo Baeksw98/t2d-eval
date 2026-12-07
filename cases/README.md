@@ -116,14 +116,14 @@ GC 자료가 아직 없으면 매니페스트에 `"gc": false` 로 두세요(CA 
   `python3 tools/select_gc_items.py --set <세트> --write` 가 씁니다. `combo_groups` · `group` · `left` 는 쓰지 않습니다.
   예상 시간 = [round5(답변 수 × minutes_per_choice + 최소 판정 수 × minutes_per_item), round5(답변 수 × minutes_per_choice + 최대 판정 수
   × minutes_per_item)] — round5 = 가장 가까운 5의 배수(반은 올림), 판정 수는 고른 조합에 따라 다릅니다(`items_range`).
-  v7: Part A 세션당 12–28건, Part B 12–25건 → 둘 다 약 30–50분.
+  v7 (`minutes_per_item` 1.8, 판정마다 질문 2개 — 사이트 v7.1): Part A 세션당 12–28건 → 약 30–60분, Part B 12–25건 → 약 30–55분.
 
 ### 4. 확인 (아무 파일도 쓰지 않음)
 ```
 python3 tools/build_cases.py --set v2 --check
 ```
 - 맨 위에 Type/Part 구성, 세션당 건수, 예상 시간(CA: 답변당 10–15분, GC: 판정당 1.2분 — 세트의 `minutes_per_item`; `audit_check` Part 는
-  조합 고르기 시간을 더하고 판정 수를 범위로 보임, 예: `판정 62건 (조합 선택에 따라 세션당 12–28건) · 약 30–50분`)이 나옵니다.
+  조합 고르기 시간을 더하고 판정 수를 범위로 보임, 예: `판정 62건 (조합 선택에 따라 세션당 12–28건) · 약 30–60분`)이 나옵니다.
 - `검증 결과` 에 `✗ 오류` 가 있으면 고친 뒤 다시 실행합니다. 각 줄에 파일:줄 번호, 이유, 고치는 방법(→)이 있습니다.
   `△ 확인` 은 경고입니다(예: 검증할 판정이 없는 답변은 GC Part 에서 빠짐).
 
@@ -164,12 +164,13 @@ python3 tools/build_cases.py
 - 트랙 세트(v6~: AI Rater·AI Audit 비교 검증)를 GC 에 처음 쓸 때 한 번: GC `gc-backend-v8`(v6·v7 포함; 새 시트 `GC_Pilot`·`GC_PilotSummary`,
   `GC_Sessions.Kind`). **붙여 넣고 `setup()` → 새 버전 배포 → 웹 앱 GET 으로 `gc-backend-v8` 확인 → 그다음에 `gc_set` 을 v6 으로.** 순서가 바뀌면
   비교 검증 답이 본평가 시트(`GC_Judgments`)에 섞여 들어갑니다.
-- AI 감사 확인 세트(v7~: 모델마다 조합 고르기)를 GC 에 처음 쓸 때 한 번: GC `gc-backend-v9.2`(= v9 + 요약 규칙 + 받은 요청 기록 규칙; 새 시트 `GC_Choices`, `GC_Sessions` 의
+- AI 감사 확인 세트(v7~: 모델마다 조합 고르기)를 GC 에 처음 쓸 때 한 번: GC `gc-backend-v9.3`(= v9 + 요약 규칙 + 받은 요청 기록 규칙 + 두 질문 문항; 새 시트 `GC_Choices`, `GC_Sessions` 의
   `Choices`·`ChoicesN`·`RestartOf`, `GC_Judgments` 의 `Kind`·`VerdictSource`, 요약 [7-1]–[7-5], 모든 응답에 `backend`; v9.1: 「처음부터 다시 하기」의
   대체는 같은 전문의일 때만, [0] 의 기기 수 = DeviceId 수; v9.2: [1] 참여율은 대체된 세션을 빼고 셈, 다시 받은 같은 응답(msg_id)은
-  GC_Raw 에 한 번만).
+  GC_Raw 에 한 번만; v9.3: 사이트 v7.1 의 두 질문 — 질문 1 RaterAgree … · 질문 2 AuditAgree …, 전문의 판정 = 질문 1, VerdictSource q1,
+  [7-3]–[7-5] 에 질문 1 열).
   **붙여 넣고 `setup()` → [배포 관리] → 지금 쓰는 배포의 ✏️ → '새 버전'(새 배포가 아님 — 웹 앱 URL 유지) → 웹 앱 GET 으로
-  `2026-12-06.gc-backend-v9.2` 확인 → 그다음에 `gc_set` 을 v7 로.** 순서가 바뀌면 사이트가 v7 의 답을 보낸 것으로 치지 않고 평가자 기기에 남겨 두었다가 v9 가 배포된
+  `2026-12-07.gc-backend-v9.3` 확인 → 그다음에 `gc_set` 을 v7 로.** 순서가 바뀌면 사이트가 v7 의 답을 보낸 것으로 치지 않고 평가자 기기에 남겨 두었다가 v9.3 이 배포된
   뒤 다시 보냅니다(응답 지연).
 
 ---
@@ -267,14 +268,14 @@ AI 감사 확인 세트(`audit_check`, v7~): `[mixed-kinds]` audit_check 와 다
 - **GC v7** (2026-12-05, GC 전용, `"status": "draft"` — 공개할 때 동결; PI 2026-12-05: 사람은 AI 감사가 이의를 낸 곳만 확인, 민감도 분석은
   AI 로) — v6 의 본평가 두 Part(같은 Part 문서·CDSS 답변·제시 순서, AI 채점 `haiku` + AI 감사 `opus`)를 Part 종류 **`audit_check`** 로:
   - 흐름: CDSS 답변마다(화면에는 「모델 A–D」, 세션 순서의 자리) 처방 조합 3개 중 **이 환자에게 가장 적합한 조합 하나**를 고르고
-    (「조합 k로 시작」 → 바꿀 수 없음; 조합 이름·판정 수·AI 판정은 보이지 않음), 그 조합의 판정마다 ① AI 감사 의견 → ② 충돌 지점
-    (채점 항목 · CDSS 답변 · AI 채점) → 질문 하나 「AI 감사의 의견에 동의하십니까?」(비동의 → 가장 가까운 이유 하나, 기타 → 내용 + 올바른 판정).
-    전문의 판정은 답에서 정해집니다(`docs/GC_CONTRACT.md` "Set v7 — audit check" 의 표).
-  - 판정 고르기: 답변 × 조합마다 이의 최대 6건(✗ 먼저) + ✓ 2건 → Part A 62건(세션당 12–28건), Part B 56건(12–25건), 둘 다 약 30–50분
-    (조합 고르기 2.5분 × 4 + 판정 1.5분 × 건수). ✗ 32건은 모두 들어갑니다.
+    (「조합 k로 시작」 → 바꿀 수 없음; 조합 이름·판정 수·AI 판정은 보이지 않음), 그 조합의 판정마다 (사이트 v7.1) ① CDSS 답변 → ② AI 채점
+    (토글 「감점 기준」 「인용 출처」) → 질문 1 「AI 채점의 판정과 근거에 동의하십니까?」 → ③ AI 감사(질문 1에 답하면 열림, 토글 「인용 출처」) →
+    질문 2 「AI 감사의 의견에 동의하십니까?」. 전문의 판정 = 질문 1 의 답(`docs/GC_CONTRACT.md` "Judgment screen", "Evidence toggles").
+  - 판정 고르기: 답변 × 조합마다 이의 최대 6건(✗ 먼저) + ✓ 2건 → Part A 62건(세션당 12–28건), Part B 56건(12–25건), 약 30–60분 / 30–55분
+    (조합 고르기 2.5분 × 4 + 판정 1.8분 × 건수). ✗ 32건은 모두 들어갑니다.
   - 화면 미리 보기: `/gc/?preview=v7`. 하던 세션을 다시 열면 「이어서 하기」 / 「처음부터 다시 하기」를 묻습니다(모든 세트;
     `?resume=1` · `?restart=1`).
-  - 여는 순서: **GC 백엔드 v9.2 를 붙여 넣고**(지금 쓰는 배포의 새 버전 — URL 그대로) `setup()` → 웹 앱 GET 으로 `2026-12-06.gc-backend-v9.2` 확인 →
+  - 여는 순서: **GC 백엔드 v9.3 을 붙여 넣고**(지금 쓰는 배포의 새 버전 — URL 그대로) `setup()` → 웹 앱 GET 으로 `2026-12-07.gc-backend-v9.3` 확인 →
     `sets/v7.json` 에 `"status": "frozen"` → 빌드 → 테스트 → 연구책임자 확인 뒤 배포 → v6 세션이 진행 중인 평가자는 `/gc/` 를 다시 열고
     「처음부터 다시 하기」. (`active.json` 의 `gc_set` = `v7`, og:description 시간, `qr/gc-*`·`qr/main-*` 은 이미 바꿈.)
 - 분석: 응답 시트의 `SetId` 열로 세트를 구분합니다. CA 요약을 v4 만으로 보려면 스크립트 속성 `SUMMARY_SET` = `v4`.

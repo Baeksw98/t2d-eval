@@ -2,7 +2,7 @@
 window.GC_DATA = {
  "data_version": "v7.gc-a37f4b2a",
  "set_id": "v7",
- "scope": "Main evaluation only: Parts A (P051) and B (P011) of kind audit_check; per CDSS answer the physician picks one of its three drug combinations and checks the AI audit's objections (at most 6, ✗ first) and 2 judgments the audit found unproblematic (✓) for that combination; Phases 3–5; one AI audit (cases/sets/v7.json)",
+ "scope": "Main evaluation only: Parts A (P051) and B (P011) of kind audit_check; per CDSS answer the physician picks one of its three drug combinations and checks, for that combination, the AI audit's objections (at most 6, ✗ first) and 2 judgments the audit found unproblematic (✓), each with two questions (AI rater, then AI audit); Phases 3–5; one AI audit (cases/sets/v7.json)",
  "tracks": true,
  "units": {
   "P051_claude": {

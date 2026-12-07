@@ -15,8 +15,9 @@
  *   트랙 세트(v6~, 백엔드 v8~): 판정마다 kind(서버가 읽은 세트 자료의 item.kind)로 나눠 기록한다 — 본평가(main) 판정은 전과 같이
  *     GC_Judgments, 사전 검증(rater_compare = AI Rater 비교 RC, audit_compare = AI Audit 비교 AC) 판정은 GC_Pilot(세션 × 판정 1행,
  *     같은 upsert 규칙; gas/gc/gc_pilot.gs). GC_Sessions.Kind = 그 세션 Part 의 kind (트랙 세트가 아니면 빈칸).
- *   AI 감사 확인(세트 v7~, kind audit_check, 백엔드 v9~; gas/gc/gc_check.gs): 판정은 GC_Judgments (Kind = audit_check, 질문 하나 =
- *     AI 감사 의견에 동의?, PhysVerdict 는 사이트가 표로 정한 값을 서버가 다시 계산해 확인, VerdictSource), 요청마다 실려 오는
+ *   AI 감사 확인(세트 v7~, kind audit_check, 백엔드 v9~; gas/gc/gc_check.gs): 판정은 GC_Judgments (Kind = audit_check; 사이트 v7.1~ ·
+ *     백엔드 v9.3~ = 두 질문 문항 그대로 — 질문 1 RaterAgree … → 질문 2 AuditAgree …, PhysVerdict = 질문 1, VerdictSource q1; 사이트
+ *     v7.0 의 한 질문 문항(AI 감사 의견에 동의?)은 표로 정한 판정 agree / reason / explicit), 요청마다 실려 오는
  *     조합 선택(p.choices)은 GC_Choices (세션 × 답변 1행), GC_Sessions.Choices · ChoicesN · ItemsTotal(고른 조합의 판정 수 합).
  *   모든 POST 응답에 backend(백엔드 버전)를 싣는다 (백엔드 v9~, gc_main.gs gcJson_).
  *
@@ -25,7 +26,7 @@
  *   GC_Concordance   TargetKey 별 부합도: AI Rater 원판정 → AI 감사 → 전문의 확정 반영 (ConcordanceScore)
  *   GC_Summary       논문용 표 (참여 흐름, 검증자 특성, 판정별 결과, 일치도, 점수표, 소요 시간, 마지막 문항)
  *   GC_PilotSummary  사전 검증 Part 의 요약 [P-0]… (GC_Pilot 행이 있을 때만, 백엔드 v8~). 위 세 시트에는 사전 검증 판정·세션이 들어가지 않음
- *   (GC_Summary [7-1]–[7-5]: AI 감사 확인 Part(세트 v7~)의 조합 선택 · AI 감사 이의의 타당성 · ✓ 확인 · 시간, 백엔드 v9~)
+ *   (GC_Summary [7-1]–[7-5]: AI 감사 확인 Part(세트 v7~)의 조합 선택 · AI 감사 이의의 타당성 · ✓ 확인 · 전문의 판정(질문 1) · 시간, 백엔드 v9~)
  *   GC_Codebook      모든 GC 시트의 컬럼 설명
  *   CA 연결: GC_Concordance 의 TargetKey·ConcordanceScore 를 CA 스프레드시트의 Concordance 시트에 붙여 넣으면
  *   CA Summary [14] 에 나란히 표시된다 (두 프로젝트는 서로의 시트를 읽지 않음).
@@ -615,7 +616,8 @@ function gcWriteJudgment_(ss, db, p, j, fromFinish) {
   // 사전 검증 Part 의 판정(트랙 세트 v6~: rater_compare · audit_compare) → GC_Pilot (gc_pilot.gs). 본평가 판정은 아래 그대로 GC_Judgments
   var jk = gcJudgKind_(m, j, rec.data, p);
   if (GC_PILOT_KINDS.indexOf(jk) >= 0) { gcWritePilot_(ss, db, p, j, fromFinish, itemId, m); return; }
-  // AI 감사 확인 (세트 v7~, 백엔드 v9~; gc_check.gs): 질문 하나 = AI 감사 의견에 동의? — 질문 1(AI 채점) 칸은 빈칸
+  // AI 감사 확인 (세트 v7~; gc_check.gs): 사이트 v7.1~ (백엔드 v9.3~) = 두 질문 문항 그대로(질문 1 AI 채점 → 질문 2 AI 감사, 전문의 판정 =
+  //   질문 1). 질문 1 이 없는 행(사이트 v7.0 의 한 질문 문항, 실제 응답 없음) = 이전 규칙(gcAcVerdict_), 질문 1 칸은 빈칸
   var ac = jk === GC_AC_KIND;
   var t = table_(ss, db, GC_SHEET.JUDG, gcJudgHeaders_());
   var idx = tFind_(t, { SessionId: p.session_id, ItemId: itemId });
@@ -625,15 +627,16 @@ function gcWriteJudgment_(ss, db, p, j, fromFinish) {
   var rater = m.rater_verdict || short_(j.rater_verdict, 20);
   var mark = m.audit_mark || short_(j.audit_mark, 20);
   var corrected = m.id ? (m.audit_corrected || '') : short_(j.audit_corrected, 20);
-  // 두 질문 문항(사이트 v3~): rater_agree 가 있음. 전문의 판정 = 질문 1의 답 (동의 → AI 채점 판정)
-  var two = !ac && typeof j.rater_agree === 'boolean';
+  // 두 질문 문항(사이트 v3~, audit_check 는 사이트 v7.1~): rater_agree 가 있음. 전문의 판정 = 질문 1의 답 (동의 → AI 채점 판정)
+  var two = typeof j.rater_agree === 'boolean';
+  var acOne = ac && !two;   // audit_check 의 한 질문 문항 (사이트 v7.0)
   var kind = gcAuditKind_(mark, corrected, rater);
   var rr = gcReasonCodes_(two && j.rater_agree === false ? j.rater_reasons : [], GC_REASONS.rater);
   var aa = (two || ac) && typeof j.audit_agree === 'boolean';
   var ar = gcReasonCodes_(aa && j.audit_agree === false ? j.audit_reasons : [], GC_REASONS.audit[kind]);
-  // AI 감사 확인: 전문의 판정 = 사이트가 표로 정한 값 (없으면 서버가 같은 표로), 출처 VerdictSource
-  var acv = ac ? gcAcVerdict_(j, m, kind, rater, final, ar) : null;
-  var phys = ac ? acv.phys : GC_VERDICTS.indexOf(j.phys_verdict) >= 0 ? j.phys_verdict
+  // AI 감사 확인: 두 질문 문항 → VerdictSource q1 (+ 사이트 값 확인), 한 질문 문항 → 사이트가 표로 정한 값 (없으면 서버가 같은 표로)
+  var acv = acOne ? gcAcVerdict_(j, m, kind, rater, final, ar) : ac ? gcAcQ1_(j, m, kind) : null;
+  var phys = acOne ? acv.phys : GC_VERDICTS.indexOf(j.phys_verdict) >= 0 ? j.phys_verdict
     : two ? (j.rater_agree === true ? rater : '') : (j.agree === true ? final : '');
   // Agree 는 서버가 계산: 전문의 판정 = 서버의 AI 최종 판정(AIFinal). 사이트의 판정 자료가 서버와 어긋나도 Agree·AgreeN 이 모순되지 않게.
   var agree = phys ? phys === final : '';
@@ -660,7 +663,7 @@ function gcWriteJudgment_(ss, db, p, j, fromFinish) {
     Audit2Reasons: two2 ? gcReasonLabels_(ar2.codes, GC_REASONS.audit[kind2]).join('; ') : '', Audit2ReasonCodes: ar2.codes.join(';'),
     Audit2Other: ar2.codes.indexOf('other') >= 0 ? clip_(String(j.audit2_other || '').trim()) : ''
   };
-  if (ac) ans.VerdictSource = acv.source;
+  if (ac) ans.VerdictSource = acOne ? acv.source : (phys ? 'q1' : '');
   if (idx >= 0) {
     // 늦게 도착한 이전 판정은 더 최근 판정을 덮지 않는다
     var prevAt = gcTime_(tGet_(t, idx, 'AnsweredAt')), newAt = gcTime_(j.answered_at);
@@ -695,7 +698,7 @@ function gcWriteJudgment_(ss, db, p, j, fromFinish) {
     OpenedCriterion: gcBool_(o.criterion), OpenedFullAnswer: gcBool_(o.full_answer), OpenedBasis: gcBool_(o.basis),
     OpenedPatient: gcBool_(o.patient),
     ClientMismatch: gcClientMismatch_(p, j, m, final, phys, { two: two, rater: rater, unknown: rr.unknown.concat(ar.unknown).concat(ar2.unknown),
-      final2: two2 ? final2 : '', order: ord.mismatch, extra: ac ? acv.notes : null }),
+      final2: two2 ? final2 : '', order: ord.mismatch, extra: ac ? acv.notes : null }),   // ac: gcAcVerdict_ · gcAcQ1_ 의 확인
     AppVersion: short_(p.app_version, 80), DataVersion: short_(p.data_version, 80), BackendVersion: GC_BACKEND_VERSION,
     UiLang: uiLang_(j.ui_lang || p.ui_lang), UiLangs: uiLangs_(j.ui_langs), SetId: setId_(p.set_id),
     PreAuditRaterAgree: two && typeof j.pre_audit_rater_agree === 'boolean' ? j.pre_audit_rater_agree : '',
@@ -1208,7 +1211,8 @@ function gc_adjRows_(G) {
     var comments = it.votes.filter(function (v) { return v.notes !== ''; })
       .map(function (v) { return v.ev.code + ': ' + v.notes; }).join(' / ');
     var two = it.votes.filter(function (v) { return v.two; });
-    // AI 감사 확인 판정(세트 v7~): 질문 1 이 없음 → RaterAgreeN 빈칸, AuditAgreeN = 확인 질문(AI 감사 의견)에 동의한 전문의 수
+    // AI 감사 확인 판정(세트 v7~): RaterAgreeN = 질문 1(AI 채점)에 동의한 전문의 수 (사이트 v7.1~; 한 질문 문항(v7.0) 의 판정만이면 빈칸),
+    //   AuditAgreeN = AI 감사 의견에 대한 질문에 동의한 전문의 수
     var aq = it.ac ? it.votes.filter(function (v) { return v.aAgree !== null; }) : two;
     rows.push([it.id, it.unit.key, m.element, m.title, m.combo, m.question, m.audit_mark, m.audit_category, it.rater, it.final,
       it.n, it.agreeN, it.cnt.met, it.cnt.deducted, it.cnt.not_applicable, it.adj, it.status, comments, it.set,
@@ -2076,7 +2080,8 @@ function gcCbDefs_(a) {
   J('ConsistencyNote2', 'AI 감사 2 에 동의했지만 질문 1 과 맞지 않는다는 확인 알림이 뜬 채 저장됨', 'verdict / basis / 빈칸 (ConsistencyNote 와 같은 뜻)');
   J('Audit2RevealSec', '판정 화면에서 AI 감사 2 의견이 열릴 때까지 시간', '실수 (초)');
   J('Audit2TTFDSec', 'AI 감사 2 의견이 열린 뒤 그 질문의 첫 선택까지 시간', '실수 (초)');
-  J('OpenedSource', '채점 항목의 가이드라인 출처 원문을 한 번이라도 펼쳤는지' + ' (세션 누적: 제출한 세션은 제출 시점, 진행 중 세션은 마지막 [다음] 시점)', 'TRUE/FALSE');
+  J('OpenedSource', '채점 항목의 가이드라인 출처 원문을 한 번이라도 펼쳤는지 (AI 감사 확인 v7.1~: 가이드라인 원문이 든 「인용 출처」 패널 또는 ' +
+    '「이 기준의 가이드라인 출처」 팝업을 연 적이 있는지)' + ' (세션 누적: 제출한 세션은 제출 시점, 진행 중 세션은 마지막 [다음] 시점)', 'TRUE/FALSE');
   a('Stratum', '층화 표본의 층 (세트 v4~; 빈칸 = 층화 표본이 아닌 세트). 정의는 세트의 gc.sampling (cases/sets/<세트>.json)', 'v4: F = 감사 중 하나라도 △·✗ / v5: F1 = 감사 1 △·✗, F2 = 감사 1 ✓ · 감사 2 △·✗ / 공통: M = 감사 모두 ✓ · Rater 감점, N = 감사 모두 ✓ · Rater 감점 없음');
   a('StratumN', '그 답변·층의 자격 판정 수 (N)', '정수');
   a('StratumSampled', '그 답변·층에서 뽑은 판정 수 (n)', '정수');
@@ -2103,6 +2108,7 @@ function gcCbDefs_(a) {
   a('TTFDSec', '첫 결정까지 시간 (이전 문항: 동의/비동의, 두 질문 문항: 질문 1의 첫 선택)', '실수 (초)');
   J('Changes', '첫 결정 이후 결정을 바꾼 횟수 (두 질문 문항: 질문 1·2 의 동의/비동의와 올바른 판정; 이유 선택은 제외)' + CUM, '정수');
   a('OpenedCriterion', '감점 기준 전문을 한 번이라도 펼쳤는지' + CUM, 'TRUE/FALSE');
+  J('OpenedCriterion', '감점 기준 전문을 한 번이라도 펼쳤는지 (AI 감사 확인 v7.1~: ② 「감점 기준」 토글을 연 적이 있는지)' + CUM, 'TRUE/FALSE');
   a('OpenedFullAnswer', '이 조합 전체 답변·처방을 한 번이라도 펼쳤는지' + CUM, 'TRUE/FALSE');
   a('OpenedBasis', '채점표 적용 근거를 한 번이라도 펼쳤는지' + CUM, 'TRUE/FALSE');
   a('OpenedPatient', '환자 정보를 한 번이라도 열었는지' + CUM, 'TRUE/FALSE');

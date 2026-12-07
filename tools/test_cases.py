@@ -1161,10 +1161,10 @@ if b7:
         for p in v6main])
     eq('v7: report judges, expert files and verdict wording = v6; no combination groups',
        [g7['judges'], g7['expert'], g7['verdict_style'], 'combo_groups' in g7], [man6v['gc']['judges'], man6v['gc']['expert'], 'criterion', False])
-    eq('v7 rule: seed, Phases 3–5, every judgment eligible, ≤ 6 objections + met-ok 1 + notmet-ok 1, 1.5 min per judgment, '
+    eq('v7 rule: seed, Phases 3–5, every judgment eligible, ≤ 6 objections + met-ok 1 + notmet-ok 1, 1.8 min per judgment (v7.1: two questions), '
        '2.5 min per combination choice, 4 answers per session',
        [smp7['seed'], smp7['phases'], smp7['eligible'], smp7['audit_check'], g7['minutes_per_item'], g7['minutes_per_choice'], g7['per_session']],
-       ['t2d-eval v7 GC 2026-12-05', [3, 4, 5], 'all', {'objections': 6, 'ok': {'met-ok': 1, 'notmet-ok': 1}}, 1.5, 2.5, 4])
+       ['t2d-eval v7 GC 2026-12-05', [3, 4, 5], 'all', {'objections': 6, 'ok': {'met-ok': 1, 'notmet-ok': 1}}, 1.8, 2.5, 4])
     Pv7 = common.Problems()
     mods7 = common.load_models(Pv7)
     units7 = {}
@@ -1281,16 +1281,16 @@ if b7:
     rng7 = {pid: [sum(min(v.values()) for v in per7[pid].values()), sum(max(v.values()) for v in per7[pid].values())] for pid in per7}
     eq('v7: judgments per session over all combination choices (A 12–28, B 12–25)', rng7, {'A': [12, 28], 'B': [12, 25]})
     r5_7 = lambda x: int(x / 5.0 + 0.5) * 5   # noqa: E731
-    want_min7 = {pid: [r5_7(4 * 2.5 + lo * 1.5), r5_7(4 * 2.5 + hi * 1.5)] for pid, (lo, hi) in rng7.items()}
-    eq('v7: Part minutes = [round5(4 × 2.5 + n_min × 1.5), round5(4 × 2.5 + n_max × 1.5)] = [30, 50] for both Parts', want_min7,
-       {'A': [30, 50], 'B': [30, 50]})
+    want_min7 = {pid: [r5_7(4 * 2.5 + lo * 1.8), r5_7(4 * 2.5 + hi * 1.8)] for pid, (lo, hi) in rng7.items()}
+    eq('v7: Part minutes = [round5(4 × 2.5 + n_min × 1.8), round5(4 × 2.5 + n_max × 1.8)] = A [30, 60], B [30, 55]', want_min7,
+       {'A': [30, 60], 'B': [30, 55]})
     eq('design.round5: the nearest multiple of 5, a half rounded up', [design.round5(x) for x in (27.4, 27.5, 47.5, 52, 52.5, 12.5)], [25, 30, 50, 50, 55, 15])
     d7 = b7.design['gc']
     eq('v7 design: Parts (kind, not pilot, judgments in the data, minutes, judgments per session)',
        [(p['id'], p['kind'], p['pilot'], p['items'], p['minutes'], p['items_range']) for p in d7['parts']],
        [(pid, 'audit_check', False, len(g7['items'][pid]), want_min7[pid], rng7[pid]) for pid in ('A', 'B')])
     eq('v7 design: landing / QR time, minutes per judgment and per combination choice',
-       [d7['minutes'], d7['minutes_per_item'], d7['minutes_per_choice'], d7['per_session'], d7['tracks']], [[30, 50], 1.5, 2.5, 4, True])
+       [d7['minutes'], d7['minutes_per_item'], d7['minutes_per_choice'], d7['per_session'], d7['tracks']], [[30, 60], 1.8, 2.5, 4, True])
     # --- generated files: screen data (gc/data/sets/v7/gc_items.js), backend copy (gc/data/sets/v7.json), design, CA data
     G7 = common.read_window_js(ROOT / 'gc/data/sets/v7/gc_items.js', 'GC_DATA')
     B7text = (ROOT / 'gc/data/sets/v7.json').read_text(encoding='utf-8')
@@ -1479,8 +1479,8 @@ if b7:
            for a in G7['units']))
     if GC_ACTIVE == 'v7':
         dact = common.read_window_js(ROOT / 'data/design.js', 'T2D_DESIGN')
-        eq('active data/design.js: GC set v7, Parts A / B about 30–50 min, no pilot Part', [dact.get('gc_set_id'), dact['gc']['minutes'],
-           [(p['id'], p['pilot'], p['minutes']) for p in dact['gc']['parts']]], ['v7', [30, 50], [('A', False, [30, 50]), ('B', False, [30, 50])]])
+        eq('active data/design.js: GC set v7, Part A about 30–60 min, Part B 30–55, no pilot Part', [dact.get('gc_set_id'), dact['gc']['minutes'],
+           [(p['id'], p['pilot'], p['minutes']) for p in dact['gc']['parts']]], ['v7', [30, 60], [('A', False, [30, 60]), ('B', False, [30, 55])]])
         ok('assets/features.js: gc_pilot false (set v7 has no pilot Part)',
            'gc_pilot: false' in (ROOT / 'assets/features.js').read_text(encoding='utf-8'))
     # --- v1–v6 archives byte-identical to the live site before v7 (commit 6075729): an absent kind builds exactly as before

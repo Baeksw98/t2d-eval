@@ -298,7 +298,7 @@ const PART_UNITS = {};
 GC_CONFIG.PARTS.forEach(p => { PART_UNITS[p.id] = p.sequences[0].slice(); });
 const partItems = part => PART_UNITS[part].reduce((a, k) => a.concat(GC_DATA.units[k].items.map(it => it.id)), []);
 const uuid = () => crypto.randomUUID();
-const BACKEND_NOW = '2026-12-06.gc-backend-v9.2';
+const BACKEND_NOW = '2026-12-07.gc-backend-v9.3';
 const T0 = Date.parse('2026-11-20T01:00:00Z');
 const iso = ms => new Date(T0 + ms).toISOString();
 
@@ -2806,9 +2806,10 @@ function makeV2() {
   }
 })();
 
-// ---- Set v7 audit_check + restart (site gc/gc.js, pure logic; e2e: tools/e2e_gc_v7.js): the verdict table akDerive
-// (= backend gcAcDerive_, checked exhaustively against gas/GcCode.gs), the backend version check of the safety net (backendOk:
-// audit_check answers count as delivered only from gc-backend-v9 on), the unsent queue gc:state:v2:unsent (mergeUnsent /
+// ---- Set v7 audit_check + restart (site gc/gc.js, pure logic; e2e: tools/e2e_gc_v7.js): the backend version check of the safety
+// net (backendOk: audit_check answers of site v7.1 — two questions — count as delivered only from gc-backend-v9.3 on; the physician
+// verdict is the question-1 answer, as in every main set, so the site has no verdict table any more — the backend keeps gcAcDerive_
+// for v7.0 payloads, tools/test_gc_v9.js), the unsent queue gc:state:v2:unsent (mergeUnsent /
 // readUnsent / writeUnsent: dedupe by msg_id, drop invalid, keep order), Korean particles after numbers / verdict labels (josa),
 // and the reading order of judgments inside a combination (natCmp).
 (function () {
@@ -2834,63 +2835,18 @@ function makeV2() {
       removeItem(k) { delete store[k]; }
     }
   };
-  vm.runInNewContext([grab(src, /var VERDICT_IDS = \[[^\n]*?\];/, 'gc.js VERDICT_IDS'), grab(src, /var DIGIT_FINAL = \{[^\n]*?\};/, 'gc.js DIGIT_FINAL'),
-    fn('uiLang'), fn('akDerive'), fn('backendOk'), fn('mergeUnsent'), fn('readUnsent'), fn('writeUnsent'), fn('josa'), fn('natCmp'),
-    'this.f = { akDerive: akDerive, backendOk: backendOk, mergeUnsent: mergeUnsent, readUnsent: readUnsent, writeUnsent: writeUnsent, josa: josa, natCmp: natCmp };'
+  vm.runInNewContext([grab(src, /var DIGIT_FINAL = \{[^\n]*?\};/, 'gc.js DIGIT_FINAL'),
+    fn('uiLang'), fn('backendOk'), fn('mergeUnsent'), fn('readUnsent'), fn('writeUnsent'), fn('josa'), fn('natCmp'),
+    'this.f = { backendOk: backendOk, mergeUnsent: mergeUnsent, readUnsent: readUnsent, writeUnsent: writeUnsent, josa: josa, natCmp: natCmp };'
   ].join('\n'), box);
   const F = box.f;
-  const V = (r) => JSON.stringify(r);
-  const D = (kind, agree, code, rater, final) => V(F.akDerive(kind, agree, code, rater, final));
-  const R = (v, source) => V({ v: v, source: source });
+  ok('ak7.1: the site has no verdict table (physician verdict = question 1)', !/function akDerive\(/.test(src));
 
-  // the verdict table (SPEC / docs/GC_CONTRACT.md "Set v7 — audit check"): V_r = AI 채점 판정, V_a = 감사를 반영한 판정
-  eq('ak7 derive: ✗ agree → V_a', D('major', true, '', 'met', 'deducted'), R('deducted', 'agree'));
-  eq('ak7 derive: △ agree → V_r', D('minor', true, '', 'met', 'met'), R('met', 'agree'));
-  eq('ak7 derive: ✓ agree → V_r', D('ok', true, '', 'deducted', 'deducted'), R('deducted', 'agree'));
-  eq('ak7 derive: ✗ wrong_correction → V_r', D('major', false, 'wrong_correction', 'met', 'deducted'), R('met', 'reason'));
-  eq('ak7 derive: ✗ minor_enough → V_r', D('major', false, 'minor_enough', 'deducted', 'met'), R('deducted', 'reason'));
-  eq('ak7 derive: ✗ wrong_target → not_applicable', D('major', false, 'wrong_target', 'met', 'deducted'), R('not_applicable', 'reason'));
-  eq('ak7 derive: ✗ wrong_reason → V_a', D('major', false, 'wrong_reason', 'met', 'deducted'), R('deducted', 'reason'));
-  eq('ak7 derive: ✗ misread → V_r', D('major', false, 'misread', 'deducted', 'met'), R('deducted', 'reason'));
-  eq('ak7 derive: △ no_problem → V_r', D('minor', false, 'no_problem', 'deducted', 'deducted'), R('deducted', 'reason'));
-  eq('ak7 derive: △ needs_change (V_r met) → deducted', D('minor', false, 'needs_change', 'met', 'met'), R('deducted', 'reason'));
-  eq('ak7 derive: △ needs_change (V_r deducted) → met', D('minor', false, 'needs_change', 'deducted', 'deducted'), R('met', 'reason'));
-  eq('ak7 derive: △ needs_change (V_r not_applicable) → chosen by the physician', D('minor', false, 'needs_change', 'not_applicable', 'not_applicable'), R('', 'explicit'));
-  eq('ak7 derive: △ wrong_reason → V_r', D('minor', false, 'wrong_reason', 'met', 'met'), R('met', 'reason'));
-  eq('ak7 derive: ✓ missed_verdict (V_r met) → deducted', D('ok', false, 'missed_verdict', 'met', 'met'), R('deducted', 'reason'));
-  eq('ak7 derive: ✓ missed_verdict (V_r deducted) → met', D('ok', false, 'missed_verdict', 'deducted', 'deducted'), R('met', 'reason'));
-  eq('ak7 derive: ✓ missed_verdict (V_r not_applicable) → chosen by the physician', D('ok', false, 'missed_verdict', 'not_applicable', 'not_applicable'), R('', 'explicit'));
-  eq('ak7 derive: ✓ missed_basis → V_r', D('ok', false, 'missed_basis', 'met', 'met'), R('met', 'reason'));
-  ['major', 'minor', 'ok'].forEach(k => eq('ak7 derive: ' + k + ' 기타 → chosen by the physician', D(k, false, 'other', 'met', 'deducted'), R('', 'explicit')));
-  eq('ak7 derive: not answered → nothing', D('major', null, '', 'met', 'deducted'), R('', ''));
-  eq('ak7 derive: disagree without a reason → nothing yet', D('minor', false, '', 'met', 'met'), R('', ''));
-  eq('ak7 derive: a reason of another kind → nothing (never a guessed verdict)', D('minor', false, 'wrong_target', 'met', 'met'), R('', ''));
-  eq('ak7 derive: unknown kind → nothing', D('bogus', false, 'misread', 'met', 'met'), R('', ''));
-  // every reason chip of gc-config.js AUDIT_REASONS has a row in the table (a chip without one could never be answered)
-  Object.keys(GC_CONFIG.AUDIT_REASONS).forEach(k => GC_CONFIG.AUDIT_REASONS[k].forEach(r => {
-    const d = F.akDerive(k, false, r.id, 'met', 'deducted');
-    ok(`ak7 derive: chip ${k}/${r.id} is in the table`, r.other ? d.source === 'explicit' && !d.v : d.source === 'reason' && !!d.v, V(d));
-  }));
-  // the site table = the backend table (gas/GcCode.gs gcAcDerive_), exhaustively
-  if (/function gcAcDerive_\(/.test(CODE_REAL)) {
-    const bbox = {};
-    vm.runInNewContext([grab(CODE_REAL, /var GC_VERDICTS = \[[^\n]*?\];/, 'GcCode.gs GC_VERDICTS'), fnIn(CODE_REAL, 'gcAcDerive_', 'GcCode.gs'),
-      'this.f = gcAcDerive_;'].join('\n'), bbox);
-    const codes = ['', 'other', 'bogus'].concat(...Object.keys(GC_CONFIG.AUDIT_REASONS).map(k => GC_CONFIG.AUDIT_REASONS[k].map(r => r.id)));
-    const vds = ['met', 'deducted', 'not_applicable', ''];
-    let n = 0, diff = [];
-    ['major', 'minor', 'ok', 'x'].forEach(k => [true, false, null].forEach(a => codes.forEach(c => vds.forEach(r => vds.forEach(f => {
-      n++;
-      const x = D(k, a, c, r, f), y = V(bbox.f(k, a, c, r, f));
-      if (x !== y && diff.length < 5) diff.push([k, a, c, r, f, x, y].join(' '));
-    })))));
-    ok(`ak7 derive: site akDerive = backend gcAcDerive_ on all ${n} inputs`, !diff.length, diff.join(' | '));
-  } else ok('ak7 derive: gas/GcCode.gs has gcAcDerive_ (backend v9)', false);
-
-  // safety net: an audit_check answer counts as delivered only when the response names gc-backend-v9 or later
+  // safety net: an audit_check answer counts as delivered only when the response names gc-backend-v9.3 or later (v9–v9.2 stored the
+  // one-question instrument of site v7.0; never pasted, but a stale deployment must not swallow two-question answers)
   [[undefined, false], ['', false], ['2026-12-04.gc-backend-v8', false], ['gc-backend-v7', false], ['2026-12-04.ca-backend-v9', false],
-    ['gc-backend-v', false], ['2026-12-05.gc-backend-v9', true], ['2026-12-06.gc-backend-v9.2', true], ['2027-01-10.gc-backend-v10', true],
-    ['gc-backend-v12', true]]
+    ['gc-backend-v', false], ['2026-12-05.gc-backend-v9', false], ['2026-12-06.gc-backend-v9.1', false], ['2026-12-06.gc-backend-v9.2', false],
+    ['2026-12-07.gc-backend-v9.3', true], ['gc-backend-v9.10', true], ['2027-01-10.gc-backend-v10', true], ['gc-backend-v12', true], ['gc-backend-v10.0', true]]
     .forEach(([v, want]) => eq(`ak7 safety net: backendOk(${JSON.stringify(v)})`, F.backendOk(v), want));
   const bv = (CODE_REAL.match(/var GC_BACKEND_VERSION = '([^']+)'/) || [])[1];
   ok('ak7 safety net: the built backend (gas/GcCode.gs ' + bv + ') is accepted', !!bv && F.backendOk(bv));
