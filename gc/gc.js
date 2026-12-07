@@ -1640,7 +1640,9 @@
     var st = curStep();
     if (S.switchRun != null && (S.review || !st || st.u !== S.switchRun)) S.switchRun = null;   // 세트 v8: 바꾼 답변을 벗어남 (runNext)
     // 세트 v8: 이 실행에서 가장 멀리 간 단계 — 「이전」으로 되돌아온 화면에서는 「다음」이 지나온 화면을 차례로 다시 (runNext)
-    S.switchRunMax = S.switchRun == null ? null : Math.max(S.switchRunMax == null ? -1 : S.switchRunMax, S.stepIdx);
+    //   (v1–v7 세션 상태에는 이 칸을 만들지 않음)
+    if (S.switchRun != null) S.switchRunMax = Math.max(S.switchRunMax == null ? -1 : S.switchRunMax, S.stepIdx);
+    else if (S.switchRunMax != null) S.switchRunMax = null;
     // 세트 v8: 다시 본 조합 고르기 화면은 지금 고른 조합이 선택된 채로 시작 (지난번에 고르다 만 다른 카드는 남기지 않음)
     if (st && st.c && isAK8() && chosenCombo(st.u)) pickRec(st.u).combo = chosenCombo(st.u);
     if (st.i < 0 && st.g) {
@@ -1843,7 +1845,8 @@
   function goFinal() {
     S.screen = 'final';
     S.review = false;
-    S.switchRun = null; S.switchRunMax = null;
+    if (S.switchRun != null) S.switchRun = null;   // (v1–v7 세션 상태에는 이 칸을 만들지 않음)
+    if (S.switchRunMax != null) S.switchRunMax = null;
     // 세트 v8: 마치지 않은 판정 수 (조합을 바꾼 뒤 · 검토 중 뒤로 가기로 요약에 왔을 때 > 0) — 첫 화면의 이어서 하기 배너가 읽음
     if (isAK8()) { var fc = counts(); S.fin_left = firstTodo(-1) >= 0 ? Math.max(1, fc.total - fc.done) : 0; }
     markFurthest(STEPS.length + 1, nUnits(), totalItems());
