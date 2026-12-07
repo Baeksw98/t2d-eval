@@ -2957,7 +2957,8 @@
       return { k: k, it: it, ks: ks };
     });
     rest = segs.map(function (_, sk) { return sk; }).filter(function (sk) { return !used[sk]; });
-    return '<p class="gc-rd-lead">' + esc(t('gc.refdlg.srcLead', { n: sm.items.length, m: segs.length })) + '</p>' +
+    // 세트 v8: 첫머리 안내(출처 개수 · 누르는 법)는 빼고 바로 출처 목록 — 개수는 여는 버튼에 이미 있고 목록은 버튼으로 보인다 (PI 2026-12-06 간결)
+    return (isAK8() ? '' : '<p class="gc-rd-lead">' + esc(t('gc.refdlg.srcLead', { n: sm.items.length, m: segs.length })) + '</p>') +
       srcListHTML(sm, true) +
       groups.map(function (g) {
         return '<section class="gc-rd-item' + (g.k === focusK ? ' focus' : '') + '" id="rdItem' + g.k + '" tabindex="-1" aria-labelledby="rdItemH' + g.k + '">' +

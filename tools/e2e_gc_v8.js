@@ -1241,6 +1241,7 @@ async function checkSrcDialog(R, sess, it, label, panelKey) {
   const d = await page.evaluate(() => {
     const b = document.getElementById('refDlgBody');
     return { title: document.getElementById('refDlgTitle').textContent, text: document.getElementById('refDlg').textContent, est: b.querySelectorAll('.gc-psg-how, .gc-ak-est').length,
+      lead: b.querySelectorAll('.gc-rd-lead').length, jumps: b.querySelectorAll('ul.gc-rd-items button.gc-rd-jump').length,
       psgs: Array.from(b.querySelectorAll('section.gc-rd-item .gc-psg')).map(p => { const k2 = p.querySelector(':scope > .gc-psg2'), pl = p.querySelector(':scope > p.gc-psg-t');
         return k2 ? { ko: (k2.querySelector('.gc-psg-ko') || {}).textContent || null, en: (k2.querySelector('.gc-psg-en') || {}).textContent || null, hs: Array.from(k2.querySelectorAll(':scope > p.gc-psg-h')).map(h => h.textContent) }
           : { plain: pl ? pl.textContent : null }; }),
@@ -1249,6 +1250,8 @@ async function checkSrcDialog(R, sess, it, label, panelKey) {
   const L = `${label} sources dialog`;
   R.check(d.title === TT('gc.refdlg.srcTitle', { el: it.element }), `[${L}] title "${d.title}"`);
   R.check(!d.est && !/AI 추정|AI-estimated/i.test(d.text), `[${L}] 'AI 추정' in the guideline sources (${d.est})`);
+  // no lead line (the count is on the button that opens the dialog; the sources list is a list of buttons) — the list comes first
+  R.check(!d.lead && d.jumps >= 1, `[${L}] lead line ${d.lead}, source buttons ${d.jumps}`);
   R.check(!MET_RE.test(d.text) && !BLIND.re.test(d.text) && d.sw <= d.cw + 1, `[${L}] 'Met' / model name / sideways scroll in the dialog`);
   const bad = [];
   d.psgs.forEach(p => {
