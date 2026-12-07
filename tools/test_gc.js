@@ -3257,9 +3257,13 @@ function makeV2() {
   eq('v8 B: sentences — a decimal, an abbreviation and a period inside parentheses do not end a sentence; \'.)\' does',
     JSON.stringify(F.critSents('감점: HbA1c 7.0% 이상인데(예: 1. 2. 단계) e.g. 증량하지 않음. 다만 (가) 해당 없음(…이다.) 다음.').map(r => r[1])),
     JSON.stringify([46, 65, 69]));
+  // review R3-1: when other sentences follow, the first sentence's text before its numbers is a bullet and its items sit under it
+  //   (the later sentences were siblings of (1)(2) under a lead that introduces only those); one sentence keeps the one-line lead
   const fr1 = F.critFrags('감점: A인데 (가) 하나 (1) 첫째 (2) 둘째 (나) 둘. 다만 셋이다.');
-  eq('v8 B: lead + (가) with nested (1)(2) + (나) + the remaining sentence as its own bullet',
-    JSON.stringify(fr1.map(x => x.lvl)), JSON.stringify([0, 1, 2, 2, 1, 1]));
+  eq('v8 B: 「감점:」 + the introducing text as a bullet, (가) with nested (1)(2) + (나) under it, the remaining sentence as its own bullet',
+    JSON.stringify(fr1.map(x => x.lvl)), JSON.stringify([0, 1, 2, 3, 3, 2, 1]));
+  const fr1b = F.critFrags('감점: A인데 (가) 하나 (나) 둘.');
+  eq('v8 B: a single numbered sentence keeps its text on the lead line', JSON.stringify(fr1b.map(x => x.lvl)), JSON.stringify([0, 1, 1]));
   eq('v8 B: one sentence without clause labels = one paragraph', F.critListHTML('감점: 목표를 정하지 않음.', [], []), '<p class="gc-ak-ct" lang="ko">감점: 목표를 정하지 않음.</p>');
   // review B3: the numbered sentences after a sentence that introduces them ('다음은 감점하지 않는다.' · '다음이 없으면 충족이다(…).')
   //   are bullets UNDER it (the exceptions ①②③ of Q3.4-05 looked like more deduction rules); a sentence that does not start with the
@@ -3277,6 +3281,12 @@ function makeV2() {
     lvOf('Q3.4-05', ['다음은 감점하지 않는다', '① 답변이', '② 기록에 복약', '③ 새로 추가한', '① 치료가 필요한', '(가) 혈당을']), '1,2,2,2,2,2');
   eq('v8 B: Q4.2-19 — (가) (나) under 「다음이 없으면 충족이다(…).」',
     lvOf('Q4.2-19', ['모든 환자에게 적용하며', '(가) 답변이', '(나) 답변 스스로']), '1,2,2');
+  eq('v8 B: Q4.2-11 — (1) (2) under the introducing text, the later sentences at level 1 (review R3-1)',
+    lvOf('Q4.2-11', ['감점:', '이 조건에 해당하는데', '(1) 기대여명', '(2) 이미 ASCVD', '말초동맥질환을 찾는 평가로']), '0,1,2,2,1');
+  eq('v8 B: Q5.3-04 — (1) (2) under 「SGLT2i가 활성 약물인데」, the exception sentences at level 1',
+    lvOf('Q5.3-04', ['SGLT2i가 활성 약물인데', '(1) 답변이 DKA', '(2) 답변 어디에서든', "'케톤산증'이라는 말이", 'DKA를 답변 어디에서도']), '1,2,2,1,1');
+  eq('v8 B: Q3.8-15 — 「적용 대상은」 (1) (2) nested like 「적용 대상에서」 (가) (나)',
+    lvOf('Q3.8-15', ['적용 대상은', '(1) ACEi/ARB 적응이', '(2) 고혈압이 있고', '적용 대상에서', '(가) 이 조합', '(나) 적응이']), '1,2,2,1,2,2');
 
   // R: prescription order (stable), gc.js under ak8 only, app.js (CA) always
   const rx = ['중단', '유지', '증량', '신규', '감량', '유지', '신규', ''].map((d, i) => ({ drug: 'd' + i, decision: d }));

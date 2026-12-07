@@ -1638,6 +1638,7 @@
     closeConfirm();
     navLockUntil = performance.now() + NAV_LOCK_MS;
     var st = curStep();
+    if (S.switchRun != null && (S.review || !st || st.u !== S.switchRun)) S.switchRun = null;   // 세트 v8: 바꾼 답변을 벗어남 (runNext)
     // 세트 v8: 다시 본 조합 고르기 화면은 지금 고른 조합이 선택된 채로 시작 (지난번에 고르다 만 다른 카드는 남기지 않음)
     if (st && st.c && isAK8() && chosenCombo(st.u)) pickRec(st.u).combo = chosenCombo(st.u);
     if (st.i < 0 && st.g) {
@@ -1811,9 +1812,35 @@
     enqueue(p);
   }
 
+  // 세트 v8: 세션의 첫 미완료 단계 — 조합을 고르지 않은 답변의 고르기 화면 또는 지금 조합의 마치지 않은 판정 (skip = 그 단계는 빼고);
+  //   없으면 -1
+  function firstTodo(skip) {
+    var idx = -1;
+    STEPS.forEach(function (st, n) {
+      if (idx >= 0 || n === skip) return;
+      if (st.c) { if (!chosenCombo(st.u)) idx = n; return; }
+      if (st.i >= 0 && !jComplete(unitItems(S.order[st.u])[st.i])) idx = n;
+    });
+    return idx;
+  }
+  // 세트 v8: 조합을 바꾼 뒤(검토가 아닐 때 — S.switchRun = 바꾼 답변 u) 그 답변의 판정 다음 「다음」이 갈 곳 (리뷰 결과 R2-2: 이미 답한
+  //   화면을 다시 지나지 않게, 검토의 reviewTodo 와 같게): 그 답변의 마치지 않은 판정 → 없으면 세션의 첫 미완료 단계 → 없으면 -2(마무리).
+  //   -1 = 해당 없음 (보통의 다음 단계). 다른 답변의 단계로 가면 끝남 (enterStep)
+  function runNext() {
+    if (!S || S.review || S.switchRun == null || !isAK8()) return -1;
+    var st = curStep();
+    if (!st || st.i < 0 || st.u !== S.switchRun) return -1;
+    var td = reviewTodo(st.u, S.stepIdx);
+    if (td >= 0) return td;
+    td = firstTodo(S.stepIdx);
+    return td >= 0 ? td : -2;
+  }
   function goFinal() {
     S.screen = 'final';
     S.review = false;
+    S.switchRun = null;
+    // 세트 v8: 마치지 않은 판정 수 (조합을 바꾼 뒤 · 검토 중 뒤로 가기로 요약에 왔을 때 > 0) — 첫 화면의 이어서 하기 배너가 읽음
+    if (isAK8()) { var fc = counts(); S.fin_left = firstTodo(-1) >= 0 ? Math.max(1, fc.total - fc.done) : 0; }
     markFurthest(STEPS.length + 1, nUnits(), totalItems());
     navLockUntil = performance.now() + NAV_LOCK_MS;
     closeRef();
@@ -1861,6 +1888,10 @@
           if (td >= 0) { S.stepIdx = td; enterStep(); return; }
           goFinal(); return;
         }
+        // 세트 v8: 조합을 바꾼 답변의 판정 — 그 답변을 마쳤으면 하던 곳으로 (runNext)
+        var rn = runNext();
+        if (rn === -2) { goFinal(); return; }
+        if (rn >= 0 && rn !== S.stepIdx + 1) { S.stepIdx = rn; enterStep(); return; }
       }
       if (S.stepIdx < STEPS.length - 1) { S.stepIdx += 1; enterStep(); return; }
       goFinal();
@@ -1875,9 +1906,14 @@
         return;
       }
       var incomplete = counts();
-      if (incomplete.done < incomplete.total) { toast(t('gc.err.incomplete')); return; }
       // audit_check: 조합을 고르지 않은 모델이 있으면 (그 모델의 판정이 아직 셈에 없음) 제출하지 않는다
-      if (isAKSess() && S.order.some(function (_, u) { return !chosenCombo(u); })) { toast(t('gc.err.incomplete')); return; }
+      if (incomplete.done < incomplete.total || (isAKSess() && S.order.some(function (_, u) { return !chosenCombo(u); }))) {
+        toast(t('gc.err.incomplete'));
+        // 세트 v8: 남은 판정으로 가는 단추(요약 맨 위)를 보여 주고 그 단추에 포커스 (리뷰 결과: 토스트만 있었다)
+        var tb = isAK8() && elMain.querySelector('[data-act="todo"]');
+        if (tb) { tb.scrollIntoView({ block: 'center', behavior: reduceMotion() ? 'auto' : 'smooth' }); try { tb.focus({ preventScroll: true }); } catch (_) {} }
+        return;
+      }
       S.finished_at = nowIso();
       S.screen = 'done';
       var fp = basePayload('gc_finish');
@@ -1980,6 +2016,7 @@
       switches: (Number(c.switches) || 0) + 1, history: hist
     };
     pk.combo = combo;
+    S.switchRun = S.review ? null : u;   // 검토가 아니면: 이 답변의 판정을 마친 뒤 하던 곳으로 (runNext)
     buildSteps();
     var its = unitItems(k), list = akIdx(k, combo), to = -1;
     for (var x = 0; x < list.length && to < 0; x++) if (!jComplete(its[list[x]])) to = list[x];
@@ -2069,37 +2106,71 @@
   }
 
   // ---- 세트 v8 (ak8): 휴대폰 · 브라우저의 뒤로 가기 (리뷰 A1 · SPEC §6) ----
-  //   검증 화면(eval)에 있는 동안 같은 주소의 기록 하나(state {gc8: 1})를 더 쌓아 둔다. 뒤로 가기로 그 기록을 벗어나면(popstate)
-  //   페이지를 떠나지 않고 화면 안에서 한 걸음: 확인 창 · 팝업(전체 답변 · 출처 · 다른 판정) · 환자 정보가 열려 있으면 닫고, 아니면
-  //   「이전」 (마무리에서 연 검토 화면이면 요약으로) — 그 뒤 기록을 다시 쌓는다. 화면 안에서 돌아갈 곳이 없으면(첫 단계 · 마무리 ·
-  //   완료 · 다른 탭 등) 한 번 더 뒤로 = 페이지를 떠남 (진행 상태는 저장되어 있음 — 예전과 같음). v1–v7 화면은 기록을 쌓지 않는다
-  var HIST_KEY = 'gc8', histSeen = false;
-  try { histSeen = !!(history.state && history.state[HIST_KEY]); } catch (_) {}
-  function histGuard() {
-    if (!S || S.screen !== 'eval' || !isAK8() || staleTab || askResume || leaving) return;
+  //   검증 화면(eval)에 있는 동안 같은 주소의 기록을 HIST_DEPTH 개 더 쌓아 둔다 (state {gc8: 1} … {gc8: 3}; histDepth = 지금 기록의 번호,
+  //   0 = 이 페이지의 처음 기록). 뒤로 가기 한 번 = 기록 하나 아래로(popstate) → 페이지를 떠나지 않고 화면 안에서 한 걸음: 확인 창 ·
+  //   팝업(전체 답변 · 출처 · 다른 판정) · 환자 정보가 열려 있으면 닫고, 아니면 「이전」 (마무리에서 연 검토 화면이면 요약으로).
+  //   화면 안에서 돌아갈 곳이 없으면(첫 단계 · 마무리 · 완료 · 다른 탭 · 하던 검증 질문) 페이지를 떠남 = 이 페이지의 기록을 모두 건너뜀
+  //   (history.go) — 진행 상태는 저장되어 있음 (예전과 같음). 앞으로 가기(번호가 커짐) = 화면 그대로. v1–v7 화면은 기록을 쌓지 않는다.
+  //   기록은 사용자가 누를 때(클릭 · 키 = 사용자 활성화)와 누른 적이 있는 문서의 화면 그리기에서만 채운다 — popstate 안에서는 쌓지
+  //   않는다: Chromium(안드로이드 Chrome · 삼성 인터넷 · 카카오톡 인앱)은 뒤로 가기 직후 누름 없이 쌓은 기록이 있으면 이 페이지의
+  //   기록을 '건너뛸 기록'으로 표시해, 누름 없이 한 번 더 뒤로 가면 화면 안의 한 걸음 대신 페이지를 떠났다 (리뷰 결과 R1-2). 그래서
+  //   누름 없이 이어서 뒤로 가기는 HIST_DEPTH 번까지 화면 안에서 한 걸음씩 (화면을 한 번 누르면 다시 채움). 기록이 바닥(0)에 닿으면
+  //   하나를 다시 쌓는다: Chromium 은 결과가 같고(다음 뒤로 가기 = 떠남 — 쌓지 않아도 떠남), iOS(WebKit)는 그 기록을 건너뛰지 않으므로
+  //   누름 없이도 계속 한 걸음씩 된다
+  var HIST_KEY = 'gc8', HIST_DEPTH = 3, histSeen = false, histDepth = 0, histNoPush = false;
+  function histReadDepth() { try { var hs = history.state; return (hs && Number(hs[HIST_KEY])) || 0; } catch (_) { return 0; } }
+  histDepth = histReadDepth(); histSeen = histDepth > 0;
+  function histOn() { return !!(S && S.screen === 'eval' && isAK8() && !staleTab && !askResume && !leaving); }
+  function histFill() {
+    if (!histOn()) return;
     try {
-      var hs = history.state;
-      histSeen = true;
       // 뒤로 가기로 기록 사이를 오갈 때 브라우저가 예전 스크롤 자리로 되돌리지 않게 (화면은 앱이 그림 — 쌓기 전에: 새 기록도 이어받음)
       if ('scrollRestoration' in history && history.scrollRestoration !== 'manual') history.scrollRestoration = 'manual';
-      if (hs && hs[HIST_KEY]) return;
-      history.pushState({ gc8: 1 }, '');
+      while (histDepth < HIST_DEPTH) { history.pushState({ gc8: histDepth + 1 }, ''); histDepth += 1; histSeen = true; }
     } catch (_) {}
   }
+  // 화면을 그릴 때(render): 이 문서에서 누른 적이 있고(없으면 다시 불러오기 직후 등 — 누를 때 채움) 뒤로 가기 뒤 아직 누르지 않은
+  //   때가 아니면 채움
+  function histGuard() {
+    if (histNoPush || !histOn()) return;
+    var ua = navigator.userActivation;
+    if (ua && !ua.hasBeenActive) return;
+    histFill();
+  }
+  // 누름(사용자 활성화) — 화면의 처리보다 먼저(capture) 기록을 채운다
+  function histTap(e) {
+    if (!e || e.isTrusted === false) return;
+    histNoPush = false;
+    histFill();
+  }
+  document.addEventListener('click', histTap, true);
+  document.addEventListener('keydown', function (e) {
+    if (!e || /^(Escape|Esc|Alt|Control|Meta|Shift|OS|Tab)$/.test(e.key || '') || e.altKey || e.ctrlKey || e.metaKey) return;
+    histTap(e);
+  }, true);
+  // 이 페이지를 떠남: 이 페이지가 쌓은 기록(지금 번호만큼)과 처음 기록을 건너뜀 (스크립트의 이동은 Chromium 이 건너뛰기 표시를 쓰지 않음)
+  function histLeave() { try { history.go(-(histDepth + 1)); } catch (_) {} }
+  // 뒤로 · 앞으로 가기 캐시에서 돌아온 페이지: 기록 번호를 다시 읽고 누를 때까지 쌓지 않음
+  window.addEventListener('pageshow', function (e) { if (e && e.persisted) { histDepth = histReadDepth(); if (histDepth > 0) histSeen = true; histNoPush = true; } });
   window.addEventListener('popstate', function (e) {
+    var d = (e && e.state && Number(e.state[HIST_KEY])) || 0;
+    if (d > 0) histSeen = true;
     if (!histSeen || leaving) return;   // 이 페이지가 쌓은 기록이 아님 (v1–v7)
-    if (e.state && e.state[HIST_KEY]) return;   // 앞으로 가기로 쌓아 둔 기록에 돌아옴
-    if (S && S.screen === 'eval' && isAK8() && !staleTab && !askResume) {
+    var prev = histDepth;
+    histDepth = d;
+    if (d >= prev) return;   // 앞으로 가기로 쌓아 둔 기록에 돌아옴 — 화면 그대로
+    histNoPush = true;       // 다음 누름까지 쌓지 않음 (위 설명)
+    if (histOn()) {
       if (cfmOpen()) closeConfirm();
       else if (refDlgOpen()) closeRef();
       else if (!elDrawer.hidden) closeDrawer();
       else if (S.review) { tick(); commitCurrent(); goFinal(); return; }
       else if (S.stepIdx > 0) goBack();
-      else { try { history.back(); } catch (_) {} return; }
-      histGuard();
+      else { histLeave(); return; }
+      if (histDepth === 0 && histOn()) { try { history.pushState({ gc8: 1 }, ''); histDepth = 1; } catch (_) {} }
       return;
     }
-    try { history.back(); } catch (_) {}
+    histLeave();
   });
 
   function decisionTime(j) { return Math.round(j.active_ms + j.idle_ms); }
@@ -2693,7 +2764,10 @@
       var fam = hs[0].fam, tops = hs.filter(function (h) { return h.fam === fam; }), L = 1;
       if (si > 0 && intro && !/\S/.test(s.slice(from, tops[0].at)) && (introFam === null || introFam === fam)) { L = 2; introFam = fam; }
       else { intro = false; introFam = null; }
-      if (si === 0) add(0, tops[0].at, 0);
+      // 첫 문장: 번호 앞의 글은 머리 줄에 — 다만 뒤에 다른 문장이 있으면 그 글(목록을 이끄는 말)을 글머리표 하나로 두고 번호를 그 아래에
+      //   (리뷰 결과 R3-1: 'Q4.2-11 … 다음 두 이유 가운데 어느 것도 밝히지 않은 경우:' 아래에 (1)(2)와 뒤 문장들이 한 층으로 보였다)
+      if (si === 0 && sents.length > 1 && /\S/.test(s.slice(from, tops[0].at))) { add(0, leadEnd, 0); add(from, tops[0].at, 1); L = 2; }
+      else if (si === 0) add(0, tops[0].at, 0);
       else if (/\S/.test(s.slice(from, tops[0].at))) { add(from, tops[0].at, 1); L = 2; }
       tops.forEach(function (h, k) {
         var end = k + 1 < tops.length ? tops[k + 1].at : to;
@@ -5067,6 +5141,10 @@
       var a8 = isAK8();
       var lab = S.review ? t(a8 && reviewTodo(st.u, S.stepIdx) >= 0 ? 'gc.dock.next' : 'gc.dock.saveBack') : ps.k < ps.n ? t('gc.dock.next')
         : t(st.u < nUnits() - 1 ? (a8 ? 'gc.ak8.nextAns' : 'gc.ak.nextModel') : 'gc.ak.toFinal');
+      // 세트 v8: 조합을 바꾼 답변의 판정에서 「다음」이 하던 곳으로 건너뛰면 그곳을 말한다 (runNext): 마무리 · 다른 답변 = 「하던 곳으로」
+      var rn8 = a8 && !S.review ? runNext() : -1;
+      if (rn8 === -2) lab = t('gc.ak.toFinal');
+      else if (rn8 >= 0 && rn8 !== S.stepIdx + 1) lab = t(STEPS[rn8] && STEPS[rn8].u === st.u ? 'gc.dock.next' : 'gc.ak8.toTodo');
       html += '<div class="dock-kicker"><span>' + esc(isAK8() ? t('gc.ak8.kickerItem', { p: ai.patient, m: modelLetter(st.u), k: ps.k, n: ps.n })
           : t('gc.ak.kickerItem', { m: modelLetter(st.u), k: ps.k, n: ps.n })) + '</span>' +
         (apq ? '<button type="button" class="req-hint gc-to-q" data-act="to-q" title="' + esc(t('gc.dock.toQ')) + '">' +
@@ -5171,10 +5249,15 @@
 
   function renderFinal() {
     var c = counts();
+    // 세트 v8: 마치지 않은 판정이 있으면(조합을 바꾼 뒤 · 검토 중 뒤로 가기로 요약에 옴 — 계약 "Combination change (v8)") 제목은 남은 수,
+    //   안내 줄 대신 남은 판정으로 가는 단추 하나 (리뷰 결과: '모두 확인하셨습니다'라고 보였다)
+    var todo = isAK8() ? firstTodo(-1) : -1, left = todo >= 0 ? Math.max(1, c.total - c.done) : 0;
     elMain.innerHTML =
       '<section class="card"><span class="eyebrow">' + esc(t('gc.fin.eyebrow')) + '</span>' +
-        '<h1 class="gc-h1" style="margin-top:6px">' + esc(t('gc.fin.title', { n: c.total })) + '</h1>' +
-        '<p class="lead" style="margin-top:6px">' + t(endItems().length ? 'gc.fin.leadHtml' : 'gc.fin.leadPHtml') + '</p>' +
+        '<h1 class="gc-h1" style="margin-top:6px">' + esc(left ? t('gc.ak8.fin.leftTitle', { n: left }) : t('gc.fin.title', { n: c.total })) + '</h1>' +
+        (left ? '<button type="button" class="btn btn-primary btn-block" data-act="todo" data-edit="' + todo + '" style="margin-top:12px">' +
+            esc(t('gc.ak8.fin.todo')) + '</button>'
+          : '<p class="lead" style="margin-top:6px">' + t(endItems().length ? 'gc.fin.leadHtml' : 'gc.fin.leadPHtml') + '</p>') +
         '<div class="stat-row" style="margin-top:14px">' + statsHTML(c) + '</div></section>' +
       (endItems().length ? '<section class="card sub-items"><span class="sub-tag">' + esc(t('gc.fin.endTag')) + '</span><div id="endItems" style="margin-top:6px">' +
         endItems().map(function (f) { return fieldHTML(f, (S.end_items[f.id] || {}).value || '', 'ei_'); }).join('') + '</div></section>' : '') +
@@ -5594,6 +5677,10 @@
     if (S && S.screen === 'eval' && curItem()) { var jc = jm(curItem()); jc.visits += 1; noteLang(jc); }
     if (S) { noteLang(S); save(); }
     if (!auto) { window.scrollTo(0, 0); focusTop(); }
+    // 세트 v8: 다시 본 조합 고르기 화면(이미 고른 답변)으로 이어서 하면 조합 카드에서 시작 (enterStep 과 같은 규칙 — 리뷰 결과 R1-3;
+    //   고르다 만 카드는 그대로 둔다: 다시 불러오기 전 마지막 누름)
+    var stR = S && S.screen === 'eval' && isAK8() ? curStep() : null;
+    if (stR && stR.c && chosenCombo(stR.u)) scrollToPicks();
     if (waitFlush) { var go = function () { flushing = false; flush(); }; waitFlush.then(go, go); } else flush();
   }
   // 「처음부터 다시 하기」: 확인 → 보내지 못한 응답은 따로 보관(gc:state:v2:unsent) → 이 기기의 진행 상태를 지움 → 시작 화면

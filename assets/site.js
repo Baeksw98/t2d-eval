@@ -174,7 +174,8 @@
       var gUnsent = (gs.outbox && gs.outbox.length) || 0;
       // a session of an archived set: 이어서 하기 opens /gc/'s question with the 'method changed' line (decision D8)
       var resumeHref = oldGcSet(gs) ? 'gc/' : 'gc/?resume=1';
-      if (gs.screen === 'eval') {
+      // GC set v8: a summary reached with unfinished judgments (fin_left > 0, after a combination change) is still in progress
+      if (gs.screen === 'eval' || (gs.screen === 'final' && Number(gs.fin_left) > 0)) {
         gcActive = true;
         out.push({ track: 'gc', href: resumeHref, title: t('site.resume.gc.eval.t'),
           sub: [p, t('site.resume.inprog')], btn: t('site.resume.btn'), icon: 'i-resume', test: gs.is_test,
