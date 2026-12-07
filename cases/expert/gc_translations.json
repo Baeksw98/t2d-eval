@@ -20,7 +20,7 @@
     ]
    ],
    "ko": [
-    "[임시] guideline-directed medical therapy for myocardial infarction and symptomatic stage C heart failure is recommended with ACE inhibitors or ARBs (including ARBs and neprilysin inhibitors), MRAs, β-blockers, and SGLT2 inhibitors"
+    "심근경색 및 증상성 C단계 심부전에는 ACE 억제제 또는 ARB(ARB와 네프릴리신 억제제 포함), 무기질코르티코이드 수용체 길항제(MRA), 베타차단제(β-blocker), SGLT2 억제제를 이용한 가이드라인 지향 약물치료가 권고된다"
    ]
   },
   "9dea06b1957e0820180cff5227d3868999525920": {
@@ -37,7 +37,7 @@
     ]
    ],
    "ko": [
-    "[임시] 10.41a In people with type 2 diabetes and established heart failure with either preserved or reduced ejection fraction, an SGLT2 inhibitor (including SGLT1/2 inhibitor) with proven benefit in this population is recommended to reduce the risk of worsening heart failure and cardiovascular death."
+    "10.41a 박출률이 보존되었거나 감소된 심부전이 확립된 제2형 당뇨병 환자에서는 심부전 악화와 심혈관 사망의 위험을 줄이기 위해 이 집단에서 이득이 입증된 SGLT2 억제제(SGLT1/2 억제제 포함)가 권고된다."
    ]
   },
   "bf4628445f3e0fde8b343f0c9eec86ec5bd0e3fa": {
@@ -54,7 +54,7 @@
     ]
    ],
    "ko": [
-    "[임시] 10.41b In people with type 2 diabetes and established heart failure with either preserved or reduced ejection fraction, an SGLT2 inhibitor with proven benefit in this population is recommended to improve quality of life."
+    "10.41b 박출률이 보존되었거나 감소된 심부전이 확립된 제2형 당뇨병 환자에서는 삶의 질을 개선하기 위해 이 집단에서 이득이 입증된 SGLT2 억제제가 권고된다."
    ]
   },
   "e803ce6fcd79405908ce40b37f5183cb7060525b": {
@@ -71,7 +71,7 @@
     ]
    ],
    "ko": [
-    "[임시] 9.8 In adults with type 2 diabetes who have heart failure (HF) (with either reduced or preserved ejection fraction), an SGLT2 inhibitor is recommended for both glycemic management and prevention of HF hospitalizations (irrespective of A1C)"
+    "9.8 심부전(HF)(박출률 감소 또는 보존)이 있는 제2형 당뇨병 성인에서는 혈당 관리와 심부전 입원 예방 모두를 위해 SGLT2 억제제가 권고된다(A1C와 무관하게)"
    ]
   },
   "ec4ad227a22b9f7b0f4d3a116edf81e96ce32901": {
@@ -88,7 +88,7 @@
     ]
    ],
    "ko": [
-    "[임시] Of note, while the glucose-lowering effects of SGLT2 inhibitors are blunted with eGFR <45 mL/min/1.73 m^2, the kidney and cardiovascular benefits were still seen at eGFR levels as low as 20 mL/min/1.73 m^2 even with no significant change in glucose"
+    "참고로, SGLT2 억제제의 혈당 강하 효과는 eGFR <45 mL/min/1.73 m^2에서 약화되지만, 신장 및 심혈관 이득은 혈당에 유의한 변화가 없는 경우에도 eGFR 20 mL/min/1.73 m^2의 낮은 수준까지 여전히 관찰되었다"
    ]
   },
   "041607ee214e349303995912705e8dc4f7d74e95": {
@@ -106,7 +106,7 @@
     ]
    ],
    "ko": [
-    "[임시] ADA/EASD 2026 consensus: Tirzepatide received regulatory approval to reduce the risk of MACE in adults with type 2 diabetes at high risk for these events."
+    "ADA/EASD 2026 합의문: tirzepatide는 주요 심혈관 사건(MACE)의 위험이 높은 제2형 당뇨병 성인에서 MACE의 위험을 줄이는 용도로 규제 승인을 받았다."
    ]
   },
   "1343a425d3f13c2908aa14496fb5949a92ab2cd0": {
@@ -123,7 +123,7 @@
     ]
    ],
    "ko": [
-    "[임시] 11.7b To reduce kidney disease progression and cardiovascular risk in people with type 2 diabetes and CKD, a glucagon-like peptide 1 agonist with demonstrated benefit in this population is recommended."
+    "11.7b 제2형 당뇨병과 만성 신장병(CKD)이 있는 환자에서 신장병 진행과 심혈관 위험을 줄이기 위해 이 집단에서 이득이 입증된 글루카곤 유사 펩타이드-1 작용제가 권고된다."
    ]
   },
   "18af5380c43e1f571ff2fcdc02c068274f4f181b": {
@@ -140,7 +140,7 @@
     ]
    ],
    "ko": [
-    "[임시] CKD is defined in stages by level of eGFR and albuminuria, with stage G1 and stage G2 CKD defined by evidence of high albuminuria with eGFR ≥90 mL/min/1.73 m2 and eGFR ≥60 but <90 mL/min/1.73 m2, respectively."
+    "만성 신장병(CKD)은 eGFR과 알부민뇨의 수준에 따라 단계별로 정의되며, G1단계 CKD와 G2단계 CKD는 높은 알부민뇨의 근거가 있으면서 eGFR이 각각 ≥90 mL/min/1.73 m2, ≥60이지만 <90 mL/min/1.73 m2인 경우로 정의된다."
    ]
   },
   "1c33d70e75ee4771cab86d0140527f66303676d3": {
@@ -157,7 +157,7 @@
     ]
    ],
    "ko": [
-    "[임시] SGLT2 inhibitors should be initiated in individuals with eGFR ≥20 mL/min/1.73 m^2 but can safely continue until kidney failure."
+    "SGLT2 억제제는 eGFR ≥20 mL/min/1.73 m^2인 사람에서 시작해야 하지만, 신부전에 이를 때까지 안전하게 계속할 수 있다."
    ]
   },
   "1f36363bfe71e2d08c8e23184ad49433bf774585": {
@@ -174,7 +174,7 @@
     ]
    ],
    "ko": [
-    "[임시] GLP-1 RAs are therefore not preferred in older adults experiencing unexplained weight loss or undernutrition or with problematic constipation, significant gastroparesis, recurrent ileus, or bowel obstruction."
+    "따라서 GLP-1 수용체 작용제(GLP-1 RA)는 설명되지 않는 체중 감소나 영양부족을 겪고 있거나, 문제가 되는 변비, 상당한 위마비, 재발성 장마비(ileus) 또는 장폐색이 있는 고령자에서는 선호되지 않는다."
    ]
   },
   "27295ec410dca481373584550d08ca6007916103": {
@@ -191,7 +191,7 @@
     ]
    ],
    "ko": [
-    "[임시] two of three specimens of UACR collected within a 3- to 6-month period should be abnormal before considering an individual to have moderately or severely elevated albuminuria"
+    "어떤 사람이 중등도 또는 고도로 증가한 알부민뇨를 가진 것으로 판단하기 전에, 3~6개월 기간 내에 채취한 UACR 검체 3개 중 2개가 비정상이어야 한다"
    ]
   },
   "2bda4c90be9ce5cd7537e0652c05628f99dd5072": {
@@ -213,8 +213,8 @@
     ]
    ],
    "ko": [
-    "[임시] In people with type 2 diabetes and established ASCVD or multiple ASCVD risk factors, or CKD, an SGLT2 inhibitor with demonstrated cardiovascular benefit is recommended to reduce the risk of cardiovascular events.",
-    "[임시] A"
+    "죽상경화성 심혈관질환(ASCVD)이 확립되었거나 ASCVD 위험인자가 여러 개 있는, 또는 만성 신장병(CKD)이 있는 제2형 당뇨병 환자에서는 심혈관 사건의 위험을 줄이기 위해 심혈관 이득이 입증된 SGLT2 억제제가 권고된다.",
+    "A"
    ]
   },
   "3d60edbb454b372df8e952da7c07bd176b318696": {
@@ -236,8 +236,8 @@
     ]
    ],
    "ko": [
-    "[임시] Individuals on dialysis can be safely initiated or continued on GLP-1–based therapy that is not dependent on kidney clearance to reduce cardiovascular risk and mortality.",
-    "[임시] C"
+    "투석 중인 사람은 심혈관 위험과 사망률을 줄이기 위해 신장 청소율에 의존하지 않는 GLP-1 기반 치료를 안전하게 시작하거나 계속할 수 있다.",
+    "C"
    ]
   },
   "65856f31256d5c0a441a655f6157c8f414fec6be": {
@@ -254,7 +254,7 @@
     ]
    ],
    "ko": [
-    "[임시] A strong recommendation is warranted for people with CVD and a weaker recommendation for those with indicators of high risk CVD."
+    "심혈관질환(CVD)이 있는 사람에게는 강한 권고가, CVD 고위험 지표가 있는 사람에게는 그보다 약한 권고가 타당하다."
    ]
   },
   "65c532a0559802ceeca51f3ad3974829aec5c0e5": {
@@ -271,7 +271,7 @@
     ]
    ],
    "ko": [
-    "[임시] While there is no published randomized controlled trial demonstrating the kidney outcomes of tirzepatide"
+    "tirzepatide의 신장 결과를 입증한 무작위 대조시험은 발표된 바 없지만"
    ]
   },
   "6d5e1b349d445805fcc0b28e744e97ba61485b79": {
@@ -288,7 +288,7 @@
     ]
    ],
    "ko": [
-    "[임시] Benefit: canagliflozin, empagliflozin, dapagliflozin"
+    "이득: canagliflozin, empagliflozin, dapagliflozin"
    ]
   },
   "6da3261d2be64b5ec6b65f83fea7da8498e9455b": {
@@ -305,7 +305,7 @@
     ]
    ],
    "ko": [
-    "[임시] 9.10 In adults with type 2 diabetes who have chronic kidney disease (CKD) (with confirmed estimated glomerular filtration rate [eGFR] 20–60 mL/min/1.73 m^2 and/or albuminuria), an SGLT2 inhibitor or GLP-1 RA with demonstrated benefit in this population should be used for both glycemic management and for slowing progression of CKD and reduction in cardiovascular events (irrespective of A1C)"
+    "9.10 만성 신장병(CKD)(확인된 추정 사구체여과율[eGFR] 20–60 mL/min/1.73 m^2 및/또는 알부민뇨)이 있는 제2형 당뇨병 성인에서는 혈당 관리와 CKD 진행 지연 및 심혈관 사건 감소 모두를 위해 이 집단에서 이득이 입증된 SGLT2 억제제 또는 GLP-1 수용체 작용제(GLP-1 RA)를 사용해야 한다(A1C와 무관하게)"
    ]
   },
   "7b7c819e78f1f3eb13d6732beee6cb68919db3df": {
@@ -323,7 +323,7 @@
     ]
    ],
    "ko": [
-    "[임시] Demonstrated benefit for progression of CKD for semaglutide (SQ)"
+    "semaglutide (SQ)에서 만성 신장병(CKD) 진행에 대한 이득이 입증됨"
    ]
   },
   "851556b58397f436d9f2db033307b02eed591631": {
@@ -340,7 +340,7 @@
     ]
    ],
    "ko": [
-    "[임시] In individuals with type 2 diabetes and asymptomatic (stage B) heart failure or with high risk of or established cardiovascular disease, treatment with an SGLT inhibitor with proven heart failure prevention benefit A or a GLP-1 RA with heart failure prevention benefit B is recommended to reduce the risk of hospitalization for heart failure."
+    "무증상(B단계) 심부전이 있거나 심혈관질환의 고위험 또는 확립된 심혈관질환이 있는 제2형 당뇨병 환자에서는 심부전 입원의 위험을 줄이기 위해 심부전 예방 이득이 입증된 SGLT 억제제 A 또는 심부전 예방 이득이 있는 GLP-1 수용체 작용제(GLP-1 RA) B를 이용한 치료가 권고된다."
    ]
   },
   "86c190f0be28feb437ec4c26d0e8a27f30efd192": {
@@ -357,7 +357,7 @@
     ]
    ],
    "ko": [
-    "[임시] In people with type 2 diabetes and established ASCVD, multiple ASCVD risk factors, or CKD, an SGLT2 inhibitor with demonstrated cardiovascular benefit or a GLP-1 RA with demonstrated cardiovascular benefit or both is recommended to reduce the risk of major adverse cardiovascular events and/or heart failure hospitalization."
+    "죽상경화성 심혈관질환(ASCVD)이 확립되었거나, ASCVD 위험인자가 여러 개 있거나, 만성 신장병(CKD)이 있는 제2형 당뇨병 환자에서는 주요 심혈관 사건 및/또는 심부전 입원의 위험을 줄이기 위해 심혈관 이득이 입증된 SGLT2 억제제 또는 심혈관 이득이 입증된 GLP-1 수용체 작용제(GLP-1 RA) 또는 둘 다가 권고된다."
    ]
   },
   "8ec390a557e18ba1f2760a7681f2704d8629ced2": {
@@ -374,7 +374,7 @@
     ]
    ],
    "ko": [
-    "[임시] CKD in people with diabetes is usually a clinical diagnosis made based on the presence of albuminuria and/or reduced eGFR in the absence of signs or symptoms of other primary causes of kidney damage."
+    "당뇨병 환자의 만성 신장병(CKD)은 대개 신장 손상의 다른 일차 원인의 징후나 증상이 없는 상태에서 알부민뇨 및/또는 eGFR 감소가 있는 것에 근거하여 내리는 임상적 진단이다."
    ]
   },
   "97c1330152433d1fe44fc5c21b460406aa0bdbba": {
@@ -391,7 +391,7 @@
     ]
    ],
    "ko": [
-    "[임시] For individuals who tolerate the medication, therapy should be continued unless kidney failure develops."
+    "약제에 내약성이 있는 사람에서는 신부전이 발생하지 않는 한 치료를 계속해야 한다."
    ]
   },
   "a25ed409f853a6c7aaf6aac150f9dfff0982be1a": {
@@ -413,8 +413,8 @@
     ]
    ],
    "ko": [
-    "[임시] ADA/EASD 2026 consensus: In individuals without established CVD but with multiple cardiovascular risk factors (e.g., age ≥55 years, obesity, hypertension, smoking, dyslipidemia, or albuminuria) a GLP-1–based therapy with proven benefit could be used to reduce MACE and improve kidney outcomes, or an SGLT2 inhibitor with proven benefit could be used to reduce MACE and heart failure and improve kidney outcomes.",
-    "[임시] The level of certainty in this recommendation is lower for this subgroup"
+    "ADA/EASD 2026 합의문: 확립된 심혈관질환(CVD)은 없지만 여러 심혈관 위험인자(예: 나이 ≥55세, 비만, 고혈압, 흡연, 이상지질혈증 또는 알부민뇨)가 있는 사람에서는 주요 심혈관 사건(MACE)을 줄이고 신장 결과를 개선하기 위해 이득이 입증된 GLP-1 기반 치료를 사용할 수 있으며, 또는 MACE와 심부전을 줄이고 신장 결과를 개선하기 위해 이득이 입증된 SGLT2 억제제를 사용할 수 있다.",
+    "이 하위집단에서는 이 권고의 확실성 수준이 더 낮다"
    ]
   },
   "a6fb771eed2a28e2eafb0a9566b957905b991c00": {
@@ -431,7 +431,7 @@
     ]
    ],
    "ko": [
-    "[임시] Low risk (if no other markers of kidney disease, no CKD)"
+    "저위험(신장병의 다른 표지자가 없으면 만성 신장병(CKD) 아님)"
    ]
   },
   "be06eee29b462645a656d0e8d6f36d6e73f8bf9c": {
@@ -448,7 +448,7 @@
     ]
    ],
    "ko": [
-    "[임시] 13.14d In older adults with type 2 diabetes and established or high risk of atherosclerotic cardiovascular disease, heart failure, and/or chronic kidney disease, the treatment plan should include agents that reduce cardiovascular and kidney disease risk, irrespective of glycemia."
+    "13.14d 죽상경화성 심혈관질환, 심부전 및/또는 만성 신장병이 확립되었거나 그 위험이 높은 제2형 당뇨병 고령자에서는 혈당과 무관하게 심혈관 및 신장병 위험을 줄이는 약제를 치료 계획에 포함해야 한다."
    ]
   },
   "c94384e76f6bd294ff68dd79b76aba9bc28df781": {
@@ -470,8 +470,8 @@
     ]
    ],
    "ko": [
-    "[임시] Among people with type 2 diabetes who have established ASCVD or chronic kidney disease (CKD), a sodium–glucose cotransporter 2 (SGLT2) inhibitor or glucagon-like peptide 1 receptor agonist (GLP-1 RA) with demonstrated cardiovascular disease benefit is recommended as part of the comprehensive cardiovascular risk reduction and/or glucose-lowering treatment plans.",
-    "[임시] A"
+    "죽상경화성 심혈관질환(ASCVD)이 확립되었거나 만성 신장병(CKD)이 있는 제2형 당뇨병 환자에서는 포괄적인 심혈관 위험 감소 및/또는 혈당 강하 치료 계획의 일부로 심혈관질환 이득이 입증된 나트륨-포도당 공동수송체 2(SGLT2) 억제제 또는 글루카곤 유사 펩타이드-1 수용체 작용제(GLP-1 RA)가 권고된다.",
+    "A"
    ]
   },
   "d72ff291f4ac90b90e45792d0ab27e2fba6da9c6": {
@@ -488,7 +488,7 @@
     ]
    ],
    "ko": [
-    "[임시] ADA/EASD 2026 consensus: In people with type 2 diabetes and ASCVD, the dual GLP-1/GIP agonist tirzepatide was also found to be cardioprotective, as noninferiority to dulaglutide with respect to a composite of death from cardiovascular causes, myocardial infarction, or stroke was demonstrated in the dedicated SURPASS-CVOT"
+    "ADA/EASD 2026 합의문: 제2형 당뇨병과 죽상경화성 심혈관질환(ASCVD)이 있는 환자에서 GLP-1/GIP 이중 작용제인 tirzepatide도 심장 보호 효과가 있는 것으로 확인되었는데, 이를 위해 설계된 SURPASS-CVOT에서 심혈관 원인 사망, 심근경색 또는 뇌졸중의 복합 결과에 대해 dulaglutide 대비 비열등성이 입증되었기 때문이다"
    ]
   },
   "d76fd560f9fe4b40bc2d6c4baf03a9922ff61b6d": {
@@ -505,7 +505,7 @@
     ]
    ],
    "ko": [
-    "[임시] ADA/EASD 2026 consensus: Benefit: tirzepatide"
+    "ADA/EASD 2026 합의문: 이득: tirzepatide"
    ]
   },
   "dbc1c40ae7860af2e9db9a23bf6354729f2b3fb7": {
@@ -522,7 +522,7 @@
     ]
    ],
    "ko": [
-    "[임시] 9.7 In adults with type 2 diabetes and established or high risk of atherosclerotic cardiovascular disease, the treatment plan should include medications with demonstrated benefits to reduce cardiovascular events (e.g., glucagon-like peptide 1 receptor agonist [GLP-1 RA] and/or sodium–glucose cotransporter 2 [SGLT2] inhibitor) for glycemic management and comprehensive cardiovascular risk reduction (irrespective of A1C)"
+    "9.7 죽상경화성 심혈관질환이 확립되었거나 그 위험이 높은 제2형 당뇨병 성인에서는 혈당 관리와 포괄적인 심혈관 위험 감소를 위해 심혈관 사건 감소 이득이 입증된 약제(예: 글루카곤 유사 펩타이드-1 수용체 작용제[GLP-1 RA] 및/또는 나트륨-포도당 공동수송체 2[SGLT2] 억제제)를 치료 계획에 포함해야 한다(A1C와 무관하게)"
    ]
   },
   "ddd27a18eaff5bb60dc79fdf3bcaee502bf9bc0b": {
@@ -539,7 +539,7 @@
     ]
    ],
    "ko": [
-    "[임시] Indicators of high risk: While definitions vary, most comprise ≥55 years of age with two or more additional risk factors (including obesity, hypertension, smoking, dyslipidemia, or albuminuria)."
+    "고위험 지표: 정의는 다양하지만, 대부분 나이 ≥55세이면서 2개 이상의 추가 위험인자(비만, 고혈압, 흡연, 이상지질혈증 또는 알부민뇨 포함)가 있는 경우로 구성된다."
    ]
   },
   "e41235c60a71c7ae87c00ba08a53e9bd46f36a68": {
@@ -561,8 +561,8 @@
     ]
    ],
    "ko": [
-    "[임시] In people with type 2 diabetes and established ASCVD or multiple risk factors for ASCVD, or CKD, a GLP-1 RA with demonstrated cardiovascular benefit is recommended to reduce the risk of cardiovascular events.",
-    "[임시] A"
+    "죽상경화성 심혈관질환(ASCVD)이 확립되었거나 ASCVD 위험인자가 여러 개 있는, 또는 만성 신장병(CKD)이 있는 제2형 당뇨병 환자에서는 심혈관 사건의 위험을 줄이기 위해 심혈관 이득이 입증된 GLP-1 수용체 작용제(GLP-1 RA)가 권고된다.",
+    "A"
    ]
   },
   "ead9f5f45abefd696fe670ac45dab381ba84b0ea": {
@@ -579,7 +579,7 @@
     ]
    ],
    "ko": [
-    "[임시] can be used in the setting of reduced eGFR, including during dialysis"
+    "투석 중을 포함하여 eGFR이 감소된 상황에서 사용할 수 있다"
    ]
   },
   "eef41572255a912febcdc0865ea83843224d2087": {
@@ -596,7 +596,7 @@
     ]
    ],
    "ko": [
-    "[임시] ASCVD risk factors include older age, hypertension, dyslipidemia, smoking, CKD, or obesity."
+    "죽상경화성 심혈관질환(ASCVD) 위험인자에는 고령, 고혈압, 이상지질혈증, 흡연, 만성 신장병(CKD) 또는 비만이 포함된다."
    ]
   },
   "f3259a28c167347859a75bc7d7e2e182dfef9612": {
@@ -613,7 +613,7 @@
     ]
    ],
    "ko": [
-    "[임시] For people with type 2 diabetes and established ASCVD or indicators of high ASCVD risk, HF, or CKD, an SGLT2 inhibitor and/or GLP-1 RA with demonstrated cardiovascular benefit ( Table 9.2 ) is recommended independent of A1C, with or without metformin use"
+    "죽상경화성 심혈관질환(ASCVD)이 확립되었거나 ASCVD 고위험 지표가 있는, 또는 심부전(HF)이나 만성 신장병(CKD)이 있는 제2형 당뇨병 환자에서는 metformin 사용 여부와 관계없이 A1C와 무관하게 심혈관 이득이 입증된 SGLT2 억제제 및/또는 GLP-1 수용체 작용제(GLP-1 RA)( 표 9.2 )가 권고된다"
    ]
   },
   "fb20c21ad0158162770b1a8db5baf632268a0bca": {
@@ -630,7 +630,7 @@
     ]
    ],
    "ko": [
-    "[임시] Cardiovascular outcome trials of ertugliflozin and bexagliflozin have not demonstrated evidence of cardiovascular risk reduction"
+    "ertugliflozin과 bexagliflozin의 심혈관 결과 시험에서는 심혈관 위험 감소의 근거가 입증되지 않았다"
    ]
   },
   "089e4f4c6932dc96b4d45e7cc81ed506c1e0d65e": {
@@ -647,7 +647,7 @@
     ]
    ],
    "ko": [
-    "[임시] Benefit: canagliflozin, empagliflozin"
+    "이득: canagliflozin, empagliflozin"
    ]
   },
   "0bfe411cdaa85c23353ae9d9a8fb4a2ce72b0fbd": {
@@ -664,7 +664,7 @@
     ]
    ],
    "ko": [
-    "[임시] ADA/EASD 2026 consensus: Histological evidence remains limited, although a recent trial with dapagliflozin reported modest improvements in MASH resolution and fibrosis end points"
+    "ADA/EASD 2026 합의문: 조직학적 근거는 여전히 제한적이지만, dapagliflozin을 사용한 최근 시험에서 대사이상 관련 지방간염(MASH) 해소 및 섬유화 평가변수의 소폭 개선이 보고되었다"
    ]
   },
   "0dffa14f415ba5b4ce53f9ea4912aa32547b43ad": {
@@ -681,7 +681,7 @@
     ]
    ],
    "ko": [
-    "[임시] ADA/EASD 2026 consensus: As a class, DPP-4 inhibitors are associated with modest reduction in urine albumin-creatinine ratio (UACR) without significant effect on eGFR"
+    "ADA/EASD 2026 합의문: DPP-4 억제제는 계열 전체로서 eGFR에 대한 유의한 효과 없이 소변 알부민-크레아티닌 비(UACR)의 소폭 감소와 연관된다"
    ]
   },
   "0f4bb54ad111cca95a4647c863ac68daa4acb528": {
@@ -698,7 +698,7 @@
     ]
    ],
    "ko": [
-    "[임시] 9.12 In adults with type 2 diabetes, metabolic dysfunction–associated steatotic liver disease (MASLD), and overweight or obesity, consider using a GLP-1 RA with demonstrated benefits in metabolic dysfunction–associated steatohepatitis (MASH) A or a dual GIP and GLP-1 RA with potential benefits in MASH B for glycemic management and as an adjunctive therapy to interventions for weight loss."
+    "9.12 제2형 당뇨병, 대사이상 관련 지방간질환(MASLD), 과체중 또는 비만이 있는 성인에서는 혈당 관리를 위해, 그리고 체중 감량 중재의 보조 치료로서 대사이상 관련 지방간염(MASH)에 대한 이득이 입증된 GLP-1 수용체 작용제(GLP-1 RA) A 또는 MASH에 대한 잠재적 이득이 있는 GIP 및 GLP-1 이중 수용체 작용제 B의 사용을 고려한다."
    ]
   },
   "1d0de3d33838b760b5b2b6681f596d259e6f7c07": {
@@ -715,7 +715,7 @@
     ]
    ],
    "ko": [
-    "[임시] ADA/EASD 2026 consensus: While evidence does not suggest simultaneous introduction of a GLP-1–based therapy with SGLT2i, evidence indicates that each will have benefit toward outcome risk reduction."
+    "ADA/EASD 2026 합의문: 근거가 GLP-1 기반 치료와 SGLT2 억제제(SGLT2i)의 동시 도입을 시사하지는 않지만, 근거는 각각이 결과 위험 감소에 이득이 있을 것임을 보여 준다."
    ]
   },
   "268ce6fcb707e6245d7393ce192cd9a9c10d99f0": {
@@ -732,7 +732,7 @@
     ]
    ],
    "ko": [
-    "[임시] DPP-4 inhibitors are relatively weak glucose-lowering agents and do not reduce cardiovascular or kidney disease risks like GLP-1 RAs and SGLT2 inhibitors"
+    "DPP-4 억제제는 비교적 약한 혈당 강하제이며, GLP-1 수용체 작용제(GLP-1 RA) 및 SGLT2 억제제와 달리 심혈관 또는 신장병 위험을 줄이지 않는다"
    ]
   },
   "29188007aa44b06e912c822e8a84a9569eea6177": {
@@ -749,7 +749,7 @@
     ]
    ],
    "ko": [
-    "[임시] ADA/EASD 2026 consensus: Tirzepatide was noninferior to dulaglutide with respect to a composite of death from cardiovascular causes, myocardial infarction, or stroke"
+    "ADA/EASD 2026 합의문: tirzepatide는 심혈관 원인 사망, 심근경색 또는 뇌졸중의 복합 결과에 대해 dulaglutide에 비열등하였다"
    ]
   },
   "2962bbaa94ab6893520978ba889e1bfb484d31ee": {
@@ -766,7 +766,7 @@
     ]
    ],
    "ko": [
-    "[임시] these agents have either failed to improve steatohepatitis in paired-biopsy studies (metformin) or have no RCTs with liver histological end points (i.e., sulfonylureas, glitinides, dipeptidyl peptidase 4 inhibitors, or acarbose)"
+    "이 약제들은 쌍 생검 연구에서 지방간염을 개선하지 못했거나(metformin) 간 조직학적 평가변수를 사용한 RCT가 없다(즉, 설포닐우레아, 글리니드, 디펩티딜 펩티다제 4 억제제 또는 acarbose)"
    ]
   },
   "3ed34eb38f525142d5d384e269a46c98be0dc570": {
@@ -783,7 +783,7 @@
     ]
    ],
    "ko": [
-    "[임시] 10.40d In people with type 2 diabetes and established ASCVD or multiple risk factors for ASCVD, combined therapy with an SGLT2 inhibitor with demonstrated cardiovascular benefit and a GLP-1 RA with demonstrated cardiovascular benefit may be considered for additive reduction of the risk of adverse cardiovascular and kidney events."
+    "10.40d 죽상경화성 심혈관질환(ASCVD)이 확립되었거나 ASCVD 위험인자가 여러 개 있는 제2형 당뇨병 환자에서는 심혈관 및 신장 이상 사건의 위험을 부가적으로 줄이기 위해 심혈관 이득이 입증된 SGLT2 억제제와 심혈관 이득이 입증된 GLP-1 수용체 작용제(GLP-1 RA)의 병용 치료를 고려할 수 있다."
    ]
   },
   "4c91e1c7c71a67add3f52447fba1a3674d48d03b": {
@@ -800,7 +800,7 @@
     ]
    ],
    "ko": [
-    "[임시] ADA/EASD 2026 consensus: SGLT2 inhibitors consistently reduce hepatic steatosis and improve noninvasive fibrosis markers"
+    "ADA/EASD 2026 합의문: SGLT2 억제제는 일관되게 간 지방증을 감소시키고 비침습적 섬유화 표지자를 개선한다"
    ]
   },
   "4f569af11f182420b5dc6f25e62807426842cb17": {
@@ -817,7 +817,7 @@
     ]
    ],
    "ko": [
-    "[임시] Benefit for kidney end points in CVOTs, driven by albuminuria outcomes: dulaglutide, liraglutide, semaglutide (SQ)"
+    "심혈관 결과 시험(CVOT)에서 알부민뇨 결과가 주도한 신장 평가변수 이득: dulaglutide, liraglutide, semaglutide (SQ)"
    ]
   },
   "549912f705440987836a251ee298fc9c8d224f1f": {
@@ -834,7 +834,7 @@
     ]
    ],
    "ko": [
-    "[임시] ADA/EASD 2026 consensus: SGLT2 inhibitors should therefore be continued for their glycemic, cardiovascular, and kidney benefits but not selected primarily for liver disease modification."
+    "ADA/EASD 2026 합의문: 따라서 SGLT2 억제제는 혈당, 심혈관 및 신장 이득을 위해 계속 사용해야 하지만, 주로 간질환 경과 개선을 목적으로 선택하지 않아야 한다."
    ]
   },
   "7439495ba3caf6d7a49c81c94510edfe2751bbad": {
@@ -851,7 +851,7 @@
     ]
    ],
    "ko": [
-    "[임시] ADA/EASD 2026 consensus: We still do not have compelling evidence for whether GLP-1–based therapy and SGLT2 inhibitors should be routinely combined"
+    "ADA/EASD 2026 합의문: GLP-1 기반 치료와 SGLT2 억제제를 일상적으로 병용해야 하는지에 대해서는 아직 설득력 있는 근거가 없다"
    ]
   },
   "910b3e73b39c97cb4511408965bdc346a6a7f476": {
@@ -868,7 +868,7 @@
     ]
    ],
    "ko": [
-    "[임시] ADA/EASD 2026 consensus: Benefit for kidney end points in CVOTs: tirzepatide"
+    "ADA/EASD 2026 합의문: 심혈관 결과 시험(CVOT)에서 신장 평가변수 이득: tirzepatide"
    ]
   },
   "99dfeccc4bf5d56342b9669cc5d311253a0d8090": {
@@ -885,7 +885,7 @@
     ]
    ],
    "ko": [
-    "[임시] SGLT2 inhibitors ( 271–273 ) and insulin ( 249 ) reduce hepatic steatosis, but their effects on steatohepatitis remain unknown."
+    "SGLT2 억제제( 271–273 )와 insulin( 249 )은 간 지방증을 감소시키지만, 지방간염에 대한 효과는 아직 알려져 있지 않다."
    ]
   },
   "abb1000eefdb3d71cd73af9cb1175641b9641d8a": {
@@ -902,7 +902,7 @@
     ]
    ],
    "ko": [
-    "[임시] 9.13b Combination therapy with pioglitazone plus a GLP-1 RA can be considered for the treatment of hyperglycemia in adults with type 2 diabetes with biopsy-proven MASH or those at high risk of liver fibrosis (identified with noninvasive tests) due to potential beneficial effects on MASH."
+    "9.13b 생검으로 확인된 대사이상 관련 지방간염(MASH)이 있거나 (비침습적 검사로 확인된) 간 섬유화 고위험인 제2형 당뇨병 성인에서는 MASH에 대한 잠재적 유익 효과 때문에 고혈당 치료를 위해 pioglitazone과 GLP-1 수용체 작용제(GLP-1 RA)의 병용 치료를 고려할 수 있다."
    ]
   },
   "bb9c1926dde270dbf9ccaa85f3f102f1f5679fb0": {
@@ -920,7 +920,7 @@
     ]
    ],
    "ko": [
-    "[임시] Benefit: canagliflozin, dapagliflozin, empagliflozin, ertugliflozin"
+    "이득: canagliflozin, dapagliflozin, empagliflozin, ertugliflozin"
    ]
   },
   "c0f0e0583a4e089b70f46bb56af117b2b06d795e": {
@@ -937,7 +937,7 @@
     ]
    ],
    "ko": [
-    "[임시] In adults with type 2 diabetes, MASLD, and overweight or obesity, consider using a glucagon-like peptide 1 receptor agonist (GLP-1 RA) with demonstrated benefits in MASH A or a dual glucose-dependent insulinotropic polypeptide (GIP) and GLP-1 RA with potential benefits in MASH B for the treatment of obesity as an adjunctive therapy to lifestyle interventions for weight loss."
+    "제2형 당뇨병, 대사이상 관련 지방간질환(MASLD), 과체중 또는 비만이 있는 성인에서는 체중 감량을 위한 생활습관 중재의 보조 치료로서 비만 치료를 위해 대사이상 관련 지방간염(MASH)에 대한 이득이 입증된 글루카곤 유사 펩타이드-1 수용체 작용제(GLP-1 RA) A 또는 MASH에 대한 잠재적 이득이 있는 포도당 의존성 인슐린 분비 자극 폴리펩타이드(GIP) 및 GLP-1 이중 수용체 작용제 B의 사용을 고려한다."
    ]
   },
   "ca2d0f1a5adbcec2d2860bf31548e44bec63a24d": {
@@ -954,7 +954,7 @@
     ]
    ],
    "ko": [
-    "[임시] 4.30a In adults with type 2 diabetes and MASLD, use of glucose-lowering therapies other than pioglitazone or GLP-1 RAs may be continued as clinically indicated, but these therapies lack evidence of benefit in MASH."
+    "4.30a 제2형 당뇨병과 대사이상 관련 지방간질환(MASLD)이 있는 성인에서 pioglitazone 또는 GLP-1 수용체 작용제(GLP-1 RA) 이외의 혈당 강하 치료는 임상적 적응에 따라 계속할 수 있지만, 이러한 치료는 대사이상 관련 지방간염(MASH)에 대한 이득의 근거가 부족하다."
    ]
   },
   "d3810e14c76a36679cdab22b712e84fda49878f1": {
@@ -971,7 +971,7 @@
     ]
    ],
    "ko": [
-    "[임시] Under investigation"
+    "연구 중"
    ]
   },
   "f03487ddb82f5634be6b4425065cdccf2e1b9c77": {
@@ -988,7 +988,7 @@
     ]
    ],
    "ko": [
-    "[임시] Benefit: dulaglutide, liraglutide, semaglutide (SQ and oral)"
+    "이득: dulaglutide, liraglutide, semaglutide (SQ 및 경구)"
    ]
   },
   "0cba0ba90ff8091945ad4bf2c32b6161b8546ece": {
@@ -1006,7 +1006,7 @@
     ]
    ],
    "ko": [
-    "[임시] overweight or obesity (BMI ≥25 kg/m^2 or ≥23 kg/m^2 in individuals of Asian ancestry)"
+    "과체중 또는 비만(BMI ≥25 kg/m^2 또는 아시아계에서는 ≥23 kg/m^2)"
    ]
   },
   "7427b638dbf6c44b9eabae56bb4c25a4eb20f8c7": {
@@ -1028,8 +1028,8 @@
     ]
    ],
    "ko": [
-    "[임시] 13.12 For older adults with type 2 diabetes, overweight or obesity, and the capacity to exercise safely, an intensive lifestyle intervention focused on dietary changes, physical activity, and weight loss (e.g., 5–7%) should be considered for its benefits on quality of life, mobility and physical functioning, and cardiometabolic risk.",
-    "[임시] A"
+    "13.12 과체중 또는 비만이 있고 안전하게 운동할 수 있는 제2형 당뇨병 고령자에서는 삶의 질, 이동성 및 신체 기능, 심장대사 위험에 대한 이득을 위해 식이 변화, 신체활동, 체중 감량(예: 5–7%)에 초점을 둔 집중 생활습관 중재를 고려해야 한다.",
+    "A"
    ]
   },
   "83ddef4cc78530c24919be677ee8467cb239f1fe": {
@@ -1056,9 +1056,9 @@
     ]
    ],
    "ko": [
-    "[임시] 8.5 Provide weight management treatment, aiming for any magnitude of weight loss.",
-    "[임시] Weight loss of 5–7% of baseline weight improves glycemia and other intermediate cardiovascular risk factors.",
-    "[임시] A Sustained loss of >10% of body weight usually confers greater benefits"
+    "8.5 크기에 관계없이 체중 감량을 목표로 하는 체중 관리 치료를 제공한다.",
+    "기저 체중의 5–7% 체중 감량은 혈당과 그 밖의 중간 심혈관 위험인자를 개선한다.",
+    "A 체중의 >10%를 지속적으로 감량하면 대개 더 큰 이득이 있다"
    ]
   },
   "9339e04f606b59739c11b42ec37d117e5ab7b0b1": {
@@ -1076,7 +1076,7 @@
     ]
    ],
    "ko": [
-    "[임시] 8.4 In people with type 2 diabetes and overweight or obesity, weight management should represent a primary goal of treatment along with glycemic management."
+    "8.4 제2형 당뇨병과 과체중 또는 비만이 있는 환자에서는 체중 관리가 혈당 관리와 함께 치료의 일차 목표가 되어야 한다."
    ]
   },
   "cd42250260505c142e4820bff79348f59442de5e": {
@@ -1093,7 +1093,7 @@
     ]
    ],
    "ko": [
-    "[임시] There is consensus that a minimum weight loss goal of 5%, preferably ≥10%, is needed to improve liver histology"
+    "간 조직학적 소견을 개선하려면 최소 5%, 가능하면 ≥10%의 체중 감량 목표가 필요하다는 데 합의가 있다"
    ]
   },
   "f26b63cad082c661800cd7224252230ba46386fc": {
@@ -1111,7 +1111,7 @@
     ]
    ],
    "ko": [
-    "[임시] Individuals should be monitored regularly for dehydration and excessive weight loss, which may lead to significant loss of muscle mass (sarcopenia) and bone density."
+    "탈수와 과도한 체중 감소에 대해 정기적으로 모니터링해야 하며, 이는 근육량(근감소증)과 골밀도의 상당한 손실로 이어질 수 있다."
    ]
   },
   "e8d47ff2fc92cf698856542c20f44da30a3a6e59": {
@@ -1128,7 +1128,7 @@
     ]
    ],
    "ko": [
-    "[임시] 4.25 Adults with type 2 diabetes or prediabetes, particularly with overweight or obesity, who have metabolic dysfunction–associated steatotic liver disease (MASLD) should be recommended lifestyle changes using an interprofessional approach that promotes weight loss"
+    "4.25 대사이상 관련 지방간질환(MASLD)이 있는 제2형 당뇨병 또는 당뇨병전단계 성인, 특히 과체중 또는 비만이 있는 성인에게는 체중 감량을 촉진하는 다직종 접근법을 이용한 생활습관 변화를 권고해야 한다"
    ]
   },
   "fb4ac57cbfc6b9425c8e321cddc38d87d4c87d27": {
@@ -1150,8 +1150,8 @@
     ]
    ],
    "ko": [
-    "[임시] The goal of these programs is not weight loss but enhanced functional status.",
-    "[임시] For nonfrail older adults with type 2 diabetes and overweight or obesity, an intensive lifestyle intervention designed to reduce weight is beneficial across multiple outcomes."
+    "이러한 프로그램의 목표는 체중 감량이 아니라 기능 상태의 향상이다.",
+    "과체중 또는 비만이 있는 노쇠하지 않은 제2형 당뇨병 노인에게는 체중 감량을 목적으로 고안된 집중 생활습관 중재가 여러 결과지표에 걸쳐 유익하다."
    ]
   },
   "2b8379f09e87efb5109111a9c0cafacfcf62c14c": {
@@ -1178,9 +1178,9 @@
     ]
    ],
    "ko": [
-    "[임시] Obesity pharmacotherapy should be considered for people with diabetes and overweight or obesity along with lifestyle changes.",
-    "[임시] Potential benefits and risks must be considered.",
-    "[임시] A"
+    "과체중 또는 비만이 있는 당뇨병 환자에게는 생활습관 변화와 함께 비만 약물치료를 고려해야 한다.",
+    "잠재적 이익과 위험을 반드시 고려해야 한다.",
+    "A"
    ]
   },
   "5ac5683d2851ab87d08ea9d572c979f876ad9594": {
@@ -1197,7 +1197,7 @@
     ]
    ],
    "ko": [
-    "[임시] 8.18 In people with diabetes and overweight or obesity, the preferred pharmacotherapy should be a glucagon-like peptide 1 receptor agonist or dual glucose-dependent insulinotropic polypeptide and glucagon-like peptide 1 receptor agonist with greater weight loss efficacy (i.e., semaglutide or tirzepatide), especially considering their added weight-independent benefits."
+    "8.18 과체중 또는 비만이 있는 당뇨병 환자에서 우선 선택하는 약물치료는 체중 감량 효능이 더 큰 글루카곤 유사 펩타이드-1 수용체 작용제 또는 포도당 의존성 인슐린분비자극 폴리펩타이드 및 글루카곤 유사 펩타이드-1 이중 수용체 작용제(즉, semaglutide 또는 tirzepatide)여야 하며, 특히 이들 약제의 체중과 무관한 추가 이익을 고려할 때 그러하다."
    ]
   },
   "6482f15d1936a0fa61d9d2ed8962c3aa30a4c6f1": {
@@ -1214,7 +1214,7 @@
     ]
    ],
    "ko": [
-    "[임시] 8.16 When choosing glucose-lowering medications for people with type 2 diabetes and overweight or obesity, prioritize medications with beneficial effect on weight."
+    "8.16 과체중 또는 비만이 있는 제2형 당뇨병 환자에게 혈당강하제를 선택할 때는 체중에 유익한 효과가 있는 약제를 우선한다."
    ]
   },
   "730fb61a78d937e50395d8bff2dc5434aeb80d48": {
@@ -1237,8 +1237,8 @@
     ]
    ],
    "ko": [
-    "[임시] Insulins, sulfonylureas, and thiazolidinediones can promote weight gain and should be used judiciously and at the lowest possible dose.",
-    "[임시] Glucose-lowering medications that promote weight loss should be prioritized."
+    "인슐린, 설포닐우레아, 티아졸리딘다이온은 체중 증가를 촉진할 수 있으며, 신중하게 가능한 최저 용량으로 사용해야 한다.",
+    "체중 감량을 촉진하는 혈당강하제를 우선해야 한다."
    ]
   },
   "7eae673ccf4b8148f503b7636b76d2c3c716a827": {
@@ -1260,8 +1260,8 @@
     ]
    ],
    "ko": [
-    "[임시] In people with diabetes not reaching weight treatment goals, modify or intensify treatment with additional approaches, including structured lifestyle management programs, metabolic surgery, A and additional or alternative pharmacologic agents.",
-    "[임시] B"
+    "체중 치료 목표에 도달하지 못한 당뇨병 환자에서는 구조화된 생활습관 관리 프로그램, 대사수술, A 그리고 추가 또는 대체 약제를 포함한 추가적 접근법으로 치료를 변경하거나 강화한다.",
+    "B"
    ]
   },
   "98a25dc1b97cda20fcdbe9fe8cb3bb494a0fa550": {
@@ -1283,8 +1283,8 @@
     ]
    ],
    "ko": [
-    "[임시] Other glucose-lowering medications (metformin, SGLT2 inhibitors, DPP-4 inhibitors, dopamine agonists, bile acid sequestrants, and α-glucosidase inhibitors) are weight neutral or have a modest beneficial effect on weight.",
-    "[임시] These medications can be used as add-on therapies in people with type 2 diabetes and obesity who require additional glucose lowering or if the more effective medications are not tolerated, are contraindicated, or are unavailable."
+    "그 밖의 혈당강하제(metformin, SGLT2 억제제, DPP-4 억제제, 도파민 작용제, 담즙산 결합제, α-글루코시다제 억제제)는 체중에 중립적이거나 체중에 약간의 유익한 효과가 있다.",
+    "이 약제들은 추가적인 혈당 강하가 필요한 비만이 있는 제2형 당뇨병 환자에서, 또는 더 효과적인 약제에 내약성이 없거나 금기이거나 사용할 수 없는 경우에 추가 요법으로 사용할 수 있다."
    ]
   },
   "9eaa930681056a250d690a8e332b9ad7ec0174b8": {
@@ -1302,7 +1302,7 @@
     ]
    ],
    "ko": [
-    "[임시] When A1C is ≥1.5% above the individualized glycemic goal"
+    "A1C가 개별화된 혈당 목표보다 1.5% 이상 높을 때"
    ]
   },
   "c5802798bc143786ba632e49abc6773cdfed0e26": {
@@ -1319,7 +1319,7 @@
     ]
    ],
    "ko": [
-    "[임시] In people with type 2 diabetes and overweight or obesity, agents with both glucose-lowering and weight loss effects are preferred"
+    "과체중 또는 비만이 있는 제2형 당뇨병 환자에서는 혈당 강하 효과와 체중 감량 효과를 모두 갖춘 약제가 우선 선택된다"
    ]
   },
   "e2a219b8bc640ad218fe63a3a24e02f32640a0f8": {
@@ -1336,7 +1336,7 @@
     ]
    ],
    "ko": [
-    "[임시] In general, these medications may be useful in older adults with mild hyperglycemia or with high risk of hypoglycemia when a GLP-1 RA or a dual glucose-dependent insulinotropic polypeptide (GIP) and GLP-1 RA is not tolerated."
+    "일반적으로 이 약제들은 GLP-1 수용체 작용제(GLP-1 RA) 또는 포도당 의존성 인슐린분비자극 폴리펩타이드(GIP) 및 GLP-1 이중 수용체 작용제에 내약성이 없을 때 경도 고혈당이 있거나 저혈당 위험이 높은 노인에게 유용할 수 있다."
    ]
   },
   "f2ca97bad8333f01dfd909ba62dce390594c41bf": {
@@ -1358,8 +1358,8 @@
     ]
    ],
    "ko": [
-    "[임시] In adults with type 2 diabetes who have not achieved their individualized weight goals, additional weight management interventions (e.g., intensification of lifestyle modifications, structured weight management programs, pharmacologic agents, or metabolic surgery, as appropriate) are recommended.",
-    "[임시] A"
+    "개별화된 체중 목표를 달성하지 못한 제2형 당뇨병 성인에게는 추가적인 체중 관리 중재(예: 생활습관 교정의 강화, 구조화된 체중 관리 프로그램, 약제 또는 대사수술 중 적절한 것)가 권고된다.",
+    "A"
    ]
   },
   "ff7a7f96f937388f6bc366e0c3b4433e6d1e39bc": {
@@ -1376,7 +1376,7 @@
     ]
    ],
    "ko": [
-    "[임시] ADA/EASD 2026 consensus: The high tolerability and modest efficacy of DPP-4 inhibitors may mean that they are suitable for specific populations, such as in older adults with mild hyperglycemia or in individuals with high risk of hypoglycemia."
+    "ADA/EASD 2026 합의문: DPP-4 억제제의 높은 내약성과 크지 않은 효능은 이 약제가 경도 고혈당이 있는 노인이나 저혈당 위험이 높은 사람과 같은 특정 집단에 적합하다는 것을 의미할 수 있다."
    ]
   },
   "03644259b2b83af5ead5b239f90f0ff9ef10d226": {
@@ -1408,10 +1408,10 @@
     ]
    ],
    "ko": [
-    "[임시] Agents associated with clinically meaningful weight loss include glucagon-like peptide 1 (GLP-1) receptor agonists (RAs) and a dual glucose-dependent insulinotropic polypeptide (GIP) and GLP-1 RA (tirzepatide), and they are the preferred agents in individuals with stable insurance coverage.",
-    "[임시] Sodium–glucose cotransporter 2 inhibitors, metformin, and amylin mimetics are also associated with weight loss, although the magnitude of weight loss is much smaller (<5% body weight loss).",
-    "[임시] Dipeptidyl peptidase 4 inhibitors, centrally acting dopamine agonist (bromocriptine), α-glucosidase inhibitors, and bile acid sequestrants (colesevelam) are considered weight neutral.",
-    "[임시] In contrast, insulin secretagogues (sulfonylureas and meglitinides), thiazolidinediones, and insulin are often associated with weight gain"
+    "임상적으로 의미 있는 체중 감량과 관련된 약제로는 글루카곤 유사 펩타이드-1(GLP-1) 수용체 작용제(RA)와 포도당 의존성 인슐린분비자극 폴리펩타이드(GIP) 및 GLP-1 이중 수용체 작용제(tirzepatide)가 있으며, 이 약제들은 보험 급여가 안정적인 사람에게 우선 선택되는 약제이다.",
+    "나트륨-포도당 공동수송체 2 억제제, metformin, 아밀린 유사체도 체중 감량과 관련이 있으나, 체중 감량의 크기는 훨씬 작다(체중 감소 <5%).",
+    "다이펩티딜 펩티데이스 4 억제제, 중추 작용 도파민 작용제(bromocriptine), α-글루코시다제 억제제, 담즙산 결합제(colesevelam)는 체중에 중립적인 것으로 간주된다.",
+    "반면, 인슐린 분비촉진제(설포닐우레아와 메글리티나이드), 티아졸리딘다이온, 인슐린은 흔히 체중 증가와 관련이 있다"
    ]
   },
   "8d5ff0e4532f21f4ad3f0da652d2aea4e8bee8d1": {
@@ -1428,7 +1428,7 @@
     ]
    ],
    "ko": [
-    "[임시] Of the currently available agents, tirzepatide and semaglutide have the highest efficacy in terms of glucose lowering as well as weight loss, followed by dulaglutide, liraglutide, and extended-release exenatide"
+    "현재 사용 가능한 약제 중 tirzepatide와 semaglutide가 체중 감량뿐 아니라 혈당 강하 측면에서도 효능이 가장 높으며, 그다음은 dulaglutide, liraglutide, 서방형 exenatide 순이다"
    ]
   },
   "c5df1682a4f6718b6f7b9a1f2af1416647986649": {
@@ -1445,7 +1445,7 @@
     ]
    ],
    "ko": [
-    "[임시] Neutral (potential for modest loss)"
+    "중립(약간의 감소 가능성)"
    ]
   },
   "efd1f6ecff583e163d2a415fd48879269c74caa8": {
@@ -1462,7 +1462,7 @@
     ]
    ],
    "ko": [
-    "[임시] Loss (intermediate)"
+    "감소(중간)"
    ]
   },
   "0f1bdc1d231499967afed0b6dcc69ab139e6e2c1": {
@@ -1479,7 +1479,7 @@
     ]
    ],
    "ko": [
-    "[임시] 6.4 Lower A1C goals (e.g., <6.5% [<48 mmol/mol]) may be appropriate for individuals with diabetes with good health and function and low treatment risks (e.g., hypoglycemia) and burdens"
+    "6.4 건강 상태와 기능이 양호하고 치료 위험(예: 저혈당)과 부담이 낮은 당뇨병 환자에게는 더 낮은 A1C 목표(예: <6.5% [<48 mmol/mol])가 적절할 수 있다"
    ]
   },
   "2395d91b085a5dffc13dcaf758400bcd28a526ed": {
@@ -1496,7 +1496,7 @@
     ]
    ],
    "ko": [
-    "[임시] *A lower A1C goal may be set for an individual if achievable without recurrent or severe hypoglycemia or undue treatment burden."
+    "*반복적이거나 중증인 저혈당 또는 과도한 치료 부담 없이 달성할 수 있다면 개인에게 더 낮은 A1C 목표를 설정할 수 있다."
    ]
   },
   "3fe9cfd5a4f6860bbd24723e45fa0298a2fe45ac": {
@@ -1513,7 +1513,7 @@
     ]
    ],
    "ko": [
-    "[임시] More aggressive goals may be recommended if they can be achieved safely, with an acceptable burden of therapy (including hypoglycemic risk), and if life expectancy is sufficient to derive benefits of greater glucose lowering."
+    "더 적극적인 목표는 수용 가능한 치료 부담(저혈당 위험 포함)으로 안전하게 달성할 수 있고, 기대여명이 더 큰 혈당 강하의 이익을 얻기에 충분하다면 권고될 수 있다."
    ]
   },
   "4472b9900a8fc510cae4e3ab784ba688a7d64067": {
@@ -1535,8 +1535,8 @@
     ]
    ],
    "ko": [
-    "[임시] Consider an individual’s risk for hypoglycemia (see Table 6.5) when selecting diabetes medications and glycemic goals.",
-    "[임시] B"
+    "당뇨병 약제와 혈당 목표를 선택할 때 개인의 저혈당 위험(표 6.5 참조)을 고려한다.",
+    "B"
    ]
   },
   "4b54da06e827986823c6e79a1d1699a330394bd0": {
@@ -1553,7 +1553,7 @@
     ]
    ],
    "ko": [
-    "[임시] Severe or frequent hypoglycemia is an absolute indication for the modification of treatment plans, including setting higher glycemic goals, if the treatment plan requires use of medications associated with high risk for hypoglycemia (i.e., insulin and insulin secretagogues)."
+    "치료 계획에 저혈당 위험이 높은 약제(즉, 인슐린 및 인슐린 분비촉진제)의 사용이 필요한 경우, 중증 또는 빈번한 저혈당은 더 높은 혈당 목표 설정을 포함한 치료 계획 변경의 절대적 적응증이다."
    ]
   },
   "50d91aceae33c43a1b5f243c5a936dd306c7720d": {
@@ -1570,7 +1570,7 @@
     ]
    ],
    "ko": [
-    "[임시] as having complex/intermediate health (multiple coexisting chronic illnesses, two or more instrumental impairments to activities of daily living, or mild to moderate cognitive impairment), or as having very complex/poor health (long-term care or end-stage chronic illnesses, moderate to severe cognitive impairment, or two or more impairments to activities of daily living)"
+    "복합/중간 건강 상태(다수의 동반 만성질환, 도구적 일상생활활동 장애 2개 이상, 또는 경도~중등도 인지장애)로, 또는 매우 복합/불량 건강 상태(장기요양 또는 말기 만성질환, 중등도~중증 인지장애, 또는 일상생활활동 장애 2개 이상)로"
    ]
   },
   "5fef04001f352b2bbeff7cfb424226c202140b61": {
@@ -1587,7 +1587,7 @@
     ]
    ],
    "ko": [
-    "[임시] The presence of a single end-stage chronic illness, such as stage 3–4 heart failure or oxygen-dependent lung disease, chronic kidney disease requiring dialysis, or uncontrolled metastatic cancer"
+    "3–4기 심부전 또는 산소 의존성 폐질환, 투석이 필요한 만성 신장병, 또는 조절되지 않는 전이성 암과 같은 단일 말기 만성질환의 존재"
    ]
   },
   "7c1d072a963b5be40562cfc809d327db1c38e961": {
@@ -1609,8 +1609,8 @@
     ]
    ],
    "ko": [
-    "[임시] 13.7b Older adults with diabetes and intermediate or complex health are clinically heterogeneous with variable life expectancy.",
-    "[임시] Selection of glycemic goals should be individualized and should prioritize avoidance of hypoglycemia, with less stringent goals (such as A1C <8.0% [<64 mmol/mol]"
+    "13.7b 중간 또는 복합 건강 상태의 당뇨병 노인은 임상적으로 이질적이며 기대여명이 다양하다.",
+    "혈당 목표의 선택은 개별화해야 하며 저혈당 회피를 우선해야 하고, 덜 엄격한 목표(예: A1C <8.0% [<64 mmol/mol]"
    ]
   },
   "aaa6150f977446dee38529f7b4120a5e463e61ab": {
@@ -1627,7 +1627,7 @@
     ]
    ],
    "ko": [
-    "[임시] Coexisting chronic illnesses are conditions serious enough to require medications or lifestyle management and may include arthritis, cancer, heart failure, depression, emphysema, falls, hypertension, incontinence, stage 3 or worse chronic kidney disease, myocardial infarction, and stroke."
+    "동반 만성질환은 약물치료나 생활습관 관리가 필요할 만큼 심각한 질환으로, 관절염, 암, 심부전, 우울증, 폐기종, 낙상, 고혈압, 실금, 3기 이상의 만성 신장병, 심근경색, 뇌졸중이 포함될 수 있다."
    ]
   },
   "ead80feb5d15c75aeb9ca2d408f2e828f7a8ecf8": {
@@ -1644,7 +1644,7 @@
     ]
    ],
    "ko": [
-    "[임시] ADA/EASD 2026 consensus: A target of 48 mmol/mol (6.5%) or lower may be more appropriate for adults with type 2 diabetes who are managed with lifestyle/diet alone or in combination with medication that is not associated with hypoglycemia"
+    "ADA/EASD 2026 합의문: 생활습관/식사요법 단독으로, 또는 저혈당과 관련이 없는 약제와 병용하여 관리되는 제2형 당뇨병 성인에게는 48 mmol/mol (6.5%) 이하의 목표가 더 적절할 수 있다"
    ]
   },
   "fd4eca1f66b25cfaa85d0b5b3eba89b80e9b1a63": {
@@ -1661,7 +1661,7 @@
     ]
    ],
    "ko": [
-    "[임시] Stage G5 is kidney failure"
+    "G5기는 신부전이다"
    ]
   },
   "1d3c5dda6ee9eb4f935cade3cc8b15b43d1dc5ec": {
@@ -1678,7 +1678,7 @@
     ]
    ],
    "ko": [
-    "[임시] High treatment risks and burdens"
+    "높은 치료 위험과 부담"
    ]
   },
   "27fbbe1d62c31ded273f0f9a48ba6f2514c6c683": {
@@ -1695,7 +1695,7 @@
     ]
    ],
    "ko": [
-    "[임시] Established cardiovascular complications"
+    "확립된 심혈관 합병증"
    ]
   },
   "3828796534a9c79ac94d2033b25268af2ce7a73b": {
@@ -1712,7 +1712,7 @@
     ]
    ],
    "ko": [
-    "[임시] High hypoglycemia risk"
+    "높은 저혈당 위험"
    ]
   },
   "44edec188fd178cb49d193fb6901bcc959a3b70a": {
@@ -1734,8 +1734,8 @@
     ]
    ],
    "ko": [
-    "[임시] 6.3a An A1C goal of <7% (<53 mmol/mol) is appropriate for many nonpregnant adults without severe hypoglycemia or hypoglycemia affecting health or quality of life.",
-    "[임시] A"
+    "6.3a 중증 저혈당이나 건강 또는 삶의 질에 영향을 미치는 저혈당이 없는 많은 비임신 성인에게는 A1C 목표 <7% (<53 mmol/mol)가 적절하다.",
+    "A"
    ]
   },
   "4d5079d153942b455bc519e27760613ceb0ba0a7": {
@@ -1752,7 +1752,7 @@
     ]
    ],
    "ko": [
-    "[임시] However, significant hyperglycemia should also be avoided—even in the setting of complex health status—as elevated glucose levels (>180 mg/dL [>10 mmol/L]) increase risks of dehydration, weakness, infection, poor wound healing, and hyperglycemic crises"
+    "그러나 혈당 상승(>180 mg/dL [>10 mmol/L])은 탈수, 쇠약, 감염, 상처 치유 불량, 고혈당 위기의 위험을 높이므로, 복합 건강 상태에서도 현저한 고혈당 역시 피해야 한다"
    ]
   },
   "823e499e1bf02d8d57878d86a328c95f92b170a7": {
@@ -1769,7 +1769,7 @@
     ]
    ],
    "ko": [
-    "[임시] Therefore, in some people with prevalent CKD and substantial comorbidity, treatment may be less intensive (i.e., A1C goals may be higher) to decrease the risk of hypoglycemia"
+    "따라서 기존 만성 신장병(CKD)과 상당한 동반질환이 있는 일부 환자에서는 저혈당 위험을 줄이기 위해 치료를 덜 집중적으로(즉, A1C 목표를 더 높게) 할 수 있다"
    ]
   },
   "a493f06778a445904f51d5c327f05f636ba737a4": {
@@ -1786,7 +1786,7 @@
     ]
    ],
    "ko": [
-    "[임시] Long diabetes duration"
+    "긴 당뇨병 유병기간"
    ]
   },
   "b275cda63a0a0f47cda25f411b9d5d41b3c97b39": {
@@ -1803,7 +1803,7 @@
     ]
    ],
    "ko": [
-    "[임시] 13.7a Older adults with diabetes with few and stable coexisting chronic illnesses, and intact cognitive and functional status, should have lower glycemic goals (such as A1C <7.0–7.5% [<53–58 mmol/mol]"
+    "13.7a 동반 만성질환이 적고 안정적이며 인지 및 기능 상태가 온전한 당뇨병 노인에게는 더 낮은 혈당 목표를 적용해야 한다(예: A1C <7.0–7.5% [<53–58 mmol/mol]"
    ]
   },
   "c616b46760e94713a7f2eabea11c7c9287603719": {
@@ -1820,7 +1820,7 @@
     ]
    ],
    "ko": [
-    "[임시] Favor less stringent goal"
+    "덜 엄격한 목표 선호"
    ]
   },
   "e1101b9e8162c1b10d0f421ef0c948d47ca8f606": {
@@ -1837,7 +1837,7 @@
     ]
    ],
    "ko": [
-    "[임시] Goals should be individualized based on duration of diabetes, age and life expectancy, comorbid conditions, known cardiovascular disease or advanced microvascular complications, impaired awareness of hypoglycemia, and individual considerations (per Fig. 6.1)."
+    "목표는 당뇨병 유병기간, 나이와 기대여명, 동반질환, 알려진 심혈관질환 또는 진행된 미세혈관 합병증, 저혈당 인지 저하, 개인적 고려사항에 근거하여 개별화해야 한다(그림 6.1에 따름)."
    ]
   },
   "e8bc400b172aa58585757835ad5201f46e8cd421": {
@@ -1854,7 +1854,7 @@
     ]
    ],
    "ko": [
-    "[임시] Severe, life-limiting comorbidities"
+    "기대여명을 제한하는 중증 동반질환"
    ]
   },
   "fccc0a9b0dab99c85b5c704a9ca574572810908c": {
@@ -1877,8 +1877,8 @@
     ]
    ],
    "ko": [
-    "[임시] 6.5 Less stringent glycemic goals may be appropriate for individuals with significant cognitive and/or functional limitations, frailty, or severe comorbidities or where the harms of treatment, including hypoglycemia, are greater than the benefits.",
-    "[임시] B"
+    "6.5 현저한 인지 및/또는 기능 제한, 노쇠 또는 중증 동반질환이 있는 사람이나, 저혈당을 포함한 치료의 위해가 이익보다 큰 경우에는 덜 엄격한 혈당 목표가 적절할 수 있다.",
+    "B"
    ]
   },
   "0842258b0dc66b70bd01063cabec6b1361c23759": {
@@ -1895,7 +1895,7 @@
     ]
    ],
    "ko": [
-    "[임시] ADA/EASD 2026 consensus: Aiming for a lower target HbA1c or more stringent CGM metrics, such as time in tight range (TITR) 3.9–7.8 mmol/L (70–140 mg/dL), may have value if these aims can be achieved safely."
+    "ADA/EASD 2026 합의문: 이러한 목표를 안전하게 달성할 수 있다면 더 낮은 HbA1c 목표 또는 엄격 목표범위 내 시간(TITR) 3.9–7.8 mmol/L (70–140 mg/dL)과 같은 더 엄격한 CGM 지표를 목표로 하는 것이 가치가 있을 수 있다."
    ]
   },
   "153d3a4a8b9088571b579ec9da167ee508f221a3": {
@@ -1922,9 +1922,9 @@
     ]
    ],
    "ko": [
-    "[임시] Older adults with diabetes and intermediate or complex health are clinically heterogeneous with variable life expectancy.",
-    "[임시] Selection of glycemic goals should be individualized and should prioritize avoidance of hypoglycemia, with less stringent goals (such as A1C <8.0% [<64 mmol/mol] and/or TIR 70–180 mg/dL [3.9–10.0 mmol/L] of ≥50% and time below range <70 mg/dL [3.9 mmol/L] of <1%) for those with significant cognitive and/or functional limitations, frailty, severe comorbidities, and a less favorable risk-to-benefit ratio of diabetes medications.",
-    "[임시] C"
+    "중간 또는 복합 건강 상태의 당뇨병 노인은 임상적으로 이질적이며 기대여명이 다양하다.",
+    "혈당 목표의 선택은 개별화해야 하며 저혈당 회피를 우선해야 하고, 현저한 인지 및/또는 기능 제한, 노쇠, 중증 동반질환, 그리고 당뇨병 약제의 덜 유리한 위험 대비 이익 비가 있는 사람에게는 덜 엄격한 목표(예: A1C <8.0% [<64 mmol/mol] 및/또는 TIR 70–180 mg/dL [3.9–10.0 mmol/L] ≥50% 및 목표범위 미만 시간 <70 mg/dL [3.9 mmol/L] <1%)를 적용한다.",
+    "C"
    ]
   },
   "1569937673d115fbbe429ba553ab55bc13cd6959": {
@@ -1941,7 +1941,7 @@
     ]
    ],
    "ko": [
-    "[임시] >70% (most adults); >50% (older adults with complex/intermediate health)"
+    ">70% (대부분의 성인); >50% (복합/중간 건강 상태의 노인)"
    ]
   },
   "5ac621a59ab3f12b3996422eb5acbda36d8d69dc": {
@@ -1958,7 +1958,7 @@
     ]
    ],
    "ko": [
-    "[임시] 6.3c A goal percent time <70 mg/dL (<3.9 mmol/L) of <4% (or <1% for older adults) and a goal percent time <54 mg/dL (<3.0 mmol/L) of <1% are recommended in people using CGM to prevent hypoglycemia."
+    "6.3c CGM을 사용하는 사람에게는 저혈당을 예방하기 위해 <70 mg/dL (<3.9 mmol/L) 시간 비율 목표 <4% (노인은 <1%)와 <54 mg/dL (<3.0 mmol/L) 시간 비율 목표 <1%가 권고된다."
    ]
   },
   "88617aa604532f0e1367685a9ba2abd44145acca": {
@@ -1980,8 +1980,8 @@
     ]
    ],
    "ko": [
-    "[임시] 6.3b A goal time in range of >70% in people using CGM is appropriate for many nonpregnant adults.",
-    "[임시] B"
+    "6.3b CGM을 사용하는 사람에서 목표범위 내 시간 목표 >70%는 많은 비임신 성인에게 적절하다.",
+    "B"
    ]
   },
   "9770938026069ae320cd0b3f0f71a0a705c67789": {
@@ -2003,8 +2003,8 @@
     ]
    ],
    "ko": [
-    "[임시] Older adults with diabetes with few and stable coexisting chronic illnesses, and intact cognitive and functional status, should have lower glycemic goals (such as A1C <7.0–7.5% [<53–58 mmol/mol]) and/or time in range [TIR] 70–180 mg/dL [3.9–10.0 mmol/L] of ≥70% and time below range ≤70 mg/dL [≤3.9 mmol/L] of ≤4%) if CGM is used.",
-    "[임시] C"
+    "동반 만성질환이 적고 안정적이며 인지 및 기능 상태가 온전한 당뇨병 노인에게는 더 낮은 혈당 목표(예: A1C <7.0–7.5% [<53–58 mmol/mol]) 및/또는 CGM을 사용하는 경우 목표범위 내 시간[TIR] 70–180 mg/dL [3.9–10.0 mmol/L] ≥70% 및 목표범위 미만 시간 ≤70 mg/dL [≤3.9 mmol/L] ≤4%)를 적용해야 한다.",
+    "C"
    ]
   },
   "c597df771900fdf628f1168e42e4090b0f46236e": {
@@ -2021,7 +2021,7 @@
     ]
    ],
    "ko": [
-    "[임시] <4% (most adults); <1% (older adults with complex/intermediate health)"
+    "<4% (대부분의 성인); <1% (복합/중간 건강 상태의 노인)"
    ]
   },
   "e2de11b9b98f347bbbe341161ad5a4c18e600f92": {
@@ -2038,7 +2038,7 @@
     ]
    ],
    "ko": [
-    "[임시] TIR 70–180 mg/dL (3.9–10.0 mmol) of ≥50% and TBR <70 mg/dL (<3.9 mmol/L) of <1%"
+    "TIR 70–180 mg/dL (3.9–10.0 mmol) ≥50% 및 TBR <70 mg/dL (<3.9 mmol/L) <1%"
    ]
   },
   "0db0c8d13dee873ba04a9f0e42ed577e4ec7cc2b": {
@@ -2066,9 +2066,9 @@
     ]
    ],
    "ko": [
-    "[임시] 13.7c Older adults with very complex or poor health receive minimal benefit from stringent glycemic goals.",
-    "[임시] Clinicians should focus on avoiding hypoglycemia and symptomatic hyperglycemia.",
-    "[임시] C"
+    "13.7c 매우 복합 또는 불량 건강 상태의 노인은 엄격한 혈당 목표로부터 얻는 이익이 미미하다.",
+    "임상의는 저혈당과 증상성 고혈당을 피하는 데 중점을 두어야 한다.",
+    "C"
    ]
   },
   "0e9f9e03cdc721fb429fa0da49badf39b7079e9c": {
@@ -2086,7 +2086,7 @@
     ]
    ],
    "ko": [
-    "[임시] Avoid reliance on A1C; glucose management decisions should be based on avoiding hypoglycemia and symptomatic hyperglycemia"
+    "A1C에 의존하지 않는다; 혈당 관리 결정은 저혈당과 증상성 고혈당을 피하는 것에 근거해야 한다"
    ]
   },
   "43fc3182d4ad10fa7b0bd919e880c9d89d8b1605": {
@@ -2103,7 +2103,7 @@
     ]
    ],
    "ko": [
-    "[임시] In these instances, blood glucose monitoring and/or CGM should be used for glycemic goal setting"
+    "이러한 경우에는 혈당 목표 설정에 혈당 측정 및/또는 CGM을 사용해야 한다"
    ]
   },
   "d05097f3858a8ad6e52d6f23de416ea52a0878f9": {
@@ -2125,8 +2125,8 @@
     ]
    ],
    "ko": [
-    "[임시] 6.9 Set a glycemic goal during consultations to improve outcomes.",
-    "[임시] A"
+    "6.9 결과를 개선하기 위해 진료 중에 혈당 목표를 설정한다.",
+    "A"
    ]
   },
   "097705dc27bd506947082404d299045feaaf361b": {
@@ -2143,7 +2143,7 @@
     ]
    ],
    "ko": [
-    "[임시] Fig. 9.5: INITIATION Initiate appropriate starting dose for agent selected (varies within class) TITRATION Titrate to maintenance dose (varies within class)"
+    "그림 9.5: 시작 선택한 약제에 적절한 시작 용량으로 시작한다(계열 내에서 다름) 용량 적정 유지 용량까지 적정한다(계열 내에서 다름)"
    ]
   },
   "4617f953b96a6183227729c3af099b06549d52da": {
@@ -2165,8 +2165,8 @@
     ]
    ],
    "ko": [
-    "[임시] 8.20 Individualize the dose and the dose titration approach of obesity pharmacotherapy to balance effectiveness, health benefits, and tolerability; the optimal treatment dose may not be the maximum approved dose.",
-    "[임시] B"
+    "8.20 효과, 건강상 이익, 내약성의 균형을 맞추도록 비만 약물치료의 용량과 용량 적정 방식을 개별화한다; 최적 치료 용량은 승인된 최대 용량이 아닐 수 있다.",
+    "B"
    ]
   },
   "55c57bdfd7f1c72a732d0da59277e514ca1a1aa4": {
@@ -2183,7 +2183,7 @@
     ]
    ],
    "ko": [
-    "[임시] Obesity pharmacotherapy should be initiated at the lowest dose and the dose titration based on tolerability and response."
+    "비만 약물치료는 최저 용량으로 시작해야 하며, 용량 적정은 내약성과 반응에 근거해야 한다."
    ]
   },
   "6bb84ae459e778a7d4aaa55fa41ce6b5328199f2": {
@@ -2200,7 +2200,7 @@
     ]
    ],
    "ko": [
-    "[임시] Fig. 9.5: Consider GLP-1 RA or dual GIP and GLP-1 RA in most individuals prior to insulin"
+    "그림 9.5: 대부분의 사람에서 인슐린에 앞서 GLP-1 수용체 작용제(GLP-1 RA) 또는 GIP 및 GLP-1 이중 수용체 작용제를 고려한다"
    ]
   },
   "6f6c6610c27dc4c134910744551c41b15fa4936d": {
@@ -2217,7 +2217,7 @@
     ]
    ],
    "ko": [
-    "[임시] Glipizide and glimepiride: initiate conservatively to avoid hypoglycemia"
+    "Glipizide 및 glimepiride: 저혈당을 피하기 위해 보수적으로 시작한다"
    ]
   },
   "be1788cff33483e783d4aa828eacac42834d709b": {
@@ -2234,7 +2234,7 @@
     ]
    ],
    "ko": [
-    "[임시] consider slower dose titration for those experiencing GI challenges"
+    "위장관 문제를 겪는 사람에게는 더 느린 용량 적정을 고려한다"
    ]
   },
   "bf7c55f8cabec6451a8edcf0cfb03272f0b603d5": {
@@ -2251,7 +2251,7 @@
     ]
    ],
    "ko": [
-    "[임시] GLP-1 RAs may also be associated with nausea, vomiting, diarrhea, and/or constipation, and doses should be titrated slowly."
+    "GLP-1 수용체 작용제(GLP-1 RA)는 오심, 구토, 설사 및/또는 변비와도 관련될 수 있으며, 용량은 천천히 적정해야 한다."
    ]
   },
   "0013285962266a37e83b14797a6eff09f7ae121a": {
@@ -2273,8 +2273,8 @@
     ]
    ],
    "ko": [
-    "[임시] Coexisting chronic illnesses are conditions serious enough to require medications or lifestyle management and may include arthritis, cancer, heart failure, depression, emphysema, falls, hypertension, incontinence, stage 3 or worse chronic kidney disease, myocardial infarction, and stroke.",
-    "[임시] “Multiple” means at least three, but many individuals may have five or more"
+    "동반 만성질환은 약물치료나 생활습관 관리가 필요할 만큼 심각한 질환으로, 관절염, 암, 심부전, 우울증, 폐기종, 낙상, 고혈압, 실금, 3기 이상의 만성 신장병, 심근경색, 뇌졸중이 포함될 수 있다.",
+    "“다수”는 최소 3개를 의미하지만, 많은 사람이 5개 이상을 가지고 있을 수 있다"
    ]
   },
   "1c523f3b9dcf7ed008591edbeabea1f49aa8c5ba": {
@@ -2296,8 +2296,8 @@
     ]
    ],
    "ko": [
-    "[임시] 9.20 In adults with type 2 diabetes, initiation of insulin should be considered regardless of background glucose-lowering therapy or disease duration if symptoms of hyperglycemia are present or when A1C or blood glucose levels are very high (i.e., A1C >10% [>86 mmol/mol] or blood glucose ≥300 mg/dL [≥16.7 mmol/L]).",
-    "[임시] E"
+    "9.20 제2형 당뇨병 성인에서 고혈당 증상이 있거나 A1C 또는 혈당 수치가 매우 높은 경우(즉, A1C >10% [>86 mmol/mol] 또는 혈당 ≥300 mg/dL [≥16.7 mmol/L]), 기존 혈당강하 치료나 유병기간과 관계없이 인슐린 시작을 고려해야 한다.",
+    "E"
    ]
   },
   "211694920399af4584ef6e6773a8ef838b0fd629": {
@@ -2319,8 +2319,8 @@
     ]
    ],
    "ko": [
-    "[임시] 9.14 Medication plan and medication-taking behavior should be reevaluated at regular intervals (e.g., every 3–6 months) and adjusted as needed to incorporate specific factors that affect choice of treatment and ensure achievement of individualized glycemic goals (Fig. 4.1 and Table 9.2).",
-    "[임시] E"
+    "9.14 약물치료 계획과 복약 행동은 정기적인 간격(예: 3–6개월마다)으로 재평가해야 하며, 치료 선택에 영향을 미치는 특정 요인을 반영하고 개별화된 혈당 목표 달성을 보장하도록 필요에 따라 조정해야 한다(그림 4.1 및 표 9.2).",
+    "E"
    ]
   },
   "3ab921af0e83f58dbf3303798d5c16db49f14d9d": {
@@ -2337,7 +2337,7 @@
     ]
    ],
    "ko": [
-    "[임시] there is evidence that people with type 2 diabetes and severe hyperglycemia can also be effectively treated with a sulfonylurea, a GLP-1 RA, or a dual GIP and GLP-1 RA"
+    "중증 고혈당이 있는 제2형 당뇨병 환자도 설포닐우레아, GLP-1 수용체 작용제(GLP-1 RA) 또는 GIP 및 GLP-1 이중 수용체 작용제로 효과적으로 치료할 수 있다는 근거가 있다"
    ]
   },
   "40a6c08a8377abf41100968d1c9fce39b4a55f0a": {
@@ -2354,7 +2354,7 @@
     ]
    ],
    "ko": [
-    "[임시] For example, instruction of individuals with type 2 diabetes initiating insulin on self-titration of insulin doses based on glucose monitoring improves glycemic management"
+    "예를 들어, 인슐린을 시작하는 제2형 당뇨병 환자에게 혈당 측정에 근거한 인슐린 용량 자가 적정을 교육하면 혈당 관리가 개선된다"
    ]
   },
   "6b13bb6293f7ea4c2d5ea3de0296e4f4ec0967f1": {
@@ -2371,7 +2371,7 @@
     ]
    ],
    "ko": [
-    "[임시] ADA/EASD 2026 consensus: Very high: tirzepatide, semaglutide (s.c. and oral), dulaglutide (high dose), insulin, combination therapy High: GLP-1 RA (not listed above), metformin, pioglitazone, SGLT2i,# sulfonylurea Intermediate: DPP-4i"
+    "ADA/EASD 2026 합의문: 매우 높음: tirzepatide, semaglutide (s.c. 및 경구), dulaglutide (고용량), 인슐린, 병용요법 높음: GLP-1 RA (위에 열거되지 않은 것), metformin, pioglitazone, SGLT2i,# 설포닐우레아 중간: DPP-4i"
    ]
   },
   "7211f5abf80bfa99c294780c27adcea395225819": {
@@ -2393,8 +2393,8 @@
     ]
    ],
    "ko": [
-    "[임시] 9.15 Treatment modification (including intensification or deintensification) for adults not meeting individualized treatment goals should not be delayed.",
-    "[임시] A"
+    "9.15 개별화된 치료 목표에 도달하지 못한 성인에서 치료 변경(강화 또는 강도 완화 포함)을 지연하지 않아야 한다.",
+    "A"
    ]
   },
   "8742e69e7723301b11258fa41a262465ed5ba1a7": {
@@ -2411,7 +2411,7 @@
     ]
    ],
    "ko": [
-    "[임시] Use medications that provide sufficient effectiveness to achieve and maintain intended treatment goals"
+    "의도한 치료 목표를 달성하고 유지하기에 충분한 효과를 제공하는 약제를 사용한다"
    ]
   },
   "d7ad699af91f30202dd780cf479abf99add2101e": {
@@ -2428,7 +2428,7 @@
     ]
    ],
    "ko": [
-    "[임시] Glucose-lowering effect is minimal at eGFR <45 mL/min/1.73 m^2 and lower"
+    "eGFR <45 mL/min/1.73 m^2 및 그 이하에서는 혈당 강하 효과가 미미하다"
    ]
   },
   "f23d4ce4e7dc2ab1f4bc73168e134ec319968795": {
@@ -2450,8 +2450,8 @@
     ]
    ],
    "ko": [
-    "[임시] The glycemic benefits of SGLT2 inhibitors are reduced at eGFR <45 mL/min/1.73 m^2.",
-    "[임시] A"
+    "SGLT2 억제제의 혈당 관련 이익은 eGFR <45 mL/min/1.73 m^2에서 감소한다.",
+    "A"
    ]
   },
   "f76041a00a116b78ff10efad3ef1c591322fc8af": {
@@ -2468,7 +2468,7 @@
     ]
    ],
    "ko": [
-    "[임시] while DPP-4 inhibitors resulted in the smallest reductions in A1C"
+    "반면 DPP-4 억제제는 A1C 감소 폭이 가장 작았다"
    ]
   },
   "f8775494df21a7860b495fa4943f0daf48d5d733": {
@@ -2485,7 +2485,7 @@
     ]
    ],
    "ko": [
-    "[임시] many individuals will require dual-combination therapy or a more potent glucose-lowering agent to achieve and maintain their goal A1C level"
+    "많은 사람이 목표 A1C 수치를 달성하고 유지하기 위해 2제 병용요법 또는 더 강력한 혈당강하제가 필요할 것이다"
    ]
   },
   "12d317b90ae1abb39f46193de5a48acfa82f6119": {
@@ -2502,7 +2502,7 @@
     ]
    ],
    "ko": [
-    "[임시] Fig. 9.5: Consider insulin as the first injectable if symptoms of hyperglycemia are present, when A1C or blood glucose levels are very high (i.e., A1C >10% [>86 mmol/mol] or blood glucose ≥300 mg/dL [≥16.7 mmol/L]), or when a diagnosis of type 1 diabetes is a possibility."
+    "그림 9.5: 고혈당 증상이 있는 경우, A1C 또는 혈당 수치가 매우 높은 경우(즉, A1C >10% [>86 mmol/mol] 또는 혈당 ≥300 mg/dL [≥16.7 mmol/L]), 또는 제1형 당뇨병 진단의 가능성이 있는 경우에는 첫 주사제로 인슐린을 고려한다."
    ]
   },
   "5978747d727e668cb128a5269473ddec8d824214": {
@@ -2519,7 +2519,7 @@
     ]
    ],
    "ko": [
-    "[임시] However, if the individual is not already receiving GLP-1 RA or dual GIP and GLP-1 RA therapy, an agent from these classes should be started first, as it may be sufficient for achieving individualized A1C goals but with lower risk of hypoglycemia"
+    "그러나 GLP-1 수용체 작용제(GLP-1 RA) 또는 GIP 및 GLP-1 이중 수용체 작용제 치료를 아직 받고 있지 않다면 이들 계열의 약제를 먼저 시작해야 하는데, 이는 저혈당 위험은 더 낮으면서도 개별화된 A1C 목표 달성에 충분할 수 있기 때문이다"
    ]
   },
   "77555211433a7911508ddd7f8ff4aae11270d557": {
@@ -2536,7 +2536,7 @@
     ]
    ],
    "ko": [
-    "[임시] appropriate, or if insulin is preferred"
+    "적절하지 않은 경우, 또는 인슐린이 선호되는 경우"
    ]
   },
   "7a2a5df9b5f1f8db47f4eeb6581f5cdb67d78788": {
@@ -2553,7 +2553,7 @@
     ]
    ],
    "ko": [
-    "[임시] Fig. 9.5: If already on GLP-1 RA or dual GIP and GLP-1 RA, or if these are not"
+    "그림 9.5: 이미 GLP-1 수용체 작용제(GLP-1 RA) 또는 GIP 및 GLP-1 이중 수용체 작용제를 사용 중인 경우, 또는 이들이 ~하지 않은 경우"
    ]
   },
   "8e2474435a4a1fd956b2dc86ecd6ad55ffafcc0a": {
@@ -2570,7 +2570,7 @@
     ]
    ],
    "ko": [
-    "[임시] C-peptide values 200–600 pmol/L (0.6–1.8 ng/mL) are usually consistent with type 1 diabetes or maturity-onset diabetes of the young but may occur in insulin-treated type 2 diabetes"
+    "C-peptide 수치 200–600 pmol/L (0.6–1.8 ng/mL)는 대개 제1형 당뇨병 또는 청년기 발병 성인형 당뇨병에 부합하지만, 인슐린으로 치료받는 제2형 당뇨병에서도 나타날 수 있다"
    ]
   },
   "b7e9214e0d6351938362b4f3bc24c322a74fadbf": {
@@ -2587,7 +2587,7 @@
     ]
    ],
    "ko": [
-    "[임시] GLP-1 RAs are therefore not preferred in older adults experiencing unexplained weight loss or undernutrition"
+    "따라서 설명되지 않는 체중 감소나 영양부족을 겪는 고령자에서는 GLP-1 수용체 작용제(GLP-1 RA)가 선호되지 않는다"
    ]
   },
   "c2f69336626142a47f3c37b2b8adddccdc87a8b8": {
@@ -2609,8 +2609,8 @@
     ]
    ],
    "ko": [
-    "[임시] 9.21 In adults with type 2 diabetes without severe hyperglycemia or hyperglycemic crisis, GLP-1–based therapy is preferred to insulin for initial or add-on glucose-lowering therapy (Fig. 9.4).",
-    "[임시] A"
+    "9.21 중증 고혈당이나 고혈당 위기가 없는 제2형 당뇨병 성인에서는 초기 또는 추가 혈당 강하 치료로 인슐린보다 GLP-1 기반 치료가 선호된다(그림 9.4).",
+    "A"
    ]
   },
   "c794ca7cc0144fa68c36a91ab717584e403f429b": {
@@ -2627,7 +2627,7 @@
     ]
    ],
    "ko": [
-    "[임시] Fig. 2.1: <200 pmol/L"
+    "그림 2.1: <200 pmol/L"
    ]
   },
   "eacb979f7d306e23e20ed8e948cbede783b3e399": {
@@ -2644,7 +2644,7 @@
     ]
    ],
    "ko": [
-    "[임시] 9.22 If insulin is used, combination therapy with a GLP-1 RA, including a dual GIP and GLP-1 RA, is recommended for greater glycemic effectiveness as well as beneficial effects on weight and hypoglycemia risk for adults with type 2 diabetes."
+    "9.22 제2형 당뇨병 성인에서 인슐린을 사용하는 경우, 더 큰 혈당 조절 효과뿐 아니라 체중 및 저혈당 위험에 대한 유익한 효과를 위해 GIP 및 GLP-1 이중 수용체 작용제를 포함한 GLP-1 수용체 작용제(GLP-1 RA)와의 병용요법이 권고된다."
    ]
   },
   "f5797b8ca737aedb203b21b0359909052d5904ba": {
@@ -2661,7 +2661,7 @@
     ]
    ],
    "ko": [
-    "[임시] It is common practice to initiate insulin therapy for people who present with blood glucose levels ≥300 mg/dL (≥16.7 mmol/L) or A1C >10% (>86 mmol/mol) or if the individual has symptoms of hyperglycemia (i.e., polyuria or polydipsia) or evidence of catabolism (unexpected weight loss)"
+    "혈당 ≥300 mg/dL (≥16.7 mmol/L) 또는 A1C >10% (>86 mmol/mol)로 내원한 사람, 또는 고혈당 증상(즉, 다뇨 또는 다음)이나 이화 작용의 증거(예상치 못한 체중 감소)가 있는 경우에는 인슐린 치료를 시작하는 것이 일반적인 진료 관행이다"
    ]
   },
   "02730806ae8c72c29da707c88933d062809efcaa": {
@@ -2678,7 +2678,7 @@
     ]
    ],
    "ko": [
-    "[임시] Fig. 9.5: INITIATION 4 units per day or 10% of basal insulin dose"
+    "그림 9.5: 시작 하루 4단위 또는 기저 인슐린 용량의 10%"
    ]
   },
   "2def0b426833f9c0a394505fb788dc0b6f6d230c": {
@@ -2695,7 +2695,7 @@
     ]
    ],
    "ko": [
-    "[임시] For individuals with type 2 diabetes, starting doses can be estimated based on body weight (0.1–0.2 units/kg/day) and the degree of hyperglycemia"
+    "제2형 당뇨병이 있는 사람에서 시작 용량은 체중(0.1–0.2단위/kg/일)과 고혈당의 정도에 근거하여 추정할 수 있다"
    ]
   },
   "5b6187af3cc540266345a7ab48a192fb96ffd627": {
@@ -2712,7 +2712,7 @@
     ]
    ],
    "ko": [
-    "[임시] removal of a product from the market (i.e., insulin detemir)"
+    "제품의 시장 철수(즉, insulin detemir)"
    ]
   },
   "625bc2ea383705d3c49ed11d17f2fd61a7d69318": {
@@ -2729,7 +2729,7 @@
     ]
    ],
    "ko": [
-    "[임시] Fig. 9.5: Usually one dose with the largest meal or meal with greatest PPG excursion"
+    "그림 9.5: 보통 가장 많이 먹는 식사 또는 식후 혈당(PPG) 상승폭이 가장 큰 식사 때 1회 투여"
    ]
   },
   "86051a5e00917acdd0d204d9a93337deafa30bdf": {
@@ -2746,7 +2746,7 @@
     ]
    ],
    "ko": [
-    "[임시] Lower insulin doses required with a decrease in eGFR; titrate per clinical response"
+    "eGFR이 감소하면 더 낮은 인슐린 용량이 필요함; 임상 반응에 따라 용량 적정"
    ]
   },
   "96dea8430574232cd7f1740574ee664c2ca16397": {
@@ -2763,7 +2763,7 @@
     ]
    ],
    "ko": [
-    "[임시] We suggest starting with a prandial insulin dose of 4 units or 10% of the amount of basal insulin at the largest meal or the meal with the greatest postprandial excursion."
+    "가장 많이 먹는 식사 또는 식후 혈당 상승폭이 가장 큰 식사 때 식사 인슐린 4단위 또는 기저 인슐린 양의 10%로 시작할 것을 제안한다."
    ]
   },
   "ae74cf8dac3c929c670e40f28156819a91cae704": {
@@ -2780,7 +2780,7 @@
     ]
    ],
    "ko": [
-    "[임시] Often doses can be converted unit for unit and subsequently adjusted based on glucose monitoring; however, an initial dose reduction of 10–20% can be used for individuals in very tight management or at high risk for hypoglycemia"
+    "흔히 용량은 같은 단위 수로 전환한 뒤 혈당 모니터링에 근거하여 조정할 수 있으나, 매우 엄격하게 관리되고 있거나 저혈당 위험이 높은 사람에서는 초기 용량을 10–20% 감량할 수 있다"
    ]
   },
   "caae9f649657ea82f4f8bf390da3186cfd03656d": {
@@ -2797,7 +2797,7 @@
     ]
    ],
    "ko": [
-    "[임시] Fig. 9.5: INITIATION Start 10 units per day or 0.1–0.2 units/kg per day"
+    "그림 9.5: 시작 하루 10단위 또는 하루 0.1–0.2단위/kg으로 시작"
    ]
   },
   "293ed2e8bbeed8b20e3a100f99550a05b8abc511": {
@@ -2814,7 +2814,7 @@
     ]
    ],
    "ko": [
-    "[임시] Fig. 9.5: TITRATION Increase dose by 1–2 units insulin dose or 10–15% twice weekly"
+    "그림 9.5: 용량 적정 주 2회 인슐린 용량을 1–2단위 또는 10–15%씩 증량"
    ]
   },
   "ad436d5bc3341064236ec830aa2d3fb9c4762fc1": {
@@ -2831,7 +2831,7 @@
     ]
    ],
    "ko": [
-    "[임시] Fig. 9.5: TITRATION Set FPG goal (see section 6, \"Glycemic Goals, Hypoglycemia, and Hyperglycemic Crises\") Choose evidence-based titration algorithm, e.g., increase 2 units every 3 days to reach fasting plasma glucose goal without hypoglycemia"
+    "그림 9.5: 용량 적정 공복 혈장 포도당(FPG) 목표 설정(섹션 6, \"혈당 목표, 저혈당 및 고혈당 위기\" 참조) 근거 기반 용량 적정 알고리즘 선택, 예: 저혈당 없이 공복 혈장 포도당 목표에 도달하도록 3일마다 2단위씩 증량"
    ]
   },
   "d44c8a216b7ca24c0f09a9eb6351b0eeb18c6209": {
@@ -2848,7 +2848,7 @@
     ]
    ],
    "ko": [
-    "[임시] with individualized titration over time as needed to achieve and maintain glycemic goals"
+    "혈당 목표를 달성하고 유지하기 위해 필요에 따라 시간 경과에 따른 개별화된 용량 적정과 함께"
    ]
   },
   "45f4c64f84b8ccb1e4311967a062eb56ec160cb5": {
@@ -2870,8 +2870,8 @@
     ]
    ],
    "ko": [
-    "[임시] 9.23 In adults with type 2 diabetes who are initiating insulin therapy, continue glucose-lowering agents (unless contraindicated or not tolerated) for ongoing glycemic and metabolic benefits (i.e., weight, cardiometabolic, or kidney benefits).",
-    "[임시] A"
+    "9.23 인슐린 치료를 시작하는 제2형 당뇨병 성인에서는 지속적인 혈당 및 대사 이득(즉, 체중, 심장대사 또는 신장 이득)을 위해 (금기이거나 내약성이 없는 경우가 아니라면) 혈당 강하제를 계속 사용한다.",
+    "A"
    ]
   },
   "984050433b58f2efc8efa8268fe46bd28d1f2796": {
@@ -2888,7 +2888,7 @@
     ]
    ],
    "ko": [
-    "[임시] the benefits and risks of continuing treatment should be reassessed when eGFR falls to <45 mL/min/1.73 m^2"
+    "eGFR이 <45 mL/min/1.73 m^2로 감소하면 치료 지속의 이득과 위험을 재평가해야 한다"
    ]
   },
   "ff4abd6fe16b4ce295269c6b7687ea385608fbf9": {
@@ -2905,7 +2905,7 @@
     ]
    ],
    "ko": [
-    "[임시] When initiating intensification of insulin therapy, metformin, SGLT2 inhibitors, and GLP-1 RAs (or a dual GIP and GLP-1 RA) should be maintained, unless adverse effects (including significant treatment burden) or contraindications are present."
+    "인슐린 치료 강화를 시작할 때, 이상반응(상당한 치료 부담 포함)이나 금기가 없는 한 metformin, SGLT2 억제제, GLP-1 수용체 작용제(GLP-1 RA)(또는 GIP 및 GLP-1 이중 수용체 작용제)는 유지해야 한다."
    ]
   },
   "2145434ea3edf868e2c34daa1a3fb1787481f817": {
@@ -2922,7 +2922,7 @@
     ]
    ],
    "ko": [
-    "[임시] Adverse effect risks are reduced with lower doses of pioglitazone and when it is used as part of combination therapy."
+    "pioglitazone의 이상반응 위험은 저용량으로 사용할 때와 병용요법의 일부로 사용할 때 감소한다."
    ]
   },
   "2db4080eb61c13b644a2097581136f7adcb3f229": {
@@ -2944,8 +2944,8 @@
     ]
    ],
    "ko": [
-    "[임시] 9.13b Combination therapy with pioglitazone plus a GLP-1 RA can be considered for the treatment of hyperglycemia in adults with type 2 diabetes with biopsy-proven MASH or those at high risk of liver fibrosis (identified with noninvasive tests) due to potential beneficial effects on MASH.",
-    "[임시] B"
+    "9.13b 생검으로 확인된 대사이상 관련 지방간염(MASH)이 있거나 (비침습적 검사로 확인된) 간 섬유화 고위험인 제2형 당뇨병 성인에서는 MASH에 대한 잠재적 유익 효과 때문에 고혈당 치료를 위해 pioglitazone과 GLP-1 수용체 작용제(GLP-1 RA)의 병용요법을 고려할 수 있다.",
+    "B"
    ]
   },
   "d7a263cae5df830877deeb42053bd2e76d77995e": {
@@ -2967,8 +2967,8 @@
     ]
    ],
    "ko": [
-    "[임시] When choosing glucose-lowering medications for people with type 2 diabetes and overweight or obesity, prioritize medications with beneficial effect on weight.",
-    "[임시] B"
+    "과체중 또는 비만이 있는 제2형 당뇨병 환자에서 혈당 강하제를 선택할 때는 체중에 유익한 효과가 있는 약제를 우선한다.",
+    "B"
    ]
   },
   "ebdbdca01ea74436ce76b0443c2d15e14e027195": {
@@ -2985,7 +2985,7 @@
     ]
    ],
    "ko": [
-    "[임시] In the setting of obesity, the choice of glucose-lowering medications should take into consideration their effects on weight."
+    "비만이 있는 경우, 혈당 강하제를 선택할 때는 체중에 대한 효과를 고려해야 한다."
    ]
   },
   "58b099789046d562d7eaef5cdd0f2cd889db8733": {
@@ -3002,7 +3002,7 @@
     ]
    ],
    "ko": [
-    "[임시] Use of GLP-1 RAs (or the dual GIP and GLP-1 RA) together with a DPP-4 inhibitor is not recommended, as there is no added glucose-lowering benefit beyond that of the GLP-1 RA alone"
+    "GLP-1 수용체 작용제(GLP-1 RA)(또는 GIP 및 GLP-1 이중 수용체 작용제)를 DPP-4 억제제와 함께 사용하는 것은 권고되지 않는데, GLP-1 RA 단독의 효과를 넘어서는 추가적인 혈당 강하 이득이 없기 때문이다"
    ]
   },
   "e7c616a2e8c2cdd94b286842071bdc919198b95d": {
@@ -3024,8 +3024,8 @@
     ]
    ],
    "ko": [
-    "[임시] 9.18 Concurrent use of dipeptidyl peptidase 4 (DPP-4) inhibitors with a GLP-1 RA or a dual GIP and GLP-1 RA is not recommended due to lack of additional glucose lowering beyond that of a GLP-1–based therapy.",
-    "[임시] B"
+    "9.18 GLP-1 기반 치료의 효과를 넘어서는 추가적인 혈당 강하가 없으므로, 디펩티딜 펩티다제 4(DPP-4) 억제제를 GLP-1 수용체 작용제(GLP-1 RA) 또는 GIP 및 GLP-1 이중 수용체 작용제와 동시에 사용하는 것은 권고되지 않는다.",
+    "B"
    ]
   },
   "5e3290722968d41756c617a9bfc61bbdfd71d7f3": {
@@ -3047,8 +3047,8 @@
     ]
    ],
    "ko": [
-    "[임시] 10.45 In people with type 2 diabetes with stable heart failure, metformin may be continued for glucose lowering if eGFR remains >30 mL/min/1.73 m^2but should be avoided in unstable or hospitalized individuals with heart failure.",
-    "[임시] B"
+    "10.45 안정적인 심부전이 있는 제2형 당뇨병 환자에서 eGFR이 >30 mL/min/1.73 m^2로 유지되면 혈당 강하를 위해 metformin을 계속 사용할 수 있으나, 불안정하거나 입원한 심부전 환자에서는 피해야 한다.",
+    "B"
    ]
   },
   "886da040db1fa3f033ebcef00eacbe52afb26769": {
@@ -3065,7 +3065,7 @@
     ]
    ],
    "ko": [
-    "[임시] Metformin may be used for the management of hyperglycemia in people with stable heart failure as long as kidney function remains within the recommended range for use"
+    "신기능이 사용 권고 범위 내로 유지되는 한, 안정적인 심부전 환자에서 고혈당 관리를 위해 metformin을 사용할 수 있다"
    ]
   },
   "05bc48ae2d5b0dd7e0c1ffc119bed1a3fcf50373": {
@@ -3082,7 +3082,7 @@
     ]
    ],
    "ko": [
-    "[임시] DPP-4 inhibitors are generally considered safe to use in heart failure, though in The Saxagliptin Assessment of Vascular Outcomes Recorded in Patients with Diabetes Mellitus–Thrombolysis in Myocardial Infarction 53 (SAVOR-TIMI 53) study, participants randomized to saxagliptin were more likely to be hospitalized for heart failure than those given placebo"
+    "DPP-4 억제제는 일반적으로 심부전에서 사용하기에 안전한 것으로 간주되지만, Saxagliptin Assessment of Vascular Outcomes Recorded in Patients with Diabetes Mellitus–Thrombolysis in Myocardial Infarction 53(SAVOR-TIMI 53) 연구에서는 saxagliptin에 무작위 배정된 참여자가 위약을 투여받은 참여자보다 심부전으로 입원할 가능성이 더 높았다"
    ]
   },
   "09a07417de91232101899a1eaad2438c8e98a86a": {
@@ -3099,7 +3099,7 @@
     ]
    ],
    "ko": [
-    "[임시] Neutral (potential risk: saxagliptin)"
+    "중립(잠재적 위험: saxagliptin)"
    ]
   },
   "a035e331b277529038f7a4941b42fb09a4beadcc": {
@@ -3116,7 +3116,7 @@
     ]
    ],
    "ko": [
-    "[임시] Thiazolidinediones have a strong and consistent relationship with increased risk of heart failure ( 308 , 309 ) and should be avoided in people with heart failure."
+    "티아졸리딘다이온은 심부전 위험 증가와 강하고 일관된 연관성이 있으며( 308 , 309 ) 심부전 환자에서는 피해야 한다."
    ]
   },
   "eef544148fda2268161bc1409f4a79995573a48d": {
@@ -3133,7 +3133,7 @@
     ]
    ],
    "ko": [
-    "[임시] Increased risk of HF and fluid retention; do not use in setting of HF"
+    "심부전(HF) 및 체액 저류 위험 증가; 심부전이 있는 경우 사용하지 않음"
    ]
   },
   "37bb07272940a0be3b41982f2f12c2ca1fc5d950": {
@@ -3150,7 +3150,7 @@
     ]
    ],
    "ko": [
-    "[임시] Among adults, diabetes distress negatively affects medication-taking behaviors and is linked to elevated A1C"
+    "성인에서 당뇨병 고통(diabetes distress)은 약물 복용 행동에 부정적인 영향을 미치며 A1C 상승과 연관된다"
    ]
   },
   "3aa847a5f128b743953b2979aeef0dceff777dea": {
@@ -3167,7 +3167,7 @@
     ]
    ],
    "ko": [
-    "[임시] Use behavioral strategies (e.g., motivational interviewing, goal setting, problem-solving) to support DSMES and engagement in behaviors known to optimize health-related quality of life and outcomes."
+    "당뇨병 자가관리 교육 및 지원(DSMES), 그리고 건강 관련 삶의 질과 결과를 최적화하는 것으로 알려진 행동에의 참여를 지원하기 위해 행동 전략(예: 동기강화 면담, 목표 설정, 문제 해결)을 사용한다."
    ]
   },
   "90ebb30086f4df17ee60751c984b4c392eb250b8": {
@@ -3190,8 +3190,8 @@
     ]
    ],
    "ko": [
-    "[임시] Medication plan and medication-taking behavior should be reevaluated at regular intervals (e.g., every 3–6 months) and adjusted as needed to incorporate specific factors that affect choice of treatment and ensure achievement of individualized glycemic goals (Fig. 4.1 and Table 9.2).",
-    "[임시] E"
+    "약물 치료 계획과 약물 복용 행동은 정기적인 간격으로(예: 3–6개월마다) 재평가해야 하며, 치료 선택에 영향을 미치는 특정 요인을 반영하고 개별화된 혈당 목표의 달성을 보장하기 위해 필요에 따라 조정해야 한다(그림 4.1 및 표 9.2).",
+    "E"
    ]
   },
   "c820c9753a817830f385f360eb7ffa3f65a17426": {
@@ -3208,7 +3208,7 @@
     ]
    ],
    "ko": [
-    "[임시] Once diabetes distress is identified, it should be acknowledged and addressed"
+    "당뇨병 고통(diabetes distress)이 확인되면 이를 인정하고 다루어야 한다"
    ]
   },
   "487308315d4232a554c75d80ee602b0f1c6bb7ed": {
@@ -3226,7 +3226,7 @@
     ]
    ],
    "ko": [
-    "[임시] It is important to match complexity of the treatment plan to the self-management ability of older adults with diabetes and their available social and medical support."
+    "치료 계획의 복잡성을 당뇨병이 있는 고령자의 자가관리 능력 및 이들이 이용할 수 있는 사회적·의료적 지원에 맞추는 것이 중요하다."
    ]
   },
   "5bfb5de40bd056d3f6d43ea628a90ac278d8e72b": {
@@ -3243,7 +3243,7 @@
     ]
    ],
    "ko": [
-    "[임시] treatment decisions must consider the tolerability and side effect profiles of medications, complexity of the medication plan and the individual’s capacity to implement it given their specific situation and context"
+    "치료 결정 시에는 약물의 내약성과 부작용 프로필, 약물 치료 계획의 복잡성, 그리고 개인의 구체적인 상황과 맥락에 비추어 이를 실행할 수 있는 개인의 역량을 반드시 고려해야 한다"
    ]
   },
   "6db9f99e4f420ffc46f40d542a1584ee35f6c5ce": {
@@ -3260,7 +3260,7 @@
     ]
    ],
    "ko": [
-    "[임시] Treatment plan simplification refers to changing strategy to decrease the complexity of a medication plan (e.g., fewer administration times and fewer blood glucose checks)"
+    "치료 계획 단순화란 약물 치료 계획의 복잡성을 줄이기 위해 전략을 변경하는 것을 말한다(예: 투여 횟수 감소 및 혈당 측정 횟수 감소)"
    ]
   },
   "cb60ec4d4f04158131d62efa8e4fbfb4a06ca275": {
@@ -3282,8 +3282,8 @@
     ]
    ],
    "ko": [
-    "[임시] In the presence of cognitive impairment, diabetes treatment plans should be simplified as much as possible and tailored to minimize the risk of hypoglycemia.",
-    "[임시] B"
+    "인지 장애가 있는 경우 당뇨병 치료 계획은 가능한 한 단순화하고 저혈당 위험을 최소화하도록 맞춤화해야 한다.",
+    "B"
    ]
   },
   "f1ca9964f6ec42f9fd688d894ffd7c36e6dce10c": {
@@ -3300,7 +3300,7 @@
     ]
    ],
    "ko": [
-    "[임시] Assess the medical, psychological, functional (self-management abilities), and social domains in older adults with diabetes using a comprehensive approach to determine goals and therapeutic approaches for diabetes management."
+    "당뇨병 관리의 목표와 치료적 접근법을 결정하기 위해, 포괄적 접근법을 사용하여 당뇨병이 있는 고령자의 의학적, 심리적, 기능적(자가관리 능력), 사회적 영역을 평가한다."
    ]
   },
   "0796905515c537c43c55e98f64ffeac3a2b3c513": {
@@ -3317,7 +3317,7 @@
     ]
    ],
    "ko": [
-    "[임시] A complete medical evaluation should be performed at the initial visit and follow-up, as appropriate, to:"
+    "초진 시, 그리고 적절한 경우 추적 방문 시 다음을 위해 완전한 의학적 평가를 시행해야 한다:"
    ]
   },
   "8006cf266155c9f3006a56d7dc44a44bed4c9966": {
@@ -3334,7 +3334,7 @@
     ]
    ],
    "ko": [
-    "[임시] Identify care partners, support systems, and available resources."
+    "돌봄 동반자, 지원 체계 및 이용 가능한 자원을 확인한다."
    ]
   },
   "481f36e9efa5a590995db4c4c10b530c02d8fe32": {
@@ -3351,7 +3351,7 @@
     ]
    ],
    "ko": [
-    "[임시] GLP-1수용체작용제(단일제): Dulaglutide, Exenatide, Semaglutide"
+    "GLP-1수용체작용제(단일제): Dulaglutide, Exenatide, Semaglutide"
    ]
   },
   "48693ed81671790343a978fced13a87bf19213c1": {
@@ -3368,7 +3368,7 @@
     ]
    ],
    "ko": [
-    "[임시] (2) 3종 병용요법으로 현저한 혈당개선이 이루어진 경우 2종 병용요법(Metformin+GLP-1 수용체작용제)을 인정"
+    "(2) 3종 병용요법으로 현저한 혈당개선이 이루어진 경우 2종 병용요법(Metformin+GLP-1 수용체작용제)을 인정"
    ]
   },
   "6d643e31b8f8ca4581e7cebd7a0f666602ec83ac": {
@@ -3385,7 +3385,7 @@
     ]
    ],
    "ko": [
-    "[임시] Insulin + GLP-1수용체작용제(복합제): Insulin glargine + Lixisenatide, Insulin degludec + Liraglutide"
+    "Insulin + GLP-1수용체작용제(복합제): Insulin glargine + Lixisenatide, Insulin degludec + Liraglutide"
    ]
   },
   "e56e674904743324092c6335e41a6f6d80428744": {
@@ -3403,7 +3403,7 @@
     ]
    ],
    "ko": [
-    "[임시] ※ 단, 개별고시가 있는 당뇨병용제는 개별고시를 따른다"
+    "※ 단, 개별고시가 있는 당뇨병용제는 개별고시를 따른다"
    ]
   },
   "f3daaa7b53c85c1713d627b05e4448d7080e7cb5": {
@@ -3420,7 +3420,7 @@
     ]
    ],
    "ko": [
-    "[임시] (2) Insulin 요법을 할 수 없는 환자"
+    "(2) Insulin 요법을 할 수 없는 환자"
    ]
   },
   "9703a14222ce5a7d19911e2726755982921ca6ce": {
@@ -3437,7 +3437,7 @@
     ]
    ],
    "ko": [
-    "[임시] (2)metformin + SGLT-2 inhibitor(ertugliflozin, enavogliflozin 제외) + Thiazolidinedione"
+    "(2)metformin + SGLT-2 inhibitor(ertugliflozin, enavogliflozin 제외) + Thiazolidinedione"
    ]
   },
   "af9376ad7506f99925bcfdb04aac6917d6d83d66": {
@@ -3454,7 +3454,7 @@
     ]
    ],
    "ko": [
-    "[임시] (3) 인정 가능 2제 요법"
+    "(3) 인정 가능 2제 요법"
    ]
   },
   "1f9cf93439ec440566897d5954c893d8ff80d44e": {
@@ -3472,7 +3472,7 @@
     ]
    ],
    "ko": [
-    "[임시] Metformin+Sulfonylurea계 약제 병용투여로 충분한 혈당조절을 할 수 없는 환자 중"
+    "Metformin+Sulfonylurea계 약제 병용투여로 충분한 혈당조절을 할 수 없는 환자 중"
    ]
   },
   "4aebd54b1a2535a8b0d557d484ba457bc172d3dd": {
@@ -3491,7 +3491,7 @@
     ]
    ],
    "ko": [
-    "[임시] 기저 Insulin+GLP-1수용체작용제(+Metformin)을 인정"
+    "기저 Insulin+GLP-1수용체작용제(+Metformin)을 인정"
    ]
   },
   "713523857a1e0a6745a9f5a46a44a48aa24939ec": {
@@ -3510,7 +3510,7 @@
     ]
    ],
    "ko": [
-    "[임시] (1) 기저 Insulin(Insulin 단독 또는 Metformin 병용) 투여에도 HbA1C가 7% 이상인 경우"
+    "(1) 기저 Insulin(Insulin 단독 또는 Metformin 병용) 투여에도 HbA1C가 7% 이상인 경우"
    ]
   },
   "7270f98fac0cb25a2f13c0d866e0c9db1819f508": {
@@ -3527,7 +3527,7 @@
     ]
    ],
    "ko": [
-    "[임시] Insulin 단독요법 또는 경구용 당뇨병치료제 투여에도 HbA1C가 7% 이상인 경우 Insulin과 경구용 당뇨병치료제의 병용요법을 인정함."
+    "Insulin 단독요법 또는 경구용 당뇨병치료제 투여에도 HbA1C가 7% 이상인 경우 Insulin과 경구용 당뇨병치료제의 병용요법을 인정함."
    ]
   },
   "885ef035dfe793e036c953170292722f8a0923e7": {
@@ -3545,7 +3545,7 @@
     ]
    ],
    "ko": [
-    "[임시] (1) 체질량지수(BMI: Body mass index)≥25kg/㎡ 또는"
+    "(1) 체질량지수(BMI: Body mass index)≥25kg/㎡ 또는"
    ]
   },
   "8d01a309594465fa5cc4510b8a741b16eceaf33d": {
@@ -3563,7 +3563,7 @@
     ]
    ],
    "ko": [
-    "[임시] (1) 3종 병용요법(Metformin +Sulfonylurea+GLP-1수용체작용제)을 인정"
+    "(1) 3종 병용요법(Metformin +Sulfonylurea+GLP-1수용체작용제)을 인정"
    ]
   },
   "9569cacc3fc150e96c4423547c56fee5c82bd252": {
@@ -3581,7 +3581,7 @@
     ]
    ],
    "ko": [
-    "[임시] 2제 요법을 2-4개월 이상 투여해도 HbA1C가 7% 이상인 경우에는 다른 기전의 당뇨병 치료제 1종을 추가한 병용요법을 인정함. 단, 2제 요법에서 인정되지 않는 약제의 조합이 포함되어서는 아니되나, 다음의 3제요법은 인정함."
+    "2제 요법을 2-4개월 이상 투여해도 HbA1C가 7% 이상인 경우에는 다른 기전의 당뇨병 치료제 1종을 추가한 병용요법을 인정함. 단, 2제 요법에서 인정되지 않는 약제의 조합이 포함되어서는 아니되나, 다음의 3제요법은 인정함."
    ]
   },
   "a66096a5c772659b33b5216ffb1a0131bdb9633f": {
@@ -3598,7 +3598,7 @@
     ]
    ],
    "ko": [
-    "[임시] 다음의 하나에 해당하는 경우 Metformin 단독투여를 인정하고, Metformin 투여 금기 환자 또는 부작용으로 Metformin을 투여할 수 없는 경우에는 Sulfonylurea계 약제의 단독 투여를 인정하며, 이 경우 투여소견을 첨부하여야 함."
+    "다음의 하나에 해당하는 경우 Metformin 단독투여를 인정하고, Metformin 투여 금기 환자 또는 부작용으로 Metformin을 투여할 수 없는 경우에는 Sulfonylurea계 약제의 단독 투여를 인정하며, 이 경우 투여소견을 첨부하여야 함."
    ]
   },
   "d4f9540b81495fbe71081d4f32fe9350566ce2b9": {
@@ -3615,7 +3615,7 @@
     ]
    ],
    "ko": [
-    "[임시] (나) 공복혈당 ≥130mg/dl"
+    "(나) 공복혈당 ≥130mg/dl"
    ]
   },
   "e3fda74600104f0396a11fbacea8fe0d6ef5dad5": {
@@ -3633,7 +3633,7 @@
     ]
    ],
    "ko": [
-    "[임시] 가) Insulin과 경구용 당뇨병치료제 2종까지 병용요법을 인정함. 단, 경구용 당뇨병 치료제 2제 요법에서 인정되지 않는 약제의 조합이 포함되어서는 아니 됨."
+    "가) Insulin과 경구용 당뇨병치료제 2종까지 병용요법을 인정함. 단, 경구용 당뇨병 치료제 2제 요법에서 인정되지 않는 약제의 조합이 포함되어서는 아니 됨."
    ]
   },
   "eb8c36bd08ab76d779c12410f22d28daf9dfb092": {
@@ -3650,7 +3650,7 @@
     ]
    ],
    "ko": [
-    "[임시] (가) HbA1C ≥7.0%"
+    "(가) HbA1C ≥7.0%"
    ]
   },
   "f567548a5622ae560ec40652716b29a72766790f": {
@@ -3669,7 +3669,7 @@
     ]
    ],
    "ko": [
-    "[임시] 인슐린 비의존성 당뇨병(제2형 당뇨병) 환자에게 아래와 같은 기준으로 투여 시 요양급여를 인정하며, 허가사항 범위이지만 동 인정기준 이외에는 약값 전액을 환자가 부담함."
+    "인슐린 비의존성 당뇨병(제2형 당뇨병) 환자에게 아래와 같은 기준으로 투여 시 요양급여를 인정하며, 허가사항 범위이지만 동 인정기준 이외에는 약값 전액을 환자가 부담함."
    ]
   },
   "f7924d123e59234808d08b6b0b460b9bbee6ef12": {
@@ -3688,7 +3688,7 @@
     ]
    ],
    "ko": [
-    "[임시] (2)GLP-1수용체작용제 (단일제)와 Metformin (+Sulfonylurea) 투여에도 HbA1c가 7% 이상인 경우"
+    "(2)GLP-1수용체작용제 (단일제)와 Metformin (+Sulfonylurea) 투여에도 HbA1c가 7% 이상인 경우"
    ]
   },
   "fe8816ae2ee59defc005370505b2faa14c293b9f": {
@@ -3705,7 +3705,7 @@
     ]
    ],
    "ko": [
-    "[임시] (1) 단독요법으로 2-4개월 이상 투약해도 다음의 하나에 해당하는 경우 다른 기전의 당뇨병 치료제 1종을 추가한 병용요법을 인정함."
+    "(1) 단독요법으로 2-4개월 이상 투약해도 다음의 하나에 해당하는 경우 다른 기전의 당뇨병 치료제 1종을 추가한 병용요법을 인정함."
    ]
   },
   "452fd9ca0b86b64fb0be6344c0a5f593388cc3ff": {
@@ -3722,7 +3722,7 @@
     ]
    ],
    "ko": [
-    "[임시] Current medication plan"
+    "현재 약물 치료 계획"
    ]
   },
   "4df7e3fe863f8524e23eaf69a3e7205563d251c9": {
@@ -3739,7 +3739,7 @@
     ]
    ],
    "ko": [
-    "[임시] Beers Criteria or review all prescription and nonprescription medications"
+    "Beers 기준 또는 모든 처방약 및 비처방약 검토"
    ]
   },
   "5be13167310d489c3c0e98349e94e26ac6b442e5": {
@@ -3761,8 +3761,8 @@
     ]
    ],
    "ko": [
-    "[임시] 13.2 Screen at least annually for geriatric syndromes (e.g., cognitive impairment, depression, urinary incontinence, falls, persistent pain, and frailty), hypoglycemia, and polypharmacy in older adults with diabetes, as they may affect diabetes management and diminish quality of life.",
-    "[임시] B"
+    "13.2 당뇨병이 있는 고령자에서 노인증후군(예: 인지 장애, 우울증, 요실금, 낙상, 지속성 통증, 노쇠), 저혈당, 다약제 복용은 당뇨병 관리에 영향을 미치고 삶의 질을 저하시킬 수 있으므로, 이에 대해 최소 연 1회 선별검사한다.",
+    "B"
    ]
   },
   "7c9fcb73d111e6b98801bc3099cd707563789e9c": {
@@ -3779,7 +3779,7 @@
     ]
    ],
    "ko": [
-    "[임시] Medication intolerance or side effects"
+    "약물 불내성 또는 부작용"
    ]
   },
   "8d79517661258e051cd46b626c0971f673de64df": {
@@ -3796,7 +3796,7 @@
     ]
    ],
    "ko": [
-    "[임시] The presence of any medication on the list warrants review, especially if the risk outweighs the benefit"
+    "목록에 있는 약물이 하나라도 있으면 검토가 필요하며, 특히 위험이 이득보다 큰 경우에 그러하다"
    ]
   },
   "a72ee4436f895caae0ec190139284d321591f6c5": {
@@ -3813,7 +3813,7 @@
     ]
    ],
    "ko": [
-    "[임시] Medication-taking behavior, including rationing of medications and/or medical equipment"
+    "약물 및/또는 의료 기기를 아껴 쓰는 것을 포함한 약물 복용 행동"
    ]
   },
   "fc022b1480f2f4bba919a519d48cb6d094336ffd": {
@@ -3830,7 +3830,7 @@
     ]
    ],
    "ko": [
-    "[임시] Medications and vaccinations"
+    "약물 및 예방접종"
    ]
   },
   "03fa18ab4ab34b01fabcf99d83ec451b805de99f": {
@@ -3847,7 +3847,7 @@
     ]
    ],
    "ko": [
-    "[임시] Impact on drug absorption: orally administered drug absorption may be impaired during dose titration (including oral contraceptives)"
+    "약물 흡수에 대한 영향: 용량 적정 기간에는 경구 투여 약물(경구 피임제 포함)의 흡수가 저해될 수 있다"
    ]
   },
   "723c8d52b671a50876261eb17505a30518120f03": {
@@ -3869,8 +3869,8 @@
     ]
    ],
    "ko": [
-    "[임시] Medications that affect gastrointestinal emptying time (e.g., GLP-1 RAs or dual GIP and GLP-1 RA) may affect the absorption of orally administered medications, including oral contraception.",
-    "[임시] The impact on gastric emptying with GLP-1 RAs and the dual GIP and GLP-1 RA is highest at initiation and with dosage increases and then diminishes with continued administration"
+    "위장관 배출 시간에 영향을 미치는 약물(예: GLP-1 수용체 작용제(GLP-1 RA) 또는 GIP 및 GLP-1 이중 수용체 작용제)은 경구 피임제를 포함한 경구 투여 약물의 흡수에 영향을 미칠 수 있다.",
+    "GLP-1 RA와 GIP 및 GLP-1 이중 수용체 작용제가 위 배출에 미치는 영향은 투여 시작 시와 용량 증량 시에 가장 크고, 이후 투여를 지속하면서 감소한다"
    ]
   },
   "08034935b3f89f9fdd9d751d005070192225d0d4": {
@@ -3887,7 +3887,7 @@
     ]
    ],
    "ko": [
-    "[임시] Rosuvastatin 5–10 mg"
+    "Rosuvastatin 5–10 mg"
    ]
   },
   "08a9b78b043992afe154ef0ef07fb0e98cc9ecaf": {
@@ -3904,7 +3904,7 @@
     ]
    ],
    "ko": [
-    "[임시] Atorvastatin 40–80 mg"
+    "Atorvastatin 40–80 mg"
    ]
   },
   "0b532ab495f83b1555b018afa5a988bf38dd50f7": {
@@ -3921,7 +3921,7 @@
     ]
    ],
    "ko": [
-    "[임시] Consider likelihood of benefit with statin"
+    "스타틴으로 이득을 얻을 가능성을 고려한다"
    ]
   },
   "1f37c31a412a1a804c703551eeab2fcef4941dab": {
@@ -3943,8 +3943,8 @@
     ]
    ],
    "ko": [
-    "[임시] In adults with diabetes aged >75 years already on statin therapy, it is reasonable to continue statin treatment.",
-    "[임시] B"
+    "이미 스타틴 치료를 받고 있는 >75세 당뇨병 성인에서는 스타틴 치료를 계속하는 것이 합리적이다.",
+    "B"
    ]
   },
   "28b754d39cb216b0894cc3c47907a577deefb2cf": {
@@ -3971,9 +3971,9 @@
     ]
    ],
    "ko": [
-    "[임시] For people with diabetes and ASCVD, treatment with high-intensity statin therapy is recommended to obtain an LDL cholesterol reduction of ≥50% from baseline and an LDL cholesterol goal of <55 mg/dL (<1.4 mmol/L).",
-    "[임시] Addition of ezetimibe or a PCSK9 inhibitor with proven benefit in this population is recommended if this goal is not achieved on maximum tolerated statin therapy.",
-    "[임시] B"
+    "당뇨병과 죽상경화성 심혈관질환(ASCVD)이 있는 사람에서는 기저치 대비 ≥50%의 LDL 콜레스테롤 감소와 <55 mg/dL (<1.4 mmol/L)의 LDL 콜레스테롤 목표를 달성하기 위해 고강도 스타틴 치료가 권고된다.",
+    "최대 내약 용량의 스타틴 치료로 이 목표를 달성하지 못하면 이 집단에서 이득이 입증된 ezetimibe 또는 PCSK9 억제제의 추가가 권고된다.",
+    "B"
    ]
   },
   "2d7dfd8836092a9966e1ba2ad940fce6d69b0291": {
@@ -3990,7 +3990,7 @@
     ]
    ],
    "ko": [
-    "[임시] Therefore, a concern that statins or other lipid-lowering agents might cause cognitive dysfunction or dementia is not currently supported by evidence and should not deter their use in individuals with diabetes at high risk for ASCVD"
+    "따라서 스타틴이나 다른 지질 강하제가 인지 기능 장애나 치매를 유발할 수 있다는 우려는 현재 근거로 뒷받침되지 않으며, 이 우려 때문에 죽상경화성 심혈관질환(ASCVD) 고위험 당뇨병 환자에서 이들 약제의 사용을 주저하지 않아야 한다"
    ]
   },
   "33a59c1d450ad602b2198a1a29a57931587fbba5": {
@@ -4007,7 +4007,7 @@
     ]
    ],
    "ko": [
-    "[임시] ASCVD risk factors include older age, hypertension, dyslipidemia, smoking, chronic kidney disease, or obesity."
+    "죽상경화성 심혈관질환(ASCVD) 위험인자에는 고령, 고혈압, 이상지질혈증, 흡연, 만성 신장병 또는 비만이 포함된다."
    ]
   },
   "42e51115dd426a48a7583892d467836a45d00848": {
@@ -4029,8 +4029,8 @@
     ]
    ],
    "ko": [
-    "[임시] Moderate-intensity statin therapy is recommended in people with diabetes who are ≥75 years of age.",
-    "[임시] However, the risk-benefit profile should be routinely evaluated in this population, with downward titration of dose performed as needed."
+    "≥75세 당뇨병 환자에서는 중강도 스타틴 치료가 권고된다.",
+    "그러나 이 집단에서는 위험-이득 프로필을 정기적으로 평가해야 하며, 필요에 따라 용량을 하향 적정한다."
    ]
   },
   "5602cb05bad28428e4156c741d28cfd9511238b6": {
@@ -4058,9 +4058,9 @@
     ]
    ],
    "ko": [
-    "[임시] Treatment of other cardiovascular risk factors should be individualized in older adults with diabetes, considering the time frame of benefit.",
-    "[임시] Lipid-lowering therapy and antiplatelet agents may benefit those with life expectancies at least equal to the time frame of primary prevention or secondary intervention trials.",
-    "[임시] A"
+    "당뇨병이 있는 고령자에서 다른 심혈관 위험인자의 치료는 이득이 나타나기까지의 기간을 고려하여 개별화해야 한다.",
+    "지질 강하 치료와 항혈소판제는 기대여명이 1차 예방 또는 2차 중재 임상시험의 기간 이상인 사람에게 이득이 될 수 있다.",
+    "A"
    ]
   },
   "589169de65978d484c0410ea456f675bf9cf3352": {
@@ -4077,7 +4077,7 @@
     ]
    ],
    "ko": [
-    "[임시] Atorvastatin 10–20 mg"
+    "Atorvastatin 10–20 mg"
    ]
   },
   "5f59f11a69abfd6638a19e5ea17a19124253e49e": {
@@ -4099,8 +4099,8 @@
     ]
    ],
    "ko": [
-    "[임시] For people with diabetes aged 40–75 years without ASCVD, use moderate-intensity statin therapy in addition to lifestyle therapy.",
-    "[임시] A"
+    "죽상경화성 심혈관질환(ASCVD)이 없는 40–75세 당뇨병 환자에서는 생활습관 치료에 더하여 중강도 스타틴 치료를 사용한다.",
+    "A"
    ]
   },
   "641d111a0d0546f651d5b7d86bf15a4e8fd93f17": {
@@ -4117,7 +4117,7 @@
     ]
    ],
    "ko": [
-    "[임시] dyslipidemia, smoking, CKD, or obesity), it is recommended that the individual and health care professional discuss the relative benefits and risks and consider the use of moderate-intensity statin therapy."
+    "이상지질혈증, 흡연, 만성 신장병(CKD) 또는 비만)가 있는 경우, 당사자와 의료 전문가가 상대적 이득과 위험을 논의하고 중강도 스타틴 치료의 사용을 고려하는 것이 권고된다."
    ]
   },
   "664fe5c5209ea93eb629c7b0cdb24705468f4b49": {
@@ -4134,7 +4134,7 @@
     ]
    ],
    "ko": [
-    "[임시] Rosuvastatin 20–40 mg"
+    "Rosuvastatin 20–40 mg"
    ]
   },
   "9ba77382dcb22b0cc60b112c761698da956f66d1": {
@@ -4151,7 +4151,7 @@
     ]
    ],
    "ko": [
-    "[임시] the cardiovascular event rate reduction with statins far outweighed the risk of incident diabetes"
+    "스타틴에 의한 심혈관 사건 발생률 감소가 당뇨병 신규 발생 위험보다 훨씬 컸다"
    ]
   },
   "9cdc43a49123816dae30256190f569b91e34cf66": {
@@ -4173,8 +4173,8 @@
     ]
    ],
    "ko": [
-    "[임시] For people with diabetes aged 40–75 years at higher cardiovascular risk, including those with one or more additional ASCVD risk factors, high-intensity statin therapy is recommended to reduce LDL cholesterol by ≥50% of baseline and to obtain an LDL cholesterol goal of <70 mg/dL (<1.8 mmol/L).",
-    "[임시] A"
+    "하나 이상의 추가 죽상경화성 심혈관질환(ASCVD) 위험인자가 있는 사람을 포함하여 심혈관 위험이 더 높은 40–75세 당뇨병 환자에서는 LDL 콜레스테롤을 기저치 대비 ≥50% 낮추고 <70 mg/dL (<1.8 mmol/L)의 LDL 콜레스테롤 목표를 달성하기 위해 고강도 스타틴 치료가 권고된다.",
+    "A"
    ]
   },
   "9ce05365f183a64920799e5644f1732f382d7728": {
@@ -4191,7 +4191,7 @@
     ]
    ],
    "ko": [
-    "[임시] Overall, its use appears to be safe in adults with type 2 diabetes and MASH, including in the presence of compensated cirrhosis (Child-Pugh class A or B cirrhosis) from MASLD."
+    "전반적으로, 그 사용은 대사이상 관련 지방간질환(MASLD)으로 인한 대상성 간경변증(Child-Pugh 등급 A 또는 B 간경변증)이 있는 경우를 포함하여 제2형 당뇨병과 대사이상 관련 지방간염(MASH)이 있는 성인에서 안전한 것으로 보인다."
    ]
   },
   "a1193b472042fbef341e86492e061d3c7349273d": {
@@ -4208,7 +4208,7 @@
     ]
    ],
    "ko": [
-    "[임시] Moderate-intensity statin therapy (lowers LDL cholesterol by 30–49%)"
+    "중강도 스타틴 치료(LDL 콜레스테롤을 30–49% 낮춤)"
    ]
   },
   "a6cb0ac59751662fc190c4e407dffa792a6822d5": {
@@ -4235,9 +4235,9 @@
     ]
    ],
    "ko": [
-    "[임시] Statin therapy is safe in adults with type 2 diabetes and compensated cirrhosis from MASLD and should be initiated or continued for cardiovascular risk reduction as clinically indicated.",
-    "[임시] B In people with decompensated cirrhosis, statin therapy should be used with caution, and close monitoring is needed, given limited safety and efficacy data.",
-    "[임시] B"
+    "스타틴 치료는 제2형 당뇨병과 대사이상 관련 지방간질환(MASLD)으로 인한 대상성 간경변증이 있는 성인에서 안전하며, 임상적 적응에 따라 심혈관 위험 감소를 위해 시작하거나 계속해야 한다.",
+    "B 비대상성 간경변증이 있는 사람에서는 안전성 및 유효성 자료가 제한적이므로 스타틴 치료를 신중하게 사용해야 하며, 면밀한 모니터링이 필요하다.",
+    "B"
    ]
   },
   "ad42175b9c123e9be592a1c24ea3984b78361e0d": {
@@ -4259,8 +4259,8 @@
     ]
    ],
    "ko": [
-    "[임시] For people of all ages with diabetes and ASCVD, high-intensity statin therapy should be added to lifestyle therapy.",
-    "[임시] A"
+    "당뇨병과 죽상경화성 심혈관질환(ASCVD)이 있는 모든 연령의 사람에서는 생활습관 치료에 고강도 스타틴 치료를 추가해야 한다.",
+    "A"
    ]
   },
   "bbaacc5f83ba386593e12fb08339544a0807d86e": {
@@ -4277,7 +4277,7 @@
     ]
    ],
    "ko": [
-    "[임시] For people who are <40 years of age and/or have type 1 diabetes with other ASCVD risk factors (such as older age, hypertension,"
+    "<40세 및/또는 제1형 당뇨병이 있으면서 다른 죽상경화성 심혈관질환(ASCVD) 위험인자(예: 고령, 고혈압,"
    ]
   },
   "ddcc3887b090c08d427341a899bc02a4cda3ed2d": {
@@ -4299,8 +4299,8 @@
     ]
    ],
    "ko": [
-    "[임시] For people with diabetes aged 20–39 years with additional ASCVD risk factors, it may be reasonable to initiate statin therapy in addition to lifestyle therapy.",
-    "[임시] C"
+    "추가 죽상경화성 심혈관질환(ASCVD) 위험인자가 있는 20–39세 당뇨병 환자에서는 생활습관 치료에 더하여 스타틴 치료를 시작하는 것이 합리적일 수 있다.",
+    "C"
    ]
   },
   "ebe9745815f2226ae71d268a31a6a5aaf477e3a0": {
@@ -4317,7 +4317,7 @@
     ]
    ],
    "ko": [
-    "[임시] High-intensity statin therapy (lowers LDL cholesterol by ≥50%)"
+    "고강도 스타틴 치료(LDL 콜레스테롤을 ≥50% 낮춤)"
    ]
   },
   "0f8b39a2b3d793b93a376ec4d635166a0d473e7a": {
@@ -4334,7 +4334,7 @@
     ]
    ],
    "ko": [
-    "[임시] For people >70 years of age (with or without diabetes), the balance appears to have greater risk than benefit"
+    "나이 >70세인 사람(당뇨병 유무와 관계없이)에서는 득실 균형상 위험이 이득보다 더 큰 것으로 보인다"
    ]
   },
   "64430edf411086df5987e9679740544dd4803e04": {
@@ -4356,8 +4356,8 @@
     ]
    ],
    "ko": [
-    "[임시] The presence of retinopathy is not a contraindication to aspirin therapy for cardioprotection, as aspirin does not increase the risk of retinal hemorrhage.",
-    "[임시] A"
+    "aspirin은 망막 출혈 위험을 증가시키지 않으므로, 망막병증이 있다는 것은 심장 보호를 위한 aspirin 요법의 금기가 아니다.",
+    "A"
    ]
   },
   "65781830ccd49d0e5ee1dc3131299477eb07a76c": {
@@ -4379,8 +4379,8 @@
     ]
    ],
    "ko": [
-    "[임시] Combination therapy with 81 mg aspirin daily plus 2.5 mg rivaroxaban twice daily should be considered for individuals with stable coronary and/or peripheral artery disease (PAD) and low bleeding risk to prevent major adverse limb and cardiovascular events.",
-    "[임시] A"
+    "안정적인 관상동맥질환 및/또는 말초동맥질환(PAD)이 있고 출혈 위험이 낮은 사람에게는 주요 사지 및 심혈관 유해 사건을 예방하기 위해 aspirin 81 mg 1일 1회와 rivaroxaban 2.5 mg 1일 2회의 병용요법을 고려해야 한다.",
+    "A"
    ]
   },
   "6934ad0cd64e5e6569d5f5846f5108e1164c50c7": {
@@ -4402,8 +4402,8 @@
     ]
    ],
    "ko": [
-    "[임시] Use aspirin therapy (75–162 mg/day) as a secondary prevention strategy in those with diabetes and a history of ASCVD.",
-    "[임시] A"
+    "죽상경화성 심혈관질환(ASCVD) 병력이 있는 당뇨병 환자에서는 이차 예방 전략으로 aspirin 요법(75–162 mg/day)을 사용한다.",
+    "A"
    ]
   },
   "98b7153b9551eafc10ffd7f2d60ace82c3703b1e": {
@@ -4425,8 +4425,8 @@
     ]
    ],
    "ko": [
-    "[임시] For individuals with ASCVD and documented aspirin allergy, clopidogrel (75 mg/day) should be used.",
-    "[임시] B"
+    "죽상경화성 심혈관질환(ASCVD)이 있고 aspirin 알레르기가 기록으로 확인된 사람에게는 clopidogrel(75 mg/day)을 사용해야 한다.",
+    "B"
    ]
   },
   "d92709ce6808b53ecb7f702af441be9fcf346a6c": {
@@ -4443,7 +4443,7 @@
     ]
    ],
    "ko": [
-    "[임시] who are not at increased risk of bleeding (e.g., older age, anemia, or kidney disease)"
+    "출혈 위험 증가(예: 고령, 빈혈 또는 신장병)가 없는"
    ]
   },
   "e58f3a67ff14be414ea6410a2d5d6d25784bb2db": {
@@ -4465,8 +4465,8 @@
     ]
    ],
    "ko": [
-    "[임시] Aspirin therapy (75–162 mg/day) may be considered as a primary prevention strategy in those with diabetes who are at increased cardiovascular risk after a comprehensive discussion with the individual on the benefits versus the comparable increased risk of bleeding.",
-    "[임시] A"
+    "심혈관 위험이 증가한 당뇨병 환자에서는 이득 대비 이에 상응하는 출혈 위험 증가에 대해 당사자와 포괄적으로 논의한 후 일차 예방 전략으로 aspirin 요법(75–162 mg/day)을 고려할 수 있다.",
+    "A"
    ]
   },
   "00affb32317d289a13f20b9db6810d844d616c97": {
@@ -4488,8 +4488,8 @@
     ]
    ],
    "ko": [
-    "[임시] The on-treatment blood pressure goal for most older adults with diabetes is <130/80 mmHg when it can be achieved safely, A and more a relaxed blood pressure goal (e.g., <140/90 mmHg) may be used for people with poor health, limited life expectancy, or high risk for adverse effects of hypertensive therapy.",
-    "[임시] E"
+    "대부분의 당뇨병 노인에서 치료 중 혈압 목표는 안전하게 달성할 수 있는 경우 <130/80 mmHg이며 A, 건강 상태가 불량하거나 기대여명이 제한적이거나 고혈압 치료의 이상반응 위험이 높은 사람에게는 더 완화된 혈압 목표(예: <140/90 mmHg)를 사용할 수 있다.",
+    "E"
    ]
   },
   "244972c7ec65d7bef1a31be7ff4ee1c8a99eb453": {
@@ -4511,8 +4511,8 @@
     ]
    ],
    "ko": [
-    "[임시] In individuals with confirmed office-based blood pressure ≥130/80 mmHg, pharmacologic therapy should be initiated and titrated to achieve their individualized blood pressure goal.",
-    "[임시] A"
+    "진료실 혈압이 ≥130/80 mmHg로 확인된 사람에서는 개별화된 혈압 목표에 도달하도록 약물치료를 시작하고 용량을 적정해야 한다.",
+    "A"
    ]
   },
   "4709efe33a97362c2078667c1677989d9f1a06e0": {
@@ -4534,8 +4534,8 @@
     ]
    ],
    "ko": [
-    "[임시] Individuals with confirmed office-based blood pressure ≥150/90 mmHg should, in addition to lifestyle therapy, have prompt initiation and timely titration of two drugs or a single-pill combination of drugs for hypertension that have also been demonstrated to reduce cardiovascular events in people with diabetes.",
-    "[임시] A"
+    "진료실 혈압이 ≥150/90 mmHg로 확인된 사람은 생활습관 치료에 더하여, 당뇨병 환자에서 심혈관 사건 감소 효과도 입증된 고혈압 약제 2가지 또는 그러한 고혈압 약제의 단일정 복합제를 신속히 시작하고 적시에 용량을 적정해야 한다.",
+    "A"
    ]
   },
   "5b522ed346f6c17db5eae9347b610b608c1ce102": {
@@ -4557,8 +4557,8 @@
     ]
    ],
    "ko": [
-    "[임시] If it can be safely attained, the on-treatment blood pressure goal is <130/80 mmHg; a systolic blood pressure goal <120 mmHg should be encouraged in individuals with high cardiovascular or kidney risk.",
-    "[임시] A"
+    "안전하게 달성할 수 있다면 치료 중 혈압 목표는 <130/80 mmHg이며, 심혈관 또는 신장 위험이 높은 사람에서는 수축기 혈압 목표 <120 mmHg를 장려해야 한다.",
+    "A"
    ]
   },
   "5d568e78bea17333837973058568ee6631978e7b": {
@@ -4575,7 +4575,7 @@
     ]
    ],
    "ko": [
-    "[임시] Titration of and/or addition of further blood pressure medications should be made in a timely fashion to overcome therapeutic inertia in achieving blood pressure goals."
+    "혈압 목표 달성에서 치료 관성을 극복하기 위해 혈압약의 용량 적정 및/또는 혈압약 추가를 적시에 시행해야 한다."
    ]
   },
   "6206ca6db23d78da28a92ae45becc11acd6b20a8": {
@@ -4592,7 +4592,7 @@
     ]
    ],
    "ko": [
-    "[임시] Table 13.2: Very complex/poor health"
+    "표 13.2: 매우 복합/불량 건강 상태"
    ]
   },
   "a26f384f2172cd14c733e4cc603326b7ed91a5aa": {
@@ -4614,8 +4614,8 @@
     ]
    ],
    "ko": [
-    "[임시] If it can be safely attained, the on-treatment blood pressure goal for people with CKD is <130/80 mmHg; a systolic blood pressure goal <120 mmHg and/or reduction in blood pressure variability should be encouraged.",
-    "[임시] A"
+    "안전하게 달성할 수 있다면 만성 신장병(CKD) 환자의 치료 중 혈압 목표는 <130/80 mmHg이며, 수축기 혈압 목표 <120 mmHg 및/또는 혈압 변동성 감소를 장려해야 한다.",
+    "A"
    ]
   },
   "d10b96d0f219d8ebcb95367b500ac21f32cfe5e9": {
@@ -4632,7 +4632,7 @@
     ]
    ],
    "ko": [
-    "[임시] <140/90 mmHg"
+    "<140/90 mmHg"
    ]
   },
   "eeba617d9b453fd64df3240e91d84d7b7f42d3d4": {
@@ -4659,9 +4659,9 @@
     ]
    ],
    "ko": [
-    "[임시] Individuals found to have elevated blood pressure without a diagnosis of hypertension (systolic blood pressure 120–129 mmHg and diastolic blood pressure <80 mmHg) should have blood pressure confirmed using multiple readings, including measurements on a separate day, to diagnose hypertension.",
-    "[임시] A Hypertension is defined as a systolic blood pressure ≥130 mmHg or a diastolic blood pressure ≥80 mmHg based on an average of two or more measurements obtained on two or more occasions.",
-    "[임시] A"
+    "고혈압으로 진단되지 않은 상태에서 혈압 상승(수축기 혈압 120–129 mmHg이고 이완기 혈압 <80 mmHg)이 발견된 사람은 고혈압을 진단하기 위해 다른 날의 측정을 포함한 여러 번의 측정으로 혈압을 확인해야 한다.",
+    "A 고혈압은 2회 이상의 서로 다른 시점에 얻은 2회 이상의 측정값 평균에 근거하여 수축기 혈압 ≥130 mmHg 또는 이완기 혈압 ≥80 mmHg로 정의된다.",
+    "A"
    ]
   },
   "449e7f490797ed4abfb30f77ca84f9900802b768": {
@@ -4683,8 +4683,8 @@
     ]
    ],
    "ko": [
-    "[임시] Simultaneous initiation of an SGLT2 inhibitor and a nonsteroidal MRA (finerenone) can be considered in adults with type 2 diabetes and UACR ≥100 mg/g with eGFR 30–90 mL/min/1.73 m^2 on a renin-angiotensin system inhibitor due to evidence of safety and beneficial effects on albuminuria.",
-    "[임시] B"
+    "레닌-안지오텐신계 억제제를 투여 중이며 UACR ≥100 mg/g이고 eGFR 30–90 mL/min/1.73 m^2인 제2형 당뇨병 성인에서는 안전성과 알부민뇨에 대한 유익한 효과의 근거가 있으므로 SGLT2 억제제와 비스테로이드성 무기질코르티코이드 수용체 길항제(MRA)인 finerenone을 동시에 시작하는 것을 고려할 수 있다.",
+    "B"
    ]
   },
   "767f40e69798df46fd6a83c2e0ebc13ca687f0f5": {
@@ -4701,7 +4701,7 @@
     ]
    ],
    "ko": [
-    "[임시] SGLT2 inhibitors should form the foundation for heart failure/CKD protection; GLP-1–based therapies could be added for incremental MACE and kidney benefit plus weight/metabolic management and finerenone could be added, particularly in albuminuric CKD, to further reduce cardio-kidney events."
+    "SGLT2 억제제는 심부전/만성 신장병(CKD) 보호의 기반이 되어야 하며, GLP-1 기반 치료는 주요 심혈관 사건(MACE) 및 신장에 대한 추가 이득과 체중/대사 관리를 위해 추가할 수 있고, finerenone은 특히 알부민뇨가 있는 CKD에서 심장-신장 사건을 더 줄이기 위해 추가할 수 있다."
    ]
   },
   "79284fe5f8c670def9c429a0ab4d50a133a49d96": {
@@ -4718,7 +4718,7 @@
     ]
    ],
    "ko": [
-    "[임시] All of the recent kidney and cardiovascular outcomes studies for individuals with diabetes and CKD were completed in the setting of maximally tolerated RAS blockade."
+    "당뇨병과 만성 신장병(CKD)이 있는 사람을 대상으로 한 최근의 신장 및 심혈관 결과 연구는 모두 최대 내약 용량의 레닌-안지오텐신계(RAS) 차단 하에서 수행되었다."
    ]
   },
   "84422c60fbcc44adf34d8d1bbe4279186c3164e5": {
@@ -4740,8 +4740,8 @@
     ]
    ],
    "ko": [
-    "[임시] In individuals with type 2 diabetes and CKD, recommend treatment with a nonsteroidal MRA with demonstrated benefit to reduce the risk of hospitalization for heart failure.",
-    "[임시] A"
+    "제2형 당뇨병과 만성 신장병(CKD)이 있는 사람에서는 심부전으로 인한 입원 위험을 줄이기 위해 이득이 입증된 비스테로이드성 무기질코르티코이드 수용체 길항제(MRA)로 치료할 것을 권고한다.",
+    "A"
    ]
   },
   "912757642fd6a4d90eb21cc8714779501fd73ab3": {
@@ -4763,8 +4763,8 @@
     ]
    ],
    "ko": [
-    "[임시] In individuals with diabetes and symptomatic stage C heart failure with ejection fraction >40%, a nonsteroidal MRA with proven benefit in reducing worsening heart failure events is recommended.",
-    "[임시] A A nonsteroidal MRA should not be used with an MRA."
+    "당뇨병과 박출률 >40%인 증상성 C단계 심부전이 있는 사람에서는 심부전 악화 사건 감소에 이득이 입증된 비스테로이드성 무기질코르티코이드 수용체 길항제(MRA)가 권고된다.",
+    "A 비스테로이드성 무기질코르티코이드 수용체 길항제(MRA)는 MRA와 함께 사용하지 않아야 한다."
    ]
   },
   "a1c1e4953a0a3f820b8ed62284de3aa571b2f6b0": {
@@ -4781,7 +4781,7 @@
     ]
    ],
    "ko": [
-    "[임시] In people with HFpEF or heart failure with mildly reduced ejection fraction, a nonsteroidal MRA with proven benefit should be used to improve heart failure and mortality."
+    "박출률 보존 심부전(HFpEF) 또는 박출률 경도 감소 심부전이 있는 환자에서는 심부전과 사망률을 개선하기 위해 이득이 입증된 비스테로이드성 무기질코르티코이드 수용체 길항제(MRA)를 사용해야 한다."
    ]
   },
   "b436fa04e0209151472e99ce46901399584b50d6": {
@@ -4808,9 +4808,9 @@
     ]
    ],
    "ko": [
-    "[임시] To reduce CKD progression and cardiovascular events in people with CKD and albuminuria, a nonsteroidal MRA that has been shown to be effective in clinical trials is recommended (if eGFR is ≥25 mL/min/1.73 m^2).",
-    "[임시] Potassium levels should be monitored 1 month after initiation.",
-    "[임시] A"
+    "만성 신장병(CKD)과 알부민뇨가 있는 환자에서 CKD 진행과 심혈관 사건을 줄이기 위해 임상시험에서 효과가 입증된 비스테로이드성 무기질코르티코이드 수용체 길항제(MRA)가 권고된다(eGFR이 ≥25 mL/min/1.73 m^2인 경우).",
+    "시작 1개월 후 칼륨 수치를 모니터링해야 한다.",
+    "A"
    ]
   },
   "d07531d783d52021bf41af33ad89b640cb57c3d9": {
@@ -4832,8 +4832,8 @@
     ]
    ],
    "ko": [
-    "[임시] Monitor for drop in eGFR and increase in serum potassium levels at initiation and periodically as clinically appropriate when ACE inhibitors, ARBs, and mineralocorticoid receptor antagonists (MRAs) are used.",
-    "[임시] B"
+    "ACE 억제제, ARB 및 무기질코르티코이드 수용체 길항제(MRA)를 사용할 때에는 시작 시점과 이후 임상적으로 적절한 주기로 eGFR 감소와 혈청 칼륨 수치 증가를 모니터링한다.",
+    "B"
    ]
   },
   "d5c600cdd5cf993da4aa669aea6aee4b42a58778": {
@@ -4850,7 +4850,7 @@
     ]
    ],
    "ko": [
-    "[임시] nsMRA"
+    "비스테로이드성 무기질코르티코이드 수용체 길항제(nsMRA)"
    ]
   },
   "e8571235823664014d56a8a4334f097f18acfcc1": {
@@ -4872,8 +4872,8 @@
     ]
    ],
    "ko": [
-    "[임시] For individuals with type 2 diabetes and CKD with albuminuria treated with maximum tolerated doses of ACE inhibitor or ARB, recommend treatment with a nonsteroidal MRA with demonstrated benefit to improve cardiovascular outcomes and reduce the risk of CKD progression.",
-    "[임시] A"
+    "ACE 억제제 또는 ARB를 최대 내약 용량으로 투여받고 있는, 제2형 당뇨병과 알부민뇨를 동반한 만성 신장병(CKD)이 있는 사람에게는 심혈관 결과를 개선하고 CKD 진행 위험을 줄이기 위해 이득이 입증된 비스테로이드성 무기질코르티코이드 수용체 길항제(MRA)로 치료할 것을 권고한다.",
+    "A"
    ]
   },
   "1671dd2810bd81a665ae367ad1c7e66d6a0c1e74": {
@@ -4895,8 +4895,8 @@
     ]
    ],
    "ko": [
-    "[임시] In general, current guideline-directed medical therapy for a history of MI and symptomatic stage C and D heart failure in people with diabetes is similar to that for people without diabetes.",
-    "[임시] At these symptomatic stages of heart failure, a collaborative approach with a cardiovascular specialist is recommended."
+    "일반적으로 당뇨병 환자에서 심근경색(MI) 병력과 증상성 C단계 및 D단계 심부전에 대한 현재의 가이드라인 지향 약물치료는 당뇨병이 없는 사람에서와 유사하다.",
+    "이러한 증상성 심부전 단계에서는 심혈관 전문의와의 협력적 접근이 권고된다."
    ]
   },
   "4bef0181ca0d8ab014de1f5edd4e39dde8f55617": {
@@ -4913,7 +4913,7 @@
     ]
    ],
    "ko": [
-    "[임시] Consistent with heart failure guidelines, an MRA like spironolactone or eplerenone is recommended in people with HFrEF (ejection fraction ≤40%) and type 2 diabetes"
+    "심부전 가이드라인에 부합하게, 박출률 감소 심부전(HFrEF, 박출률 ≤40%)과 제2형 당뇨병이 있는 환자에서는 spironolactone 또는 eplerenone과 같은 무기질코르티코이드 수용체 길항제(MRA)가 권고된다"
    ]
   },
   "832100a00e08d7e955e2894479326bf57e6b4fcd": {
@@ -4930,7 +4930,7 @@
     ]
    ],
    "ko": [
-    "[임시] β-Blockers should be used in individuals with active angina or HFrEF and for 3 years after MI in those with preserved left ventricular function."
+    "베타차단제(β-blocker)는 활동성 협심증 또는 박출률 감소 심부전(HFrEF)이 있는 사람에서 사용해야 하며, 좌심실 기능이 보존된 사람에서는 심근경색(MI) 후 3년간 사용해야 한다."
    ]
   },
   "ba2f1fcaf663fb79656c8966d855c8a7eee67dfc": {
@@ -4947,7 +4947,7 @@
     ]
    ],
    "ko": [
-    "[임시] In individuals with diabetes, guideline-directed medical therapy for myocardial infarction and symptomatic stage C heart failure is recommended with ACE inhibitors or ARBs (including ARBs and neprilysin inhibitors), MRAs, β-blockers, and SGLT2 inhibitors."
+    "당뇨병 환자에서 심근경색 및 증상성 C단계 심부전에는 ACE 억제제 또는 ARB(ARB와 네프릴리신 억제제 포함), 무기질코르티코이드 수용체 길항제(MRA), 베타차단제(β-blocker), SGLT2 억제제를 이용한 가이드라인 지향 약물치료가 권고된다."
    ]
   },
   "1557f259ac4f92ab934f7744ec89d93e878b1b49": {
@@ -4975,9 +4975,9 @@
     ]
    ],
    "ko": [
-    "[임시] Treatment for hypertension should include drug classes demonstrated to reduce cardiovascular events in people with diabetes.",
-    "[임시] A ACE inhibitors or angiotensin receptor blockers (ARBs) are recommended first-line therapy for hypertension in people with diabetes and albuminuria or coronary artery disease.",
-    "[임시] A"
+    "고혈압 치료에는 당뇨병 환자에서 심혈관 사건을 감소시키는 것으로 입증된 약물 계열이 포함되어야 한다.",
+    "A 알부민뇨 또는 관상동맥질환이 있는 당뇨병 환자에서 고혈압의 일차 치료로 ACE 억제제 또는 안지오텐신 수용체 차단제(ARB)가 권고된다.",
+    "A"
    ]
   },
   "189417c027df7424ce776884f6e409695c814911": {
@@ -4994,7 +4994,7 @@
     ]
    ],
    "ko": [
-    "[임시] HFrEF GDMT"
+    "박출률 감소 심부전(HFrEF) 가이드라인 지향 약물치료(GDMT)"
    ]
   },
   "3a2a40b717bbcfac7a2c9f29530788ad72bb5e75": {
@@ -5021,9 +5021,9 @@
     ]
    ],
    "ko": [
-    "[임시] In nonpregnant people with diabetes and hypertension, either an ACE inhibitor or an angiotensin receptor blocker (ARB) is recommended for those with moderately increased albuminuria (UACR 30–299 mg/g creatinine) B and is strongly recommended for those with severely increased albuminuria (UACR ≥300 mg/g creatinine) and/or eGFR <60 mL/min/1.73 m^2 to maximally tolerated dose to prevent the progression of kidney disease and reduce cardiovascular events.",
-    "[임시] A If one class is not tolerated, the other should be substituted.",
-    "[임시] B"
+    "임신하지 않은 당뇨병 및 고혈압 환자에서 ACE 억제제 또는 안지오텐신 수용체 차단제(ARB)는 중등도로 증가한 알부민뇨(UACR 30–299 mg/g creatinine)가 있는 사람에게 권고되며 B, 고도로 증가한 알부민뇨(UACR ≥300 mg/g creatinine) 및/또는 eGFR <60 mL/min/1.73 m^2인 사람에게는 신장병의 진행을 예방하고 심혈관 사건을 줄이기 위해 최대 내약 용량까지 사용하도록 강력히 권고된다.",
+    "A 한 계열에 내약성이 없으면 다른 계열로 대체해야 한다.",
+    "B"
    ]
   },
   "45c8af231e9b483e24004be4c9b5b7a1d21c5171": {
@@ -5041,7 +5041,7 @@
     ]
    ],
    "ko": [
-    "[임시] HFmrEF/HFpEF GDMT"
+    "박출률 경도 감소 심부전(HFmrEF)/박출률 보존 심부전(HFpEF) 가이드라인 지향 약물치료(GDMT)"
    ]
   },
   "61672c121d51133ac712ea7ea4a71cc06390f3c8": {
@@ -5058,7 +5058,7 @@
     ]
    ],
    "ko": [
-    "[임시] ACEi or ARB if hypertension, prior MI or CKD"
+    "고혈압, 심근경색(MI) 병력 또는 만성 신장병(CKD)이 있으면 ACE 억제제(ACEi) 또는 ARB"
    ]
   },
   "8276f3c72222c9554448da382001d58e2edf6ae4": {
@@ -5075,7 +5075,7 @@
     ]
    ],
    "ko": [
-    "[임시] ARNI or ACEi/ARB if ARNI not tolerated"
+    "안지오텐신 수용체-네프릴리신 억제제(ARNI), 또는 ARNI에 내약성이 없으면 ACE 억제제(ACEi)/ARB"
    ]
   },
   "8c1569a0b6c595a9418fa88367958675e9a71231": {
@@ -5102,9 +5102,9 @@
     ]
    ],
    "ko": [
-    "[임시] In nonpregnant people with diabetes and hypertension, either an ACE inhibitor or ARB is recommended for those with moderately increased albuminuria (UACR 30–299 mg/g creatinine) B and is strongly recommended for those with severely increased albuminuria (UACR ≥300 mg/g creatinine) and/or estimated glomerular filtration rate (eGFR) <60 mL/min/1.73 m^2 to maximally tolerated dose to prevent the progression of kidney disease and reduce cardiovascular events.",
-    "[임시] A If one class is not tolerated, the other should be substituted.",
-    "[임시] B"
+    "임신하지 않은 당뇨병 및 고혈압 환자에서 ACE 억제제 또는 ARB는 중등도로 증가한 알부민뇨(UACR 30–299 mg/g creatinine)가 있는 사람에게 권고되며 B, 고도로 증가한 알부민뇨(UACR ≥300 mg/g creatinine) 및/또는 추정 사구체여과율(eGFR) <60 mL/min/1.73 m^2인 사람에게는 신장병의 진행을 예방하고 심혈관 사건을 줄이기 위해 최대 내약 용량까지 사용하도록 강력히 권고된다.",
+    "A 한 계열에 내약성이 없으면 다른 계열로 대체해야 한다.",
+    "B"
    ]
   },
   "b9f6ce08c0f391f3355bda7feebee15be6da8c8c": {
@@ -5121,7 +5121,7 @@
     ]
    ],
    "ko": [
-    "[임시] In all clinical trials demonstrating efficacy of ACE inhibitors and ARBs in slowing kidney disease progression, the maximum tolerated doses were used, so the drugs should be uptitrated as tolerated."
+    "신장병 진행을 늦추는 ACE 억제제와 ARB의 효능을 입증한 모든 임상시험에서 최대 내약 용량이 사용되었으므로, 이 약제들은 내약성이 허용하는 범위에서 증량해야 한다."
    ]
   },
   "cc370eafad41eb8ae562e83d525f99357f06c398": {
@@ -5145,8 +5145,8 @@
     ]
    ],
    "ko": [
-    "[임시] In individuals with diabetes, guideline-directed medical therapy for myocardial infarction and symptomatic stage C heart failure is recommended with ACE inhibitors or ARBs (including ARBs and neprilysin inhibitors), MRAs, β-blockers, and SGLT2 inhibitors.",
-    "[임시] A"
+    "당뇨병 환자에서 심근경색 및 증상성 C단계 심부전에는 ACE 억제제 또는 ARB(ARB와 네프릴리신 억제제 포함), 무기질코르티코이드 수용체 길항제(MRA), 베타차단제(β-blocker), SGLT2 억제제를 이용한 가이드라인 지향 약물치료가 권고된다.",
+    "A"
    ]
   },
   "e9f3eb85ebe29d78a6f330f639c8cb891789089a": {
@@ -5168,8 +5168,8 @@
     ]
    ],
    "ko": [
-    "[임시] a systolic blood pressure goal <120 mmHg should be encouraged in individuals with high cardiovascular or kidney risk.",
-    "[임시] A"
+    "심혈관 또는 신장 위험이 높은 사람에서는 수축기 혈압 목표 <120 mmHg를 장려해야 한다.",
+    "A"
    ]
   },
   "f7ffb242d8b73354b274048996788a524e955c5a": {
@@ -5191,8 +5191,8 @@
     ]
    ],
    "ko": [
-    "[임시] In individuals with diabetes aged ≥55 years with established ASCVD or multiple ASCVD risk factors, ACE inhibitor or ARB therapy is recommended to reduce the risk of cardiovascular events.",
-    "[임시] A"
+    "나이 ≥55세이고 죽상경화성 심혈관질환(ASCVD)이 확립되었거나 ASCVD 위험인자가 여러 개 있는 당뇨병 환자에서는 심혈관 사건의 위험을 줄이기 위해 ACE 억제제 또는 ARB 치료가 권고된다.",
+    "A"
    ]
   },
   "62a726e9933535f65b88e59886864ba5df558c21": {
@@ -5209,7 +5209,7 @@
     ]
    ],
    "ko": [
-    "[임시] Individuals with less stable glucose levels, those with intensive care plans, or those not meeting their treatment goals may require more frequent testing, typically every 3 months"
+    "혈당 수치가 덜 안정적인 사람, 강화 치료 계획을 따르는 사람 또는 치료 목표에 도달하지 못한 사람은 더 잦은 검사, 일반적으로 3개월마다의 검사가 필요할 수 있다"
    ]
   },
   "77a474dede9a22185b60a9d75a80375ac41da154": {
@@ -5226,7 +5226,7 @@
     ]
    ],
    "ko": [
-    "[임시] 6.2 Assess glycemic status at least two times a year, and more frequently (e.g., every 3 months) for individuals not meeting glycemic goals or with recent treatment changes, frequent or severe hypoglycemia or hyperglycemia, or changes in health status"
+    "6.2 혈당 상태를 최소 1년에 2회 평가하고, 혈당 목표에 도달하지 못했거나 최근 치료 변경, 잦거나 심한 저혈당 또는 고혈당, 또는 건강 상태 변화가 있는 사람에서는 더 자주(예: 3개월마다) 평가한다"
    ]
   },
   "42954f67a06b50ba7b67a8dbdd8f509db593118a": {
@@ -5243,7 +5243,7 @@
     ]
    ],
    "ko": [
-    "[임시] Fig. 9.5: To avoid therapeutic inertia, reassess and modify treatment regularly"
+    "그림 9.5: 치료 관성을 피하기 위해 정기적으로 치료를 재평가하고 조정한다"
    ]
   },
   "9b0a5bc42077b66691e1cabf9350486acc0836ed": {
@@ -5260,7 +5260,7 @@
     ]
    ],
    "ko": [
-    "[임시] 9.24 Include healthy behaviors, diabetes self-management education and support, avoidance of therapeutic inertia, and social determinants of health as essential components of the glucose-lowering management of diabetes."
+    "9.24 건강한 행동, 당뇨병 자가관리 교육 및 지원, 치료 관성의 회피, 건강의 사회적 결정요인을 당뇨병 혈당 강하 관리의 필수 구성요소로 포함한다."
    ]
   },
   "f3f8fb802a5b7a6ccb20b800720e1aafbd429559": {
@@ -5277,7 +5277,7 @@
     ]
    ],
    "ko": [
-    "[임시] 9.15 Treatment modification (including intensification or deintensification) for adults not meeting individualized treatment goals should not be delayed."
+    "9.15 개별화된 치료 목표에 도달하지 못한 성인에서 치료 변경(강화 또는 완화 포함)을 지연하지 않아야 한다."
    ]
   },
   "0fe08365983e042b147407fe12d56a4b9e0b25b6": {
@@ -5294,7 +5294,7 @@
     ]
    ],
    "ko": [
-    "[임시] Fig. 9.5: Assess adequacy of insulin dose at every visit"
+    "그림 9.5: 매 방문 시 인슐린 용량의 적절성을 평가한다"
    ]
   },
   "6d0a60f90ae584f3feea1f6b4884d8ecbf907107": {
@@ -5312,7 +5312,7 @@
     ]
    ],
    "ko": [
-    "[임시] instruction of individuals with type 2 diabetes initiating insulin on self-titration of insulin doses based on glucose monitoring improves glycemic management"
+    "인슐린을 시작하는 제2형 당뇨병 환자에게 혈당 측정에 근거한 인슐린 용량 자가 적정을 교육하면 혈당 관리가 개선된다"
    ]
   },
   "d953cfcce635fd407e5c881d1e15a64a343d52e7": {
@@ -5329,7 +5329,7 @@
     ]
    ],
    "ko": [
-    "[임시] Fig. 9.5: For hypoglycemia: determine cause; if no clear reason, lower dose by 10–20%"
+    "그림 9.5: 저혈당 시: 원인을 확인한다; 명확한 이유가 없으면 용량을 10–20% 줄인다"
    ]
   },
   "db0dc83b69718d0ce4cad0f5ee1b80f346bcec45": {
@@ -5346,7 +5346,7 @@
     ]
    ],
    "ko": [
-    "[임시] Fig. 9.5: Choose evidence-based titration algorithm, e.g., increase 2 units every 3 days to reach fasting plasma glucose goal without hypoglycemia"
+    "그림 9.5: 근거 기반 용량 적정 알고리즘을 선택한다(예: 저혈당 없이 공복 혈장 포도당 목표에 도달하도록 3일마다 2단위씩 증량)"
    ]
   },
   "61a66cda00240b9d4574d5b876c2a5b883a9bc65": {
@@ -5364,7 +5364,7 @@
     ]
    ],
    "ko": [
-    "[임시] 10.17 Obtain a lipid profile at initiation of statins or other lipid-lowering therapy, 4–12 weeks after initiation or a change in dose, and annually thereafter"
+    "10.17 스타틴 또는 다른 지질강하 치료를 시작할 때, 시작 또는 용량 변경 4–12주 후, 그리고 이후 매년 지질 검사를 시행한다"
    ]
   },
   "1ecb3e72cc5c35101367f2b989fa6474b10f7af2": {
@@ -5381,7 +5381,7 @@
     ]
    ],
    "ko": [
-    "[임시] Adults with type 1 or type 2 diabetes who have achieved and are maintaining glucose levels within their goal range may only need A1C testing twice a year."
+    "혈당을 목표 범위 내로 달성하여 유지하고 있는 제1형 또는 제2형 당뇨병 성인은 A1C 검사가 1년에 2회만 필요할 수 있다."
    ]
   },
   "aea5e71c05b4429c8b928ee341d358ad53b9eb3a": {
@@ -5398,7 +5398,7 @@
     ]
    ],
    "ko": [
-    "[임시] 6.2 Assess glycemic status at least two times a year, and more frequently (e.g., every 3 months) for individuals not meeting glycemic goals or with recent treatment changes"
+    "6.2 혈당 상태를 최소 1년에 2회 평가하고, 혈당 목표에 도달하지 못했거나 최근 치료 변경이 있는 사람에서는 더 자주(예: 3개월마다) 평가한다"
    ]
   },
   "e77830c54a82a193bd60161400b512f5f43d332f": {
@@ -5415,7 +5415,7 @@
     ]
    ],
    "ko": [
-    "[임시] 6.1 Assess glycemic status by A1C A and/or continuous glucose monitoring (CGM) metrics such as time in range, time above range, and time below range."
+    "6.1 혈당 상태를 A1C A 및/또는 목표범위 내 시간, 목표범위 초과 시간, 목표범위 미만 시간과 같은 연속혈당측정(CGM) 지표로 평가한다."
    ]
   },
   "42771c9bda07eff3ea60243880e95cec48e78ec1": {
@@ -5432,7 +5432,7 @@
     ]
    ],
    "ko": [
-    "[임시] 8.2a Screen for overweight and obesity using BMI annually."
+    "8.2a BMI를 이용하여 매년 과체중과 비만을 선별검사한다."
    ]
   },
   "922e024c45c4c719b0fda9f858536ec2d5130d3d": {
@@ -5449,7 +5449,7 @@
     ]
    ],
    "ko": [
-    "[임시] Height, weight, and BMI; growth and pubertal development in children and adolescents"
+    "키, 체중 및 BMI; 소아청소년의 성장과 사춘기 발달"
    ]
   },
   "dc5ccf56511e330aa3de3ce8410a1ff5564fad89": {
@@ -5471,8 +5471,8 @@
     ]
    ],
    "ko": [
-    "[임시] 8.2b Monitor obesity-related anthropometric measurements at least annually to inform treatment considerations.",
-    "[임시] During active weight management treatment, increase monitoring to at least every 3 months."
+    "8.2b 치료 고려사항에 참고하기 위해 비만 관련 신체계측치를 최소 1년에 1회 모니터링한다.",
+    "적극적인 체중 관리 치료 중에는 모니터링을 최소 3개월마다로 늘린다."
    ]
   },
   "8987bbc249cfb2923324596bad901527231c4efc": {
@@ -5489,7 +5489,7 @@
     ]
    ],
    "ko": [
-    "[임시] 5.53 Monitor changes in body weight, glycemia, and lipids in adolescents and adults with diabetes who are prescribed second-generation antipsychotic medications"
+    "5.53 2세대 항정신병약을 처방받은 당뇨병이 있는 청소년과 성인에서 체중, 혈당 및 지질의 변화를 모니터링한다"
    ]
   },
   "9f7804ea185289cd6727d6d6fac703f1cd0f01ef": {
@@ -5506,7 +5506,7 @@
     ]
    ],
    "ko": [
-    "[임시] 10.16 In adults with prediabetes or diabetes not taking statins or other lipid-lowering therapy, it is reasonable to obtain a lipid profile at the time of diagnosis, at an initial medical evaluation, annually thereafter, or more frequently if indicated."
+    "10.16 스타틴 또는 다른 지질강하 치료를 받고 있지 않은 당뇨병전단계 또는 당뇨병 성인에서는 진단 시, 초기 의학적 평가 시, 이후 매년, 또는 필요한 경우 더 자주 지질 검사를 시행하는 것이 합리적이다."
    ]
   },
   "0e7dd96d94790be2b45f1830ca48a5d2b3bc400d": {
@@ -5523,7 +5523,7 @@
     ]
    ],
    "ko": [
-    "[임시] For monitoring of prevalent CKD, suggested monitoring varies from once per year (yellow) to four times or more per year (i.e., every 1–3 months [deep red]) according to risks of CKD progression and CKD complications"
+    "기존 만성 신장병(CKD)의 모니터링에서는 CKD 진행 및 CKD 합병증의 위험에 따라 제안되는 모니터링이 1년에 1회(노란색)에서 1년에 4회 이상(즉, 1–3개월마다 [진한 빨간색])까지 다양하다"
    ]
   },
   "1ec5f897fbfab9396b8e933c55850b42b995967f": {
@@ -5540,7 +5540,7 @@
     ]
    ],
    "ko": [
-    "[임시] 11.1a Assess kidney function with random urine albumin-to-creatinine ratio (UACR) and estimated glomerular filtration rate (eGFR) at least annually in people with type 1 diabetes with duration of ≥5 years and in all people with type 2 diabetes regardless of treatment."
+    "11.1a 유병기간이 ≥5년인 제1형 당뇨병 환자와 치료와 관계없이 모든 제2형 당뇨병 환자에서 임의 소변 알부민-크레아티닌 비(UACR)와 추정 사구체여과율(eGFR)로 최소 1년에 1회 신장 기능을 평가한다."
    ]
   },
   "4b1aee5ae6e5e86729d42efc7308c9381125e559": {
@@ -5557,7 +5557,7 @@
     ]
    ],
    "ko": [
-    "[임시] The numbers in the boxes are a guide to the frequency of screening or monitoring (number of times per year)."
+    "칸 안의 숫자는 선별검사 또는 모니터링 빈도(연간 횟수)에 대한 안내이다."
    ]
   },
   "5e5e53882731e0ef7e203dd89ddfc5249ed08040": {
@@ -5574,7 +5574,7 @@
     ]
    ],
    "ko": [
-    "[임시] 11.1b In people with chronic kidney disease (CKD), monitor urinary albumin (e.g., spot UACR) and eGFR 1–4 times per year depending on the stage of kidney disease"
+    "11.1b 만성 신장병(CKD) 환자에서는 신장병의 단계에 따라 소변 알부민(예: 단회 UACR)과 eGFR을 1년에 1–4회 모니터링한다"
    ]
   },
   "51611c256e91c21240e06eb327d6401d93063df3": {
@@ -5591,7 +5591,7 @@
     ]
    ],
    "ko": [
-    "[임시] Blood pressure should be measured at every routine clinical visit, or at least every 6 months."
+    "혈압은 매 정기 진료 방문 시, 또는 최소 6개월마다 측정해야 한다."
    ]
   },
   "179bfb3fc20ab389290e2c096e0c05d57cba81bc": {
@@ -5609,7 +5609,7 @@
     ]
    ],
    "ko": [
-    "[임시] 12.24 The examination should include inspection of the skin, assessment of foot deformities, neurological assessment (10-g monofilament testing or Ipswich touch test with at least one additional assessment: pinprick, temperature, or vibration), and vascular assessment, including pulses in the legs and feet."
+    "12.24 검사에는 피부 시진, 발 변형 평가, 신경학적 평가(10-g 모노필라멘트 검사 또는 Ipswich 촉각 검사와 함께 최소 1가지 추가 평가: 핀찌름, 온도 또는 진동), 그리고 다리와 발의 맥박을 포함한 혈관 평가가 포함되어야 한다."
    ]
   },
   "183292f94c88dc392a045e7381e799234d60f4dc": {
@@ -5626,7 +5626,7 @@
     ]
    ],
    "ko": [
-    "[임시] Check pedal pulses and screen for PAD with ABI testing if a PAD diagnosis would change management"
+    "족부 맥박을 확인하고, 말초동맥질환(PAD) 진단으로 관리가 달라질 경우 발목위팔지수(ABI) 검사로 PAD를 선별검사한다"
    ]
   },
   "28a6c6139e523e712b4c0f07231f94574fb0c041": {
@@ -5648,8 +5648,8 @@
     ]
    ],
    "ko": [
-    "[임시] 12.27 Initial screening for peripheral artery disease (PAD) should include assessment of lower-extremity pulses, capillary refill time, rubor on dependency, pallor on elevation, and venous filling time.",
-    "[임시] Individuals with a history of leg fatigue, claudication, and rest pain relieved with dependency or decreased or absent pedal pulses should be referred for ankle-brachial index with toe pressures and for further vascular assessment as appropriate."
+    "12.27 말초동맥질환(PAD)의 초기 선별검사에는 하지 맥박, 모세혈관 재충전 시간, 하지 하수 시 발적, 하지 거상 시 창백, 정맥 충만 시간의 평가가 포함되어야 한다.",
+    "다리 피로, 파행 및 하지 하수 시 완화되는 안정 시 통증의 병력이 있거나 족부 맥박이 감소 또는 소실된 사람은 발가락 혈압을 포함한 발목위팔지수 검사와 필요에 따른 추가 혈관 평가를 위해 의뢰해야 한다."
    ]
   },
   "4600d32d323b3f690f040fd67a9c6c753f238cfd": {
@@ -5676,9 +5676,9 @@
     ]
    ],
    "ko": [
-    "[임시] Screening for diabetes complications should be individualized in older adults with diabetes.",
-    "[임시] Prioritize screening for complications that would lead to impairment of functional status or quality of life.",
-    "[임시] C"
+    "당뇨병이 있는 고령자에서는 당뇨병 합병증 선별검사를 개별화해야 한다.",
+    "기능 상태나 삶의 질 저하로 이어질 합병증의 선별검사를 우선한다.",
+    "C"
    ]
   },
   "b9470dba519265930f7eacdb57fc4917d77a29f1": {
@@ -5695,7 +5695,7 @@
     ]
    ],
    "ko": [
-    "[임시] screening is recommended for asymptomatic PAD using ankle-brachial index in people with diabetes in whom a diagnosis of PAD may help further intensify pharmacologic therapies and improve cardiovascular and limb outcomes, such as the intensification of LDL-lowering therapies"
+    "말초동맥질환(PAD) 진단이 LDL 강하 치료의 강화와 같은 약물치료의 추가 강화와 심혈관 및 사지 결과의 개선에 도움이 될 수 있는 당뇨병 환자에서는 발목위팔지수를 이용한 무증상 PAD 선별검사가 권고된다"
    ]
   },
   "ef685a204e49e72ef80464f3b5bd2b5e497e5468": {
@@ -5712,7 +5712,7 @@
     ]
    ],
    "ko": [
-    "[임시] 10.39 In asymptomatic individuals with diabetes and age ≥65 years, microvascular disease in any location, or foot complications or any end-organ damage from diabetes, screening for PAD with ankle-brachial index testing is recommended if a PAD diagnosis would change management."
+    "10.39 무증상 당뇨병 환자 중 나이 ≥65세이거나, 부위와 관계없이 미세혈관질환이 있거나, 발 합병증 또는 당뇨병으로 인한 어떠한 표적장기 손상이든 있는 사람에서는, 말초동맥질환(PAD) 진단으로 관리가 달라질 경우 발목위팔지수 검사로 PAD를 선별검사하는 것이 권고된다."
    ]
   },
   "0f850b31d19650047fd13c79aaeb86b4e1f0f641": {
@@ -5729,7 +5729,7 @@
     ]
    ],
    "ko": [
-    "[임시] In adults with diabetes ≥40 years of age, measurement of coronary artery calcium is also reasonable for cardiovascular risk assessment."
+    "≥40세 당뇨병 성인에서는 심혈관 위험 평가를 위해 관상동맥 칼슘을 측정하는 것도 합리적이다."
    ]
   },
   "7198119834ff489e3ec5edede2e63e4fe7920ad8": {
@@ -5746,7 +5746,7 @@
     ]
    ],
    "ko": [
-    "[임시] 10.37b Consider investigations for coronary artery disease in the presence of any of the following: signs or symptoms of cardiac or associated vascular disease, including carotid bruits, transient ischemic attack, stroke, claudication, or PAD; or electrocardiographic abnormalities (e.g., pathological Q waves)."
+    "10.37b 다음 중 하나라도 있으면 관상동맥질환에 대한 검사를 고려한다: 경동맥 잡음, 일과성 허혈발작, 뇌졸중, 파행 또는 말초동맥질환(PAD)을 포함한 심장 또는 관련 혈관질환의 징후나 증상; 또는 심전도 이상(예: 병적 Q파)."
    ]
   },
   "a1f264d96619c15062ddcc40e6868ea99ea1e79a": {
@@ -5763,7 +5763,7 @@
     ]
    ],
    "ko": [
-    "[임시] 10.37a In asymptomatic individuals, routine screening for coronary artery disease is not recommended, as it does not improve outcomes as long as ASCVD risk factors are treated."
+    "10.37a 무증상인 사람에서 관상동맥질환에 대한 일상적 선별검사는 권고되지 않는데, 죽상경화성 심혈관질환(ASCVD) 위험인자가 치료되는 한 결과를 개선하지 않기 때문이다."
    ]
   },
   "3c12b9b82a17a0fa9a51d06177ee060a1dca6408": {
@@ -5785,8 +5785,8 @@
     ]
    ],
    "ko": [
-    "[임시] 12.5 If there is no evidence of retinopathy from one or more annual eye exams and glycemic indicators are within the goal range, then screening every 1–2 years may be considered.",
-    "[임시] If any level of diabetic retinopathy is present, subsequent dilated retinal examinations should be repeated at least annually by an ophthalmologist or optometrist."
+    "12.5 1회 이상의 연례 안과 검사에서 망막병증의 증거가 없고 혈당 지표가 목표 범위 내에 있으면, 1–2년마다 선별검사하는 것을 고려할 수 있다.",
+    "어떤 단계든 당뇨망막병증이 있으면, 이후의 산동 망막 검사는 안과의사 또는 검안사가 최소 매년 반복해야 한다."
    ]
   },
   "59c8cfc4ef6feef8f4a3ceb8db116f719f1fed6e": {
@@ -5803,7 +5803,7 @@
     ]
    ],
    "ko": [
-    "[임시] 12.23 Perform a comprehensive foot evaluation at least annually to identify risk factors for ulcers and amputations."
+    "12.23 궤양과 절단의 위험인자를 확인하기 위해 최소 매년 포괄적인 발 평가를 시행한다."
    ]
   },
   "b480fac2962bdb302f54cea1cdf65ead33e29beb": {
@@ -5825,8 +5825,8 @@
     ]
    ],
    "ko": [
-    "[임시] Obtain a prior history of ulceration, amputation, Charcot foot, angioplasty or vascular surgery, cigarette smoking, retinopathy, and renal disease and assess current symptoms of neuropathy (e.g., pain, burning, numbness) and vascular disease (e.g., leg fatigue, claudication).",
-    "[임시] B"
+    "궤양, 절단, 샤르코 발, 혈관성형술 또는 혈관 수술, 흡연, 망막병증, 신장질환의 과거력을 확인하고, 신경병증(예: 통증, 작열감, 저림)과 혈관질환(예: 다리 피로, 파행)의 현재 증상을 평가한다.",
+    "B"
    ]
   },
   "b5eeda8d76fc263a314b20fde5e2db140e53f15d": {
@@ -5843,7 +5843,7 @@
     ]
    ],
    "ko": [
-    "[임시] 12.17 All people with diabetes should be assessed for diabetic peripheral neuropathy starting at diagnosis of type 2 diabetes and 5 years after the diagnosis of type 1 diabetes and at least annually thereafter."
+    "12.17 모든 당뇨병 환자는 제2형 당뇨병은 진단 시부터, 제1형 당뇨병은 진단 5년 후부터 당뇨병성 말초신경병증에 대해 평가받아야 하며, 이후 최소 매년 평가받아야 한다."
    ]
   },
   "c407628b881d993b199b1c15d35c7981ff6682e4": {
@@ -5860,7 +5860,7 @@
     ]
    ],
    "ko": [
-    "[임시] All people with diabetes should have annual 10-g monofilament testing to identify feet at risk for ulceration and amputation."
+    "모든 당뇨병 환자는 궤양과 절단의 위험이 있는 발을 확인하기 위해 매년 10-g 모노필라멘트 검사를 받아야 한다."
    ]
   },
   "2ff9e4f7244281836d4434b401f1ab664c6312bc": {
@@ -5877,7 +5877,7 @@
     ]
    ],
    "ko": [
-    "[임시] 5.45 Screen for diabetes distress at least annually in people with diabetes"
+    "5.45 당뇨병 환자에서 최소 매년 당뇨병 고통(diabetes distress)을 선별검사한다"
    ]
   },
   "377a51a483ade04c41bdb40833e119ffd3595241": {
@@ -5894,7 +5894,7 @@
     ]
    ],
    "ko": [
-    "[임시] 5.48 Screen for depressive symptoms in all people with diabetes at least annually and more frequently among those with a history of depression."
+    "5.48 모든 당뇨병 환자에서 최소 매년, 그리고 우울증 병력이 있는 사람에서는 더 자주 우울 증상을 선별검사한다."
    ]
   },
   "a0647b3d3fc816de5b027369c1ab7eecc6e8745a": {
@@ -5911,7 +5911,7 @@
     ]
    ],
    "ko": [
-    "[임시] Screen for depression, anxiety, diabetes distress, fear of hypoglycemia, and disordered eating"
+    "우울증, 불안, 당뇨병 고통(diabetes distress), 저혈당에 대한 두려움, 섭식 이상을 선별검사한다"
    ]
   },
   "b0ebc5480b9923c949a2c5d660a66e1249974752": {
@@ -5928,7 +5928,7 @@
     ]
    ],
    "ko": [
-    "[임시] 5.46 Screen for anxiety symptoms at least annually in people with diabetes."
+    "5.46 당뇨병 환자에서 최소 매년 불안 증상을 선별검사한다."
    ]
   },
   "d70fce76bebaa260eb234a47e6427f9aba172886": {
@@ -5950,8 +5950,8 @@
     ]
    ],
    "ko": [
-    "[임시] 5.43 Implement screening protocols for psychosocial concerns, preferably using age-appropriate standardized and validated tools.",
-    "[임시] Screen at least annually or when there is a change in health status, treatment, or life circumstances."
+    "5.43 가급적 연령에 적합하고 표준화되었으며 타당도가 검증된 도구를 사용하여 심리사회적 문제에 대한 선별검사 프로토콜을 시행한다.",
+    "최소 매년 또는 건강 상태, 치료 또는 생활 환경에 변화가 있을 때 선별검사한다."
    ]
   },
   "f704c2ead8baca811db9ac3f2dc3201ea8689f2b": {
@@ -5973,8 +5973,8 @@
     ]
    ],
    "ko": [
-    "[임시] Rescreen for depression at diagnosis of complications or when there are significant changes in medical status.",
-    "[임시] B"
+    "합병증 진단 시 또는 의학적 상태에 중대한 변화가 있을 때 우울증을 재선별검사한다.",
+    "B"
    ]
   },
   "0ed6f2826f5adbac62d843ffcc54a36ac558ce90": {
@@ -5991,7 +5991,7 @@
     ]
    ],
    "ko": [
-    "[임시] Physical activity, sleep behaviors, eating patterns and weight history"
+    "신체활동, 수면 행동, 식사 패턴 및 체중 이력"
    ]
   },
   "83362e5c7926808029cd6e3c215d8c8a99efe831": {
@@ -6008,7 +6008,7 @@
     ]
    ],
    "ko": [
-    "[임시] Screen for OSA"
+    "폐쇄수면무호흡(OSA)을 선별검사한다"
    ]
   },
   "b24f09807e99f69fd7951bed337c9f3cfb56850d": {
@@ -6025,7 +6025,7 @@
     ]
    ],
    "ko": [
-    "[임시] 5.56 Screen for sleep health in people with prediabetes or diabetes and in those at risk for diabetes, including screening for sleep disorders and diabetes-related sleep disruptions."
+    "5.56 당뇨병전단계 또는 당뇨병이 있는 사람과 당뇨병 위험이 있는 사람에서 수면장애와 당뇨병 관련 수면 방해에 대한 선별검사를 포함하여 수면 건강을 선별검사한다."
    ]
   },
   "24fee0a7970529fa09f9395a9410989f19c4ecee": {
@@ -6042,7 +6042,7 @@
     ]
    ],
    "ko": [
-    "[임시] A person who has been taking metformin for more than 4 years or is at risk for vitamin B12 deficiency for other reasons (e.g., vegan dietary pattern, previous gastric/small bowel surgery) should be monitored for vitamin B12 deficiency annually"
+    "metformin을 4년 넘게 복용해 왔거나 다른 이유(예: 비건 식사 패턴, 과거 위/소장 수술)로 비타민 B12 결핍 위험이 있는 사람은 매년 비타민 B12 결핍 여부를 모니터링해야 한다"
    ]
   },
   "2d8be21316f29d9482432ec63f24b0e80f5b2f2d": {
@@ -6059,7 +6059,7 @@
     ]
    ],
    "ko": [
-    "[임시] Table 4.1: Vitamin B12 if taking metformin for >5 years"
+    "표 4.1: metformin을 >5년 복용 중인 경우 비타민 B12"
    ]
   },
   "7f707d5817d7b770c23a3973ad4671f4cc200c3b": {
@@ -6076,7 +6076,7 @@
     ]
    ],
    "ko": [
-    "[임시] For those taking metformin long term (>4 years), vitamin B12 levels should be monitored annually"
+    "metformin을 장기간(>4년) 복용하는 사람에서는 비타민 B12 수치를 매년 모니터링해야 한다"
    ]
   },
   "bb9823a9cf4696cf5d580f24267b948288313b48": {
@@ -6093,7 +6093,7 @@
     ]
    ],
    "ko": [
-    "[임시] ADA/EASD 2026 consensus: Metformin use may result in lower serum vitamin B12 concentrations and worsening of symptoms of neuropathy; therefore, periodic monitoring and supplementation are generally recommended if levels are deficient"
+    "ADA/EASD 2026 합의문: metformin 사용은 혈청 비타민 B12 농도 저하와 신경병증 증상 악화를 초래할 수 있으므로, 주기적 모니터링과, 수치가 결핍된 경우 보충이 일반적으로 권고된다"
    ]
   },
   "bf6bb8983547f4f4dae73f96368afc0efaae40bd": {
@@ -6110,7 +6110,7 @@
     ]
    ],
    "ko": [
-    "[임시] Potential for vitamin B12 deficiency: monitor and replete as appropriate"
+    "비타민 B12 결핍 가능성: 모니터링하고 적절히 보충한다"
    ]
   },
   "f7ee8a2097593e4076758c6b754f4c8010041c27": {
@@ -6132,8 +6132,8 @@
     ]
    ],
    "ko": [
-    "[임시] 3.10 Consider periodic assessment of vitamin B12 levels in individuals receiving long-term metformin therapy, especially in those with anemia or peripheral neuropathy.",
-    "[임시] B"
+    "3.10 장기간 metformin 치료를 받는 사람, 특히 빈혈이나 말초신경병증이 있는 사람에서는 비타민 B12 수치의 주기적 평가를 고려한다.",
+    "B"
    ]
   },
   "23c5d30b58b9b86b682c3df264f36ded1f05d1b3": {
@@ -6150,7 +6150,7 @@
     ]
    ],
    "ko": [
-    "[임시] Monitor kidney function when initiating or escalating doses in individuals with kidney impairment reporting severe adverse GI reactions"
+    "중증 위장관(GI) 이상반응을 보고하는 신기능 장애가 있는 사람에서는 투여를 시작하거나 용량을 증량할 때 신기능을 모니터링한다"
    ]
   },
   "3d2ed29bf1e38b352ae049c08f91e4d7c8c439f9": {
@@ -6169,7 +6169,7 @@
     ]
    ],
    "ko": [
-    "[임시] GI side effects: mitigate with slow dose titration, extended-release formulations, and administration with food"
+    "위장관(GI) 부작용: 느린 용량 적정, 서방형 제제, 음식과 함께 투여하는 방법으로 완화한다"
    ]
   },
   "628c3067acd09122e436b3b2cee1e78efba2e6f8": {
@@ -6186,7 +6186,7 @@
     ]
    ],
    "ko": [
-    "[임시] GI side effects: counsel on potential for GI side effects; provide guidance on dietary modifications to mitigate GI side effects (reduction in meal size, mindful eating practices [e.g., stop eating once full], decreasing intake of high-fat or spicy food); consider slower dose titration for those experiencing GI challenges"
+    "위장관(GI) 부작용: 위장관 부작용의 가능성에 대해 상담한다; 위장관 부작용을 완화하기 위한 식이 조절(식사량 줄이기, 마음챙김 식사 실천[예: 배가 부르면 먹기를 멈춤], 고지방 또는 매운 음식 섭취 줄이기)을 안내한다; 위장관 문제를 겪는 사람에게는 더 느린 용량 적정을 고려한다"
    ]
   },
   "8f8251e89500664c165445526c47de1bf17ece60": {
@@ -6204,7 +6204,7 @@
     ]
    ],
    "ko": [
-    "[임시] DKA risk in individuals with insulin deficiency (rare in T2D): discontinue, evaluate, and treat promptly if suspected; be aware of predisposing risk factors and clinical presentations (including euglycemic DKA)"
+    "인슐린 결핍이 있는 사람에서의 당뇨병케톤산증(DKA) 위험(T2D에서는 드묾): 의심되면 중단하고, 평가하며, 신속히 치료한다; 소인이 되는 위험인자와 임상 양상(정상혈당 DKA 포함)을 숙지한다"
    ]
   },
   "9a97235dd75d4d9e72b7d55b1a811e395b3b5d29": {
@@ -6222,7 +6222,7 @@
     ]
    ],
    "ko": [
-    "[임시] Up to a third of people treated with SGLT2 inhibitors who developed DKA present with glucose levels <200 mg/dL (<11.1 mmol/L)"
+    "SGLT2 억제제로 치료받던 중 당뇨병케톤산증(DKA)이 발생한 사람의 최대 3분의 1은 내원 시 혈당이 <200 mg/dL (<11.1 mmol/L)이다"
    ]
   },
   "d7f428e49b7ce286538338523990c2a10eb91041": {
@@ -6240,7 +6240,7 @@
     ]
    ],
    "ko": [
-    "[임시] Urosepsis and pyelonephritis: evaluate individuals for signs and symptoms of urinary tract infections and treat promptly"
+    "요로패혈증 및 신우신염: 요로감염의 징후와 증상이 있는지 평가하고 신속히 치료한다"
    ]
   },
   "e4a63e1b3308caa6622f2348e9771a0d378f7751": {
@@ -6258,7 +6258,7 @@
     ]
    ],
    "ko": [
-    "[임시] Genital mycotic infections: mitigate risk with genital hygiene and avoid use in high-risk individuals"
+    "생식기 진균 감염: 생식기 위생으로 위험을 줄이고, 고위험군에서는 사용을 피한다"
    ]
   },
   "edbd98d265b75ca9adbdea247ab5b85795e1b4a7": {
@@ -6276,7 +6276,7 @@
     ]
    ],
    "ko": [
-    "[임시] Necrotizing fasciitis in the perineum (Fournier gangrene): rare; prompt treatment if suspected"
+    "회음부 괴사성 근막염(Fournier 괴저): 드묾; 의심되면 신속히 치료"
    ]
   },
   "1c96daf91222bb99790ffd8ebddcc681d466ed77": {
@@ -6298,8 +6298,8 @@
     ]
    ],
    "ko": [
-    "[임시] Accordingly, ACE inhibitors and ARBs should not be discontinued for increases in serum creatinine (<30%) in the absence of volume depletion.",
-    "[임시] Similar rises in creatinine are seen at the initiation of SGLT2 inhibitors and glucagon-like peptide 1 receptor agonists (GLP-1 RA) due to hemodynamic changes in the tubuloglomerular feedback, and the medication should not be discontinued."
+    "따라서 체액량 감소가 없는 상태에서는 혈청 크레아티닌 증가(<30%)를 이유로 ACE 억제제와 ARB를 중단하지 않아야 한다.",
+    "SGLT2 억제제와 글루카곤 유사 펩타이드-1 수용체 작용제(GLP-1 RA)를 시작할 때에도 세뇨관사구체 되먹임의 혈역학적 변화로 인해 비슷한 크레아티닌 상승이 관찰되며, 해당 약제를 중단하지 않아야 한다."
    ]
   },
   "494c3906afd712b20c06839c943cbea5243c5541": {
@@ -6316,7 +6316,7 @@
     ]
    ],
    "ko": [
-    "[임시] Intravascular volume depletion: attention to volume status and blood pressure, particularly when ill or fasting; adjust other volume-contracting agents as applicable; monitor kidney function upon initiation"
+    "혈관내 체액량 감소: 특히 아프거나 금식할 때 체액 상태와 혈압에 주의한다; 해당되는 경우 체액량을 감소시키는 다른 약제를 조정한다; 투여 시작 시 신기능을 모니터링한다"
    ]
   },
   "bc22a9b8e0e28b76ffe7ab68abc6d5ab63f61026": {
@@ -6333,7 +6333,7 @@
     ]
    ],
    "ko": [
-    "[임시] Retinopathy status should be assessed when glucose-lowering therapies are intensified, such as those using GLP-1 RAs, since rapid reductions in A1C have been shown to be associated with a risk of initial worsening of retinopathy"
+    "GLP-1 수용체 작용제(GLP-1 RA)를 사용하는 치료와 같이 혈당강하 치료를 강화할 때에는 망막병증 상태를 평가해야 하는데, A1C의 급격한 감소가 망막병증의 초기 악화 위험과 관련된 것으로 나타났기 때문이다"
    ]
   },
   "d9ada1cf279905750d413c05c452b8a33fbcc967": {
@@ -6350,7 +6350,7 @@
     ]
    ],
    "ko": [
-    "[임시] ADA/EASD 2026 consensus: GLP-1–based therapies may increase the risk of progression of diabetic retinopathy, perhaps related to rapid improvement in glucose levels, so baseline and ongoing retinal monitoring is recommended"
+    "ADA/EASD 2026 합의문: GLP-1 기반 치료는 아마도 혈당의 급격한 개선과 관련되어 당뇨망막병증의 진행 위험을 높일 수 있으므로, 기저 및 지속적인 망막 모니터링이 권고된다"
    ]
   },
   "de0149bacf6caa933baa57b0260533bbdf12f32e": {
@@ -6367,7 +6367,7 @@
     ]
    ],
    "ko": [
-    "[임시] Diabetic retinopathy: close monitoring of retinopathy in those at high risk (older individuals and those with longer duration of T2D [≥10 years])"
+    "당뇨망막병증: 고위험군(고령자 및 T2D 유병기간이 긴 사람[≥10년])에서 망막병증의 면밀한 모니터링"
    ]
   },
   "e58f288986ec24c4e561ef4496f3cd64e80e1b29": {
@@ -6384,7 +6384,7 @@
     ]
    ],
    "ko": [
-    "[임시] Nonarteritic anterior ischemic optic neuropathy (NAION) reported (rare incidence); monitor for NAION during eye examinations"
+    "비동맥염성 전방 허혈성 시신경병증(NAION)이 보고됨(발생은 드묾); 안과 검사 시 NAION을 모니터링한다"
    ]
   },
   "4f689ac4fe3c9e1ddb84bc2e1184f7a12f2f70b0": {
@@ -6402,7 +6402,7 @@
     ]
    ],
    "ko": [
-    "[임시] Pancreatitis: acute pancreatitis has been reported, but causality has not been established; do not initiate if at high risk for pancreatitis, and discontinue if pancreatitis is suspected"
+    "췌장염: 급성 췌장염이 보고되었으나 인과관계는 확립되지 않았다; 췌장염 고위험이면 시작하지 않고, 췌장염이 의심되면 중단한다"
    ]
   },
   "eaa420a6cb734353370171df119a095f502521fd": {
@@ -6420,7 +6420,7 @@
     ]
    ],
    "ko": [
-    "[임시] Pancreatitis has been reported but causality has not been established; discontinue if pancreatitis is suspected"
+    "췌장염이 보고되었으나 인과관계는 확립되지 않았다; 췌장염이 의심되면 중단한다"
    ]
   },
   "fd9d83a1dacf7f27575f6404707290d15c396a30": {
@@ -6437,7 +6437,7 @@
     ]
    ],
    "ko": [
-    "[임시] Biliary disease: evaluate for gallbladder disease if cholelithiasis or cholecystitis is suspected; avoid use in at-risk individuals"
+    "담도 질환: 담석증이나 담낭염이 의심되면 담낭 질환을 평가한다; 위험이 있는 사람에서는 사용을 피한다"
    ]
   },
   "d20f5b09bbc23627f48bffce874bf15c3b515d85": {
@@ -6454,7 +6454,7 @@
     ]
    ],
    "ko": [
-    "[임시] Postmarketing concerns about joint pain (consider discontinuing if debilitating and other treatment options are feasible) and bullous pemphigoid (discontinue if suspected) reversible upon discontinuation"
+    "관절통(일상 기능을 심하게 저해하고 다른 치료 선택지가 가능하면 중단을 고려) 및 수포성 유사천포창(의심되면 중단)에 대한 시판 후 우려; 중단 시 가역적"
    ]
   },
   "3f07c159fe3bddb2838032dd77ac87f14ec04b3b": {
@@ -6471,7 +6471,7 @@
     ]
    ],
    "ko": [
-    "[임시] If treated with insulin and/or sulfonylureas, treatment needs to be closely monitored and adjusted as eGFR declines and individuals need to be educated about and closely monitored for hypoglycemia occurrence"
+    "인슐린 및/또는 설포닐우레아로 치료하는 경우, eGFR이 감소함에 따라 치료를 면밀히 모니터링하고 조정해야 하며, 환자에게 저혈당 발생에 대해 교육하고 저혈당 발생을 면밀히 모니터링해야 한다"
    ]
   },
   "6af7b53585b6c62cd2f77045bced7fb823eca6d0": {
@@ -6488,7 +6488,7 @@
     ]
    ],
    "ko": [
-    "[임시] 6.11 Screen individuals at risk for hypoglycemia for impaired hypoglycemia awareness at least annually and when clinically appropriate."
+    "6.11 저혈당 위험이 있는 사람에서 최소 매년, 그리고 임상적으로 적절할 때 저혈당 인지 저하를 선별검사한다."
    ]
   },
   "6bc0b03127f8c50911a2c0430120aa4170428680": {
@@ -6505,7 +6505,7 @@
     ]
    ],
    "ko": [
-    "[임시] 6.10 Review history of hypoglycemia at every clinical encounter for all individuals at risk for hypoglycemia, and evaluate hypoglycemic events as indicated."
+    "6.10 저혈당 위험이 있는 모든 사람에서 매 진료 시 저혈당 병력을 검토하고, 필요에 따라 저혈당 사건을 평가한다."
    ]
   },
   "6d266ab6ade20eac552d00b3b2e5c8de9773a393": {
@@ -6522,7 +6522,7 @@
     ]
    ],
    "ko": [
-    "[임시] Use with caution in individuals at risk for hypoglycemia, particularly if in combination with insulin"
+    "저혈당 위험이 있는 사람에서는, 특히 인슐린과 병용하는 경우, 주의하여 사용한다"
    ]
   },
   "7507f574055415db9883ce1bf4f7049049cea099": {
@@ -6539,7 +6539,7 @@
     ]
    ],
    "ko": [
-    "[임시] Risk of hypoglycemia and duration of activity increases with severity of impaired kidney function"
+    "신기능 장애가 심할수록 저혈당 위험과 작용 지속시간이 증가한다"
    ]
   },
   "9b348e59da61479bac46a9a1cdf38ffb1c0537f7": {
@@ -6561,8 +6561,8 @@
     ]
    ],
    "ko": [
-    "[임시] In some instances, the individual will require medication reduction or discontinuation.",
-    "[임시] Common reasons for this include ineffectiveness, hypoglycemia, intolerable side effects, new contraindications, expense, or a change in glycemic goals"
+    "경우에 따라서는 약물의 감량 또는 중단이 필요하게 된다.",
+    "이에 대한 흔한 이유로는 효과 없음, 저혈당, 견딜 수 없는 부작용, 새로운 금기, 비용 또는 혈당 목표의 변화가 있다"
    ]
   },
   "7953018d0128d33ddfa2935a514fb6548268f663": {
@@ -6589,9 +6589,9 @@
     ]
    ],
    "ko": [
-    "[임시] 9.26 Monitor for signs of overbasalization during insulin therapy, such as significant bedtime-to-morning or postprandial-to-preprandial glucose differential, occurrences of hypoglycemia (aware or unaware), and high glycemic variability.",
-    "[임시] When overbasalization is suspected, a thorough reevaluation should occur promptly to further tailor therapy to the individual’s needs.",
-    "[임시] E"
+    "9.26 인슐린 치료 중에는 취침 전–아침 또는 식후–식전 혈당 차이가 큰 경우, 저혈당 발생(자각 또는 무자각), 높은 혈당 변동성 등 과기저화(overbasalization)의 징후를 모니터링한다.",
+    "과기저화가 의심되면, 치료를 개인의 필요에 더 맞추기 위해 신속히 철저한 재평가를 시행해야 한다.",
+    "E"
    ]
   },
   "af391306ed77acdbc3faf9c299ce4ab56da37529": {
@@ -6608,7 +6608,7 @@
     ]
    ],
    "ko": [
-    "[임시] Clinical signals that should prompt evaluation for overbasalization include high bedtime-to-morning or postprandial-to-preprandial glucose differential (e.g., bedtime-to-morning glucose differential ≥50 mg/dL [≥2.8 mmol/L]), hypoglycemia (aware or unaware), and high glucose variability."
+    "과기저화(overbasalization) 평가의 계기가 되어야 하는 임상 신호에는 큰 취침 전–아침 또는 식후–식전 혈당 차이(예: 취침 전–아침 혈당 차이 ≥50 mg/dL [≥2.8 mmol/L]), 저혈당(자각 또는 무자각), 높은 혈당 변동성이 포함된다."
    ]
   },
   "8f61a441246cb781d615c283d4f186b40e699deb": {
@@ -6625,7 +6625,7 @@
     ]
    ],
    "ko": [
-    "[임시] Injection site reactions"
+    "주사 부위 반응"
    ]
   },
   "a6ed5c2c264e373204cbb000c3257d72d7eb5a0b": {
@@ -6642,7 +6642,7 @@
     ]
    ],
    "ko": [
-    "[임시] As noted in Table 4.1, examination of insulin administration sites for the presence of lipohypertrophy, as well as assessment of administration device use and injection technique, are key components of a comprehensive diabetes evaluation and treatment plan"
+    "표 4.1에 언급된 바와 같이, 지방비대 여부에 대한 인슐린 투여 부위 진찰과 투여 기구 사용 및 주사 기법의 평가는 포괄적인 당뇨병 평가와 치료 계획의 핵심 구성요소이다"
    ]
   },
   "e5e7e1551ce927ff847a478b504553685b80ba6b": {
@@ -6659,7 +6659,7 @@
     ]
    ],
    "ko": [
-    "[임시] Skin examination (e.g., acanthosis nigricans, insulin injection or insertion sites, and lipodystrophy)"
+    "피부 진찰(예: 흑색가시세포증, 인슐린 주사 또는 삽입 부위, 지방이영양증)"
    ]
   },
   "4b20abef679ff2dee539faab199906833c34152e": {
@@ -6676,7 +6676,7 @@
     ]
    ],
    "ko": [
-    "[임시] Set FPG goal"
+    "공복 혈장 포도당(FPG) 목표를 설정한다"
    ]
   },
   "804142b45f7ef4a5b9820cb8609bece20bd925de": {
@@ -6694,7 +6694,7 @@
     ]
    ],
    "ko": [
-    "[임시] BGM is thus an integral component of effective therapy for individuals taking insulin."
+    "따라서 혈당 측정(BGM)은 인슐린을 사용하는 사람에서 효과적인 치료의 필수 구성요소이다."
    ]
   },
   "80c8dd9138fe12d72f5e2abbbe493b3696b8875a": {
@@ -6711,7 +6711,7 @@
     ]
    ],
    "ko": [
-    "[임시] Titration of prandial insulin can be based on home self-monitored blood glucose or CGM."
+    "식사 인슐린의 용량 적정은 가정에서의 자가혈당측정 또는 CGM에 근거할 수 있다."
    ]
   },
   "81861ec4a7dbc59e93844d8539c790d2f88ecb20": {
@@ -6728,7 +6728,7 @@
     ]
    ],
    "ko": [
-    "[임시] Usually one dose with the largest meal or meal with greatest PPG excursion"
+    "보통 가장 많이 먹는 식사 또는 식후 혈당(PPG) 상승폭이 가장 큰 식사 때 1회 투여"
    ]
   },
   "8bde00cf1a4e22e2be44cd667546babfa8341582": {
@@ -6746,7 +6746,7 @@
     ]
    ],
    "ko": [
-    "[임시] Comprehensive education regarding glucose monitoring, nutrition, physical activity, contingency planning (for illness, fasting, or medication unavailability), and the prevention and appropriate treatment of hypoglycemia are critically important for all individuals using insulin."
+    "혈당 모니터링, 영양, 신체활동, 비상 계획(질병, 금식 또는 약을 구할 수 없는 상황에 대비), 저혈당의 예방과 적절한 치료에 관한 포괄적 교육은 인슐린을 사용하는 모든 사람에게 매우 중요하다."
    ]
   },
   "b21c4c4fabe6109f2558eb5c719970317f5b6da8": {
@@ -6763,7 +6763,7 @@
     ]
    ],
    "ko": [
-    "[임시] The specific needs and goals of individuals with diabetes should dictate BGM frequency and timing."
+    "혈당 측정(BGM)의 빈도와 시점은 당뇨병 환자의 구체적인 필요와 목표에 따라 결정해야 한다."
    ]
   },
   "d4cc4927260e7acf7025dc704794e843ad3356a6": {
@@ -6780,7 +6780,7 @@
     ]
    ],
    "ko": [
-    "[임시] increase 2 units every 3 days to reach fasting plasma glucose goal without hypoglycemia"
+    "저혈당 없이 공복 혈장 포도당 목표에 도달하도록 3일마다 2단위씩 증량"
    ]
   },
   "16ec62a7935a80a237a420ec144c922e9f7bce40": {
@@ -6797,7 +6797,7 @@
     ]
    ],
    "ko": [
-    "[임시] 13.5 Recommend continuous glucose monitoring (CGM) for older adults with type 1 diabetes A and type 2 diabetes on insulin therapy B to improve glycemic outcomes, reduce hypoglycemia, and reduce treatment burden."
+    "13.5 혈당 결과를 개선하고 저혈당을 줄이며 치료 부담을 줄이기 위해 제1형 당뇨병이 있는 노인 A 및 인슐린 치료 중인 제2형 당뇨병이 있는 노인 B에게 연속혈당측정(CGM)을 권고한다."
    ]
   },
   "6f6285fabe6dbd18a7fd63359a621a88e61caf8c": {
@@ -6819,8 +6819,8 @@
     ]
    ],
    "ko": [
-    "[임시] 9.25 Use of continuous glucose monitoring (CGM) is recommended at diabetes onset and anytime thereafter for adults with diabetes who are on insulin therapy, A on noninsulin therapies that can cause hypoglycemia, B and on any diabetes treatment where CGM aids in management.",
-    "[임시] B The choice of CGM device and method for use should be made based on the individual’s circumstances, preferences, and needs."
+    "9.25 당뇨병 성인 중 인슐린 치료를 받는 사람 A, 저혈당을 유발할 수 있는 비인슐린 치료를 받는 사람 B, 그리고 CGM이 관리에 도움이 되는 어떤 당뇨병 치료든 받고 있는 사람에게는 당뇨병 발병 시점과 그 이후 언제든지 연속혈당측정(CGM) 사용이 권고된다.",
+    "B CGM 기기와 사용 방법은 개인의 상황, 선호 및 필요에 근거하여 선택해야 한다."
    ]
   },
   "790d151a6a19514439fd2580fef40287d7e0678e": {
@@ -6838,7 +6838,7 @@
     ]
    ],
    "ko": [
-    "[임시] Individuals considered at high risk for hypoglycemia are those with ≥1 major risk factor or who have multiple other risk factors (determined by the health care professional incorporating clinical judgment)"
+    "저혈당 위험이 높은 것으로 간주되는 사람은 주요 위험인자가 ≥1개 있거나 그 밖의 위험인자가 여러 개 있는 사람이다(임상적 판단을 반영하여 의료 전문가가 결정)"
    ]
   },
   "806d709abfbac397a0d4ac7894b7395654150e09": {
@@ -6855,7 +6855,7 @@
     ]
    ],
    "ko": [
-    "[임시] Major risk factors"
+    "주요 위험인자"
    ]
   },
   "979f50ee8925b7fa8c207804b4ed584c6e6b52ee": {
@@ -6877,8 +6877,8 @@
     ]
    ],
    "ko": [
-    "[임시] 6.14 Use of CGM is beneficial and recommended for individuals at high risk for hypoglycemia.",
-    "[임시] A"
+    "6.14 저혈당 위험이 높은 사람에게 CGM 사용은 유익하며 권고된다.",
+    "A"
    ]
   },
   "adba78d77786465c67390e2667c0e0a0e78e73d8": {
@@ -6895,7 +6895,7 @@
     ]
    ],
    "ko": [
-    "[임시] In recent years, CGM has become a standard method for glucose monitoring for most people with type 1 diabetes and people with type 2 diabetes treated with insulin."
+    "최근 몇 년 사이 CGM은 대부분의 제1형 당뇨병 환자와 인슐린으로 치료받는 제2형 당뇨병 환자에서 표준적인 혈당 측정 방법이 되었다."
    ]
   },
   "bc66399a32c6d1176e967379383a98f5de6ed974": {
@@ -6912,7 +6912,7 @@
     ]
    ],
    "ko": [
-    "[임시] ADA/EASD 2026 consensus: CGM should be considered in people living with type 2 diabetes, especially those on insulin."
+    "ADA/EASD 2026 합의문: 제2형 당뇨병 환자, 특히 인슐린을 사용하는 환자에서는 CGM을 고려해야 한다."
    ]
   },
   "d175207c4b9c48fe45c66e42734a981f098c45fb": {
@@ -6929,7 +6929,7 @@
     ]
    ],
    "ko": [
-    "[임시] CGM can be a valuable tool for detecting and preventing hypoglycemia in many individuals with diabetes, and it is recommended for insulin-treated individuals, especially those using multiple daily insulin injections or continuous subcutaneous insulin infusion."
+    "CGM은 많은 당뇨병 환자에서 저혈당을 발견하고 예방하는 데 유용한 도구가 될 수 있으며, 인슐린으로 치료받는 사람, 특히 1일 다회 인슐린 주사 또는 지속 피하 인슐린 주입을 사용하는 사람에게 권고된다."
    ]
   },
   "daee7e4f21decc7026e6cc64494c9d544ca09371": {
@@ -6946,7 +6946,7 @@
     ]
    ],
    "ko": [
-    "[임시] Cognitive impairment or dementia"
+    "인지 장애 또는 치매"
    ]
   },
   "eefdcbc9016cb0c97139fcb1e00353974eed4649": {
@@ -6963,7 +6963,7 @@
     ]
    ],
    "ko": [
-    "[임시] Kidney failure"
+    "신부전"
    ]
   },
   "f0148db9d54eb6e72e7cd439c0448bc4c5c41879": {
@@ -6980,7 +6980,7 @@
     ]
    ],
    "ko": [
-    "[임시] Individuals at high risk for hypoglycemia are the subset of individuals at risk for hypoglycemia who either have a major hypoglycemia risk factor or have multiple other risk factors"
+    "저혈당 위험이 높은 사람은 저혈당 위험이 있는 사람 가운데 주요 저혈당 위험인자가 있거나 그 밖의 위험인자가 여러 개 있는 하위 집단이다"
    ]
   },
   "23ea0958478d7b729c8369f6fe1fcc677d1f41cf": {
@@ -7013,10 +7013,10 @@
     ]
    ],
    "ko": [
-    "[임시] Glucagon should be prescribed for all individuals taking insulin or at high risk for hypoglycemia.",
-    "[임시] A Family, caregivers, school personnel, and others providing support to these individuals should know its location and be educated on how to administer it.",
-    "[임시] Glucagon preparations that do not have to be reconstituted are preferred.",
-    "[임시] B"
+    "인슐린을 사용하거나 저혈당 위험이 높은 모든 사람에게 글루카곤을 처방해야 한다.",
+    "A 이러한 사람을 지원하는 가족, 돌봄 제공자, 학교 직원 및 그 밖의 사람들은 글루카곤의 보관 위치를 알고 투여 방법에 대해 교육받아야 한다.",
+    "재구성할 필요가 없는 글루카곤 제제가 선호된다.",
+    "B"
    ]
   },
   "2d490c35484946ff6b6918a5bb09ec2c701e379e": {
@@ -7033,7 +7033,7 @@
     ]
    ],
    "ko": [
-    "[임시] Ongoing insulin activity or insulin secretagogues may lead to recurrent hypoglycemia unless more food is ingested after recovery."
+    "회복 후 음식을 더 섭취하지 않으면 지속되는 인슐린 작용 또는 인슐린 분비촉진제로 인해 저혈당이 재발할 수 있다."
    ]
   },
   "37f5a4964475ca4da1006218982b20d8e7e13b9f": {
@@ -7050,7 +7050,7 @@
     ]
    ],
    "ko": [
-    "[임시] The use of glucagon is indicated for the treatment of hypoglycemia in people unable or unwilling to consume carbohydrates by mouth."
+    "탄수화물을 경구로 섭취할 수 없거나 섭취하려 하지 않는 사람의 저혈당 치료에는 글루카곤 사용이 적응증이 된다."
    ]
   },
   "62a09945693346945accfc8c0f94ee11e743f125": {
@@ -7067,7 +7067,7 @@
     ]
    ],
    "ko": [
-    "[임시] 6.18 All individuals taking insulin A or at risk for hypoglycemia C should receive structured education for hypoglycemia prevention and treatment"
+    "6.18 인슐린을 사용하는 사람 A 또는 저혈당 위험이 있는 사람 C는 모두 저혈당 예방과 치료에 관한 구조화된 교육을 받아야 한다"
    ]
   },
   "6b72c7a073ba7294c696552a322c8c96def036b4": {
@@ -7099,10 +7099,10 @@
     ]
    ],
    "ko": [
-    "[임시] 6.15 Glucose is the preferred treatment for the conscious individual with glucose <70 mg/dL (<3.9 mmol/L), although any form of carbohydrate that contains glucose may be used.",
-    "[임시] Avoid using foods or beverages high in fat and/or protein for initial treatment of hypoglycemia.",
-    "[임시] Fifteen minutes after initial treatment, repeat the treatment if hypoglycemia persists.",
-    "[임시] B"
+    "6.15 혈당이 <70 mg/dL (<3.9 mmol/L)인 의식이 있는 사람에게는 포도당이 선호되는 치료이지만, 포도당을 함유한 어떤 형태의 탄수화물도 사용할 수 있다.",
+    "저혈당의 초기 치료에는 지방 및/또는 단백질 함량이 높은 음식이나 음료의 사용을 피한다.",
+    "초기 치료 15분 후에도 저혈당이 지속되면 치료를 반복한다.",
+    "B"
    ]
   },
   "6e6029e371da9ed20b91319d45d047cadf734e2d": {
@@ -7119,7 +7119,7 @@
     ]
    ],
    "ko": [
-    "[임시] For most individuals, 15 g carbohydrates should be ingested."
+    "대부분의 사람은 탄수화물 15 g을 섭취해야 한다."
    ]
   },
   "94339c57bf1b7cd278c2b53be0394c56b718ffef": {
@@ -7136,7 +7136,7 @@
     ]
    ],
    "ko": [
-    "[임시] Pure glucose is the preferred initial treatment, but any form of carbohydrate that contains glucose will raise blood glucose."
+    "순수 포도당이 선호되는 초기 치료이지만, 포도당을 함유한 어떤 형태의 탄수화물이든 혈당을 올린다."
    ]
   },
   "ab46cfdd336ececbed163e77c40476acdba63d8f": {
@@ -7153,7 +7153,7 @@
     ]
    ],
    "ko": [
-    "[임시] Individuals at risk for hypoglycemia are those treated with insulin, sulfonylureas, or meglitinides; clinically significant hypoglycemia is rare among individuals taking other diabetes medication classes"
+    "저혈당 위험이 있는 사람은 인슐린, 설포닐우레아 또는 메글리티나이드로 치료받는 사람이며, 다른 계열의 당뇨병 약제를 복용하는 사람에서는 임상적으로 유의한 저혈당이 드물다"
    ]
   },
   "ab91577ee8e0321e600a5fdcf52b93ed4de9819c": {
@@ -7170,7 +7170,7 @@
     ]
    ],
    "ko": [
-    "[임시] guidance to only administer oral glucose to an alert person"
+    "의식이 명료한 사람에게만 경구 포도당을 투여하라는 안내"
    ]
   },
   "b6b43494724aef371072e24904cd5095a480b4c8": {
@@ -7192,8 +7192,8 @@
     ]
    ],
    "ko": [
-    "[임시] Added fat may slow and then prolong the acute glycemic response.",
-    "[임시] Dietary protein intake may increase insulin secretion and should not be used to treat hypoglycemia"
+    "첨가된 지방은 급성 혈당 반응을 늦춘 뒤 연장시킬 수 있다.",
+    "식이 단백질 섭취는 인슐린 분비를 증가시킬 수 있으며, 저혈당 치료에 사용하지 않아야 한다"
    ]
   },
   "ba53da716c7152a7ecbac021facda1f4501110c9": {
@@ -7210,7 +7210,7 @@
     ]
    ],
    "ko": [
-    "[임시] People taking acarbose should treat hypoglycemia with only pure glucose, as acarbose inhibits sucrose breakdown, potentially delaying correction of hypoglycemia if sucrose-containing carbohydrates are used"
+    "acarbose는 자당 분해를 억제하여 자당이 함유된 탄수화물을 사용하면 저혈당 교정이 지연될 수 있으므로, acarbose를 복용하는 사람은 저혈당을 순수 포도당으로만 치료해야 한다"
    ]
   },
   "d57ed60e3db235835298b12b979719cfb11e6d14": {
@@ -7237,9 +7237,9 @@
     ]
    ],
    "ko": [
-    "[임시] Individuals should be counseled to recheck their glucose 15 min after ingesting carbohydrates and to repeat carbohydrate ingestion and seek care for ongoing hypoglycemia.",
-    "[임시] Emergency medical services should be called for people who are unalert or unable to administer carbohydrates.",
-    "[임시] These instructions should be reviewed at each clinical visit."
+    "탄수화물 섭취 15분 후 혈당을 다시 확인하고, 저혈당이 지속되면 탄수화물 섭취를 반복하며 진료를 받도록 상담해야 한다.",
+    "의식이 명료하지 않거나 탄수화물을 투여할 수 없는 사람에 대해서는 응급의료서비스에 연락해야 한다.",
+    "이러한 안내 사항은 매 진료 방문 시 다시 검토해야 한다."
    ]
   },
   "0beb28b00aec20d37c478a435a0848db5cff5fcb": {
@@ -7261,8 +7261,8 @@
     ]
    ],
    "ko": [
-    "[임시] should be instructed on the use of glucagon, including where the glucagon product is kept and when and how to administer it.",
-    "[임시] It is essential that they be explicitly educated to never administer insulin to individuals experiencing hypoglycemia."
+    "글루카곤 제품을 보관하는 장소와 언제, 어떻게 투여하는지를 포함하여 글루카곤 사용법에 대해 교육받아야 한다.",
+    "저혈당을 겪고 있는 사람에게 절대 인슐린을 투여하지 않도록 이들에게 명시적으로 교육하는 것이 필수적이다."
    ]
   },
   "14f69021377e99e015bb1f1fee5744a5124b3989": {
@@ -7294,10 +7294,10 @@
     ]
    ],
    "ko": [
-    "[임시] Glucagon should be prescribed for all individuals taking insulin or at high risk for hypoglycemia.",
-    "[임시] A Family, caregivers, school personnel, and others providing support to these individuals should know its location and be educated on how to administer it.",
-    "[임시] Glucagon preparations that do not require reconstitution are preferred.",
-    "[임시] B"
+    "인슐린을 사용하거나 저혈당 위험이 높은 모든 사람에게 글루카곤을 처방해야 한다.",
+    "A 이러한 사람을 지원하는 가족, 돌봄 제공자, 학교 직원 및 그 밖의 사람들은 글루카곤의 보관 위치를 알고 투여 방법에 대해 교육받아야 한다.",
+    "재구성이 필요 없는 글루카곤 제제가 선호된다.",
+    "B"
    ]
   },
   "99dc573d84cd94c676949abd23fa2f0827a01664": {
@@ -7314,7 +7314,7 @@
     ]
    ],
    "ko": [
-    "[임시] Chronic kidney disease (eGFR <60 mL/min/1.73 m^2 or albuminuria)"
+    "만성 신장병(eGFR <60 mL/min/1.73 m^2 또는 알부민뇨)"
    ]
   },
   "9e29292c801b7ae671ae744b4b9e9da4c9aa0e57": {
@@ -7331,7 +7331,7 @@
     ]
    ],
    "ko": [
-    "[임시] Other risk factors Multiple recent episodes of level 1 hypoglycemia Basal insulin therapy ^* Age ≥75 years ^†"
+    "그 밖의 위험인자 최근 여러 차례 발생한 1단계 저혈당 기저 인슐린 치료 ^* 나이 ≥75세 ^†"
    ]
   },
   "b5acbc45698eea8841f8441726221cba2c793c70": {
@@ -7348,7 +7348,7 @@
     ]
    ],
    "ko": [
-    "[임시] Major risk factors Recent (within the past 3–6 months) level 2 or 3 hypoglycemia Intensive insulin therapy ^* Impaired hypoglycemia awareness Kidney failure Cognitive impairment or dementia"
+    "주요 위험인자 최근(지난 3–6개월 이내) 2단계 또는 3단계 저혈당 강화 인슐린 치료 ^* 저혈당 인지 저하 신부전 인지 장애 또는 치매"
    ]
   },
   "20fba48107aa22d1ee213e3882a55af6d34a956b": {
@@ -7370,8 +7370,8 @@
     ]
    ],
    "ko": [
-    "[임시] 5.19 Counsel people with diabetes about the signs, symptoms, and self-management of delayed hypoglycemia and the importance of monitoring glucose after drinking alcohol to reduce hypoglycemia risk, especially when using insulin or insulin secretagogues.",
-    "[임시] B"
+    "5.19 저혈당 위험을 줄이기 위해, 특히 인슐린이나 인슐린 분비촉진제를 사용하는 경우, 당뇨병 환자에게 지연성 저혈당의 징후, 증상 및 자가관리와 음주 후 혈당 측정의 중요성에 대해 상담한다.",
+    "B"
    ]
   },
   "8da918a1c5a73a7302994140ec4b6d26d686fe7b": {
@@ -7388,7 +7388,7 @@
     ]
    ],
    "ko": [
-    "[임시] Associated risks of alcohol consumption include hypoglycemia and/or delayed hypoglycemia (particularly for those using insulin or insulin secretagogue therapies), weight gain, and hyperglycemia (for those consuming excessive amounts)"
+    "음주와 관련된 위험에는 저혈당 및/또는 지연성 저혈당(특히 인슐린 또는 인슐린 분비촉진제 치료를 받는 사람에서), 체중 증가, 고혈당(과량을 섭취하는 사람에서)이 포함된다"
    ]
   },
   "fb1d94759fc9cc7c094ec8c068e0d83d423615e4": {
@@ -7405,7 +7405,7 @@
     ]
    ],
    "ko": [
-    "[임시] People with diabetes should be educated about these risks and encouraged to monitor glucose frequently before and after drinking alcohol to minimize such risks."
+    "당뇨병 환자는 이러한 위험에 대해 교육받아야 하며, 그러한 위험을 최소화하기 위해 음주 전후에 혈당을 자주 측정하도록 권장받아야 한다."
    ]
   },
   "4470b412fa827df353f781dafd6da165ee7cfb23": {
@@ -7422,7 +7422,7 @@
     ]
    ],
    "ko": [
-    "[임시] their exposure to nephrotoxins (e.g., nonsteroidal anti-inflammatory drugs and iodinated contrast) should be minimized"
+    "이들의 신독성 물질(예: 비스테로이드성 항염증제 및 요오드 조영제) 노출을 최소화해야 한다"
    ]
   },
   "a6049bbea165699fcb41c5023d1e126d23da7965": {
@@ -7439,7 +7439,7 @@
     ]
    ],
    "ko": [
-    "[임시] or when there is advanced kidney disease (eGFR <30 mL/min/1.73 m^2) requiring discussion of kidney replacement therapy for kidney failure"
+    "또는 신부전에 대한 신대체요법 논의가 필요한 진행된 신장병(eGFR <30 mL/min/1.73 m^2)이 있는 경우"
    ]
   },
   "f71190b2090aa8daf6d14521b40c31fc99fcdde8": {
@@ -7456,7 +7456,7 @@
     ]
    ],
    "ko": [
-    "[임시] However, other specialists and health care professionals should also educate people with diabetes about the progressive nature of CKD, the kidney preservation benefits of proactive treatment of blood pressure and blood glucose, and the potential need for kidney replacement therapy."
+    "그러나 다른 전문의와 의료 전문가도 당뇨병 환자에게 만성 신장병(CKD)의 진행성, 혈압과 혈당을 선제적으로 치료할 때의 신장 보존 이득, 그리고 신대체요법이 필요할 가능성에 대해 교육해야 한다."
    ]
   },
   "3c0a4c9856533b3b96584aa4e29fc31eafd1299f": {
@@ -7473,7 +7473,7 @@
     ]
    ],
    "ko": [
-    "[임시] Individuals identified to have elevated blood pressure or hypertension should have blood pressure confirmed using multiple readings, including measurements on a separate day, to diagnose hypertension."
+    "혈압 상승 또는 고혈압이 있는 것으로 확인된 사람은 고혈압을 진단하기 위해 다른 날의 측정을 포함한 여러 번의 측정으로 혈압을 확인해야 한다."
    ]
   },
   "8c93e81ed6d6e769bf4d6a4d7e35a7b5c954bd5a": {
@@ -7490,7 +7490,7 @@
     ]
    ],
    "ko": [
-    "[임시] Moreover, home blood pressure monitoring may improve medication-taking behavior and thus help reduce cardiovascular risk"
+    "또한 가정 혈압 측정은 복약 행동을 개선할 수 있으며, 그에 따라 심혈관 위험을 줄이는 데 도움이 될 수 있다"
    ]
   },
   "b4fc175a6ebfc376ba3b46cfda4a6c63be6627ce": {
@@ -7512,8 +7512,8 @@
     ]
    ],
    "ko": [
-    "[임시] 10.2 Counsel all people with hypertension and diabetes to monitor their blood pressure at home after appropriate education.",
-    "[임시] A"
+    "10.2 고혈압과 당뇨병이 있는 모든 사람에게 적절한 교육 후 가정에서 혈압을 측정하도록 상담한다.",
+    "A"
    ]
   },
   "cc2f79cc1100b1285380409c9fe993df6feead98": {
@@ -7530,7 +7530,7 @@
     ]
    ],
    "ko": [
-    "[임시] Hypertension is defined as a systolic blood pressure ≥130 mmHg or a diastolic blood pressure ≥80 mmHg"
+    "고혈압은 수축기 혈압 ≥130 mmHg 또는 이완기 혈압 ≥80 mmHg로 정의된다"
    ]
   },
   "08b6f19e32ab04fca878b575c7acb5a059ce3795": {
@@ -7547,7 +7547,7 @@
     ]
    ],
    "ko": [
-    "[임시] This education should be provided to all newly diagnosed people with diabetes as part of an annual comprehensive examination and to individuals with high-risk conditions at every visit."
+    "이 교육은 새로 진단된 모든 당뇨병 환자에게 연례 종합 검진의 일부로 제공하고, 고위험 상태가 있는 사람에게는 매 방문 시 제공해야 한다."
    ]
   },
   "16ff28bf0690b48749e6e2473a1e34be5a2d0779": {
@@ -7564,7 +7564,7 @@
     ]
    ],
    "ko": [
-    "[임시] Individuals with any open ulceration or unexplained swelling, erythema, or increased skin temperature should be referred urgently to a foot care specialist or interprofessional team."
+    "개방성 궤양이 조금이라도 있거나 설명되지 않는 부종, 홍반 또는 피부 온도 상승이 있는 사람은 족부 관리 전문가나 다직종 팀에 긴급히 의뢰해야 한다."
    ]
   },
   "18ace438de5375b8d04b514fe565ef2ab6ffdb8e": {
@@ -7586,8 +7586,8 @@
     ]
    ],
    "ko": [
-    "[임시] 12.30 Provide general preventive foot self-care education to all people with diabetes, including those with LOPS, on appropriate ways to examine their feet (palpation or visual inspection with an unbreakable mirror) for daily surveillance of early foot problems.",
-    "[임시] B"
+    "12.30 보호감각 소실(LOPS)이 있는 사람을 포함한 모든 당뇨병 환자에게, 초기 발 문제를 매일 감시하기 위해 발을 검사하는 적절한 방법(촉진 또는 깨지지 않는 거울을 이용한 육안 검사)에 대한 일반적인 예방적 발 자가관리 교육을 제공한다.",
+    "B"
    ]
   },
   "225d77e48d7a3afbb132fe93d6b9951c334c9f91": {
@@ -7604,7 +7604,7 @@
     ]
    ],
    "ko": [
-    "[임시] Individuals considered at risk should understand the implications of foot deformities, LOPS, and PAD; the proper care of the foot, including nail and skin care; and the importance of daily foot inspections."
+    "위험이 있는 것으로 간주되는 사람은 발 변형, 보호감각 소실(LOPS) 및 말초동맥질환(PAD)이 갖는 의미, 발톱과 피부 관리를 포함한 올바른 발 관리, 그리고 매일 발을 점검하는 것의 중요성을 이해해야 한다."
    ]
   },
   "381381dc2c8a71f2dcba8439e8ae5c8af7b34675": {
@@ -7621,7 +7621,7 @@
     ]
    ],
    "ko": [
-    "[임시] All people with diabetes (and their caregivers), particularly those with the aforementioned high-risk conditions, should receive general foot care education, including appropriate management strategies"
+    "모든 당뇨병 환자(및 그 돌봄 제공자), 특히 앞서 언급한 고위험 상태가 있는 사람은 적절한 관리 전략을 포함한 일반적인 발 관리 교육을 받아야 한다"
    ]
   },
   "c20305dd51a50775e5a9aad5774cfb9df1bb5521": {
@@ -7638,7 +7638,7 @@
     ]
    ],
    "ko": [
-    "[임시] Initial management recommendations should include daily foot inspection, use of moisturizers for dry, scaly skin, and avoidance of self-care of ingrown nails and calluses."
+    "초기 관리 권고에는 매일 발 점검, 건조하고 각질이 일어난 피부에 대한 보습제 사용, 그리고 내향성 발톱과 굳은살을 스스로 처치하지 않는 것이 포함되어야 한다."
    ]
   },
   "e392997b4beb59ae5f213ec21dfa51adcfac61aa": {
@@ -7655,7 +7655,7 @@
     ]
    ],
    "ko": [
-    "[임시] The selection of appropriate footwear and footwear behaviors at home should also be discussed (e.g., no walking barefoot, avoiding open-toed shoes)."
+    "적절한 신발의 선택과 집에서의 신발 착용 습관(예: 맨발로 걷지 않기, 앞이 트인 신발 피하기)에 대해서도 논의해야 한다."
    ]
   },
   "3f91b450b862b4fc1c4793ef043d29cab3eb2f8d": {
@@ -7672,7 +7672,7 @@
     ]
    ],
    "ko": [
-    "[임시] *For agent-specific dosing recommendations, please refer to manufacturers’ prescribing information."
+    "*약제별 용량 권고는 제조사의 처방 정보를 참조한다."
    ]
   },
   "b69b58543450a1386bcf64a2c01ad37c8fef50e0": {
@@ -7689,7 +7689,7 @@
     ]
    ],
    "ko": [
-    "[임시] situations that may precipitate hypoglycemia (e.g., fasting, delayed meals, physical activity, and illness)"
+    "저혈당을 유발할 수 있는 상황(예: 금식, 식사 지연, 신체활동, 질병)"
    ]
   },
   "caf54b8c31423c037cdb2ab767674366cc5053ae": {
@@ -7706,7 +7706,7 @@
     ]
    ],
    "ko": [
-    "[임시] discontinue before scheduled surgery (e.g., 3–4 days), during critical illness, or during prolonged fasting"
+    "예정된 수술 전(예: 3–4일), 중증 질환 시 또는 장기간 금식 시에는 중단한다"
    ]
   },
   "0e78abd010532d32cec670e95081abc23ff64707": {
@@ -7723,7 +7723,7 @@
     ]
    ],
    "ko": [
-    "[임시] ADA/EASD 2026 consensus: Guidelines suggest that risk may be mitigated with education and guidance, including education on signs and symptoms of DKA, and temporary discontinuation of the medication in clinical situations that predispose to DKA (e.g., prolonged fasting or carbohydrate restriction, surgery, acute illness, infection, insulin omission, or dose reduction)"
+    "ADA/EASD 2026 합의문: 가이드라인들은 당뇨병케톤산증(DKA)의 징후와 증상에 대한 교육을 포함한 교육 및 안내, 그리고 DKA를 일으키기 쉬운 임상 상황(예: 장기간 금식 또는 탄수화물 제한, 수술, 급성 질환, 감염, 인슐린 누락 또는 용량 감량)에서의 해당 약제 일시 중단으로 위험을 완화할 수 있다고 제안한다"
    ]
   },
   "1488122f7e7622075ec2a9fbe8dcbc4ba08376e3": {
@@ -7741,7 +7741,7 @@
     ]
    ],
    "ko": [
-    "[임시] 9.39 Educate individuals with diabetes who are at risk for developing diabetic ketoacidosis and who are treated with SGLT inhibition on the risks and signs of ketoacidosis and methods of risk mitigation management"
+    "9.39 당뇨병케톤산증 발생 위험이 있으면서 SGLT 억제 치료를 받는 당뇨병 환자에게 케톤산증의 위험과 징후, 그리고 위험 완화 관리 방법을 교육한다"
    ]
   },
   "23b1c13ae1eefd1ea53fcb6d9f6484ec36fff09a": {
@@ -7758,7 +7758,7 @@
     ]
    ],
    "ko": [
-    "[임시] symptoms"
+    "증상"
    ]
   },
   "46d95f97dcb34b66a9012bf9518c5daacbc9c177": {
@@ -7775,7 +7775,7 @@
     ]
    ],
    "ko": [
-    "[임시] GLP-1 RAs may need to be held for illnesses with significant gastrointestinal"
+    "GLP-1 수용체 작용제(GLP-1 RA)는 현저한 위장관 …을 동반한 질병에서는 투여를 보류해야 할 수 있다"
    ]
   },
   "4c3478222838d731e93569964651735945c727dc": {
@@ -7792,7 +7792,7 @@
     ]
    ],
    "ko": [
-    "[임시] Specifically, clinicians should consider holding metformin and SGLT2 inhibitors when oral intake cannot be maintained or if there is concern for acute kidney injury"
+    "구체적으로, 경구 섭취를 유지할 수 없거나 급성 신손상이 우려되는 경우 임상의는 metformin과 SGLT2 억제제의 투여 보류를 고려해야 한다"
    ]
   },
   "a826b4a56e66c9dee3055b43fbadd2ba362d9f1b": {
@@ -7809,7 +7809,7 @@
     ]
    ],
    "ko": [
-    "[임시] mitigate risk with sick-day planning; discontinue before scheduled surgery (e.g., 3–4 days), during critical illness, or during prolonged fasting"
+    "아픈 날(sick-day) 관리 계획으로 위험을 완화한다; 예정된 수술 전(예: 3–4일), 중증 질환 시 또는 장기간 금식 시에는 중단한다"
    ]
   },
   "a2db979fdf78d2d9fe43eb51398d8c6d0bac2979": {
@@ -7826,7 +7826,7 @@
     ]
    ],
    "ko": [
-    "[임시] Individuals treated with intensive insulin therapy should not stop or hold their basal insulin even if not eating, and clinicians should provide detailed instructions on insulin dose adjustments in the setting of illness or fasting to prevent DKA occurrence and worsening."
+    "강화 인슐린 치료를 받는 사람은 식사를 하지 않더라도 기저 인슐린을 중단하거나 보류하지 않아야 하며, 임상의는 당뇨병케톤산증(DKA)의 발생과 악화를 예방하기 위해 질병 또는 금식 상황에서의 인슐린 용량 조정에 대한 상세한 안내를 제공해야 한다."
    ]
   },
   "187ddd7969b65e46d93e5fb0fe3269e44cf2998b": {
@@ -7844,7 +7844,7 @@
     ]
    ],
    "ko": [
-    "[임시] Hyperglycemic crisis should be considered in all individuals presenting with polyuria, polydipsia, weight loss, vomiting, dehydration, and change in cognitive state."
+    "다뇨, 다음, 체중 감소, 구토, 탈수 및 인지 상태 변화를 보이는 모든 사람에서 고혈당 위기를 고려해야 한다."
    ]
   },
   "72bbb58d5d158a3dd3fc9a2937253883f34bc93f": {
@@ -7861,7 +7861,7 @@
     ]
    ],
    "ko": [
-    "[임시] Assessment of susceptibility, education, and provision of monitoring supplies should reoccur throughout the duration of SGLT inhibitor treatment"
+    "취약성 평가, 교육 및 모니터링 용품 제공은 SGLT 억제제 치료 기간 내내 반복되어야 한다"
    ]
   },
   "ab55ee043816a64cce0ae8d62a2b6705a1d2c9e7": {
@@ -7878,7 +7878,7 @@
     ]
    ],
    "ko": [
-    "[임시] Individuals at risk for DKA should be counseled on the early signs and symptoms of DKA"
+    "당뇨병케톤산증(DKA) 위험이 있는 사람에게는 DKA의 초기 징후와 증상에 대해 상담해야 한다"
    ]
   },
   "b3c312c59ed2d61e714761d2ed3c12f5b3020ec9": {
@@ -7895,7 +7895,7 @@
     ]
    ],
    "ko": [
-    "[임시] To decrease the risk of ketoacidosis when using SGLT inhibition in people with diabetes, it is recommended that clinicians assess the underlying susceptibility; provide education regarding the risks, symptoms, and prevention strategies"
+    "당뇨병 환자에서 SGLT 억제 치료를 사용할 때 케톤산증 위험을 줄이기 위해, 임상의가 기저 취약성을 평가하고, 위험, 증상 및 예방 전략에 관한 교육을 제공하는 것이 권고된다"
    ]
   },
   "c5b8dc078e01edf87ea1d1a93310ddca914d4e08": {
@@ -7912,7 +7912,7 @@
     ]
    ],
    "ko": [
-    "[임시] ADA/EASD 2026 consensus: Guidelines suggest that risk may be mitigated with education and guidance, including education on signs and symptoms of DKA"
+    "ADA/EASD 2026 합의문: 가이드라인들은 당뇨병케톤산증(DKA)의 징후와 증상에 대한 교육을 포함한 교육 및 안내로 위험을 완화할 수 있다고 제안한다"
    ]
   },
   "3eb705a537c651a324c4102d451d92a535d38c24": {
@@ -7929,7 +7929,7 @@
     ]
    ],
    "ko": [
-    "[임시] Biliary disease: evaluate for gallbladder disease if cholelithiasis or cholecystitis is suspected"
+    "담도 질환: 담석증 또는 담낭염이 의심되면 담낭 질환을 평가한다"
    ]
   },
   "21a1b9735dc4d9ddfe295550a5a27dfc17b1681c": {
@@ -7951,8 +7951,8 @@
     ]
    ],
    "ko": [
-    "[임시] Exogenously delivered insulin should be injected or infused into subcutaneous tissue, not intramuscularly.",
-    "[임시] Recommended sites for insulin administration include the abdomen, thigh, buttock, and upper arm."
+    "외부에서 투여하는 인슐린은 근육 내가 아니라 피하 조직에 주사하거나 주입해야 한다.",
+    "권고되는 인슐린 투여 부위에는 복부, 대퇴부, 둔부, 상완이 포함된다."
    ]
   },
   "635ae48b08501825cfef278dabc82557f3c8645f": {
@@ -7969,7 +7969,7 @@
     ]
    ],
    "ko": [
-    "[임시] People treated with insulin and/or caregivers should receive education about proper injection or infusion site rotation and how to recognize and avoid injecting in areas of lipohypertrophy"
+    "인슐린으로 치료받는 사람 및/또는 돌봄 제공자는 주사 또는 주입 부위를 올바르게 교대하는 방법과 지방비대 부위를 알아보고 그 부위에 주사하지 않는 방법에 대해 교육받아야 한다"
    ]
   },
   "2d81e76030751ae92cc1e317173d16e3107b8281": {
@@ -7986,7 +7986,7 @@
     ]
    ],
    "ko": [
-    "[임시] 5.24 Emphasize minimally processed, nutrient-dense, high-fiber sources of carbohydrate (at least 14 g fiber per 1,000 kcal)."
+    "5.24 최소한으로 가공되고 영양소 밀도가 높으며 섬유질이 많은 탄수화물 공급원(1,000 kcal당 섬유질 최소 14 g)을 강조한다."
    ]
   },
   "41f71fb7af2665304ba0c5e5de8859aff01b268f": {
@@ -8008,8 +8008,8 @@
     ]
    ],
    "ko": [
-    "[임시] Encourage people with diabetes and those at risk for diabetes to consume water over other beverages.",
-    "[임시] A"
+    "당뇨병 환자와 당뇨병 위험이 있는 사람에게 다른 음료보다 물을 마시도록 권장한다.",
+    "A"
    ]
   },
   "9fe1075677c14d29428b29d72a7ae75569ce689d": {
@@ -8026,7 +8026,7 @@
     ]
    ],
    "ko": [
-    "[임시] 5.14 Eating patterns should emphasize key nutrition principles (inclusion of nonstarchy vegetables, whole fruits, legumes, lean proteins, whole grains, nuts and seeds, and low-fat dairy or nondairy alternatives) and minimize consumption of red meat, sugar-sweetened beverages, sweets, refined grains, processed and ultraprocessed foods in people with prediabetes and diabetes."
+    "5.14 당뇨병전단계와 당뇨병이 있는 사람에서 식사 패턴은 핵심 영양 원칙(비전분 채소, 통과일, 콩류, 기름기 적은 단백질, 통곡물, 견과류와 씨앗류, 저지방 유제품 또는 비유제품 대체식품의 포함)을 강조하고, 적색육, 가당 음료, 단 음식, 정제 곡물, 가공식품 및 초가공식품의 섭취를 최소화해야 한다."
    ]
   },
   "bf300cebb86a8665b822fd5a50ff9d290acdba04": {
@@ -8048,8 +8048,8 @@
     ]
    ],
    "ko": [
-    "[임시] Lifestyle modification focusing on weight loss (if indicated); application of a Mediterranean or DASH eating pattern; reduction of saturated fat and trans fat; increase of dietary n-3 fatty acids, soluble fiber, and plant stanol and sterol intake; and increased physical activity should be recommended to improve the lipid profile and reduce the risk of developing atherosclerotic cardiovascular disease (ASCVD) in people with diabetes.",
-    "[임시] A"
+    "당뇨병 환자에서 지질 프로필을 개선하고 죽상경화성 심혈관질환(ASCVD) 발생 위험을 줄이기 위해 체중 감량(적응증이 있는 경우)에 중점을 둔 생활습관 교정; 지중해식 또는 DASH 식사 패턴의 적용; 포화지방과 트랜스지방의 감소; 식이 n-3 지방산, 수용성 섬유질, 식물성 스타놀 및 스테롤 섭취의 증가; 그리고 신체활동 증가를 권고해야 한다.",
+    "A"
    ]
   },
   "d00eeddd3cb59400fee4eb11bf3998d83075c21d": {
@@ -8066,7 +8066,7 @@
     ]
    ],
    "ko": [
-    "[임시] 5.31 Counsel people with diabetes and those at risk for diabetes to limit intake of foods high in saturated fat to help reduce cardiovascular disease risk."
+    "5.31 심혈관질환 위험을 줄이는 데 도움이 되도록 당뇨병 환자와 당뇨병 위험이 있는 사람에게 포화지방이 많은 음식의 섭취를 제한하도록 상담한다."
    ]
   },
   "e1601f3881cc2bfd3b33fd6001465da8626e1b54": {
@@ -8083,7 +8083,7 @@
     ]
    ],
    "ko": [
-    "[임시] 5.25 Advise people with diabetes and those at risk for diabetes to replace sugar-sweetened beverages (including any juices) with water or low-calorie or no-calorie beverages and minimize foods with added sugar to manage glycemia and reduce risk for cardiometabolic disease."
+    "5.25 혈당을 관리하고 심장대사질환 위험을 줄이기 위해, 당뇨병 환자와 당뇨병 위험이 있는 사람에게 가당 음료(모든 주스 포함)를 물 또는 저칼로리나 무칼로리 음료로 대체하고 첨가당이 든 음식을 최소화하도록 조언한다."
    ]
   },
   "0b0d525a018e2032968a83b261e8ad0d7dd1e719": {
@@ -8100,7 +8100,7 @@
     ]
    ],
    "ko": [
-    "[임시] Adherence challenges; of limited long-term sustainability; and may require medical supervision"
+    "순응도 문제; 장기적 지속 가능성이 제한적임; 의학적 감독이 필요할 수 있음"
    ]
   },
   "617a1f8b2d59b5abee87135d86ada6c726d82685": {
@@ -8117,7 +8117,7 @@
     ]
    ],
    "ko": [
-    "[임시] ADA/EASD 2026 consensus: Very-low-energy diet (VLED)"
+    "ADA/EASD 2026 합의문: 초저열량 식사(VLED)"
    ]
   },
   "66c07b19d42d0bc1d9b8a1ef08744829ccd8f192": {
@@ -8139,8 +8139,8 @@
     ]
    ],
    "ko": [
-    "[임시] For older adults with type 2 diabetes, overweight or obesity, and the capacity to exercise safely, an intensive lifestyle intervention focused on dietary changes, physical activity, and weight loss (e.g., 5–7%) should be considered for its benefits on quality of life, mobility and physical functioning, and cardiometabolic risk.",
-    "[임시] A"
+    "과체중 또는 비만이 있고 안전하게 운동할 수 있는 제2형 당뇨병 고령자에게는 삶의 질, 이동성 및 신체 기능, 심장대사 위험에 대한 이득을 위해 식이 변화, 신체활동, 체중 감량(예: 5–7%)에 초점을 둔 집중 생활습관 중재를 고려해야 한다.",
+    "A"
    ]
   },
   "6bd4ed2681bf6f98004a2715b068044ce37a0f1f": {
@@ -8157,7 +8157,7 @@
     ]
    ],
    "ko": [
-    "[임시] the 5:2 eating pattern (energy restriction of 500–600 calories on consecutive or nonconsecutive days with usual intake the other five)"
+    "5:2 식사 패턴(연속 또는 비연속인 날에 500–600칼로리의 에너지 제한을 하고 나머지 5일은 평소대로 섭취)"
    ]
   },
   "804c6f2d7f7f53195622cfee5d43d6ee04071486": {
@@ -8174,7 +8174,7 @@
     ]
    ],
    "ko": [
-    "[임시] 5.12 Provide an overweight or obesity treatment plan based on their nutrition, physical activity, and behavioral health status for all people with overweight or obesity, aiming for at least 5–7% weight loss."
+    "5.12 과체중 또는 비만이 있는 모든 사람에게 영양, 신체활동, 행동 건강 상태에 근거한 과체중 또는 비만 치료 계획을 제공하며, 최소 5–7%의 체중 감량을 목표로 한다."
    ]
   },
   "8f3be978bf352544b3a75809c398ef861bc13dcc": {
@@ -8191,7 +8191,7 @@
     ]
    ],
    "ko": [
-    "[임시] who have metabolic dysfunction–associated steatotic liver disease (MASLD) should be recommended lifestyle changes using an interprofessional approach that promotes weight loss"
+    "대사이상 관련 지방간질환(MASLD)이 있는 사람에게는 체중 감량을 촉진하는 다직종 접근법을 이용한 생활습관 변화를 권고해야 한다"
    ]
   },
   "a1aaa301ca647aaccbb70b4084fa3fd4866a8f2d": {
@@ -8213,8 +8213,8 @@
     ]
    ],
    "ko": [
-    "[임시] Adults with type 2 diabetes or prediabetes, particularly with overweight or obesity, who have metabolic dysfunction–associated steatotic liver disease (MASLD) should be recommended lifestyle changes using an interprofessional approach that promotes weight loss, ideally within a structured nutrition plan and physical activity program for cardiometabolic benefits B and histological improvement.",
-    "[임시] C"
+    "대사이상 관련 지방간질환(MASLD)이 있는 제2형 당뇨병 또는 당뇨병전단계 성인, 특히 과체중 또는 비만이 있는 성인에게는 심장대사 이득 B 및 조직학적 개선을 위해, 체중 감량을 촉진하는 다직종 접근법을 이용한 생활습관 변화를, 이상적으로는 구조화된 영양 계획과 신체활동 프로그램 안에서 권고해야 한다.",
+    "C"
    ]
   },
   "b69c5854ea4dd4232ff818e30fc0d7e4d39836bd": {
@@ -8236,8 +8236,8 @@
     ]
    ],
    "ko": [
-    "[임시] Interventions including high frequency of counseling (≥16 sessions in 6 months) with focus on nutrition changes, physical activity, and behavioral strategies to achieve a 500–750 kcal/day energy deficit (irrespective of macronutrient composition) should be recommended for weight loss when available.",
-    "[임시] A"
+    "이용 가능한 경우, 체중 감량을 위해 500–750 kcal/day의 에너지 결핍(다량영양소 구성과 무관하게)을 달성하도록 영양 변화, 신체활동, 행동 전략에 초점을 둔 고빈도 상담(6개월간 ≥16회)을 포함한 중재를 권고해야 한다.",
+    "A"
    ]
   },
   "bb3145031a47963eb96cc28d7b5b64b3a5449258": {
@@ -8254,7 +8254,7 @@
     ]
    ],
    "ko": [
-    "[임시] Use nutritional plans that create an energy deficit, while still following general nutritional guidance, to achieve weight loss."
+    "체중 감량을 달성하기 위해, 일반적인 영양 지침을 따르면서도 에너지 결핍을 만드는 영양 계획을 사용한다."
    ]
   },
   "be646953da950be76da27c5ef4cbafd0af68cd00": {
@@ -8271,7 +8271,7 @@
     ]
    ],
    "ko": [
-    "[임시] 8.12 Short-term nutrition intervention using structured, very-low-calorie meals (800–1,000 kcal/day) should be prescribed only to carefully selected individuals by trained practitioners in medical settings with close monitoring."
+    "8.12 구조화된 초저열량 식사(800–1,000 kcal/day)를 이용한 단기 영양 중재는 신중하게 선택된 사람에게만, 의료 환경에서 훈련된 의료인이 면밀한 모니터링과 함께 처방해야 한다."
    ]
   },
   "e82335e1f0c743c256b10b3206362aa1c39b1fbe": {
@@ -8288,7 +8288,7 @@
     ]
    ],
    "ko": [
-    "[임시] to achieve a 500–750 kcal/day energy deficit (irrespective of macronutrient composition)"
+    "500–750 kcal/day의 에너지 결핍(다량영양소 구성과 무관하게)을 달성하기 위해"
    ]
   },
   "5078918ee6653c8e8cd8ff2fde9e9bd829a650fc": {
@@ -8305,7 +8305,7 @@
     ]
    ],
    "ko": [
-    "[임시] 10.5 For people with diabetes and blood pressure >120/80 mmHg, advise lifestyle behaviors including weight loss when indicated, a Dietary Approaches to Stop Hypertension (DASH)–style eating pattern including reducing sodium"
+    "10.5 혈압이 >120/80 mmHg인 당뇨병 환자에게는 필요한 경우의 체중 감량, 나트륨 섭취 감소를 포함한 고혈압 방지 식이요법(DASH) 방식의 식사 패턴을 포함한 생활습관 행동을 권고한다"
    ]
   },
   "ba0a46d2b8d5a9b610cc38f85af3344564e046ed": {
@@ -8322,7 +8322,7 @@
     ]
    ],
    "ko": [
-    "[임시] As for the general population, people with diabetes are advised to limit their sodium consumption to <2,300 mg/day"
+    "일반 인구와 마찬가지로, 당뇨병 환자는 나트륨 섭취를 <2,300 mg/day로 제한하도록 권고된다"
    ]
   },
   "d35fff3aaff6080601a37b22f8b028b39e3ff675": {
@@ -8339,7 +8339,7 @@
     ]
    ],
    "ko": [
-    "[임시] Restriction of dietary sodium (to <2,300 mg/day) may be useful to manage blood pressure and reduce cardiovascular risk"
+    "식이 나트륨 제한(<2,300 mg/day로)은 혈압을 관리하고 심혈관 위험을 줄이는 데 유용할 수 있다"
    ]
   },
   "d75b466b63d95ac4364f98e92c55ae95232774f1": {
@@ -8356,7 +8356,7 @@
     ]
    ],
    "ko": [
-    "[임시] 5.20 Counsel people with diabetes to limit sodium consumption to <2,300 mg/day, as clinically appropriate, and the best way to achieve this is through limiting consumption of processed foods."
+    "5.20 임상적으로 적절한 경우 당뇨병 환자에게 나트륨 섭취를 <2,300 mg/day로 제한하도록 상담하며, 이를 달성하는 가장 좋은 방법은 가공식품 섭취를 제한하는 것이다."
    ]
   },
   "f2df3e04d024537afc29089c8c0328eb4ecc6e65": {
@@ -8373,7 +8373,7 @@
     ]
    ],
    "ko": [
-    "[임시] limiting sodium intake is a valuable strategy for people with diabetes with or without kidney disease"
+    "나트륨 섭취 제한은 신장병 유무와 관계없이 당뇨병 환자에게 가치 있는 전략이다"
    ]
   },
   "014c059cee0b6eaa5bcc59a4dd78f125ceb1b0c9": {
@@ -8390,7 +8390,7 @@
     ]
    ],
    "ko": [
-    "[임시] Very-low-carbohydrate eating plans should be avoided in those taking sodium–glucose cotransporter 2 (SGLT2) inhibitors because of the potential risk of ketoacidosis"
+    "케톤산증의 잠재적 위험 때문에 나트륨-포도당 공동수송체 2(SGLT2) 억제제를 복용하는 사람에서는 초저탄수화물 식사 계획을 피해야 한다"
    ]
   },
   "0ac923937db5b3a39a01d3c57d39332974b789aa": {
@@ -8407,7 +8407,7 @@
     ]
    ],
    "ko": [
-    "[임시] People with diabetes who are taking insulin and/or secretagogues should be medically monitored during the fasting period"
+    "인슐린 및/또는 분비촉진제를 사용하는 당뇨병 환자는 단식 기간 동안 의학적 모니터링을 받아야 한다"
    ]
   },
   "1054c89b19debf129b18173041b03653eaa6721d": {
@@ -8424,7 +8424,7 @@
     ]
    ],
    "ko": [
-    "[임시] ADA/EASD 2026 consensus: Intermittent fasting is relatively safe and effective in people with type 2 diabetes, although caution in the setting of specific glucose-lowering medications, such as insulin, is required."
+    "ADA/EASD 2026 합의문: 간헐적 단식은 제2형 당뇨병 환자에서 비교적 안전하고 효과적이지만, 인슐린과 같은 특정 혈당강하제를 사용하는 상황에서는 주의가 필요하다."
    ]
   },
   "3cd7747c033309b7d59f8a4c74d9f46cf8203413": {
@@ -8441,7 +8441,7 @@
     ]
    ],
    "ko": [
-    "[임시] very-low-carbohydrate eating plans are not currently recommended for individuals who are pregnant or lactating, children, people who have kidney disease, or people with or at risk for disordered eating"
+    "초저탄수화물 식사 계획은 현재 임신 또는 수유 중인 사람, 소아, 신장병이 있는 사람, 또는 이상 섭식이 있거나 그 위험이 있는 사람에게는 권고되지 않는다"
    ]
   },
   "4465d04b2f62304ad072540802ee859299f13aa1": {
@@ -8458,7 +8458,7 @@
     ]
    ],
    "ko": [
-    "[임시] Because of the simplicity of intermittent fasting and time-restricted eating, these may be useful strategies for people with diabetes who are looking for practical eating management tools."
+    "간헐적 단식과 시간제한 식사는 단순하기 때문에, 실용적인 식사 관리 도구를 찾는 당뇨병 환자에게 유용한 전략이 될 수 있다."
    ]
   },
   "540dcdddc2dcf7e2ef151d90642e225bde1ede61": {
@@ -8475,7 +8475,7 @@
     ]
    ],
    "ko": [
-    "[임시] ADA/EASD 2026 consensus: Carb intake <130 g/day <26% TEI"
+    "ADA/EASD 2026 합의문: 탄수화물 섭취 <130 g/day <26% TEI"
    ]
   },
   "7290b87207cb599c160f31bcf8d061700d1cf9b8": {
@@ -8492,7 +8492,7 @@
     ]
    ],
    "ko": [
-    "[임시] Risk factors for DKA in individuals with either type 1 or type 2 diabetes treated with SGLT inhibitors include very-low-carbohydrate eating patterns, prolonged fasting, dehydration, excessive alcohol intake"
+    "SGLT 억제제로 치료받는 제1형 또는 제2형 당뇨병 환자에서 당뇨병케톤산증(DKA)의 위험인자에는 초저탄수화물 식사 패턴, 장기간 금식, 탈수, 과도한 알코올 섭취가 포함된다"
    ]
   },
   "940778c2871fd2d3aadff6008a81259e21c95af3": {
@@ -8509,7 +8509,7 @@
     ]
    ],
    "ko": [
-    "[임시] particularly those considered very low carbohydrate (<26% total energy)"
+    "특히 초저탄수화물(총에너지의 <26%)로 간주되는 것"
    ]
   },
   "a83f45d5f5a4d0be6e5b14cf7421a0740c3e0bba": {
@@ -8526,7 +8526,7 @@
     ]
    ],
    "ko": [
-    "[임시] ADA/EASD 2026 consensus: Concerns over adherence and safety; may require medical support/supervision, particularly in patients taking SGLT2 inhibitors"
+    "ADA/EASD 2026 합의문: 순응도와 안전성에 대한 우려; 특히 SGLT2 억제제를 복용하는 환자에서 의학적 지원/감독이 필요할 수 있음"
    ]
   },
   "a93364b94425871d94ba9fc38cbadae02dd9d2e9": {
@@ -8543,7 +8543,7 @@
     ]
    ],
    "ko": [
-    "[임시] a well-formulated ketogenic eating pattern (20–50 g total carbohydrate/day"
+    "잘 구성된 케톤생성 식사 패턴(총탄수화물 20–50 g/day"
    ]
   },
   "c30d7eca7e52ec03e23af4a01ea6e6aea7ac3a0e": {
@@ -8565,8 +8565,8 @@
     ]
    ],
    "ko": [
-    "[임시] Educate individuals with diabetes who are at risk for developing diabetic ketoacidosis and who are treated with SGLT inhibition on the risks and signs of ketoacidosis and methods of risk mitigation management, provide them with appropriate tools for ketone measurement (i.e., serum β-hydroxybutyrate), and discourage a ketogenic eating pattern.",
-    "[임시] E"
+    "당뇨병케톤산증 발생 위험이 있고 SGLT 억제 치료를 받는 당뇨병 환자에게 케톤산증의 위험과 징후 및 위험 완화 관리 방법을 교육하고, 케톤 측정을 위한 적절한 도구(즉, 혈청 β-hydroxybutyrate)를 제공하며, 케톤생성 식사 패턴을 만류한다.",
+    "E"
    ]
   },
   "dac1727851c37c0a71f0e66b9c14b5f40ec41445": {
@@ -8583,7 +8583,7 @@
     ]
    ],
    "ko": [
-    "[임시] ADA/EASD 2026 consensus: these diets should be balanced by the need to consider safety concerns and consider medication adjustment to mitigate both risk of hypoglycemia and ketoacidosis risk, particularly with concomitant SGLT2 inhibitor use"
+    "ADA/EASD 2026 합의문: 이러한 식사요법은 안전성 우려를 고려하고, 특히 SGLT2 억제제를 병용하는 경우 저혈당 위험과 케톤산증 위험을 모두 완화하기 위해 약제 조정을 고려할 필요성과 균형을 이루어야 한다"
    ]
   },
   "edb22e9a5d7c2c00ff8c4900ae9eb6868c876cc8": {
@@ -8600,7 +8600,7 @@
     ]
    ],
    "ko": [
-    "[임시] Health care professionals should maintain consistent medical oversight of individuals following very-low-carbohydrate eating plans and recognize that insulin and other diabetes medications may need to be adjusted to prevent hypoglycemia"
+    "의료 전문가는 초저탄수화물 식사 계획을 따르는 사람에 대해 일관된 의학적 감독을 유지해야 하며, 저혈당을 예방하기 위해 인슐린 및 기타 당뇨병 약제를 조정해야 할 수 있음을 인식해야 한다"
    ]
   },
   "ba3730e6779ed13f4d6248a3b23d756797232015": {
@@ -8617,7 +8617,7 @@
     ]
    ],
    "ko": [
-    "[임시] If structured education is not available, clinicians should educate individuals at risk for hypoglycemia on hypoglycemia definitions, situations that may precipitate hypoglycemia (e.g., fasting, delayed meals, physical activity, and illness)"
+    "구조화된 교육을 이용할 수 없는 경우, 임상의는 저혈당 위험이 있는 사람에게 저혈당의 정의, 저혈당을 유발할 수 있는 상황(예: 금식, 식사 지연, 신체활동, 질병)을 교육해야 한다"
    ]
   },
   "d1ef4c23c88d52ab3411127ef656875bed4337ff": {
@@ -8634,7 +8634,7 @@
     ]
    ],
    "ko": [
-    "[임시] 5.28 Counsel people using fixed insulin doses about consistent patterns of carbohydrate intake with respect to time and amount while considering the insulin action time, as it can result in improved glycemia and reduce the risk for hypoglycemia."
+    "5.28 고정 용량 인슐린을 사용하는 사람에게는 혈당 개선과 저혈당 위험 감소를 가져올 수 있으므로, 인슐린 작용 시간을 고려하면서 시간과 양 측면에서 일관된 탄수화물 섭취 패턴에 대해 상담한다."
    ]
   },
   "dcf3eb165e8e2739424af0c3910b49de04603f78": {
@@ -8651,7 +8651,7 @@
     ]
    ],
    "ko": [
-    "[임시] 5.27 Provide education on the glycemic impact of carbohydrate, A fat, and protein B tailored to an individual’s needs, insulin plan, and preferences for care to optimize mealtime insulin dosing."
+    "5.27 식사 시 인슐린 용량을 최적화하기 위해, 개인의 요구, 인슐린 계획, 치료에 대한 선호에 맞추어 탄수화물 A, 지방 및 단백질 B의 혈당 영향에 대한 교육을 제공한다."
    ]
   },
   "1a7eaff50c4eb79cfe37efe70ec21e44216d1419": {
@@ -8668,7 +8668,7 @@
     ]
    ],
    "ko": [
-    "[임시] 8.13 Nutritional supplements are not recommended, as they have not been shown to be effective for weight loss."
+    "8.13 영양보충제는 체중 감량에 효과적인 것으로 입증되지 않았으므로 권고되지 않는다."
    ]
   },
   "1d3170aba571386be0b16a6c480a3d11387b3042": {
@@ -8685,7 +8685,7 @@
     ]
    ],
    "ko": [
-    "[임시] curcumin (e.g., turmeric), aloe vera, or chromium, to improve glycemia"
+    "혈당 개선을 위한 커큐민(예: 강황), 알로에베라 또는 크롬"
    ]
   },
   "58f4509757b03ba47b771f32686e17bb98ae4979": {
@@ -8702,7 +8702,7 @@
     ]
    ],
    "ko": [
-    "[임시] 5.17 Counsel against β-carotene supplementation, as there is evidence of harm for certain individuals and it confers no benefit."
+    "5.17 β-카로틴 보충은 특정 개인에게 해롭다는 근거가 있고 이득이 없으므로, 하지 않도록 상담한다."
    ]
   },
   "5afb5eb8ddac14260070395963360c146188b8b1": {
@@ -8719,7 +8719,7 @@
     ]
    ],
    "ko": [
-    "[임시] 5.16 Assess intake of supplements, as supplementation with micronutrients (e.g., vitamins and minerals, such as magnesium or chromium) or herbs or spices (e.g., cinnamon and aloe vera) is not recommended for glycemic benefits."
+    "5.16 혈당에 대한 이득을 위해 미량영양소(예: 마그네슘이나 크롬과 같은 비타민 및 무기질) 또는 허브나 향신료(예: 계피와 알로에베라)를 보충하는 것은 권고되지 않으므로, 보충제 섭취를 평가한다."
    ]
   },
   "004b6562bc1da1d918962b8eca894a163c41fddb": {
@@ -8736,7 +8736,7 @@
     ]
    ],
    "ko": [
-    "[임시] 5.38 Counsel most older adults with diabetes to engage in flexibility training and balance training 2–3 times/week."
+    "5.38 당뇨병이 있는 대부분의 고령자에게 유연성 운동과 균형 운동을 주 2–3회 하도록 상담한다."
    ]
   },
   "37147aa8d66de8ff65547b052e8333b942c42589": {
@@ -8753,7 +8753,7 @@
     ]
    ],
    "ko": [
-    "[임시] Counsel that prolonged sitting should be interrupted at least every 30 min for blood glucose and other benefits."
+    "혈당 및 기타 이득을 위해 장시간 앉아 있는 것을 최소 30분마다 중단해야 한다고 상담한다."
    ]
   },
   "408ec00023dfc7f5843a81d5a987c051a7ecbf62": {
@@ -8770,7 +8770,7 @@
     ]
    ],
    "ko": [
-    "[임시] Shorter durations (minimum 75 min/week) of vigorous-intensity or interval training may be sufficient for more physically fit individuals."
+    "체력이 더 좋은 사람에게는 더 짧은 시간(최소 75 min/week)의 고강도 운동 또는 인터벌 운동으로 충분할 수 있다."
    ]
   },
   "7112dd799bb9ff219159340f313bac7946234632": {
@@ -8787,7 +8787,7 @@
     ]
    ],
    "ko": [
-    "[임시] All individuals should engage in regular physical activity, including aerobic activities and weight-bearing, flexibility, and balance exercise."
+    "모든 사람은 유산소 활동과 체중부하 운동, 유연성 운동, 균형 운동을 포함한 규칙적인 신체활동을 해야 한다."
    ]
   },
   "8e7c78c7ae1e5d660495a0ffdf76dfcaeeb9159c": {
@@ -8804,7 +8804,7 @@
     ]
    ],
    "ko": [
-    "[임시] For people who do not meet activity guidelines, encourage an increase in physical activities above baseline with the goal of meeting activity guidelines."
+    "활동 지침을 충족하지 못하는 사람에게는 활동 지침 충족을 목표로 기저 수준 이상으로 신체활동을 늘리도록 장려한다."
    ]
   },
   "9a3463c8c8cc16fa3238759c47007a6561740471": {
@@ -8826,8 +8826,8 @@
     ]
    ],
    "ko": [
-    "[임시] Certainly, those with high risk should be encouraged to start with short periods of low-intensity exercise and slowly increase the duration and intensity as tolerated.",
-    "[임시] Additionally, individuals with complications may warrant a more thorough evaluation prior to engaging in a physical activity or exercise plan to ensure the plan is safe and appropriate."
+    "물론 위험이 높은 사람에게는 짧은 시간의 저강도 운동으로 시작하여 견딜 수 있는 범위에서 시간과 강도를 천천히 늘리도록 장려해야 한다.",
+    "또한 합병증이 있는 사람은 신체활동 또는 운동 계획을 시작하기 전에 그 계획이 안전하고 적절한지 확인하기 위해 더 철저한 평가가 필요할 수 있다."
    ]
   },
   "baef1c16d152398f5532fbed3a676991ffdd9ce5": {
@@ -8844,7 +8844,7 @@
     ]
    ],
    "ko": [
-    "[임시] 13.11b Recommend regular physical activity, including aerobic activity, weight-bearing exercise, and resistance training as tolerated in those who can safely engage in such activities, particularly to maintain lean body mass, especially in those pursuing weight loss."
+    "13.11b 이러한 활동을 안전하게 할 수 있는 사람에게는 견딜 수 있는 범위에서 유산소 활동, 체중부하 운동, 저항 운동을 포함한 규칙적인 신체활동을 권고하며, 이는 특히 제지방량을 유지하기 위한 것으로, 체중 감량을 하려는 사람에서 더욱 그러하다."
    ]
   },
   "bc6c132ed4395a35f6c662d997e74e707f758f72": {
@@ -8861,7 +8861,7 @@
     ]
    ],
    "ko": [
-    "[임시] Flexibility and balance activities serve to improve the range of motion around joints and reduce the risk of falls, respectively"
+    "유연성 활동과 균형 활동은 각각 관절 주위의 가동 범위를 개선하고 낙상 위험을 줄이는 역할을 한다"
    ]
   },
   "c45b8d4514762da623cd7c2904ae44d351bcc573": {
@@ -8878,7 +8878,7 @@
     ]
    ],
    "ko": [
-    "[임시] ADA/EASD 2026 consensus: Adjunctive flexibility, balance, and stability training (e.g., stretching, yoga, balance work) supports mobility and fall risk reduction."
+    "ADA/EASD 2026 합의문: 보조적인 유연성, 균형, 안정성 운동(예: 스트레칭, 요가, 균형 운동)은 이동성을 지원하고 낙상 위험 감소에 도움이 된다."
    ]
   },
   "c997b33a1751a6e8a121999b177771d478b8f55b": {
@@ -8895,7 +8895,7 @@
     ]
    ],
    "ko": [
-    "[임시] ADA/EASD 2026 consensus: aiming for a minimum of 150 min/week of moderate-to-vigorous-intensity aerobic activity (or 75 min vigorous) accumulated over ≥3 days per week"
+    "ADA/EASD 2026 합의문: 주 ≥3일에 걸쳐 누적하여 중등도~고강도 유산소 활동을 최소 150 min/week(또는 고강도 75분) 하는 것을 목표로 함"
    ]
   },
   "d91973c9814aabe70c9e520f0b5c051f4df48bfc": {
@@ -8917,8 +8917,8 @@
     ]
    ],
    "ko": [
-    "[임시] Counsel all people with diabetes who are treated with obesity pharmacotherapy or metabolic surgery that meeting physical activity recommendations, in particular muscle-strengthening exercises, may be beneficial for maintaining lean body mass.",
-    "[임시] C"
+    "비만 약물치료 또는 대사수술로 치료받는 모든 당뇨병 환자에게 신체활동 권고, 특히 근력 강화 운동을 충족하는 것이 제지방량 유지에 도움이 될 수 있다고 상담한다.",
+    "C"
    ]
   },
   "e684de202b7e6465e65127ecdc36e55f9eaa3e32": {
@@ -8935,7 +8935,7 @@
     ]
    ],
    "ko": [
-    "[임시] 5.36 Counsel most adults with type 1 diabetes C and type 2 diabetes B to engage in 150 min or more of moderate- to vigorous-intensity aerobic activity per week, spread over at least 3 days/week, with no more than 2 consecutive days without activity."
+    "5.36 제1형 당뇨병 C 및 제2형 당뇨병 B가 있는 대부분의 성인에게 주당 150분 이상의 중등도~고강도 유산소 활동을 최소 주 3일에 나누어 하고, 활동하지 않는 날이 연속 2일을 넘지 않도록 상담한다."
    ]
   },
   "f6311e74570a8fb0327ef9b3b8e571170e8eba6e": {
@@ -8952,7 +8952,7 @@
     ]
    ],
    "ko": [
-    "[임시] 5.37 Counsel adults with type 1 diabetes C and type 2 diabetes B to engage in 2–3 sessions/week of resistance exercise on nonconsecutive days."
+    "5.37 제1형 당뇨병 C 및 제2형 당뇨병 B가 있는 성인에게 연속되지 않은 날에 주 2–3회의 저항 운동을 하도록 상담한다."
    ]
   },
   "22b3e92ab9223d2957a81eb4f9e6a3c836008384": {
@@ -8969,7 +8969,7 @@
     ]
    ],
    "ko": [
-    "[임시] pre-exercise glucose levels are <90 mg/dL (<5.0 mmol/L)"
+    "운동 전 혈당 수치가 <90 mg/dL(<5.0 mmol/L)이다"
    ]
   },
   "b6434c28b8097b3cf0614737a71d3c76008d8a06": {
@@ -8986,7 +8986,7 @@
     ]
    ],
    "ko": [
-    "[임시] In some people with diabetes, hypoglycemia after exercise may occur and last for several hours due to increased insulin sensitivity."
+    "일부 당뇨병 환자에서는 인슐린 감수성 증가로 인해 운동 후 저혈당이 발생하여 수 시간 동안 지속될 수 있다."
    ]
   },
   "d0e199b618daec0116bf471b4853030f481d672b": {
@@ -9008,8 +9008,8 @@
     ]
    ],
    "ko": [
-    "[임시] For individuals taking insulin and/or insulin secretagogues, physical activity may cause hypoglycemia if the medication dose or carbohydrate consumption is not adjusted for the exercise session and postbout effect on glucose.",
-    "[임시] Individuals on these therapies may need to ingest carbohydrates if"
+    "인슐린 및/또는 인슐린 분비촉진제를 사용하는 사람에서는 약제 용량이나 탄수화물 섭취를 운동 세션과 운동 후 혈당에 미치는 영향에 맞추어 조정하지 않으면 신체활동이 저혈당을 일으킬 수 있다.",
+    "이러한 치료를 받는 사람은 다음의 경우 탄수화물을 섭취해야 할 수 있다"
    ]
   },
   "dd420aba68936e1e79f3f06015fd3181cff89f9e": {
@@ -9026,7 +9026,7 @@
     ]
    ],
    "ko": [
-    "[임시] clinicians should educate individuals at risk for hypoglycemia on hypoglycemia definitions, situations that may precipitate hypoglycemia (e.g., fasting, delayed meals, physical activity, and illness)"
+    "임상의는 저혈당 위험이 있는 사람에게 저혈당의 정의, 저혈당을 유발할 수 있는 상황(예: 금식, 식사 지연, 신체활동, 질병)을 교육해야 한다"
    ]
   },
   "1daa595373f3fda72b9aa04a2a98498979639d8b": {
@@ -9043,7 +9043,7 @@
     ]
    ],
    "ko": [
-    "[임시] Anyone with a foot injury or open sore should be restricted to non–weight-bearing activities."
+    "발 손상이나 개방성 상처가 있는 사람은 누구나 비체중부하 활동으로 제한해야 한다."
    ]
   },
   "3d6444d1b763af0a6941bd1826d367c4452107cf": {
@@ -9060,7 +9060,7 @@
     ]
    ],
    "ko": [
-    "[임시] Certainly, those with high risk should be encouraged to start with short periods of low-intensity exercise and slowly increase the duration and intensity as tolerated."
+    "물론 위험이 높은 사람에게는 짧은 시간의 저강도 운동으로 시작하여 견딜 수 있는 범위에서 시간과 강도를 천천히 늘리도록 장려해야 한다."
    ]
   },
   "c291fd259dc0af225689bff2cd929396538db488": {
@@ -9082,8 +9082,8 @@
     ]
    ],
    "ko": [
-    "[임시] If proliferative diabetic retinopathy or severe nonproliferative diabetic retinopathy is present, then vigorous-intensity aerobic or resistance exercise may be contraindicated because of the risk of triggering vitreous hemorrhage or retinal detachment ( 328 ).",
-    "[임시] Consultation with an ophthalmologist prior to engaging in an intense exercise plan may be appropriate."
+    "증식성 당뇨망막병증 또는 중증 비증식성 당뇨망막병증이 있으면 유리체출혈이나 망막박리를 유발할 위험 때문에 고강도 유산소 또는 저항 운동이 금기일 수 있다( 328 ).",
+    "강도 높은 운동 계획을 시작하기 전에 안과의사와 상의하는 것이 적절할 수 있다."
    ]
   },
   "6c11a57aba4f56490061720bee804fa80c1d0e0e": {
@@ -9100,7 +9100,7 @@
     ]
    ],
    "ko": [
-    "[임시] Advise abstainers to not start drinking alcohol, even in moderation."
+    "음주하지 않는 사람에게는 적당량이라도 음주를 시작하지 않도록 권고한다."
    ]
   },
   "74ff3a8902f8e32757b79f0025e81d8d2854c0a1": {
@@ -9117,7 +9117,7 @@
     ]
    ],
    "ko": [
-    "[임시] Additionally, excessive alcohol intake should be avoided when taking SGLT2 inhibitors"
+    "또한 SGLT2 억제제를 복용할 때는 과도한 알코올 섭취를 피해야 한다"
    ]
   },
   "83af451602df06e5697bccede195030628f3dfd6": {
@@ -9134,7 +9134,7 @@
     ]
    ],
    "ko": [
-    "[임시] 5.18 Advise adults with diabetes and those at risk for diabetes who consume alcohol to not exceed the recommended daily limits."
+    "5.18 당뇨병이 있는 성인과 당뇨병 위험이 있는 사람 중 음주하는 사람에게는 권장 1일 한도를 넘지 않도록 권고한다."
    ]
   },
   "90180b2d4f88b6357cc546db5339e59b8d08a632": {
@@ -9156,8 +9156,8 @@
     ]
    ],
    "ko": [
-    "[임시] For people with diabetes and blood pressure >120/80 mmHg, advise lifestyle behaviors including weight loss when indicated, a Dietary Approaches to Stop Hypertension (DASH)–style eating pattern including reducing sodium, limiting or avoiding alcohol consumption, increased physical activity, and smoking cessation.",
-    "[임시] A"
+    "혈압이 >120/80 mmHg인 당뇨병 환자에게는 필요한 경우의 체중 감량, 나트륨 섭취 감소를 포함한 고혈압 방지 식이요법(DASH) 방식의 식사 패턴, 알코올 섭취 제한 또는 회피, 신체활동 증가, 금연을 포함한 생활습관 행동을 권고한다.",
+    "A"
    ]
   },
   "d1234354456b49862eaf0f39bf404cc15dc99cbc": {
@@ -9174,7 +9174,7 @@
     ]
    ],
    "ko": [
-    "[임시] limiting intake to ≤2 drinks a day for men or ≤1 drink a day for women"
+    "섭취를 남성은 하루 ≤2잔, 여성은 하루 ≤1잔으로 제한하는 것"
    ]
   },
   "08f7465a476874584d9c86faeee86154eac3249a": {
@@ -9191,7 +9191,7 @@
     ]
    ],
    "ko": [
-    "[임시] 5.2 Provide DSMES at diagnosis, annually and/or when not meeting treatment goals, when complicating factors develop (e.g., medical, functional, and psychosocial), and when transitions in life and care occur."
+    "5.2 진단 시, 매년 및/또는 치료 목표에 도달하지 못할 때, 복잡하게 만드는 요인(예: 의학적, 기능적, 심리사회적)이 생길 때, 그리고 생애 및 치료의 전환이 있을 때 DSMES를 제공한다."
    ]
   },
   "0aa27de14e5d81c77a37d87f8b63c6960f4915e1": {
@@ -9208,7 +9208,7 @@
     ]
    ],
    "ko": [
-    "[임시] ADA/EASD 2026 consensus: When initiating insulin, health behaviors should be revisited and rereferral to DSMES is warranted"
+    "ADA/EASD 2026 합의문: 인슐린을 시작할 때는 건강 행동을 다시 점검해야 하며 DSMES에 다시 의뢰하는 것이 타당하다"
    ]
   },
   "177ecec076b109a8538a4ece1be40bd3d74c8172": {
@@ -9225,7 +9225,7 @@
     ]
    ],
    "ko": [
-    "[임시] Fig. 9.4: Refer to DSMES to support self-efficacy in achievement of treatment goal"
+    "그림 9.4: 치료 목표 달성에 대한 자기효능감을 지원하기 위해 DSMES에 의뢰한다"
    ]
   },
   "3fa008ba6e9ebc17e929bf37ebca5977e11f42bb": {
@@ -9247,8 +9247,8 @@
     ]
    ],
    "ko": [
-    "[임시] Offer DSMES via telehealth and/or digital interventions to meet individual preferences, reduce access barriers, and improve satisfaction.",
-    "[임시] B"
+    "개인의 선호를 충족하고 접근 장벽을 줄이며 만족도를 높이기 위해 원격의료 및/또는 디지털 중재를 통해 DSMES를 제공한다.",
+    "B"
    ]
   },
   "516e05e2b5caa79a90eed1ca365a0cb6fdb47441": {
@@ -9270,8 +9270,8 @@
     ]
    ],
    "ko": [
-    "[임시] Include healthy behaviors, diabetes self-management education and support, avoidance of therapeutic inertia, and social determinants of health as essential components of the glucose-lowering management of diabetes.",
-    "[임시] A"
+    "건강한 행동, 당뇨병 자가관리 교육 및 지원, 치료 관성의 회피, 건강의 사회적 결정요인을 당뇨병 혈당 강하 관리의 필수 구성요소로 포함한다.",
+    "A"
    ]
   },
   "aacd4d5ce83a99f54229e4ea443359c97dd79130": {
@@ -9288,7 +9288,7 @@
     ]
    ],
    "ko": [
-    "[임시] 5.1 Advise all people with diabetes to participate in developmentally and culturally appropriate diabetes self-management education and support (DSMES) to facilitate informed decision-making, self-care behaviors, problem-solving, and active collaboration with the health care team."
+    "5.1 정보에 입각한 의사결정, 자가관리 행동, 문제 해결, 의료팀과의 능동적 협력을 촉진하기 위해 모든 당뇨병 환자에게 발달 단계와 문화에 적합한 당뇨병 자가관리 교육 및 지원(DSMES)에 참여하도록 권고한다."
    ]
   },
   "e9b748c5731981c1dc5d4fe94b0e06f5f2ad4db4": {
@@ -9305,7 +9305,7 @@
     ]
    ],
    "ko": [
-    "[임시] 5.10 Provide individualized medical nutrition therapy by referring people with prediabetes or diabetes to a registered dietitian nutritionist, preferably one who has comprehensive experience in diabetes care."
+    "5.10 당뇨병전단계 또는 당뇨병이 있는 사람을 등록 영양사, 가급적 당뇨병 관리에 폭넓은 경험이 있는 영양사에게 의뢰하여 개별화된 의학영양치료를 제공한다."
    ]
   },
   "f61d48c89fe22aad6f6bf105a014d19ffc28c19b": {
@@ -9322,7 +9322,7 @@
     ]
    ],
    "ko": [
-    "[임시] ADA/EASD 2026 consensus: DSMES should be offered to all those living with type 2 diabetes and revisited regularly."
+    "ADA/EASD 2026 합의문: DSMES는 모든 제2형 당뇨병 환자에게 제공해야 하며 정기적으로 다시 점검해야 한다."
    ]
   },
   "04fddf433fb29463713952f5aba69e395598d0fc": {
@@ -9339,7 +9339,7 @@
     ]
    ],
    "ko": [
-    "[임시] Presence of other chronic health conditions (particularly in people with type 2 diabetes)"
+    "다른 만성 질환 동반(특히 제2형 당뇨병이 있는 사람에서)"
    ]
   },
   "0aa93a519092ce6a28e5eba9d09b6e3d6210126c": {
@@ -9356,7 +9356,7 @@
     ]
    ],
    "ko": [
-    "[임시] individuals should seek immediate medical attention if they are unable to tolerate oral hydration, they experience ongoing emesis, blood glucose levels and/or ketone levels do not improve with insulin administration, altered mental status is present, or any signs of worsening illness occur."
+    "경구 수분 섭취를 견디지 못하거나, 구토가 지속되거나, 인슐린 투여에도 혈당 및/또는 케톤 수치가 개선되지 않거나, 의식 상태 변화가 있거나, 질병 악화의 징후가 하나라도 나타나면 즉시 진료를 받아야 한다."
    ]
   },
   "3ec3526c1f6481afebcda847b5fec0c6bf794575": {
@@ -9373,7 +9373,7 @@
     ]
    ],
    "ko": [
-    "[임시] Individuals concerned about or experiencing DKA should be encouraged to contact their diabetes care team immediately."
+    "당뇨병케톤산증(DKA)이 우려되거나 DKA를 겪고 있는 사람에게는 즉시 자신의 당뇨병 진료팀에 연락하도록 권장해야 한다."
    ]
   },
   "6093222e8bfbf3d4d9e921aa0cc18266c81bbe64": {
@@ -9390,7 +9390,7 @@
     ]
    ],
    "ko": [
-    "[임시] It is important to provide specific, individualized guidance to people with diabetes and their caregivers on steps to prevent, detect, and treat significant hypoglycemia, hyperglycemia, and other adverse events during illness and other stressful events as well as to provide guidance on who to call with questions (including during nonclinical hours) and where to seek help for different levels of clinical acuity"
+    "당뇨병이 있는 사람과 그 보호자에게 질병 및 기타 스트레스 상황에서 의미 있는 저혈당, 고혈당 및 기타 이상 사례를 예방, 발견, 치료하기 위한 조치에 대해 구체적이고 개별화된 지침을 제공하고, 궁금한 점이 있을 때 누구에게 연락해야 하는지(진료 시간 외 포함)와 임상적 긴급도 수준에 따라 어디에서 도움을 구해야 하는지에 대한 지침도 제공하는 것이 중요하다"
    ]
   },
   "616f1df187b8974f53d26a9da58aa02882d53f80": {
@@ -9407,7 +9407,7 @@
     ]
    ],
    "ko": [
-    "[임시] SGLT2 (SGLT1/2) inhibitor use"
+    "SGLT2 (SGLT1/2) 억제제 사용"
    ]
   },
   "63cbe07f8bf658f6c8c0c038612a01ecabf5fc91": {
@@ -9424,7 +9424,7 @@
     ]
    ],
    "ko": [
-    "[임시] 6.22 Provide structured education on the recognition, prevention, and management of hyperglycemic crisis to all individuals with type 1 diabetes, those with type 2 diabetes who have experienced these events, and people at high risk for these events."
+    "6.22 제1형 당뇨병이 있는 모든 사람, 이러한 사건을 경험한 제2형 당뇨병이 있는 사람, 그리고 이러한 사건의 위험이 높은 사람에게 고혈당 위기의 인지, 예방 및 관리에 대한 구조화된 교육을 제공한다."
    ]
   },
   "64eae913ddb64f57d0274369dda71ba8e8ac93b7": {
@@ -9441,7 +9441,7 @@
     ]
    ],
    "ko": [
-    "[임시] Presence of other diabetes complications"
+    "다른 당뇨병 합병증 동반"
    ]
   },
   "f4bce8847b29e8f8c3fb8a6c1d4d1710d3e02537": {
@@ -9458,7 +9458,7 @@
     ]
    ],
    "ko": [
-    "[임시] In severe cases, they may precipitate hyperglycemic crises, which are life-threatening and require immediate medical care."
+    "심한 경우 이들은 고혈당 위기를 유발할 수 있으며, 고혈당 위기는 생명을 위협하고 즉각적인 진료가 필요하다."
    ]
   }
  }

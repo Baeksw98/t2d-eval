@@ -223,5 +223,7 @@ def attach_translations(smap, source, element, translations, problems=None, wher
             continue
         if problems is not None and any(x.startswith('[임시]') for x in e['ko']):
             problems.warn(where, '%s 원문 %d 의 국문 번역이 임시본입니다 [provisional-translation]' % (element, k))
+        if all(x == y for x, y in zip(e['ko'], e['en'])):
+            continue  # the passage is already Korean (e.g. HIRA notices): the screen shows the original only
         smap['segs'][k]['tr'] = {'s': [list(x) for x in e['spans']], 'ko': list(e['ko'])}
 

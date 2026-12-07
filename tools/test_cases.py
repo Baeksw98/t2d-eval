@@ -24,6 +24,7 @@ Prints PASS/FAIL lines; exit 1 on failure. No network.
 import hashlib
 import json
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -1851,7 +1852,10 @@ if b8:
     els8 = sorted({it['element'] for u in G8['units'].values() for it in u['items']})
     eq('v8 screen data: sources = exactly the elements of the selected judgments', sorted(G8['sources']), els8)
     from cases_lib import guideline as gl8  # noqa: E402
-    bad_tr8, n_seg8 = [], 0
+    bad_tr8, n_seg8, ko_seg8 = [], 0, set()
+
+    def notr8(t):  # written in Korean, or only drug names, numbers and units (e.g. 'Rosuvastatin 5–10 mg', '<140/90 mmHg')
+        return bool(re.search('[가-힣]', t)) or not re.search(r'\b[a-z]{3,}\b', t)
     for k, u in G8['units'].items():
         for it in u['items']:
             sm = G8['sources'][it['element']]
@@ -1862,13 +1866,27 @@ if b8:
             for s_, seg in zip(sm['segs'], segs):
                 tr = s_.get('tr')
                 e = TR8.get(hashlib.sha1(seg.encode('utf-8')).hexdigest())
+                if e and e['ko'] == e['en']:  # already Korean (HIRA notices) or nothing to translate: the original only
+                    ko_seg8.add(seg)
+                    if tr is not None or not notr8(seg):
+                        bad_tr8.append((it['id'], 'korean-passage', seg[:40]))
+                    continue
                 if not tr or not e or tr != {'s': e['spans'], 'ko': e['ko']} or [seg[a:b] for a, b in tr['s']] != e['en'] \
                         or len(tr['ko']) != len(tr['s']) or any(not x.strip() or x.startswith('[임시]') for x in tr['ko']) \
-                        or ''.join(seg[a:b] for a, b in tr['s']).replace(' ', '') != seg.replace(' ', ''):
+                        or ''.join(seg[a:b] for a, b in tr['s']).replace(' ', '') != seg.replace(' ', '') \
+                        or tr['ko'] == e['en']:
                     bad_tr8.append((it['id'], seg[:40]))
     n_seg8 = sum(len(sm['segs']) for sm in G8['sources'].values())
-    ok('v8 translations: every passage of every shown element (%d) carries tr {s, ko} = cases/expert/gc_translations.json, the '
-       'sentences cover the passage exactly, no empty or provisional Korean sentence' % n_seg8, not bad_tr8, bad_tr8[:3])
+    ok('v8 translations: every English passage of every shown element (%d; %d in Korean or only names / numbers, without tr) carries tr {s, ko} '
+       '= cases/expert/gc_translations.json, the sentences cover the passage exactly, no empty or provisional Korean sentence'
+       % (n_seg8, len(ko_seg8)), not bad_tr8, bad_tr8[:3])
+    ko_all8 = [h for h, e in TR8.items() if e['ko'] == e['en']]
+    ok('v8 translations: the Korean equals the original only for passages written in Korean or made only of drug names, numbers, '
+       'units (%d of %d; no tr on screen; abbreviation-only ones such as \'nsMRA\' are spelled out); every passage written in Korean '
+       'is kept as is; no English sentence is left untranslated' % (len(ko_all8), len(TR8)),
+       all(all(notr8(x) for x in TR8[h]['en']) for h in ko_all8)
+       and all(e['ko'] == e['en'] for e in TR8.values() if all(re.search('[가-힣]', x) for x in e['en']))
+       and not any(x == y for e in TR8.values() for x, y in zip(e['ko'], e['en']) if not notr8(y)), ko_all8[:3])
     fr_pass8 = set()
     for u in units8.values():
         for c in (1, 2, 3):
