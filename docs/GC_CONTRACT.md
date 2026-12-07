@@ -118,8 +118,10 @@ PI: 「인용출처는 항상 국문 번역과 원문은 영어로 … 그 해�
 Everything below applies only when the session's data has `screen` = `ak8` (`isAK8()`; `ak8Data()` on the start screen) or, for the
 verdict words, `verdict_style` = `deduct`. v1–v7 screens are unchanged (`tools/e2e_gc_v7.js` runs unchanged).
 - **감점 / 감점 없음** (PI 「Met → 감점, Not met → 감점 없음」): `VERDICT_STYLES.deduct` (deducted → 감점 · 「감점 기준에 해당함 · 1점 감점」,
-  met → 감점 없음 · 「감점 기준에 해당하지 않음」; codes unchanged), ② 「감점으로 본 이유」 / 「감점 없음으로 본 이유」, every screen that
-  shows a verdict (✗ line, 질문 1 options incl. 그대로, recap, stats, peers). AI texts (Rater reason, audit opinion, ref labels/texts,
+  met → 감점 없음 · 「감점 기준에 해당하지 않음」; codes unchanged): the ② badge next to 「AI 채점」 and every screen that shows a
+  verdict (✗ line, 질문 1 options incl. 그대로, recap, stats, peers). The ② reason keeps the heading 「판정 사유」 (as ak7; the 질문 1
+  reason chip 「판정 사유나 …」 points to it); the keys `gc.rater.whyDeductedD` / `whyMetD` are read only by the non-ak ② and never show
+  in v8. AI texts (Rater reason, audit opinion, ref labels/texts,
   peer pop-ups — everything through `screenTerms`) are rewritten for display by `deductTerms`: 'Met(감점)' / 'Met (−1)' / 'Met' → 감점,
   'Not met (0)' / 'Not met' → 감점 없음, never inside a Latin word ('Metformin'), particles fixed (감점 없음은, 감점과 …). The Korean word
   「충족」 in AI texts (26 times in 23 of the 96 v8 judgments: 14 in AI Rater reasons, 12 in audit opinions — 「…충족입니다」 = the answer
@@ -136,22 +138,39 @@ verdict words, `verdict_style` = `deduct`. v1–v7 screens are unchanged (`tools
   clause of the first label family ('(가)', '(나)' …, label kept), nested bullets for the next family ('(1)', '①'), remaining sentences
   as their own bullets; a one-sentence criterion without labels stays one paragraph. Numbered sentences that follow a sentence
   introducing them ('다음은 감점하지 않는다.' · '다음이 없으면 충족이다(…).' — `CRIT_INTRO_RE`) are bullets under that sentence (review
-  B3: the exceptions ①②③ of Q3.4-05 looked like more deduction rules; v8: Q3.4-05, Q4.2-19). Marks are cut per fragment, so every
-  mark stays on the same characters; the whole criterion is shown (no excerpt).
+  B3: the exceptions ①②③ of Q3.4-05 looked like more deduction rules; v8: Q3.4-05, Q4.2-19). A first sentence with text before its
+  first clause label that is followed by other sentences: that text is a bullet with the clauses nested under it (review R3-1: Q4.2-11
+  'Met: … 다음 두 이유 가운데 어느 것도 밝히지 않은 경우:' showed its (1)(2) and the later sentences as one level). Marks are cut per
+  fragment, so every mark stays on the same characters; the whole criterion is shown (no excerpt). Known limit (open PI point): a
+  clause runs to the next label of its family or the sentence end, so wording after the last clause that applies to the whole list
+  stays in the last bullet — Q5.4-15, Q3.4-05 ⑤ 「… 가운데 하나가 있으면 … 하나도 없으면 건강(7.5%)이다」, Q3.8-15 (2) 「… 둘 다 아니면
+  해당 없음으로 판정한다」 (plus the ordinary 'A거나, B인 경우 감점한다' endings of Q3.4-05 (나), Q4.1-02 (나)); nothing is dropped, and in
+  v8 none of them can change a judgment (both patients are under 65; every Q3.8-15 judgment falls under rule (1)).
 - **Passages: 국문 번역 above 원문** (PI's choice: Korean on top, English below, the quoted sentence marked in both, no AI label):
   「국문 번역」 = the Korean sentences, a sentence marked when its English sentence holds a quote (yellow = AI 채점, green dotted = AI
   감사, both); 「원문」 = the English with the exact quote marks. A passage longer than 360 characters with marks shows only its
   marked sentences ('…' between non-adjacent ones) + 「전체 문단」. The 'AI 추정' tag is gone (source line, element-sources dialog).
+  The element's guideline-sources dialog opens with the list of source buttons (no lead line: the count is on 「이 기준의 가이드라인
+  출처 n곳」, which opens it — PI 2026-12-06 concise rule; v1–v7 keep `gc.refdlg.srcLead`).
   `lang="ko"` / `lang="en"`. Passages without `tr` show the original only.
 - **「전체 답변 보기」 = a dialog** (PI 「문항 1~5까지를 순서대로 … pop-up이 뜨는형태로. 항상 pop-up」): the button in ① opens the
   reference dialog (focus trap, Esc / ✕, scroll lock, 320 px): title 'CDSS 답변 전체 · 모델 X · 조합 k', 「조합 k 처방」 first, then
   1.1, 1.2 (Phase 1) and 2.1 – 5.4 under their phase headings, the current question tagged 「이 문항」 and scrolled to; AI Rater quotes
   yellow, the audit's green only after the reveal. `opened.full_answer` as before.
 - **The phone's / browser's back button** (review A1; SPEC 「back-button behaviour」): while an evaluation screen is open the page
-  keeps one extra history entry (same URL, `history.state` {gc8: 1}, `history.scrollRestoration` 'manual'). Back then stays on the
-  page and does one step: closes the open confirm / dialog (full answer, sources, other judgment) / patient drawer, else 「이전」
-  (a judgment reopened from the summary → back to the summary); with nothing to go back to (the first step, the final / done screen,
-  a stopped tab) it leaves the page as before (the state is stored; the next visit asks 「이어서 하기」). v1–v7 add no entry.
+  keeps up to `HIST_DEPTH` = 6 extra history entries of the same URL (`history.state` {gc8: 1} … {gc8: 6}, `history.scrollRestoration`
+  'manual'). One back = one entry down (popstate) → the page stays and does one step: closes the open confirm / dialog (full answer,
+  sources, other judgment) / patient drawer, else 「이전」 (a judgment reopened from the summary → back to the summary); with nothing to
+  go back to (the first step, the final / done screen, a stopped tab, the restart question) it leaves the page — `history.go` past all
+  of its entries (the state is stored; the next visit asks 「이어서 하기」). Forward = the screen stays. The summary has no 「이전」 in
+  any set, so back there leaves (review R4-pi.1: intended; the landing banner's 「이어서 하기」 reopens it). **Entries are added only on a
+  user tap / key** (capture listener; scrolling is no tap) **or when a screen is drawn in a document that has been tapped, never inside
+  popstate:** Chromium (Android Chrome, Samsung Internet, KakaoTalk's in-app browser) marks entries pushed without user activation as
+  skippable, so one more untouched back left the page instead of one step (review R1-2). So up to 6 untouched backs in a row step
+  inside the page (enough to go back over several judgments while reading); a tap refills; at depth 0 one entry is pushed again (iOS
+  WebKit does not skip it, so it keeps stepping; Chromium leaves on the next back either way). A page restored from the back/forward
+  cache re-reads its depth and waits for a tap. Checked with real browser-UI backs (`chrome.tabs.goBack`, which respects the skippable
+  flag — CDP / Playwright `goBack` does not), 2026-12-07: 6 untouched backs stay on the page, the 7th leaves. v1–v7 add no entry.
 - **The last judgment of an answer:** 「다음 답변 →」 (review A5: the next answer can carry a letter already seen — letters per model).
 - **Prescription order 신규 → 유지 → 감량 → 중단** (PI 「항상 신규가 젤 앞에. 그다음에 유지. 그다음에 중단이 젤 뒤에」, CA as well):
   one stable sort {신규 0, 유지 1, other 1.5, 감량 2, 중단 3} wherever a combination's drugs are listed (chips, rx lists and tables,
@@ -160,7 +179,8 @@ verdict words, `verdict_style` = `deduct`. v1–v7 screens are unchanged (`tools
 - **Model letters per model:** a Part has 2 models × 2 patients; 모델 A = the first model in the session order, 모델 B = the other,
   the same letter for both patients (`modelLetter`); the position stays in the progress ('1/4'). Pills 'P051 · 모델 A · 1/4' (choice)
   and 'P051 · 모델 A · 조합 k' (judgment), top bar '모델 A · P051 · 1/4 · 조합 고르기' / '… · 판정 3/4' (≤ 410 px without '1/4 · ';
-  English ≤ 460 px without position and patient), dock kicker 'P051 · 모델 A · 판정 n / 4', recap and resume lines with the patient.
+  English ≤ 460 px without position and patient), dock kicker 'P051 · 모델 A · 판정 n / 4' (English 'P051 · Model A · verdict n/4',
+  no spaces round '/', so it fits one line at 320 px — review R4-pi.8), recap and resume lines with the patient.
   How-to: 「모델 A·B는 Part마다 새로 붙인 이름입니다.」.
 - **Patient record:** full on the first answer of each patient in the session order, key summary + 「전체 환자 기록 펼치기」 on the
   second; a continuation's note says the patient was seen in the previous Part and that the CDSS answers are different.
@@ -170,7 +190,8 @@ verdict words, `verdict_style` = `deduct`. v1–v7 screens are unchanged (`tools
 PI 「조합1을 골라서 … 뒤로가기해서 조합2로 변경하면 조합2에 대한 문항들이 생성되도록 … 유기적으로」.
 - A revisited choice screen is not locked: every card selectable, the current one tagged 「선택함」. The dock: 「계속 →」 (current
   selected) / 「조합 k로 바꾸기 →」 (another selected). It opens scrolled to 「처방 조합 3개」 (review A2: on a patient's first answer
-  the full record above put the cards several screens down); a first visit starts at the top.
+  the full record above put the cards several screens down), also when 「이어서 하기」 resumes on it (review R1-3); a first visit starts
+  at the top.
 - **After model D** (review A3): each model heading of the summary has 「조합 바꾸기」 → that answer's choice screen in review mode
   (no 「이전」). The current card → 「저장하고 요약으로 →」 (or 「계속 →」 to its first unfinished judgment); another card → the switch
   (confirm as below) → the new combination's unfinished judgments one after another (「다음 →」, the last one 「저장하고 요약으로 →」),
@@ -181,17 +202,42 @@ PI 「조합1을 골라서 … 뒤로가기해서 조합2로 변경하면 조합
   changes, `switches` (+1), `history` [{combo, at}] incl. the first choice}; the old combination's answers stay in the state (never
   deleted, never re-sent); the page goes to the first incomplete judgment of the new combination; a `gc_progress` with `choices[]` is
   queued at once (as `lockChoice`). Switching back restores the earlier answers.
+- **The run after a switch** (not in review; `S.switchRun` = that answer, review R2-2): 「다음」 on the new combination's judgments goes
+  to its unfinished judgments, then to the session's first unfinished step (another answer's choice screen or judgment), then to the
+  summary — never through screens already answered. The dock names the jump: 「하던 곳으로 →」 (`gc.ak8.toTodo`) to another answer,
+  「마무리 →」 (`gc.ak.toFinal`) to the summary. The run ends when the page leaves that answer.
+- **A summary with judgments left** (after a switch from the summary, or back from a review judgment; review R4-pi.0): the title is
+  「확인하지 않은 판정이 n건 있습니다」 (`gc.ak8.fin.leftTitle`, n = unfinished judgments of the current choices) and one button 「남은
+  판정 확인 →」 (`gc.ak8.fin.todo`, `[data-act="todo"]`) opens the first one, in place of the lead line; 제출 is refused (toast) and the
+  focus goes to that button. `S.fin_left` (stored) = that n, so the landing banner shows the session as in progress (「이어서 하기」).
 - Counts, progress, the top bar, the flow, the END recap and `gc_finish` use the current choices only (16 judgments). Judgments of a
   combination left behind that were already sent stay in `GC_Judgments`.
 
 ### Backend v9.4
-`2026-12-07.gc-backend-v9.4` = v9.3 + (for the combination change of v8): GC_Sessions `ItemsDone`, `AgreeN` / `DisagreeN`,
-`RaterAgreeN` …, `AuditAgreeN` … of an audit_check session count only the judgments of the session's current choice per answer
-(GC_Choices, latest ChosenAt) — the same basis as `ItemsTotal`; the judgments of a combination left behind are counted in the new
-right-end column **`ItemsSwitched`** (GC_Sessions col 64; blank for sessions without a choice). A `gc_progress` (the switch) recomputes
-them at once. GC_Choices keeps the latest choice per answer (as v9.3; `switches` / `history` stay in GC_Raw). Summary: [7-2]–[7-6]
-already keep only each physician's latest choice per answer (note: 「조합을 바꾸면(세트 v8~) … 이번 집계에서 뺀 판정 n건」);
-GC_Adjudication and [3] keep every answered judgment (as v9.3). Tests: `tools/test_gc_v9.js` "8) backend v9.4".
+`2026-12-07.gc-backend-v9.4` = v9.3 + (for the combination change of v8; never pasted before the v8 go-live, so its later fixes
+carry no new version string):
+- GC_Sessions `ItemsDone`, `AgreeN` / `DisagreeN`, `RaterAgreeN` …, `AuditAgreeN` … of an audit_check session count only the
+  judgments of the session's current choice per answer (GC_Choices) — the same basis as `ItemsTotal`; the judgments of a combination
+  left behind are counted in the new right-end column **`ItemsSwitched`** (after `RestartOf`; blank for sessions without a choice).
+  Column positions: a column added by a later backend is appended after whatever is at the sheet's right end, including the dynamic
+  `Eval_*` / `End_*` columns the first sessions created, so on the live sheet these columns are further right than their place in the
+  header list — look them up by header name (review R5-3; no code reads a column by number).
+- **Recount only on a choice change** (review R5-1): a `gc_progress` recomputes those counts (`gcCounts_`, which reads GC_Judgments)
+  only when it changed or added a GC_Choices row, when the session row is new, or when `ItemsSwitched` is still blank while the session
+  has choices (a session written by v9.3) — the hide / pagehide beacons of an unchanged session read nothing more than in v9.3. A
+  `gc_judgment` / `gc_finish` recounts as before.
+- **The latest choice = the most `PickChanges`** (`changes`, which only grows on the device), then the later `ChosenAt` (review R5-5:
+  a switch whose `chosen_at` is earlier because the device clock moved back is no longer ignored for good).
+- **[7-2]–[7-6] by set** (review R5-0): when judgments of more than one audit_check set are in the sheet (v7 + v8: different
+  sampling designs and weights, and a judgment id can repeat), every table is computed per set — row labels prefixed 'v8 · ' / 'v7 · ',
+  the active set first — with the note 「[7-2]–[7-6] 은 세트별로 나눕니다 (v8 · v7; …」; with one set the layout is v9.3's.
+- GC_Choices keeps the latest choice per answer (as v9.3; `switches` / `history` stay in GC_Raw). [7-2]–[7-6] keep only each
+  physician's latest choice per answer (note: 「조합을 바꾸면(세트 v8~) … 이번 집계에서 뺀 판정 n건」); GC_Adjudication and [3] keep
+  every answered judgment (as v9.3). The codebook (GC_Codebook) states the current-choice rule for the count columns.
+- `gas/GcCode.gs` embeds `GC_ITEMS` = v8 (the fallback when the set JSON cannot be fetched). `python3 tools/build_gas.py --check`
+  exits 1 when `gas/Code.gs` or `gas/GcCode.gs` differs from what the sources generate (run by `tools/test_summary.js`; review R5-6).
+- Tests: `tools/test_gc_v9.js` "8) backend v9.4" and "9) v9.4 review fixes" (counts across switch / late judgment / switch back,
+  clock moved back, recount spy, by-set split).
 
 ## Set v7 — audit check (site `gc-v7.1`, backend `2026-12-07.gc-backend-v9.3`)
 **Status:** built 2026-12-05, live 2026-12-07 (site v7.1), frozen; **superseded by v8 the same day** (sessions started on v7 finish on v7 with the screens below). Before that: `"status": "draft"` until it went live (data_version `v7.gc-a37f4b2a`
@@ -551,7 +597,7 @@ is selected in advance, because the physician chooses at run time.
 ### Backend v9
 `GC_BACKEND_VERSION 2026-12-07.gc-backend-v9.3` (= v9 of 2026-12-05 + the summary rules of v9.1 and v9.2, the GC_Raw rule of v9.2 and
 the two-question rows of v9.3 below; contains v8; new file `gas/gc/gc_check.gs`; `gas/GcCode.gs` regenerated with the embedded fallback
-`GC_ITEMS` = v7). v9, v9.1 and v9.2 were never pasted, so the PI pastes v8 → v9.3 once. **Needs a repaste before the site switches to
+`GC_ITEMS` = the active set — v7 for v9.3, v8 since v9.4). v9, v9.1 and v9.2 were never pasted, so the PI pastes v8 → v9.3 once. **Needs a repaste before the site switches to
 set v7** — otherwise the safety net keeps the answers on the physicians' devices until a backend ≥ v9.3 answers (site v7.1 checks
 `backend` ≥ `gc-backend-v9.3`).
 - **v9.1 (2026-12-06, decision D5 — summary only, no sheet column or payload change):** (1) a `RestartOf` counts as a *replacement*
@@ -598,8 +644,9 @@ set v7** — otherwise the safety net keeps the answers on the physicians' devic
   `ClientMismatch`, as are a differing `verdict_source`, `audit_kind` or `kind`; `Agree` = PhysVerdict = AIFinal (server);
   `VerdictSource`; stratum columns from the set data (`Stratum` = the cell id — the stratum is UnitKey × Combo × Stratum —, `StratumN`,
   `StratumSampled`, `SampleWeight` = round(N/n, 4)).
-- **Columns appended at the right end** (no position moves): `GC_Sessions` `Choices` (61), `ChoicesN` (62), `RestartOf` (63) after
-  `Kind` (60) — 63 columns; `GC_Judgments` `Kind` (85), `VerdictSource` (86) — 86 columns. `Choices` = the session's choices in model
+- **Columns appended at the right end** (no position moves): `GC_Sessions` `Choices`, `ChoicesN`, `RestartOf` after `Kind` (places
+  61–63 of the header list; on the live sheet further right, after the dynamic `Eval_*` / `End_*` columns — look them up by name);
+  `GC_Judgments` `Kind` (85), `VerdictSource` (86) — 86 columns (no dynamic columns there). `Choices` = the session's choices in model
   order, e.g. `1:P051_claude=C2 > 2:P051_gpt=C1` (from `GC_Choices`); `ChoicesN` = answers with a choice; `ItemsTotal` of an
   audit_check session = Σ over the chosen answers of that combination's item count in the set data (blank until a choice exists);
   `RestartOf` = `entry.restart_of` (every set); `Kind` of a judgment = `audit_check`, `main` for the other rows of a tracks set, blank

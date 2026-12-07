@@ -35,7 +35,10 @@
   the `qr.gc.*.ak` step 3 / message texts; `qr.js` `gcInfo().ak`; only `qr/gc-poster-a4.pdf` shows the steps) and again for site v7.1
   (2026-12-07: Part A 약 30–60분 · B 약 30–55분; texts: choose a regimen per model, then two questions per judgment — agree with the
   AI rater, then with the AI audit; `i18n/qr.js?v=2026-12-07.q6`) and for set v8 (2026-12-07: Part A · B 약 40분 each — one value
-  when both ends are equal, `qr.time.gc.part1` / `qr.time.main1`; `i18n/qr.js` and `qr/qr.js` `?v=2026-12-07.q7`).
+  when both ends are equal, `qr.time.gc.part1` / `qr.time.main1`; 「CDSS 답변마다」 a regimen (2 models × 2 patients = 4 choices);
+  `i18n/qr.js` and `qr/qr.js` `?v=2026-12-07.q7`). While `T2D_FEATURES.about` is false the main poster / message never point to the
+  About page (`qr.js` `aboutOpen()`: keys `qr.main.step3.na`, `qr.main.msg.na`); the gated About dialog says 「아직 열리지 않았습니다.」
+  with no 「임상 수용성 평가 시작」 button off the CA page (`assets/features.js?v=2026-12-07.f6`).
   `qr/select.*` is the printed CA QR — never change it (same URL as `qr/main.*`).
 - `/review/` = review handouts for the clinical reviewers (not linked from any page; `robots.txt` disallows everything), no model names:
   `review/gc-v5/` (full GC v5 review page + screenshots), `review/gc-v5/onepage.html` → `review/gc-v5.pdf` (A4, one page:
@@ -162,7 +165,8 @@
     `/gc/?preview=v6`; a preview session continues only on preview links (a link without `?preview=` moves it to `gc:preview:state:v2`
     and opens the real start screen — site `gc-v6.1`, contract "Preview sessions"). `gc/gc-config.js` `PREF_REASONS` wording is a draft awaiting PI approval (codes fixed).
   - Backend v8 (`2026-12-04.gc-backend-v8`, contains v6 + v7): pilot answers → new sheets `GC_Pilot` / `GC_PilotSummary` (never
-    `GC_Judgments`), `GC_Sessions.Kind` appended at the right end (column 60). **Deployed 2026-12-05 as a new deployment** (its own `/exec` URL, now
+    `GC_Judgments`), `GC_Sessions.Kind` appended at the right end (place 60 of the header list; on the live sheet further right, after
+    the dynamic `Eval_*` / `End_*` columns — look columns up by name). **Deployed 2026-12-05 as a new deployment** (its own `/exec` URL, now
     `gc/gc-config.js` ENDPOINT; same project, same sheet). The old deployment's URL still answers with backend v5 on the same sheet but
     the site no longer uses it. The deployed v8 was built while `gc_set` was v3, so its embedded fallback `GC_ITEMS` is v3 (used only if
     the site JSON cannot be fetched; then the site's values are kept with a `ClientMismatch` note); backend v9.3 (set v7, below) goes
@@ -197,15 +201,26 @@
     in both (`cases/expert/gc_translations.json`: 507 passages split into sentences, two independent AI translators + an adjudicator,
     keyed by the passage's sha1 → `GC_DATA.sources[el].segs[k].tr`; Korean (HIRA) or names/doses-only passages have no `tr` and show the
     original only; build `[missing-translation]` / `[bad-translation]`; the study team should spot-check it); no 'AI 추정' tag;
-    「전체 답변 보기」 = a dialog in question order (1.1 … 5.4, 「이 문항」); prescriptions ordered 신규 → 유지 → 감량 → 중단.
+    「전체 답변 보기」 = a dialog in question order (1.1 … 5.4, 「이 문항」); prescriptions ordered 신규 → 유지 → 감량 → 중단; the
+    guideline-sources dialog opens with the source list (no lead line). **Back button** (contract "Screen v8"): up to 6 history entries
+    `{gc8: 1…6}`, added only on a user tap / key or a render after one (never in popstate — Chromium skips entries pushed without user
+    activation); a back closes the open dialog / drawer / confirm, else 「이전」; with nothing to go back to (first step, summary, done)
+    it leaves the page. Checked with real browser-UI backs: 6 untouched backs stay, the 7th leaves.
   - **Combination change:** a revisited choice screen is not locked (「선택함」 tag; 「조합 k로 바꾸기 →」); if the current combination has
     an answered judgment, an in-page confirm 「조합 k로 바꾸시겠습니까?」 (취소 focused / 바꾸기). `S.choices[unit]` gets `switches` and
     `history`; the old combination's answers stay on the device (restored on switching back, never re-sent); counts, progress, END
-    recap and `gc_finish` follow the current choices; a `gc_progress` with `choices[]` is queued at once.
+    recap and `gc_finish` follow the current choices; a `gc_progress` with `choices[]` is queued at once. After a switch (`S.switchRun`)
+    「다음」 goes to that combination's unfinished judgments, then to the session's first unfinished step (「하던 곳으로 →」) or the summary;
+    a summary with judgments left says 「확인하지 않은 판정이 n건 있습니다」 + 「남은 판정 확인 →」 (submit refused, focus there;
+    `S.fin_left` → the landing banner shows it in progress); 「이어서 하기」 on a revisited choice screen opens at 「처방 조합 3개」.
   - **Backend v9.4** (`2026-12-07.gc-backend-v9.4` = v9.3 + this): `GC_Sessions` ItemsDone / agree counts of an audit_check session count
-    only the current choice per answer (GC_Choices, latest ChosenAt); a left-behind combination's judgments → new column
-    `ItemsSwitched` (col 64); recomputed on every `gc_progress`. [7-2]–[7-6] use the latest choice (as v9.3); `GC_Judgments` /
-    `GC_Adjudication` / [3] keep every answered judgment. Safety net unchanged (`backendOk` ≥ v9.3). Tests: `tools/test_gc_v9.js` "8)".
+    only the current choice per answer (GC_Choices: the most `PickChanges`, then the latest ChosenAt — a clock moved back cannot hide a
+    switch); a left-behind combination's judgments → new right-end column `ItemsSwitched` (after `RestartOf`); a `gc_progress` recounts
+    only when a GC_Choices row changed / is new or `ItemsSwitched` is still blank (beacons of an unchanged session read no more than
+    v9.3). [7-2]–[7-6] use the latest choice (as v9.3) and are split by set when more than one audit_check set has judgments ('v8 · ' /
+    'v7 · ' rows, active set first, note); `GC_Judgments` / `GC_Adjudication` / [3] keep every answered judgment; embedded `GC_ITEMS` =
+    v8. Safety net unchanged (`backendOk` ≥ v9.3). `python3 tools/build_gas.py --check` fails (exit 1) on a stale `gas/*.gs` (run by
+    `tools/test_summary.js`). Tests: `tools/test_gc_v9.js` "8)" and "9)".
     **Paste:** `gas/GcCode.gs` 전체 바꾸기 → 저장 → `setup()` → 배포 관리 → ✏️ on the current deployment → 새 버전 (same `/exec` URL)
     → `/exec` shows `"backend":"2026-12-07.gc-backend-v9.4"`.
   - Preview: `/gc/?preview=v8`. A v7 session in progress finishes on v7 (「이어서 하기」) or starts v8 (「처음부터 다시 하기」).
@@ -262,8 +277,8 @@
     pasted; new `gas/gc/gc_check.gs`): `backend` in every doPost/view answer; audit_check rows →
     `GC_Judgments` (+ `Kind` col 85, `VerdictSource` 86; **v9.3:** a row with `rater_agree` = the two-question columns — RaterAgree …
     = 질문 1, AuditAgree … = 질문 2, PhysVerdict = 질문 1, VerdictSource `q1`, PreAudit*, AuditRevealSec; a v7.0 row without it keeps
-    v9's table `gcAcDerive_` and blank Rater columns); `GC_Sessions` + `Choices`, `ChoicesN`, `RestartOf` (cols
-    61–63; ItemsTotal = the chosen combinations' judgments); new sheet `GC_Choices` (session × answer, upsert); GC_Summary [7-1]–[7-6]
+    v9's table `gcAcDerive_` and blank Rater columns); `GC_Sessions` + `Choices`, `ChoicesN`, `RestartOf` (appended after `Kind`;
+    ItemsTotal = the chosen combinations' judgments); new sheet `GC_Choices` (session × answer, upsert); GC_Summary [7-1]–[7-6]
     (choices, validity of the audit's objections raw + weighted, ✓ checks (v9.3: + physician verdict ≠ AI Rater from 질문 1),
     physician vs AI final (v9.3: + 질문 1 agreement and 「감사 후 질문 1 변경」), time (v9.3: + AuditRevealSec), [7-6] (v9.3) 질문 1
     비동의 reasons + ConsistencyNote per cell × model). Weighted estimates hold only
@@ -403,13 +418,19 @@ Every evaluation screen must let the respondent take in the information quickly 
   `draft-guard` (a preview session leaves the real next-Part draft and its unsent answers alone; another window's young start is
   waited for), `lc1`,
   `peer-rules` (static: the cite rules on the shared cases), `peers` / `peers-se` / `peers-desk` (together every cited judgment's
-  pop-up, all 32; `peers-desk` also the dialog by keyboard) / `peers-en` —,
+  pop-up, all 32; `peers-desk` also the dialog by keyboard) / `peers-en` —; `lc1`, `card-new`, `preview-guard`, `live-done`,
+  `live-draft`, `restart-info`, `draft-guard` also open real links of the active set and print SKIPPED unless the server's `gc_set` is
+  v7 (since v8: run them on a copy with `gc_set` v7 and its own mock),
   `--backend` on a mock whose `gc_set` is v7: `be-a-b`, `be-restart`, `be-card` (the landing GC card starts over, also after a finished Part with unsent answers; 「이어서 하기」 continues), `be-inflight`, `be-askflush`, `be-live-v6`, `be-live-inflight`, `be-start-race` (two windows on one next-Part start screen: one
   start, one server row), `be-safety`) / `tools/e2e_gc_v8.js` (set v8: preview mode on any mock — `tr-data` (static: every English
   passage translated), `a0-iphone`, `a1-se-dark`, `a2-ipad-dark`, `a3-desk` (Part A then 「Part B 이어서 검증하기」; the four chains take
   all 8 orders and all 96 judgments, checked by `coverage`; order forced by an init-script hook on `crypto.getRandomValues`), `en`,
-  `switch` (combination change), `live-v7` (a v7 session made by the live code resumes on the v8 page); `--backend` on a mock whose
-  `gc_set` is v8: `be-switch` (counts + [7-x] deltas), `be-b`, `be-live-v7`); landing redirects/resume banner: `node tools/test_site.js <mock url>`; CA resume/restart
+  `switch` (combination change), `nav` (back button, choice-screen scroll, the summary with judgments left, combination change from the
+  summary), `switchrun` (「다음」 after a switch, 「하던 곳으로 →」, EN kicker at 320 px), `live-v7` (a v7 session made by the live code
+  resumes on the v8 page); `--backend` on a mock whose `gc_set` is v8: `be-switch` (counts + [7-x] deltas), `be-b`, `be-live-v7`, and
+  the go-live transitions from states the live v7 code leaves — `be-go-restart` (unfinished v7 → 「처음부터 다시 하기」 → v8 with
+  RestartOf), `be-go-done` (finished v7 Part → D1 'Part A/B 시작하기 약 40분'), `be-go-draft` (v7 next-Part draft → D6), `be-go-card`
+  (landing GC card → blank v8 start, restart_of)); real browser-UI back checks need an extension (`chrome.tabs.goBack`), not CDP `goBack`; landing redirects/resume banner: `node tools/test_site.js <mock url>`; CA resume/restart
   flow: `node tools/e2e_restart.js <mock url>`; CA set switch (a session started on the live set resumes on it):
   `node tools/e2e_set_switch.js <mock url> [live rev = origin/main]` — run it before deploying any change of `cases/active.json` `set`.
 - The landing banner (`assets/site.js`) hardcodes the CA key `t2d-ca:T2D-CA-2026:v3`: change it there too if `STUDY_ID` or the key suffix changes.
