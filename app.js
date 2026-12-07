@@ -1369,17 +1369,26 @@
         (rx.alternatives ? '<dt>' + esc(t('ca.rx.alternatives')) + '</dt><dd lang="ko">' + esc(rx.alternatives) + '</dd>' : '') +
       '</dl></div>';
   }
-  function rxListHTML(list) { return '<div class="rx-list">' + list.map(rxHTML).join('') + '</div>'; }
+  // 처방 약물의 보이는 순서 (PI 2026-12-07 「조합처방에 있어서 항상 신규가 젤 앞에. 그다음에 유지. 그다음에 중단이 젤 뒤에」, CA 도;
+  //   GC gc/gc.js rxOrder 와 같은 규칙): 신규 → 유지 → (그 밖의 결정) → 감량 → 중단, 같은 결정끼리는 답변의 순서 그대로 (안정 정렬).
+  //   화면 표시만 — 데이터·응답·저장된 진행 상태는 그대로 (글자 수 contentChars 도 순서와 관계없음)
+  var RX_RANK = { '신규': 0, '유지': 1, '감량': 2, '중단': 3 };
+  function rxRank(d) { d = String(d == null ? '' : d).trim(); return Object.prototype.hasOwnProperty.call(RX_RANK, d) ? RX_RANK[d] : 1.5; }
+  function rxOrder(list) {
+    return (list || []).map(function (rx, i) { return { rx: rx, i: i, r: rxRank(rx && rx.decision) }; })
+      .sort(function (a, b) { return (a.r - b.r) || (a.i - b.i); }).map(function (x) { return x.rx; });
+  }
+  function rxListHTML(list) { return '<div class="rx-list">' + rxOrder(list).map(rxHTML).join('') + '</div>'; }
 
   // 조합은 AI가 붙인 이름 대신 '조합 N' + 약물 구성으로 통일해 표시 (모델 간 표현 차이·순위 문구 노출 방지)
   function drugChipsHTML(cb) {
-    return '<div class="cc-drugs">' + cb.prescription.map(function (rx) {
+    return '<div class="cc-drugs">' + rxOrder(cb.prescription).map(function (rx) {
       var cls = DECISION_CLASS[rx.decision] || 'keep';
       return '<span class="drug ' + cls + '"><b lang="ko">' + esc(rx.drug) + '</b><em>' + decisionHTML(rx.decision) + '</em></span>';
     }).join('') + '</div>';
   }
   function drugLine(cb) {
-    return cb.prescription.filter(function (rx) { return rx.decision !== '중단'; }).map(function (rx) { return rx.drug; }).join(' + ');
+    return rxOrder(cb.prescription).filter(function (rx) { return rx.decision !== '중단'; }).map(function (rx) { return rx.drug; }).join(' + ');
   }
   function comboNo(n) { return t('ca.combo.no', { n: n }); }
   var POINTS = [['2.1', 'ca.combo.eff', 'eff'], ['2.2', 'ca.combo.safe', 'safe'], ['2.3', 'ca.combo.feas', 'feas']];

@@ -2716,6 +2716,8 @@ function makeV2() {
   const src = fs.readFileSync(path.join(ROOT, 'gc', 'gc.js'), 'utf8');
   const grab = (re, what) => { const m = src.match(re); if (!m) throw new Error('gc.js: ' + what + ' not found'); return m[0]; };
   const code = [grab(/var FIELD_TERMS = \{[^\n]*\};/, 'FIELD_TERMS'), grab(/var AFTER_CONSONANT = \{[^\n]*\};/, 'AFTER_CONSONANT'),
+    'var G = null;', grab(/function vStyle\(\) \{[^\n]*\}/, 'vStyle'), grab(/var DEDUCT_RE = [^\n]*;/, 'DEDUCT_RE'),
+    grab(/function deductTerms\(s\) \{[\s\S]*?\n  \}/, 'deductTerms'),
     grab(/function screenTerms\(s\) \{[\s\S]*?\n  \}/, 'screenTerms'), grab(/function questionText\(s\) \{[\s\S]*?\n  \}/, 'questionText'),
     'this.screenTerms = screenTerms; this.questionText = questionText;'].join('\n');
   const box = {};
@@ -2785,6 +2787,7 @@ function makeV2() {
   const grab = (re, what) => { const m = src.match(re); if (!m) throw new Error('gc.js: ' + what + ' not found'); return m[0]; };
   const box = {};
   vm.runInNewContext([grab(/var FIELD_TERMS = \{[^\n]*\};/, 'FIELD_TERMS'), grab(/var AFTER_CONSONANT = \{[^\n]*\};/, 'AFTER_CONSONANT'),
+    'var G = null;', fn('vStyle'), grab(/var DEDUCT_RE = [^\n]*;/, 'DEDUCT_RE'), fn('deductTerms'),
     fn('screenTerms'), fn('splitSents'), fn('mkTokens'), fn('refSentence'),
     'this.f = { screenTerms: screenTerms, splitSents: splitSents, refSentence: refSentence };'].join('\n'), box);
   const { screenTerms, splitSents, refSentence } = box.f;
@@ -2958,7 +2961,8 @@ function makeV2() {
   const GD = w.GC_DATA;
   const box = { unitItems: (k) => GD.units[k].items };
   vm.runInNewContext([grab(/var FIELD_TERMS = \{[^\n]*\};/, 'FIELD_TERMS'), grab(/var AFTER_CONSONANT = \{[^\n]*\};/, 'AFTER_CONSONANT'),
-    grab(/var PEER_N = [\s\S]*?var PEER_RE = [^;]*;/, 'PEER_N … PEER_RE'), fn('screenTerms'), fn('natCmp'), fn('akIdx'), fn('peerCites'), fn('peerAt'),
+    grab(/var PEER_N = [\s\S]*?var PEER_RE = [^;]*;/, 'PEER_N … PEER_RE'), 'var G = null;', fn('vStyle'), grab(/var DEDUCT_RE = [^\n]*;/, 'DEDUCT_RE'),
+    fn('deductTerms'), fn('screenTerms'), fn('natCmp'), fn('akIdx'), fn('peerCites'), fn('peerAt'),
     'this.f = { screenTerms: screenTerms, akIdx: akIdx, peerCites: peerCites, peerAt: peerAt };'].join('\n'), box);
   const F = box.f;
   const fx = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools', 'fixtures', 'gc_peer_cites.json'), 'utf8'));
@@ -3026,11 +3030,11 @@ function makeV2() {
   const box = {
     t: (k, v) => k + (v ? JSON.stringify(v) : ''), uiLang: () => 'ko',
     auditOf: (item, n) => item.audits[(n || 1) - 1],
-    isTracks: () => true, sessKind: () => 'audit_check', multiAud: () => false
+    isTracks: () => true, sessKind: () => 'audit_check', multiAud: () => false, isAK8: () => false
   };
   vm.runInNewContext([grab(/var ALL_Q = \[[^\n]*\];/, 'ALL_Q'), grab(/var DECISION_CLASS = \{[^\n]*\};/, 'DECISION_CLASS'),
-    grab(/var CLAUSE_RE = [^\n]*;/, 'CLAUSE_RE'), grab(/var EL_BEFORE_RE = [^\n]*;/, 'EL_BEFORE_RE'),
-    ...['esc', 'ko', 'fmtCost', 'decisionHTML', 'coverageHTML', 'rxDoseHTML', 'rxHTML', 'rxTableHTML', 'normMap', 'quoteSpans', 'akSpans', 'akQ',
+    grab(/var CLAUSE_RE = [^\n]*;/, 'CLAUSE_RE'), grab(/var EL_BEFORE_RE = [^\n]*;/, 'EL_BEFORE_RE'), grab(/var RX_RANK = \{[^\n]*\};/, 'RX_RANK'),
+    ...['esc', 'ko', 'fmtCost', 'decisionHTML', 'coverageHTML', 'rxDoseHTML', 'rxHTML', 'rxRank', 'rxOrder', 'rxShown', 'rxTableHTML', 'normMap', 'quoteSpans', 'akSpans', 'akQ',
       'akNormQ', 'answerParts', 'partsContain', 'findQuote', 'findQuoteAnyCombo', 'parseEvidence', 'auditRefs', 'isGuideRef', 'refKind',
       'answerRefs', 'akRxTexts', 'akInRx', 'akRxCombo', 'akAnsMiss', 'akRaterAnsMiss', 'akAuditAnsMiss', 'isOwnCritRef', 'akRubricGuide',
       'labFamily', 'critHeads', 'sentLabels', 'clauseRanges', 'akCritMarks', 'srcSegs', 'locateSegs', 'akCiteList', 'akSharedQs',
@@ -3113,6 +3117,236 @@ function makeV2() {
   const st = F.statsHTML({ rA: 3, rD: 1, aA: 2, aD: 2, a2A: 0, a2D: 0, pA: 0, pB: 0, pS: 0 });
   ok('v7.1 S2: audit_check stats = 「AI 채점 동의 · 비동의」 3 · 1, then 「AI 감사 동의 · 비동의」 2 · 2',
     /<b>3 · 1<\/b><span>gc\.stat\.r<\/span>[\s\S]*<b>2 · 2<\/b><span>gc\.stat\.a<\/span>/.test(st) && (st.match(/class="stat"/g) || []).length === 2, st);
+})();
+
+// ---- Set v8 screen (GC_DATA.screen 'ak8', verdict_style 'deduct'; display only — PI 2026-12-07). D: the AI texts' report terms
+// 'Met' / 'Not met' become the screen words 감점 / 감점 없음 (deductTerms inside screenTerms) — every text that passes screenTerms,
+// with the particle after them right, 'Metformin' and English words untouched, and the peer cites read the same. B: the criterion
+// as bullets (critFrags / critListHTML): every v8 criterion's text kept in order, every AI Rater / AI audit mark on the same
+// characters. R: the prescription order 신규 → 유지 → (other) → 감량 → 중단, stable (gc.js under ak8, app.js always). P: a
+// guideline passage as 국문 번역 + 원문 (psgKoEnHTML): a Korean sentence is marked exactly when its English sentence holds a mark.
+(function () {
+  const src = fs.readFileSync(path.join(ROOT, 'gc', 'gc.js'), 'utf8');
+  const fnIn = (code, name, file) => {   // a whole function by brace matching (the braces inside these functions' regexes and strings are balanced)
+    const i = code.indexOf('function ' + name + '(');
+    if (i < 0) throw new Error(file + ': function ' + name + ' not found');
+    for (let k = code.indexOf('{', i), d = 0; k < code.length; k++) {
+      if (code[k] === '{') d++;
+      else if (code[k] === '}' && --d === 0) return code.slice(i, k + 1);
+    }
+    throw new Error(file + ': function ' + name + ' not closed');
+  };
+  const fn = (name) => fnIn(src, name, 'gc.js');
+  const grab = (re, what) => { const m = src.match(re); if (!m) throw new Error('gc.js: ' + what + ' not found'); return m[0]; };
+  const w = {};
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'gc', 'data', 'sets', 'v8', 'gc_items.js'), 'utf8'), { window: w });
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'data', 'sets', 'v8', 'cases.js'), 'utf8'), { window: w });
+  const GD = w.GC_DATA, OUTS = w.T2D_DATA.outputs;
+  ok('v8: GC_DATA.verdict_style = deduct, screen = ak8', GD.verdict_style === 'deduct' && GD.screen === 'ak8', GD.verdict_style + ' ' + GD.screen);
+  const items = [];
+  Object.keys(GD.units).forEach((k) => GD.units[k].items.forEach((it) => items.push([it, OUTS[GD.units[k].out || k], k])));
+  const box = {
+    G: GD, S: null, ui: { akMore: {} }, unitItems: (k) => GD.units[k].items,
+    t: (k, v) => k + (v ? JSON.stringify(v) : ''), uiLang: () => 'ko', auditOf: (item, n) => item.audits[(n || 1) - 1],
+    isTracks: () => true, sessKind: () => 'audit_check', multiAud: () => false, isAK8: () => true
+  };
+  vm.runInNewContext([grab(/var FIELD_TERMS = \{[^\n]*\};/, 'FIELD_TERMS'), grab(/var AFTER_CONSONANT = \{[^\n]*\};/, 'AFTER_CONSONANT'),
+    grab(/var DEDUCT_RE = [^\n]*;/, 'DEDUCT_RE'), grab(/var PEER_N = [\s\S]*?var PEER_RE = [^;]*;/, 'PEER_N … PEER_RE'),
+    grab(/var CLAUSE_RE = [^\n]*;/, 'CLAUSE_RE'), grab(/var EL_BEFORE_RE = [^\n]*;/, 'EL_BEFORE_RE'), grab(/var RX_RANK = \{[^\n]*\};/, 'RX_RANK'),
+    grab(/var AK_PSG_MAX = [^;]*;/, 'AK_PSG_MAX'),
+    ...['vStyle', 'deductTerms', 'screenTerms', 'natCmp', 'akIdx', 'peerCites', 'peerAt', 'esc', 'normMap', 'quoteSpans', 'akSpans', 'akQ',
+      'markRanges', 'hl2', 'nRanges', 'parseEvidence', 'auditRefs', 'isGuideRef', 'refKind', 'isOwnCritRef', 'labFamily', 'critHeads', 'sentLabels',
+      'clauseRanges', 'akCritMarks', 'critDepths', 'critSents', 'critFrags', 'clipRanges', 'critListHTML', 'rxRank', 'rxOrder', 'rxShown',
+      'srcMap', 'srcSegs', 'segInfo', 'locateSegs', 'akRubricGuide', 'akCiteList', 'psgTr', 'psgSentMarks', 'akMoreHTML', 'psgKoEnHTML'].map(fn),
+    'this.f = { screenTerms: screenTerms, deductTerms: deductTerms, peerCites: peerCites, critSents: critSents, critFrags: critFrags,' +
+    ' critListHTML: critListHTML, akCritMarks: akCritMarks, auditRefs: auditRefs, rxOrder: rxOrder, rxShown: rxShown, srcMap: srcMap,' +
+    ' srcSegs: srcSegs, akCiteList: akCiteList, akSpans: akSpans, psgTr: psgTr, psgSentMarks: psgSentMarks, psgKoEnHTML: psgKoEnHTML };'].join('\n'), box);
+  const F = box.f;
+  const MET = /(^|[^A-Za-z])(Not\s+[Mm]et|Met)(?![A-Za-z])/g, LATIN_MET = /[A-Za-z]*[Mm]et[A-Za-z]*/g;
+  const latin = (s) => (String(s).match(LATIN_MET) || []).filter(x => !/^(Met|met)$/.test(x));
+
+  // D: over every text of v8 that the screen passes through screenTerms (AI Rater reasons, audit opinions, reference labels / texts)
+  let nRaw = 0, nTexts = 0;
+  const left = [], latinBad = [];
+  items.forEach(([it]) => {
+    const texts = [it.rater.reason].concat(it.audits.map(a => a.explanation),
+      [].concat(it.rater.refs || [], ...it.audits.map(a => a.refs || [])).map(x => [x.label, x.text]).flat()).filter(Boolean);
+    texts.forEach((s) => {
+      nTexts++;
+      const hits = (s.match(MET) || []).length, shown = F.screenTerms(s);
+      nRaw += hits;
+      if ((shown.match(MET) || []).length) left.push(it.id + ': ' + shown.slice(0, 60));
+      if (JSON.stringify(latin(s)) !== JSON.stringify(latin(shown))) latinBad.push(it.id);
+    });
+  });
+  ok('v8 D: the raw AI texts use the report terms Met / Not met (' + nRaw + ' times in ' + nTexts + ' texts) — the check is not vacuous', nRaw >= 18, String(nRaw));
+  ok('v8 D: no Met / Not met left in any AI text as shown (screenTerms, verdict_style deduct)', !left.length, left.slice(0, 3).join(' | '));
+  ok('v8 D: Latin words holding "met" (Metformin, metformin …) are untouched', !latinBad.length, latinBad.slice(0, 3).join(' | '));
+  const byId = (id) => items.find(x => x[0].id === id)[0];
+  ok("v8 D: P051_gpt|C2|Q3.8-15 'Met(감점)이므로' → '감점이므로'", F.screenTerms(byId('P051_gpt|C2|Q3.8-15').audits[0].explanation).indexOf('누락으로 감점이므로') >= 0);
+  ok("v8 D: P051_gpt|C1|Q3.7-04 '판정(Not met)은' → '판정(감점 없음)은'", F.screenTerms(byId('P051_gpt|C1|Q3.7-04').audits[0].explanation).indexOf('판정(감점 없음)은 맞습니다') >= 0);
+  const cases = [['Met으로 판정', '감점으로 판정'], ['Met을 받은', '감점을 받은'], ['Not met이어야', '감점 없음이어야'], ['Not met입니다.', '감점 없음입니다.'],
+    ['Not met을 받은', '감점 없음을 받은'], ['판정(Not met)은', '판정(감점 없음)은'], ['Met(감점)이므로', '감점이므로'], ['Met (감점)', '감점'],
+    ['Met로 판정', '감점으로 판정'], ['Met를', '감점을'], ['Met가', '감점이'], ['Not met는', '감점 없음은'], ['Met와 Not met', '감점과 감점 없음'],
+    ['Met (−1)로', '감점으로'], ['Met(-1)', '감점'], ['Not met (0)으로', '감점 없음으로'], ['Not met(0)', '감점 없음'], ['Not Met', '감점 없음'],
+    ['Metformin은 Met입니다', 'Metformin은 감점입니다'], ['metformin, Metformin XR', 'metformin, Metformin XR'], ['goals are met. metric', 'goals are met. metric'],
+    ['Rater도 Met으로', 'AI 채점도 감점으로'], ['MetS', 'MetS']];
+  const badCase = cases.filter(c => F.screenTerms(c[0]) !== c[1]).map(c => c[0] + ' → ' + F.screenTerms(c[0]));
+  ok('v8 D: particles after 감점 / 감점 없음 (으로 · 을 · 이 · 은 · 과) and words left alone (' + cases.length + ' cases)', !badCase.length, badCase.join(' | '));
+  box.G = { verdict_style: 'criterion' };
+  eq('v8 D: other sets (verdict_style criterion, v7) keep the report terms', F.screenTerms('Rater도 Met으로 판정, Not met입니다'), 'AI 채점도 Met으로 판정, Not met입니다');
+  box.G = GD;
+  // peer cites read the shown text as the raw one (the markers 「조합 k 판정」 / 「Qx 판정」 stay where they are)
+  let nPeer = 0;
+  const badPeer = [];
+  items.forEach(([it]) => {
+    const raw = { audit: (it.audits[0] || {}).explanation || '', rater: it.rater.reason || '' }, a = [], b = [];
+    ['audit', 'rater'].forEach((by) => {
+      F.peerCites(raw[by], Number(it.combo), it.element).forEach(x => a.push([by, x.combo, x.element]));
+      F.peerCites(F.screenTerms(raw[by]), Number(it.combo), it.element).forEach(x => b.push([by, x.combo, x.element]));
+    });
+    nPeer += a.length;
+    if (JSON.stringify(a) !== JSON.stringify(b) || JSON.stringify(a) !== JSON.stringify((it.peers || []).map(p => [p.by, p.combo, p.element]))) badPeer.push(it.id);
+  });
+  ok('v8 D: peer cites over the shown text (감점 words) = over the raw text = the data\'s peers (' + nPeer + ' cites)', !badPeer.length, badPeer.slice(0, 3).join(' | '));
+
+  // B: criterion bullets — text and marks kept
+  const dec = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+  const flagsOf = (html) => {   // [[char, flag]] of the visible text (flag 1 = AI 채점 mark, 2 = AI 감사 mark)
+    const res = [];
+    let f = 0;
+    html.split(/(<[^>]+>)/).forEach((tok) => {
+      if (!tok) return;
+      if (tok[0] === '<') {
+        const m = tok.match(/^<mark class="gc-hl([^"]*)">$/);
+        if (m) f = (/\br\b/.test(m[1]) ? 1 : 0) | (/\ba\b/.test(m[1]) ? 2 : 0) | (/\bq\b/.test(m[1]) ? 4 : 0);
+        else if (tok === '</mark>') f = 0;
+        return;
+      }
+      Array.from(dec(tok)).forEach(ch => res.push([ch, f]));
+    });
+    return res;
+  };
+  const want = (s, rr, ar) => Array.from(s).map((ch, i) => [ch, (rr.some(r => r[0] <= i && i < r[1]) ? 1 : 0) | (ar.some(r => r[0] <= i && i < r[1]) ? 2 : 0)]);
+  const nows = (xs) => JSON.stringify(xs.filter(x => !/\s/.test(x[0])));
+  const seenCrit = {};
+  let nCrit = 0, nBul = 0, nNest = 0, nMarks = 0;
+  const badText = [], badMark = [], badTag = [], badLead = [];
+  items.forEach(([it]) => {
+    const crit = String(it.criterion || '');
+    if (!crit.trim()) return;
+    const R = F.akCritMarks(it, it.rater.refs, it.rater.reason), A = F.akCritMarks(it, F.auditRefs(it.audits[0]), it.audits[0].explanation);
+    nMarks += R.ranges.length + A.ranges.length;
+    const html = F.critListHTML(crit, R.ranges, A.ranges);
+    if (nows(flagsOf(html)) !== nows(want(crit, R.ranges, A.ranges))) badMark.push(it.id);
+    if (seenCrit[crit]) return;
+    seenCrit[crit] = 1; nCrit++;
+    const fr = F.critFrags(crit);
+    if (fr.map(x => crit.slice(x.a, x.b)).join('').replace(/\s+/g, '') !== crit.replace(/\s+/g, '') || fr.some((x, i) => i && x.a < fr[i - 1].b)) badText.push(it.element);
+    if (!/^감점/.test(crit.slice(fr[0].a, fr[0].b)) || fr[0].lvl !== 0) badLead.push(it.element);
+    nBul += fr.filter(x => x.lvl >= 1).length; nNest += fr.filter(x => x.lvl >= 2).length;
+    const opens = (html.match(/<(ul|li)\b/g) || []).length, closes = (html.match(/<\/(ul|li)>/g) || []).length;
+    if (opens !== closes || /<li>\s*<\/li>/.test(html)) badTag.push(it.element);
+  });
+  ok('v8 B: every v8 criterion (' + nCrit + ') starts with its lead line 「감점: …」', nCrit > 20 && !badLead.length, badLead.slice(0, 3).join(' | '));
+  ok('v8 B: the bullets put together = the criterion (whitespace aside), in order, nothing twice', !badText.length, badText.slice(0, 3).join(' | '));
+  ok('v8 B: bullets and nested bullets exist (' + nBul + ' bullets, ' + nNest + ' nested)', nBul > nCrit && nNest > 0, nBul + ' ' + nNest);
+  ok('v8 B: the list HTML is balanced (ul / li) with no empty bullet', !badTag.length, badTag.slice(0, 3).join(' | '));
+  ok('v8 B: every AI 채점 / AI 감사 mark of every judgment lands on the same characters as over the paragraph (' + nMarks + ' ranges)', nMarks > 0 && !badMark.length, badMark.slice(0, 3).join(' | '));
+  eq('v8 B: sentences — a decimal, an abbreviation and a period inside parentheses do not end a sentence; \'.)\' does',
+    JSON.stringify(F.critSents('감점: HbA1c 7.0% 이상인데(예: 1. 2. 단계) e.g. 증량하지 않음. 다만 (가) 해당 없음(…이다.) 다음.').map(r => r[1])),
+    JSON.stringify([46, 65, 69]));
+  const fr1 = F.critFrags('감점: A인데 (가) 하나 (1) 첫째 (2) 둘째 (나) 둘. 다만 셋이다.');
+  eq('v8 B: lead + (가) with nested (1)(2) + (나) + the remaining sentence as its own bullet',
+    JSON.stringify(fr1.map(x => x.lvl)), JSON.stringify([0, 1, 2, 2, 1, 1]));
+  eq('v8 B: one sentence without clause labels = one paragraph', F.critListHTML('감점: 목표를 정하지 않음.', [], []), '<p class="gc-ak-ct" lang="ko">감점: 목표를 정하지 않음.</p>');
+
+  // R: prescription order (stable), gc.js under ak8 only, app.js (CA) always
+  const rx = ['중단', '유지', '증량', '신규', '감량', '유지', '신규', ''].map((d, i) => ({ drug: 'd' + i, decision: d }));
+  const wantRx = 'd3,d6,d1,d5,d2,d7,d4,d0';
+  eq('v8 R: gc.js rxOrder = 신규 → 유지 → (other, kept in order) → 감량 → 중단, stable', F.rxOrder(rx).map(x => x.drug).join(), wantRx);
+  eq('v8 R: gc.js rxShown sorts under ak8 …', F.rxShown(rx).map(x => x.drug).join(), wantRx);
+  box.isAK8 = () => false;
+  eq('v8 R: … and keeps the answer\'s order otherwise (v1–v7)', F.rxShown(rx).map(x => x.drug).join(), rx.map(x => x.drug).join());
+  box.isAK8 = () => true;
+  eq('v8 R: the input list is not changed', rx.map(x => x.drug).join(), 'd0,d1,d2,d3,d4,d5,d6,d7');
+  const app = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8'), abox = {};
+  vm.runInNewContext([app.match(/var RX_RANK = \{[^\n]*\};/)[0], fnIn(app, 'rxRank', 'app.js'), fnIn(app, 'rxOrder', 'app.js'), 'this.rxOrder = rxOrder;'].join('\n'), abox);
+  eq('v8 R: app.js (CA) rxOrder = the same order', abox.rxOrder(rx).map(x => x.drug).join(), wantRx);
+  let nCb = 0;
+  const badRx = [];
+  Object.keys(OUTS).forEach((k) => (OUTS[k].combinations || []).forEach((cb, c) => {
+    nCb++;
+    const a = F.rxOrder(cb.prescription), b = abox.rxOrder(cb.prescription);
+    const rk = (d) => ({ '신규': 0, '유지': 1, '감량': 2, '중단': 3 }[d] ?? 1.5);
+    if (a.length !== cb.prescription.length || a.some((x, i) => x !== b[i]) || a.some((x, i) => i && rk(x.decision) < rk(a[i - 1].decision)) ||
+      cb.prescription.some(x => a.indexOf(x) < 0)) badRx.push(k + ' C' + (c + 1));
+  }));
+  ok('v8 R: every v8 combination (' + nCb + '): a permutation in rank order, gc.js = app.js', nCb > 0 && !badRx.length, badRx.slice(0, 3).join(' | '));
+
+  // P: passages as 국문 번역 + 원문
+  let nPsg = 0, nTr = 0;
+  const badTr = [];
+  Object.keys(GD.sources || {}).forEach((el) => {
+    const it = items.find(x => x[0].element === el);
+    if (!it) return;
+    F.srcSegs(it[0]).forEach((sg, k) => {
+      nPsg++;
+      const tr = F.psgTr(GD.sources[el], k, sg);
+      if (!tr) { badTr.push(el + '#' + k); return; }
+      nTr++;
+      if (tr.s.some((sp, i) => i && sp[0] < tr.s[i - 1][1]) || tr.s.map(sp => sg.slice(sp[0], sp[1])).join('').replace(/\s+/g, '') !== sg.replace(/\s+/g, '')) badTr.push(el + '#' + k + ' spans');
+    });
+  });
+  ok('v8 P: every passage of every shown element has a valid translation (' + nTr + '/' + nPsg + '): sentence spans in order, covering the passage', nPsg > 0 && !badTr.length, badTr.slice(0, 5).join(' | '));
+  const tr0 = { s: [[0, 10], [11, 20], [21, 30], [31, 40]], ko: ['가가.', '나나.', '다다.', '라라.'] };
+  eq('v8 P: sentence marks — 1 = AI 채점, 2 = AI 감사, 3 = both, 0 = none (overlap, not touch)',
+    JSON.stringify(F.psgSentMarks(tr0, [[12, 15], [30, 31]], [[25, 33], [5, 6]])), JSON.stringify([2, 1, 2, 2]));
+  const koMarks = (html) => {   // data-s → mark class of the Korean sentence (first occurrence: the shown block, not 「전체 문단」)
+    const res = {};
+    (html.match(/<span class="gc-ks" data-s="\d+">(?:<mark class="gc-hl[^"]*">)?/g) || []).forEach((m) => {
+      const i = Number(m.match(/data-s="(\d+)"/)[1]), c = m.match(/<mark class="gc-hl([^"]*)">/);
+      if (!(i in res)) res[i] = c ? (/\br\b/.test(c[1]) ? 1 : 0) | (/\ba\b/.test(c[1]) ? 2 : 0) : 0;
+    });
+    return res;
+  };
+  let nEnt = 0, nLong = 0, nMk = 0;
+  const badKo = [], badEn = [], badLong = [];
+  items.forEach(([it]) => {
+    const segs = F.srcSegs(it), sm = F.srcMap(it);
+    const rq = {};
+    F.akCiteList(it, it.rater.refs, 'r').forEach((e) => { if (e.t === 'psg') rq[e.k] = e.qs; });
+    [['r', F.akCiteList(it, it.rater.refs, 'r')], ['a', F.akCiteList(it, F.auditRefs(it.audits[0]), 'a')]].forEach(([who, list]) => list.forEach((e) => {
+      if (e.t !== 'psg') return;
+      const txt = segs[e.k] || '', tr = F.psgTr(sm, e.k, txt);
+      if (!tr) return;
+      nEnt++;
+      let own = [], oth = [];
+      e.qs.forEach(q => { own = own.concat(F.akSpans(txt, q)); });
+      if (who === 'a') { (e.qr || []).forEach(q => { oth = oth.concat(F.akSpans(txt, q)); }); if (JSON.stringify(e.qr || null) !== JSON.stringify(rq[e.k] || null)) badEn.push(it.id + ' qr'); }
+      const rr = who === 'a' ? oth : own, ar = who === 'a' ? own : [];
+      const mk = F.psgSentMarks(tr, rr, ar), html = F.psgKoEnHTML(tr, txt, rr, ar, who + ':p' + e.k), km = koMarks(html.split('<details')[0]);
+      nMk += mk.filter(Boolean).length;
+      const long = txt.length > 360 && mk.some(Boolean) && !mk.every(Boolean);
+      const shownIdx = Object.keys(km).map(Number);   // (km = the shown block only)
+      const wantIdx = mk.map((m, i) => i).filter(i => !long || mk[i]);
+      if (JSON.stringify(shownIdx) !== JSON.stringify(wantIdx) || wantIdx.some(i => km[i] !== mk[i])) badKo.push(it.id + ' ' + who + ' #' + e.k);
+      const full = long ? html.slice(html.indexOf('<details')) : html;
+      const en = full.slice(full.indexOf('gc-psg-en'));
+      if (nows(flagsOf(en.slice(en.indexOf('>') + 1, en.indexOf('</p>')))) !== nows(want(txt, rr, ar))) badEn.push(it.id + ' ' + who + ' #' + e.k);
+      if (long) { nLong++; if (!/<details class="gc-more gc-ak-more"[^>]*><summary>gc\.ak\.psgFull<\/summary>/.test(html)) badLong.push(it.id + ' ' + who + ' #' + e.k); }
+    }));
+  });
+  ok('v8 P: every Korean sentence is marked exactly when its English sentence holds a quote mark, in the right colour (' + nEnt + ' passage entries, ' + nMk + ' marked sentences)', nEnt > 0 && nMk > 0 && !badKo.length, badKo.slice(0, 3).join(' | '));
+  ok('v8 P: the English original keeps the exact quote marks; ③ carries the AI Rater\'s quotes of the same passage', !badEn.length, badEn.slice(0, 3).join(' | '));
+  ok('v8 P: a long passage with marks shows only its marked sentences + 「전체 문단」 (' + nLong + ' such entries)', !badLong.length, badLong.slice(0, 3).join(' | '));
+  const long0 = { s: [[0, 200], [201, 400], [401, 600]], ko: ['일.', '이.', '삼.'] }, en0 = 'x'.repeat(600);
+  const h0 = F.psgKoEnHTML(long0, en0, [[450, 460]], [], 'k');
+  ok('v8 P: a long passage → the marked sentence only, \'…\' before it, and the full paragraph behind 「전체 문단」',
+    /^<div class="gc-psg2"><p class="gc-psg-h">gc\.ak\.psgKo<\/p><p class="gc-psg-t gc-psg-ko" lang="ko">… <span class="gc-ks" data-s="2"><mark class="gc-hl r">삼\.<\/mark><\/span><\/p>/.test(h0) &&
+    (h0.match(/data-s="/g) || []).length === 4, h0.slice(0, 200));
+  ok('v8 P: without marks (or with neutral marks: q) the whole passage', (F.psgKoEnHTML(long0, en0, [], [], 'k').match(/data-s="/g) || []).length === 3 &&
+    /<mark class="gc-hl q">일\.<\/mark>/.test(F.psgKoEnHTML(long0, en0, [[5, 9]], [], '', true)));
 })();
 
 console.log(`\n${passes} passed, ${failures} failed`);

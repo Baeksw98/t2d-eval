@@ -89,6 +89,13 @@ window.GC_CONFIG = {
         en: { label: 'Not met (0)', hint: 'The deduction criterion does not apply · no deduction' } },
       deducted: { label: 'Met (−1)', hint: '감점 기준에 해당함 · 1점 감점',
         en: { label: 'Met (−1)', hint: 'The deduction criterion applies · 1 point deducted' } }
+    },
+    // 'deduct' = 세트 v8~ (PI 2026-12-07): 화면 말 '감점' / '감점 없음' (AI 글의 'Met' / 'Not met' 도 화면에서는 이 말로 — gc.js deductTerms)
+    deduct: {
+      met: { label: '감점 없음', hint: '감점 기준에 해당하지 않음',
+        en: { label: 'No deduction', hint: 'The deduction criterion does not apply' } },
+      deducted: { label: '감점', hint: '감점 기준에 해당함 · 1점 감점',
+        en: { label: 'Deduction', hint: 'The deduction criterion applies · 1 point deducted' } }
     }
   },
 

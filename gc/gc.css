@@ -757,6 +757,19 @@ details.gc-rx[open] { padding-bottom: 14px; }
 .gc-ak-ent-t { margin: 0; font-size: 14.5px; line-height: 1.65; color: var(--text); }
 .gc-ak-ent .qloc.miss { margin-top: 6px; }
 .gc-ak-ent .gc-psg { background: var(--card); }
+/* 세트 v8 (ak8): 감점 기준 = 머리 줄 + 글머리표 (번호 '(가)'는 항목 앞에 그대로) · 가이드라인 발췌 = 국문 번역(위) + 원문(아래) */
+.gc-ak-clw .gc-ak-cl-lead { margin: 0; }
+.gc-ak-cl { margin: 4px 0 0; padding-left: 1.25em; list-style: disc; }
+.gc-ak-cl ul { margin: 2px 0 0; padding-left: 1.15em; list-style: circle; }
+.gc-ak-cl ul ul { list-style: square; }
+.gc-ak-cl li { margin-top: 3px; line-height: 1.65; }
+.gc-ak-cl li::marker { color: var(--faint); }
+.gc-rd-peer .gc-ak-elem > .gc-ak-ct { margin-top: 8px; font-size: 14.5px; }
+.gc-psg2 .gc-psg-h { margin: 0 0 2px; font-size: 12px; font-weight: 800; color: var(--muted); letter-spacing: .02em; line-height: 1.5; }
+.gc-psg2 .gc-psg-t + .gc-psg-h { margin-top: 8px; }
+.gc-psg2 .gc-psg-en { font-size: 14px; line-height: 1.65; }
+.gc-ak-ent .gc-psg2 .gc-psg-en { font-size: 14px; }
+.gc-ak-pnl details.gc-more > .gc-psg2 { margin-top: 2px; }
 .gc-ak-est {
   display: inline-block; margin-left: 4px; padding: 0 5px; border: 1px solid var(--line-2); border-radius: 6px;
   font-size: 11.5px; font-weight: 800; color: var(--muted); line-height: 1.6; vertical-align: 1px;
