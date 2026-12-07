@@ -80,6 +80,18 @@
  *             RaterAgree, AuditAgree, Combo, Cell).
  *   be-live-v7 a v7 ?test=1 session of the live code (two judgments), then the working tree's /gc/?test=1: the restart question with
  *             the 'method changed' line → 「이어서 하기」 → v7 screens (Met wording) → a third judgment stored with SetId v7.
+ *   The go-live of set v8 (states the live v7 code leaves on a device, then the working tree):
+ *   be-go-restart  an unfinished v7 session → /gc/?test=1 → the restart question (+ 'method changed') → 「처음부터 다시 하기」 → the
+ *             v8 start screen with 「검증 방식이 바뀌어 …」, name / profile prefilled, Part A preselected, consent again → the v8
+ *             session: restart_of = the v7 session, the same evaluator id (gc_start, GC_Sessions.RestartOf / EvaluatorId).
+ *   be-go-done  a finished v7 Part A whose finish payload was not sent (decision D1) → /gc/?test=1: the done screen offers the v8
+ *             Parts ('Part A 시작하기 약 40분', 'Part B …'), no continuation into v7's Part B → 'Part B' → ?part=B&test=1, the unsent
+ *             answers in the queue (delivered once), the prefilled v8 start screen → an unlinked v8 session without restart_of.
+ *   be-go-draft  the v7 next-Part draft (decision D6; iPhone SE dark) → the landing item 「검증 방식이 바뀌었습니다」 → /gc/?test=1:
+ *             the draft cleared, its unsent answers delivered once, the v8 start screen with no Part preselected → Part B unlinked.
+ *   be-go-card  an unfinished v7 session (iPad dark) → the landing GC card (gc/?restart=1; the banner's 「이어서 하기」 = plain gc/)
+ *             → a BLANK v8 start screen → the same name → restart_of = the v7 session, the same evaluator id (a real session: the
+ *             card's link has no test=1).
  */
 'use strict';
 const { chromium, devices } = require('playwright');
@@ -566,6 +578,7 @@ function watchPage(R, page) {
     if (m.type() !== 'error') return;
     const url = (m.location() && m.location().url) || '';
     if (/jsdelivr|fonts\.|pretendard/i.test(url + m.text())) return;
+    if (R.execRoute && /gc-exec|ERR_FAILED|Failed to load resource|Failed to fetch/i.test(url + ' ' + m.text())) return;   // the web app made unreachable on purpose
     R.fail(`console error: ${m.text()} ${url}`);
   });
   page.on('request', r => {
@@ -2280,6 +2293,280 @@ async function runBeLiveV7(browser) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
+// The go-live of set v8 (backend mode, ?test=1 sessions on the mock): states the live v7 site (--live) leaves on a device, then the
+// working tree with gc_set v8. be-go-restart: an unfinished v7 session → 「처음부터 다시 하기」 → the prefilled v8 start screen with the
+// 'method changed' notice → the v8 session restart_of = the v7 one (GC_Sessions.RestartOf, the same EvaluatorId). be-go-done: a
+// finished v7 Part (decision D1) → the done screen offers the v8 Parts ('Part A 시작하기 약 40분') → the prefilled start screen of the
+// chosen Part → an unlinked v8 session, no restart_of. be-go-draft: the v7 next-Part draft (decision D6) → the landing item
+// 「검증 방식이 바뀌었습니다」 → /gc/?test=1: the draft cleared, its unsent answers delivered once, the v8 start screen (no Part
+// preselected) → an unlinked v8 session. be-go-card: an unfinished v7 session → the landing GC card (gc/?restart=1) → a BLANK v8 start
+// screen → the same name → restart_of = the v7 session.
+// ---------------------------------------------------------------------------------------------------------------------------
+const RS_REAL = 'gc:restart:v2';
+const rsGet = async (page) => JSON.parse((await lsGet(page, RS_REAL)) || 'null');
+const LIVE_NAME = 'E2E 라이브';
+async function waitQueueEmpty(page) {
+  await page.waitForFunction(() => localStorage.getItem('gc:state:v2:unsent') === null, null, { timeout: 15000 }).catch(() => {});
+  return (await lsGet(page, 'gc:state:v2:unsent')) === null;
+}
+// the live code: from the current step to its done screen — each answer's combination with the fewest judgments, agree / agree
+async function liveV7Finish(R, label, o = {}) {
+  const page = R.page;
+  for (let n = 0; n < 200; n++) {
+    const s = await S(page);
+    if (s.screen === 'final') break;
+    if (s.c) {
+      const k = s.order[s.u], c = [1, 2, 3].sort((a, b) => akItemsOf(G7, k, a).length - akItemsOf(G7, k, b).length)[0];
+      if (!(s.choices || {})[k]) await page.click(`[data-pick="${c}"]`);
+      await clickNext(R, `${label} pick ${s.u + 1}`);
+      continue;
+    }
+    await page.click('#gcQ1 [data-q1="1"]');
+    await page.waitForSelector('#gcQ2 [data-q2="1"]');
+    await page.click('#gcQ2 [data-q2="1"]');
+    await clickNext(R, `${label} judgment ${n}`);
+  }
+  if (o.failAtFinal) {   // the web app unreachable from the final screen on: the finish payload stays in the outbox
+    await page.waitForFunction(() => !window.__GC_APP__.state().outbox.length, null, { timeout: 10000 }).catch(() => {});
+    R.execRoute = (u) => /\/gc-exec$/.test(u.pathname);
+    await R.ctx.route(R.execRoute, route => route.abort());
+  }
+  const fields = await page.$$eval('#endItems .seg[data-field]', els => els.map(e => e.getAttribute('data-field')));
+  for (const [i, f] of fields.entries()) await page.click(`#endItems .seg[data-field="${f}"] button >> nth=${(i + 2) % 5}`);
+  await sleep(520);
+  await page.click('#submitBtn');
+  await page.waitForFunction(() => window.__GC_APP__.state().screen === 'done', null, { timeout: 8000 });
+  await sleep(800);
+  return S(page);
+}
+async function execBack(R) {   // the web app reachable again
+  if (R.execRoute) await R.ctx.unroute(R.execRoute);
+  await sleep(300);
+  R.execRoute = null;
+}
+// the v8 start screen after a v7 state was replaced by a new-method start: the notice, nothing of the v7 session / draft left; the
+//   name and profile prefilled, eligibility + consent asked again, the Part o.part ('' = none) preselected, no Part marked done
+async function checkV8MethodStart(R, label, o) {
+  const page = R.page;
+  await page.waitForFunction(() => window.GC_DATA && window.GC_DATA.set_id === 'v8' && document.getElementById('eligCard'), null, { timeout: 20000 });
+  await sleep(300);
+  const a = await page.evaluate(() => ({ note: (document.getElementById('changedNote') || {}).textContent || null, state: localStorage.getItem('gc:state:v2'),
+    draft: localStorage.getItem('gc:draft:v2'), s: !!window.__GC_APP__.state(), ask: !!document.getElementById('resumeAsk') }));
+  R.check(a.note === T('gc.intro.changed') && !a.ask, `[${label}] 'method changed' notice ${JSON.stringify(a.note)} (question shown ${a.ask})`);
+  R.check(!a.s && a.state === null && a.draft === null, `[${label}] session ${a.s} gc:state:v2 ${a.state ? 'kept' : 'gone'} gc:draft:v2 ${a.draft ? 'kept' : 'gone'}`);
+  await checkScreen(R, label + ' start');
+  await page.click('[data-elig="yes"]');
+  await page.waitForSelector('#evaluatorCard');
+  await sleep(150);
+  const pre = await page.evaluate(() => ({ name: document.getElementById('evName').value,
+    fields: Array.from(document.querySelectorAll('#profileFields .seg[data-field]')).map(x => (x.querySelector('[aria-checked="true"]') || {}).textContent || ''),
+    consent: document.getElementById('evConsent') ? document.getElementById('evConsent').checked : null }));
+  R.check(pre.name === LIVE_NAME && pre.fields.length > 0 && pre.fields.every(Boolean) && pre.consent === false, `[${label}] prefilled ${JSON.stringify(pre)}`);
+  await checkPicker(R, { selected: o.part, done: [], label: label + ' Part' });
+  await shot(R, label + ' start', true);
+}
+// consent → (Part) → 시작: the v8 session and its gc_start
+async function startV8(R, label, part, test = true) {   // test: the landing card links to gc/?restart=1 (no test=1) → a real session
+  const page = R.page;
+  if (part) await page.click(`.part-card[data-part="${part}"]`);
+  await page.check('#evConsent');
+  const np = R.posts.length;
+  await sleep(200);
+  await page.click('#startBtn');
+  await page.waitForFunction(() => { const s = window.__GC_APP__.state(); return s && s.screen === 'eval' && s.order; }, null, { timeout: 20000 });
+  await sleep(700);
+  const s = await page.evaluate(() => { const x = window.__GC_APP__.state(); return { sid: x.session_id, set: x.set_id, part: x.part, ev: x.evaluator_id, linked: x.linked_session_id || '',
+    ord: x.session_ordinal, done: x.done_parts || [], ro: (x.entry || {}).restart_of || '', test: x.is_test, data: window.GC_DATA.set_id }; });
+  const start = R.posts.slice(np).find(p => p.action === 'gc_start');
+  R.check(s.set === SET && s.data === SET && s.test === test && start && start.set_id === SET && start.is_test === test,
+    `[${label}] new session set ${s.set} / data ${s.data} / test ${s.test} (expected ${test}) / gc_start ${start && start.set_id} ${start && start.is_test}`);
+  return { s, start };
+}
+async function sessRow(page, sid) {
+  await page.waitForFunction(() => !window.__GC_APP__.state() || !window.__GC_APP__.state().outbox.length, null, { timeout: 10000 }).catch(() => {});
+  await sleep(400);
+  const D = await sheetsNow();
+  return { D, row: D.SESS.find(r => r.SessionId === sid) || {} };
+}
+async function runBeGoRestart(browser) {
+  const R = makeRun('be-go-restart');
+  const page = await newPage(browser, R, 'iPhone 13');
+  try {
+    const s0 = await liveV7Start(R, 'test=1');
+    await R.ctx.unroute(R.liveRoute);
+    await page.waitForFunction(() => !window.__GC_APP__.state().outbox.length, null, { timeout: 10000 }).catch(() => {});
+    await page.goto(`${BASE}/gc/?test=1&src=e2e`);
+    await resumeAskChanged(R, 'be-go-restart');
+    const nd = R.dialogs.length;
+    await page.click('#restartBtn');
+    await page.waitForSelector('#eligCard', { timeout: 10000 });
+    R.check(R.dialogs[nd] && R.dialogs[nd].msg === T('gc.confirm.restart'), `[be-go-restart] confirm "${R.dialogs[nd] && R.dialogs[nd].msg}"`);
+    const rec = (await rsGet(page)) || {};
+    R.check(rec.of === s0.session_id && rec.ev === s0.evaluator_id && rec.pf && rec.pf.set_id === 'v7' && rec.pf.part === 'A' && rec.pf.name === LIVE_NAME,
+      `[be-go-restart] restart record ${JSON.stringify({ of: rec.of === s0.session_id, ev: rec.ev === s0.evaluator_id, pf: rec.pf && { set: rec.pf.set_id, part: rec.pf.part } })}`);
+    await checkV8MethodStart(R, 'be-go-restart', { part: 'A' });
+    const { s, start } = await startV8(R, 'be-go-restart', '');
+    R.check(s.part === 'A' && s.ro === s0.session_id && s.ev === s0.evaluator_id && !s.linked && s.ord === 1 && !s.done.length && start && start.entry.restart_of === s0.session_id,
+      `[be-go-restart] v8 session ${JSON.stringify({ part: s.part, restart_of: s.ro === s0.session_id, ev: s.ev === s0.evaluator_id, linked: s.linked, ord: s.ord, gc_start: start && start.entry })}`);
+    R.check(!(await rsGet(page)), '[be-go-restart] the restart record stayed after the session started');
+    const { D, row } = await sessRow(page, s.sid);
+    const old = D.SESS.find(r => r.SessionId === s0.session_id) || {};
+    R.check(row.SetId === SET && row.Kind === 'audit_check' && row.RestartOf === s0.session_id && row.EvaluatorId === s0.evaluator_id && old.SetId === 'v7',
+      `[be-go-restart] GC_Sessions new ${JSON.stringify({ SetId: row.SetId, RestartOf: row.RestartOf === s0.session_id, Ev: row.EvaluatorId === s0.evaluator_id })} old SetId ${old.SetId}`);
+    R.check(D.JUD.filter(r => r.SessionId === s0.session_id).length === 2, `[be-go-restart] the v7 session's 2 judgments in GC_Judgments: ${D.JUD.filter(r => r.SessionId === s0.session_id).length}`);
+  } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
+  await R.ctx.close();
+  return R;
+}
+// the restart question about a v7 session on the v8 page (one line + the 'method changed' line) — not answered here
+async function resumeAskChanged(R, label) {
+  const page = R.page;
+  await page.waitForSelector('#resumeAsk', { timeout: 15000 });
+  const a = await page.evaluate(() => ({ changed: (document.getElementById('resumeChanged') || {}).textContent || null, restart: !!document.getElementById('restartBtn') }));
+  R.check(a.changed === T('gc.resume.changed') && a.restart, `[${label}] restart question ${JSON.stringify(a)}`);
+  await checkScreen(R, label + ' question');
+  await shot(R, label + ' question');
+}
+async function runBeGoDone(browser) {
+  const R = makeRun('be-go-done');
+  const page = await newPage(browser, R, 'desktop');
+  try {
+    const s0 = await liveV7Start(R, 'test=1');
+    const fin = await liveV7Finish(R, 'live v7 A', { failAtFinal: true });
+    R.check(fin.screen === 'done' && fin.set_id === 'v7', `[be-go-done] the live v7 session ${fin.screen} ${fin.set_id}`);
+    const ob = await outboxOf(page);
+    R.check(ob.some(p => p.action === 'gc_finish'), `[be-go-done] live outbox ${ob.map(p => p.action)}`);
+    await R.ctx.unroute(R.liveRoute);
+    await page.goto(`${BASE}/gc/?test=1&src=e2e`);
+    await page.waitForSelector('#methodCard', { timeout: 15000 });
+    const d = await page.evaluate(() => ({ s: window.__GC_APP__.state() && window.__GC_APP__.state().screen, set: window.__GC_APP__.state() && window.__GC_APP__.state().set_id,
+      h2: (document.querySelector('#methodCard h2') || {}).textContent, help: (document.querySelector('#methodCard p') || {}).textContent,
+      btns: Array.from(document.querySelectorAll('#methodCard [data-method-part]')).map(b => [b.getAttribute('data-method-part'), b.textContent]),
+      next: document.querySelectorAll('[data-next-part]').length }));
+    const want = PARTS.map(p => [p.id, T('gc.done.changedBtn', { part: p.label.ko }) + ' ' + minText(p)]);
+    R.check(d.s === 'done' && d.set === 'v7' && d.h2 === T('gc.done.changedTitle') && d.help === T('gc.done.changedHelp') && d.next === 0,
+      `[be-go-done] done screen ${JSON.stringify({ s: d.s, set: d.set, h2: d.h2, next: d.next })}`);
+    R.check(JSON.stringify(d.btns) === JSON.stringify(want) && want.every(w => /약 40분$/.test(w[1])), `[be-go-done] buttons ${JSON.stringify(d.btns)} (expected ${JSON.stringify(want)})`);
+    await checkScreen(R, 'be-go-done method card');
+    await shot(R, 'be-go-done method card', true);
+    await page.click('#methodCard [data-method-part="B"]');
+    await page.waitForURL(u => new URL(u).searchParams.get('part') === 'B', { timeout: 15000 });
+    const q = new URL(page.url()).searchParams;
+    R.check(q.get('test') === '1' && !q.get('preview'), `[be-go-done] address ${page.url()}`);
+    const un = JSON.parse((await lsGet(page, 'gc:state:v2:unsent')) || '[]');
+    R.check(ob.every(p => un.some(x => x.msg_id === p.msg_id)), `[be-go-done] unsent answers moved to the queue: ${un.length} (outbox ${ob.length})`);
+    const rec = (await rsGet(page)) || {};
+    R.check(rec.of === '' && rec.ev === s0.evaluator_id && rec.pf && rec.pf.changed === true && rec.pf.part === 'B', `[be-go-done] record ${JSON.stringify({ of: rec.of, pf: rec.pf && { changed: rec.pf.changed, part: rec.pf.part } })}`);
+    await execBack(R);
+    await checkV8MethodStart(R, 'be-go-done', { part: 'B' });
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    R.check(await waitQueueEmpty(page), '[be-go-done] the queue was not delivered');
+    const { s, start } = await startV8(R, 'be-go-done', '');
+    R.check(s.part === 'B' && !s.ro && s.ev === s0.evaluator_id && !s.linked && s.ord === 1 && !s.done.length && start && !start.entry.restart_of && !start.linked_session_id,
+      `[be-go-done] v8 session ${JSON.stringify({ part: s.part, restart_of: s.ro, ev: s.ev === s0.evaluator_id, linked: s.linked, ord: s.ord })}`);
+    const { D, row } = await sessRow(page, s.sid);
+    const old = D.SESS.find(r => r.SessionId === s0.session_id) || {};
+    R.check(row.SetId === SET && !row.RestartOf && !row.LinkedSessionId && row.EvaluatorId === s0.evaluator_id && old.SetId === 'v7' && old.Status === 'completed',
+      `[be-go-done] GC_Sessions new ${JSON.stringify({ SetId: row.SetId, RestartOf: row.RestartOf, Linked: row.LinkedSessionId })} old ${old.SetId} ${old.Status}`);
+    R.check(ob.filter(p => p.action === 'gc_finish').every(p => D.RAW.filter(r => r.MsgId === p.msg_id).length === 1), '[be-go-done] the v7 finish payload is not in GC_Raw exactly once');
+  } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
+  await R.ctx.close();
+  return R;
+}
+async function landingChanged(R, label) {
+  const page = R.page;
+  await page.goto(`${BASE}/?src=e2e`);
+  const shown = await page.waitForSelector('#resume .resume.gc', { timeout: 10000 }).then(() => true, () => false);
+  if (!R.check(shown, `[${label}] no GC item on the landing page`)) return;
+  const d = await page.evaluate(() => {
+    const el = document.querySelector('#resume .resume.gc');
+    return { title: el.querySelector('.r-title').textContent, text: el.innerText, n: document.querySelectorAll('#resume .resume.gc').length,
+      hrefs: Array.from(el.querySelectorAll('a')).map(a => new URL(a.getAttribute('href'), location.href).pathname + new URL(a.getAttribute('href'), location.href).search) };
+  });
+  R.check(d.n === 1 && d.title === T('site.resume.gc.changed.t') && d.text.includes(T('site.resume.gc.changed.s')) && d.text.includes(T('site.resume.btn.new')) &&
+    JSON.stringify(d.hrefs) === JSON.stringify(['/gc/?src=e2e']), `[${label}] landing GC item ${JSON.stringify(d)}`);
+  await shot(R, label + ' landing');
+}
+async function runBeGoDraft(browser) {
+  const R = makeRun('be-go-draft');
+  const page = await newPage(browser, R, 'iPhone SE', { colorScheme: 'dark' });
+  try {
+    const s0 = await liveV7Start(R, 'test=1');
+    await liveV7Finish(R, 'live v7 A', { failAtFinal: true });
+    const ob = await outboxOf(page);
+    await page.click('[data-next-part="B"]');   // the live done screen: 'Part B 이어서 검증하기' → the continuation start screen (the draft)
+    await sleep(520);
+    await page.waitForSelector('#evaluatorCard');
+    await sleep(700);
+    const d0 = JSON.parse((await lsGet(page, 'gc:draft:v2')) || 'null') || {};
+    R.check(d0.linked === s0.session_id && d0.set_id === 'v7' && d0.part === 'B' && ob.length > 0 &&
+      JSON.stringify((d0.pending || []).map(p => p.msg_id)) === JSON.stringify(ob.map(p => p.msg_id)),
+    `[be-go-draft] the live v7 draft ${JSON.stringify({ linked: d0.linked === s0.session_id, set: d0.set_id, part: d0.part, pending: (d0.pending || []).length, outbox: ob.length })}`);
+    await R.ctx.unroute(R.liveRoute);
+    await execBack(R);
+    await landingChanged(R, 'be-go-draft');
+    await page.goto(`${BASE}/gc/?test=1&src=e2e`);
+    await checkV8MethodStart(R, 'be-go-draft', { part: '' });
+    R.check(await waitQueueEmpty(page), '[be-go-draft] the queue was not delivered');
+    const { s, start } = await startV8(R, 'be-go-draft', 'B');
+    R.check(s.part === 'B' && !s.ro && s.ev === s0.evaluator_id && !s.linked && s.ord === 1 && !s.done.length && start && !start.linked_session_id,
+      `[be-go-draft] v8 session ${JSON.stringify({ part: s.part, restart_of: s.ro, ev: s.ev === s0.evaluator_id, linked: s.linked, ord: s.ord })}`);
+    const { D, row } = await sessRow(page, s.sid);
+    R.check(row.SetId === SET && !row.LinkedSessionId && Number(row.SessionOrdinal) === 1, `[be-go-draft] GC_Sessions ${JSON.stringify({ SetId: row.SetId, Linked: row.LinkedSessionId, Ord: row.SessionOrdinal })}`);
+    R.check(ob.every(p => D.RAW.filter(r => r.MsgId === p.msg_id).length === 1), `[be-go-draft] the draft's unsent answers in GC_Raw: ${ob.map(p => D.RAW.filter(r => r.MsgId === p.msg_id).length)} (expected 1 each)`);
+  } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
+  await R.ctx.close();
+  return R;
+}
+async function runBeGoCard(browser) {
+  const R = makeRun('be-go-card');
+  const page = await newPage(browser, R, 'iPad (gen 7)', { theme: 'dark' });
+  try {
+    const s0 = await liveV7Start(R, 'test=1');
+    await R.ctx.unroute(R.liveRoute);
+    await page.waitForFunction(() => !window.__GC_APP__.state().outbox.length, null, { timeout: 10000 }).catch(() => {});
+    await page.goto(`${BASE}/?src=e2e`);
+    await page.waitForSelector('.pick-card.gc', { timeout: 10000 });
+    await sleep(300);
+    const L = await page.evaluate(() => {
+      const q = (sel) => document.querySelector(sel), h = q('#pcGcRestart');
+      return { card: q('.pick-card.gc').getAttribute('href'), hint: h && !h.hidden ? h.textContent.trim() : null,
+        cont: q('#resume .resume.gc a:not([data-restart])') && q('#resume .resume.gc a:not([data-restart])').getAttribute('href') };
+    });
+    // a session of an archived set: the banner's 「이어서 하기」 = plain gc/ (it asks there); the card always starts over
+    R.check(L.card === '/gc/?restart=1&src=e2e' && L.hint === '누르면 처음부터 새로 시작합니다' && L.cont === '/gc/?src=e2e', `[be-go-card] landing ${JSON.stringify(L)}`);
+    await shot(R, 'be-go-card landing');
+    await Promise.all([page.waitForURL(u => new URL(u).pathname === '/gc/'), page.click('.pick-card.gc')]);
+    await page.waitForSelector('#eligCard', { timeout: 15000 });
+    await sleep(500);
+    R.check(!(await page.$('#resumeAsk')) && (await page.evaluate(() => location.search)) === '?src=e2e', `[be-go-card] the card → the start screen without the question`);
+    const rec = (await rsGet(page)) || {}, pf = rec.pf || {};
+    R.check((await lsGet(page, 'gc:state:v2')) === null && rec.of === s0.session_id && rec.ev === s0.evaluator_id && pf.blank === true && Object.keys(pf).sort().join() === 'blank,name',
+      `[be-go-card] the v7 session cleared; record ${JSON.stringify(rec)}`);
+    await page.waitForFunction(() => window.GC_DATA && window.GC_DATA.set_id === 'v8', null, { timeout: 15000 });
+    await page.click('[data-elig="yes"]');
+    await page.waitForSelector('#evaluatorCard');
+    await sleep(150);
+    const b = await page.evaluate(() => ({ name: document.getElementById('evName').value, picked: document.querySelectorAll('#profileFields .seg button[aria-checked="true"]').length,
+      consent: document.getElementById('evConsent') ? document.getElementById('evConsent').checked : null, changed: !!document.getElementById('changedNote'),
+      notices: Array.from(document.querySelectorAll('#evaluatorCard .notice')).map(e => e.textContent.trim()) }));
+    R.check(b.name === '' && b.picked === 0 && b.consent === false && !b.changed && !b.notices.length, `[be-go-card] the v8 start screen is not blank: ${JSON.stringify(b)}`);
+    await checkPicker(R, { selected: '', done: [], label: 'be-go-card start' });
+    await checkScreen(R, 'be-go-card start');
+    await shot(R, 'be-go-card start', true);
+    await fillProfile(R, LIVE_NAME);   // the same name → the same evaluator id, restart_of = the v7 session (never shown)
+    await page.uncheck('#evConsent');
+    const { s, start } = await startV8(R, 'be-go-card', 'A', false);
+    R.check(s.part === 'A' && s.ro === s0.session_id && s.ev === s0.evaluator_id && !s.linked && s.ord === 1 && start && start.entry.restart_of === s0.session_id,
+      `[be-go-card] v8 session ${JSON.stringify({ part: s.part, restart_of: s.ro === s0.session_id, ev: s.ev === s0.evaluator_id, linked: s.linked, ord: s.ord })}`);
+    const { row } = await sessRow(page, s.sid);
+    R.check(row.SetId === SET && row.RestartOf === s0.session_id && row.EvaluatorId === s0.evaluator_id, `[be-go-card] GC_Sessions ${JSON.stringify({ SetId: row.SetId, RestartOf: row.RestartOf === s0.session_id })}`);
+  } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
+  await R.ctx.close();
+  return R;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------------------------------------------------------
 const PREVIEW_RUNS = {
@@ -2295,7 +2582,8 @@ const PREVIEW_RUNS = {
   'live-v7': (b) => runLiveV7(b)
 };
 const BACKEND_FIRST = { 'be-switch': (b) => runBeSwitch(b) };
-const BACKEND_RUNS = { 'be-b': (b) => runBeB(b), 'be-live-v7': (b) => runBeLiveV7(b) };
+const BACKEND_RUNS = { 'be-b': (b) => runBeB(b), 'be-live-v7': (b) => runBeLiveV7(b), 'be-go-restart': (b) => runBeGoRestart(b), 'be-go-done': (b) => runBeGoDone(b),
+  'be-go-draft': (b) => runBeGoDraft(b), 'be-go-card': (b) => runBeGoCard(b) };
 
 (async () => {
   const t0 = Date.now();
