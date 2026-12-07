@@ -3285,20 +3285,29 @@ function makeV2() {
   ok('v8 R: every v8 combination (' + nCb + '): a permutation in rank order, gc.js = app.js', nCb > 0 && !badRx.length, badRx.slice(0, 3).join(' | '));
 
   // P: passages as 국문 번역 + 원문
-  let nPsg = 0, nTr = 0;
+  let nPsg = 0, nTr = 0, nNoTr = 0;
   const badTr = [];
+  // cases/expert/gc_translations.json: a passage whose Korean equals the original (written in Korean, e.g. HIRA notices, or only
+  // drug names / numbers / units) carries no tr — the screen shows the original only (cases_lib/guideline.py attach_translations)
+  const TRF = JSON.parse(fs.readFileSync(path.join(ROOT, 'cases/expert/gc_translations.json'), 'utf8')).passages;
+  const sha1 = t => require('crypto').createHash('sha1').update(t, 'utf8').digest('hex');
   Object.keys(GD.sources || {}).forEach((el) => {
     const it = items.find(x => x[0].element === el);
     if (!it) return;
     F.srcSegs(it[0]).forEach((sg, k) => {
       nPsg++;
-      const tr = F.psgTr(GD.sources[el], k, sg);
-      if (!tr) { badTr.push(el + '#' + k); return; }
+      const tr = F.psgTr(GD.sources[el], k, sg), te = TRF[sha1(sg)];
+      if (!tr) {
+        if (te && JSON.stringify(te.ko) === JSON.stringify(te.en) && !(GD.sources[el].segs[k] || {}).tr) nNoTr++;
+        else badTr.push(el + '#' + k);
+        return;
+      }
+      if (!te || JSON.stringify(te.ko) === JSON.stringify(te.en)) { badTr.push(el + '#' + k + ' tr without an entry'); return; }
       nTr++;
       if (tr.s.some((sp, i) => i && sp[0] < tr.s[i - 1][1]) || tr.s.map(sp => sg.slice(sp[0], sp[1])).join('').replace(/\s+/g, '') !== sg.replace(/\s+/g, '')) badTr.push(el + '#' + k + ' spans');
     });
   });
-  ok('v8 P: every passage of every shown element has a valid translation (' + nTr + '/' + nPsg + '): sentence spans in order, covering the passage', nPsg > 0 && !badTr.length, badTr.slice(0, 5).join(' | '));
+  ok('v8 P: every English passage of every shown element has a valid translation (' + nTr + '/' + nPsg + '; ' + nNoTr + ' in Korean or only names / numbers, original only): sentence spans in order, covering the passage', nPsg > 0 && nTr + nNoTr === nPsg && !badTr.length, badTr.slice(0, 5).join(' | '));
   const tr0 = { s: [[0, 10], [11, 20], [21, 30], [31, 40]], ko: ['가가.', '나나.', '다다.', '라라.'] };
   eq('v8 P: sentence marks — 1 = AI 채점, 2 = AI 감사, 3 = both, 0 = none (overlap, not touch)',
     JSON.stringify(F.psgSentMarks(tr0, [[12, 15], [30, 31]], [[25, 33], [5, 6]])), JSON.stringify([2, 1, 2, 2]));

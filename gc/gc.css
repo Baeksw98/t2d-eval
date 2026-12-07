@@ -803,3 +803,37 @@ details.gc-rx[open] { padding-bottom: 14px; }
   .topbar.in-case .topbar-right { flex: 1 1 auto; }
   .topbar.in-case .topbar-progress { flex: 1 1 auto; }
 }
+
+/* ---------- 세트 v8 (화면 ak8): 모델 2개 × 환자 2명 · 조합 바꾸기 · 「전체 답변 보기」 팝업 ---------- */
+/* 상단 진행 표시 '모델 A · P051 · 1/4 · …': 아주 좁은 영어 화면은 환자도 숨김 ('2/4 · ' 처럼) */
+@media (max-width: 460px) {
+  :root[lang="en"] .topbar.in-case .tp-pt { display: none; }
+  .topbar.in-case.ak8 .btn-chip { white-space: nowrap; flex: none; }
+}
+/* 360 · 390px 휴대폰: '모델 A · P051 · 1/4 · 판정 3/4' 가 [환자 정보] 와 한 줄에 들어가지 않아 '1/4 · ' 를 숨긴다 (진행 막대가 남음;
+   414px 이상은 전부 보임) */
+@media (max-width: 410px) {
+  .topbar.in-case.ak8 .tp-unit { display: none; }
+}
+/* 조합 카드: 지금 고른 조합 = 이름 옆 「선택함」 (잠기지 않음 — 다른 카드를 고르면 바꾸기) */
+.gc-pick .cc-no .gc-pick-tag { display: inline-block; margin-left: 6px; vertical-align: 1px; }
+/* ① 「전체 답변 보기」 = 팝업을 여는 단추 (토글과 같은 모양, 화살표만 오른쪽) */
+.gc-ak-ans .gc-ak-tgls { margin-top: 12px; }
+.gc-ak-fullbtn::after { transform: rotate(-45deg); margin: 0 2px 0 0; }
+.gc-full8 > .mini:first-child { margin-top: 0; }
+.gc-full8 > .mini { margin: 16px 0 6px; }
+.gc-full8 .gc-full-row.cur { scroll-margin-top: 12px; }
+/* 확인 창 (조합 바꾸기): 가운데 작은 대화상자 — 한 줄 + 취소 / 바꾸기 */
+.gc-cfm-backdrop { position: fixed; inset: 0; z-index: 60; background: var(--backdrop); }
+.gc-cfm {
+  position: fixed; z-index: 61; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(360px, calc(100vw - 32px)); padding: 20px 18px 16px; background: var(--card); color: var(--text);
+  border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 20px 60px rgba(0, 0, 0, .3);
+}
+.gc-cfm-msg { margin: 0; font-size: 17px; font-weight: 800; line-height: 1.45; color: var(--navy); }
+.gc-cfm-acts { display: flex; gap: 8px; margin-top: 18px; }
+.gc-cfm-acts .btn { flex: 1 1 0; min-height: 48px; }
+@media (prefers-reduced-motion: no-preference) {
+  .gc-cfm-backdrop:not([hidden]) { animation: gcFadeIn .15s ease-out; }
+  .gc-cfm:not([hidden]) { animation: gcDlgIn .18s ease-out; }
+}

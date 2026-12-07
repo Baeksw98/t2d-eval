@@ -47,7 +47,11 @@
     // 사전 검증 Part(세트 v6~ 의 pilot: AI Rater·AI Audit 비교 검증)는 시니어 한 분이 하는 것이라 QR·안내물에는 넣지 않음 (본평가 Part 만)
     var parts = (g.parts || []).filter(function (p) { return p && p.id && !p.pilot; }).map(function (p) { return { p: String(p.id), r: rng(p.minutes) }; });
     if (!parts.length) parts = [{ p: 'A', r: [20, 25] }, { p: 'B', r: [10, 15] }];
-    var time = parts.map(function (x) { return x.r ? t('qr.time.gc.part', { p: x.p, lo: x.r[0], hi: x.r[1] }) : 'Part ' + x.p; }).join(' · ');
+    // a Part whose two ends are equal (set v8: [40, 40]) → one value 'Part A 약 40분' (qr.time.gc.part1; an older cached dictionary keeps the range)
+    var time = parts.map(function (x) {
+      if (!x.r) return 'Part ' + x.p;
+      return x.r[0] === x.r[1] && hasKey('qr.time.gc.part1') ? t('qr.time.gc.part1', { p: x.p, m: x.r[0] }) : t('qr.time.gc.part', { p: x.p, lo: x.r[0], hi: x.r[1] });
+    }).join(' · ');
     var all = parts.filter(function (x) { return x.r; }).map(function (x) { return x.r; });
     return { time: time, values: parts.map(function (x) { return x.p; }), lo: all.length ? Math.min.apply(null, all.map(function (r) { return r[0]; })) : 0,
       hi: all.length ? Math.max.apply(null, all.map(function (r) { return r[1]; })) : 0,
@@ -66,7 +70,8 @@
     var C = {
       id: id, path: PATHS[id], img: id,
       name: k('name'), file: k('file'), title: k('title'), subtitle: k('subtitle'), who: k('who'), brand: k('brand'),
-      time: id === 'ca' || caOnly ? caTime : id === 'gc' ? gc.time : t('qr.time.main', { lo: mainLo, hi: mainHi }),
+      time: id === 'ca' || caOnly ? caTime : id === 'gc' ? gc.time
+        : mainLo === mainHi && hasKey('qr.time.main1') ? t('qr.time.main1', { m: mainLo }) : t('qr.time.main', { lo: mainLo, hi: mainHi }),
       hint: [k('hint1'), k('hint2')], foot: k('foot'), caTime: caTime, gcTime: gc.time
     };
     var values = id === 'ca' ? ca.values : gc.values, list = values.join('·');

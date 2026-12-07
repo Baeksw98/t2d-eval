@@ -1,7 +1,7 @@
 /* Site dictionary — landing (/), About (/about/) and the shared header/footer. Loaded by index.html and about/index.html
  * after assets/i18n.js (see its header for the API). Keys: site.* (landing + shared), about.* (About page).
  * Static text: the Korean here must equal the Korean written in the HTML (node tools/test_site.js checks it).
- * JS-only keys: site.pick.minutes, site.resume.*, about.set.* (assets/site.js). */
+ * JS-only keys: site.pick.minutes, site.pick.minutes1 (one value when both ends are equal), site.resume.*, about.set.* (assets/site.js). */
 T2D.i18n.add({
   ko: {
     "site.meta.title": "제2형 당뇨병 AI 벤치마크 · 의사 평가",
@@ -32,6 +32,7 @@ T2D.i18n.add({
     "site.footer.about": "<b>주식회사 애스클립 (Asclep)</b> · 연구용 평가 사이트 · 모든 환자 정보는 가상(합성) 자료입니다.",
     "site.footer.nav": "바닥글",
     "site.pick.minutes": "약 {lo}–{hi}분",
+    "site.pick.minutes1": "약 {m}분",
     "site.resume.h": "이어서 하기",
     "site.resume.ca.case.t": "진행 중인 임상 수용성 평가가 있습니다",
     "site.resume.ca.final.t": "임상 수용성 평가 제출만 남았습니다",
@@ -352,6 +353,7 @@ T2D.i18n.add({
     "site.footer.about": "<b>Asclep Inc.</b> · Research evaluation site · All patient information is synthetic.",
     "site.footer.nav": "Footer",
     "site.pick.minutes": "About {lo}–{hi} min",
+    "site.pick.minutes1": "About {m} min",
     "site.resume.h": "Continue",
     "site.resume.ca.case.t": "You have a clinical acceptability assessment in progress",
     "site.resume.ca.final.t": "Your clinical acceptability assessment only needs submitting",

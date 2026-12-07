@@ -42,6 +42,7 @@
   var CARRY = ['src', 'site', 'wave'];
   var I = window.T2D && window.T2D.t ? window.T2D : null;
   var t = function (k, v) { return I ? I.t(k, v) : ''; };
+  var hasKey = function (k) { var d = I && I.i18n && I.i18n.dict; return !!(d && d.ko && d.ko[k] !== undefined); };
 
   // ---- 4) entry referrer (landing also does this in its <head>, before a legacy redirect) ----
   try {
@@ -105,7 +106,9 @@
     if (!I) return;
     Array.prototype.forEach.call(document.querySelectorAll('[data-minutes]'), function (el) {
       var r = designMinutes(el.getAttribute('data-minutes')) || [el.getAttribute('data-lo'), el.getAttribute('data-hi')];
-      el.textContent = t('site.pick.minutes', { lo: r[0], hi: r[1] });
+      // both ends equal (GC set v8: [40, 40]) → one value '약 40분' (site.pick.minutes1; a cached dictionary without it keeps the range)
+      var one = Number(r[0]) === Number(r[1]) && hasKey('site.pick.minutes1');
+      el.textContent = one ? t('site.pick.minutes1', { m: r[0] }) : t('site.pick.minutes', { lo: r[0], hi: r[1] });
     });
   }
   function renderSet() {

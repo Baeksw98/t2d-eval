@@ -23,7 +23,9 @@ T2D.i18n.add({
     // times (defaults: set v1)
     'qr.time.ca': 'AI 답변 {n}건 · 약 {lo}–{hi}분',
     'qr.time.gc.part': 'Part {p} 약 {lo}–{hi}분',
+    'qr.time.gc.part1': 'Part {p} 약 {m}분',
     'qr.time.main': '평가별 약 {lo}–{hi}분',
+    'qr.time.main1': '평가별 약 {m}분',
 
     // tracks
     'qr.main.name': '통합 QR',
@@ -186,7 +188,9 @@ T2D.i18n.add({
 
     'qr.time.ca': '{n} AI answers · about {lo}–{hi} min',
     'qr.time.gc.part': 'Part {p} about {lo}–{hi} min',
+    'qr.time.gc.part1': 'Part {p} about {m} min',
     'qr.time.main': 'about {lo}–{hi} min per evaluation',
+    'qr.time.main1': 'about {m} min per evaluation',
 
     'qr.main.name': 'All-in-one QR',
     'qr.main.file': 'T2D-Benchmark',

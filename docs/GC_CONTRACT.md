@@ -17,15 +17,164 @@ display order counterbalanced per judgment** (instrument v4.1, below); backend v
 Set v6 (built 2026-12-04, live 2026-12-05, frozen; replaces v5; superseded by v7): four evaluations ("tracks") on the same CDSS
 answers — a senior pilot that compares two AI Raters and two AI audits, then the main evaluation with the AI Rater and one AI audit
 ("Tracks — set v6").
-Set v7 (built 2026-12-05, `"status": "draft"` until it goes live, then frozen; replaces v6): the main evaluation only, Part kind
+Set v7 (built 2026-12-05, live 2026-12-07, frozen; replaces v6; superseded by v8): the main evaluation only, Part kind
 `audit_check` — for every CDSS answer the physician picks the most appropriate of its three drug combinations, then checks in that
 combination where the AI audit objected to the AI Rater and two judgments it found unproblematic (next section); per judgment the
 two questions of instrument v3 — the AI Rater, then the AI audit (site v7.1; v7.0, never live, showed the audit first).
-Every set (v7 and sessions of the archived sets): an unfinished session first asks 「이어서 하기」 / 「처음부터 다시 하기」 ("Restart
+Set v8 (built 2026-12-07, live the same day, frozen; replaces v7): the audit check of v7 with Parts by model pair — Part A = Claude
+Fable 5.2 + DeepSeek-V4.1-Flash, Part B = GPT-6.1 Sol + GLM-5.3 Flash, each × P051 and P011 — exactly 4 judgments per combination (3
+objections + 1 ✓, the same for every physician), the words 감점 / 감점 없음, Korean translations of the cited passages and a combination that
+can be changed after it was chosen (next section).
+Every set (v8 and sessions of the archived sets): an unfinished session first asks 「이어서 하기」 / 「처음부터 다시 하기」 ("Restart
 (처음부터 다시)").
 
+## Set v8 — two models × both patients, 4 judgments per combination (site `gc-v8.0`, backend `2026-12-07.gc-backend-v9.4`)
+**Status:** built 2026-12-07 at the PI's request of that day and made the active GC set the same day (`cases/sets/v8.json`
+`"status": "frozen"`; `cases/active.json` = `{ "set": "v4", "gc_set": "v8" }`; PI 2026-12-07: no preview approval step — the service was
+not in real use yet). Sessions started on v7 finish on v7 (archive, v7 screens). Backend: **v9.4** (= v9.3 + the session counts of a
+changed combination, "Backend v9.4" below); the site's safety net is unchanged (`backendOk`: an audit_check answer counts as delivered
+only from `gc-backend-v9.3` on), so v9.4 must be pasted before the answers reach the sheet.
+
+What changed from v7 (PI 2026-12-07, verbatim requests in quotes):
+- **Parts** 「Part A에는 모델 2개 P051 P011 Claude Deepseek / Part B에도 모델 2개 P051 P011 GPT GLM … 섞어서」: Part A = P051 + P011
+  × Claude Fable 5.2 and DeepSeek-V4.1-Flash, Part B = P051 + P011 × GPT-6.1 Sol and GLM-5.3 Flash (one closed + one open model per
+  Part, as CA's Types). Four orders per Part (`sequences`): a Latin square over the four answers (each once in every position) with the
+  two answers of a patient adjacent, first patient 2 / 2 and the first model inside a patient 4 / 4 —
+  A: [P051_claude, P051_deepseek, P011_claude, P011_deepseek], [P011_deepseek, P011_claude, P051_deepseek, P051_claude],
+  [P051_deepseek, P051_claude, P011_deepseek, P011_claude], [P011_claude, P011_deepseek, P051_claude, P051_deepseek]; B likewise with
+  gpt / glm. The backend assigns the order as before (balanced per Part).
+- **4 judgments per combination** 「각 조합별로 문항을 총 4개씩 해서 총 16개」 (PI's choice of 2026-12-07: 3 objections + 1 ✓; the same
+  judgments for every physician) → 16 per session whatever the choices, 48 per Part in the data; time = 4 × 2.5 + 16 × 1.8 = 38.8 →
+  **약 40분** per Part (`minutes` [40, 40]; one value shown when both ends are equal — `gc.js minutesRange`, `assets/site.js`,
+  `qr/qr.js`).
+- **Verdict words 감점 / 감점 없음** (`gc.verdict_style` = `deduct`) and **screen `ak8`** (`gc.screen`): "Screen v8" below.
+- **Korean translations** of every cited guideline passage, shown above the English original ("Korean translations" below).
+- **The combination can be changed** after it was chosen ("Combination change (v8)" below).
+
+### Selection of set v8
+`python3 tools/select_gc_items.py --set v8 --write` → `tools/cases_lib/select_audit_check.py`, fixed-number form of the rule
+(`tools/test_cases.py` re-derives every judgment, the strata and the balance independently):
+- `gc.sampling` = {`seed` 't2d-eval v8 GC 2026-12-07', `phases` [3, 4, 5], `eligible` `all`, `audit_check` {`objections` 3, `ok` 1,
+  `total` 4}, `complexity` (metadata only), `tiers`, `strata`}. Frame, audit kind and the five cells = v7's.
+- **Per frame (answer × combination), exactly `total` = 4:** up to 3 objections in severity order (`major` — a census unless more
+  than 3 —, then `minor-content`, then `minor-quote`), then ✓ up to 4. The first ✓ cell is a checkerboard over patient × model ×
+  combination: parity p = (index of the patient + index of the model, both in order of first appearance in the Part's first sequence)
+  mod 2; combination c starts with `met-ok` when (c − 1 + p) is even, else `notmet-ok`; further ✓ places alternate. So the first ✓
+  is met-ok / notmet-ok 6 / 6 per Part, 3 / 3 per model and per patient, 2 / 2 per combination number. A ✓ cell that runs out gives
+  its place to the other, then further objections are taken (never needed in v8). Inside a cell: `sha256("<seed>|<id>")` ascending.
+- **Result** — objections + ✓ per answer × combination:
+
+  | Part A | C1 | C2 | C3 | | Part B | C1 | C2 | C3 |
+  |---|---|---|---|---|---|---|---|---|
+  | P051_claude | 3 + 1 | 1 + 3 | 2 + 2 | | P051_gpt | 2 + 2 | 3 + 1 | 0 + 4 |
+  | P051_deepseek | 0 + 4 | 3 + 1 | 3 + 1 | | P051_glm | 3 + 1 | 3 + 1 | 3 + 1 |
+  | P011_claude | 3 + 1 | 1 + 3 | 3 + 1 | | P011_gpt | 3 + 1 | 2 + 2 | 3 + 1 |
+  | P011_deepseek | 0 + 4 | 2 + 2 | 1 + 3 | | P011_glm | 1 + 3 | 3 + 1 | 1 + 3 |
+
+  Selected n of eligible N per cell (weight N/n per stratum = answer × combination × cell, as v7):
+
+  | cell | Part A | Part B |
+  |---|---|---|
+  | `major` | 15 of 17 | 13 of 15 |
+  | `minor-content` | 2 of 3 | 5 of 8 |
+  | `minor-quote` | 5 of 11 | 9 of 37 |
+  | `met-ok` | 13 of 88 | 9 of 86 |
+  | `notmet-ok` | 13 of 598 | 12 of 563 |
+  | all | 48 of 717 | 48 of 709 |
+
+  ✗ is no longer a full census: P051_deepseek C3 (Part A) and P051_glm C3 (Part B) have 5 ✗ each and 3 are taken (weight 5/3).
+  12 combinations have fewer than 3 objections and are filled with ✓. The tool reports both.
+- **Checks** (in addition to v7's): `[bad-audit-check-rule]` for a malformed fixed-number rule (`ok` not an integer, `total` < objections
+  + ok, unknown key) · `[wrong-count]` an answer × combination without exactly `total` judgments (fewer only when its frame is
+  smaller) · `[too-many-objections]` / `[too-many-ok]` against the fixed-number limits.
+
+### Korean translations of the guideline passages (set v8~)
+PI: 「인용출처는 항상 국문 번역과 원문은 영어로 … 그 해당 paragraph 문단에서 어느 sentence에서 인용을 가져와서 평가하는건지가 나오도록」.
+- File `cases/expert/gc_translations.json` (`gc.expert.translations`): {`passages`: {sha1 of the exact passage text: {`elements`,
+  `en` [sentences], `spans` [[start, end)] character offsets into the passage, `ko` [Korean sentences]}}}. Scope: every passage of every
+  element in the frame of the audit_check Parts (Phases 3–5, all 8 answers × 3 combinations) = 507 passages, 638 sentences, so any
+  combination a physician chooses is covered.
+- Method: the passages were split into sentences (abbreviations such as e.g. / i.e. / et al. / Fig. / Rec. kept inside); every sentence
+  was translated by two independent AI translators (faithful, Korean guideline register; drug names, abbreviations, recommendation
+  numbers, grades, numbers and units unchanged), then an AI adjudicator compared both with the English and wrote the final Korean,
+  logging every meaning-level difference (8 batches: 38 meaning-level differences between the two translators decided, 12 places where both were
+  corrected, terminology unified across batches). Automated checks of the final file: every number of the English is in the Korean; every
+  English negation has a Korean one. Grade letters that the guideline text carries inside a sentence (e.g. '…, metabolic surgery, A and
+  additional …') are kept where they are. The study team should spot-check it (as `gc_sources.json`).
+- Passages written in Korean (HIRA notices, 21) or made only of drug names / doses / units (5, e.g. 'Rosuvastatin 5–10 mg',
+  '<140/90 mmHg') have `ko` = `en` and **no** `tr` on screen (the original only); abbreviation-only passages ('nsMRA', 'HFrEF GDMT')
+  are spelled out in Korean.
+- Build (`cases_lib/guideline.py` `attach_translations`): sets with `gc.expert.translations` get `GC_DATA.sources[el].segs[k].tr` =
+  {`s`: spans, `ko`} on every English passage of every shown element; `[missing-translation]` (no entry for a passage),
+  `[bad-translation]` (spans out of order / not covering the passage / `en` ≠ the passage text / an empty Korean sentence), warning
+  `[provisional-translation]` ('[임시]'). Display only; the backend copy carries no translations.
+
+### Screen v8 (`gc.screen` = `ak8`; site `gc-v8.0`)
+Everything below applies only when the session's data has `screen` = `ak8` (`isAK8()`; `ak8Data()` on the start screen) or, for the
+verdict words, `verdict_style` = `deduct`. v1–v7 screens are unchanged (`tools/e2e_gc_v7.js` runs unchanged).
+- **감점 / 감점 없음** (PI 「Met → 감점, Not met → 감점 없음」): `VERDICT_STYLES.deduct` (deducted → 감점 · 「감점 기준에 해당함 · 1점 감점」,
+  met → 감점 없음 · 「감점 기준에 해당하지 않음」; codes unchanged), ② 「감점으로 본 이유」 / 「감점 없음으로 본 이유」, every screen that
+  shows a verdict (✗ line, 질문 1 options incl. 그대로, recap, stats, peers). AI texts (Rater reason, audit opinion, ref labels/texts,
+  peer pop-ups — everything through `screenTerms`) are rewritten for display by `deductTerms`: 'Met(감점)' / 'Met (−1)' / 'Met' → 감점,
+  'Not met (0)' / 'Not met' → 감점 없음, never inside a Latin word ('Metformin'), particles fixed (감점 없음은, 감점과 …). The Korean word
+  「충족」 in AI texts (126 times in v8: 「…맡기지 않았으면 충족이다」 = the answer meets the element = 감점 없음, or plain Korean) is
+  not rewritten.
+- **③ AI 감사 has its own evidence** (PI 「여기에서도 감점기준/인용출처가 바로 나오도록 … 스크롤이 올라가고 이런건 좋지 않」): toggles
+  [감점 기준] [인용 출처 n] (one open at a time; n only when ≥ 2). ③ 「감점 기준」 = the criterion with both marks (AI 채점 yellow,
+  AI 감사 green dotted) + 「이 기준의 가이드라인 출처 n곳」; ③ 「인용 출처」 = all of the audit's own entries, a passage the AI Rater
+  also cited included (the Rater's quotes yellow beside the audit's green), legend 'AI 채점 n곳 · AI 감사 n곳'. No 「② 「…」에 표시」
+  pointers. ② keeps the AI Rater's marks only, before and after the audit opens; the audit's marks never show before 질문 1. Tracking:
+  ③ 「감점 기준」 = `opened.criterion`, ③ 「인용 출처」 = `opened.cites` / `opened.source` (no new payload field).
+- **감점 기준 as bullets** (PI 「(가) (나) (다) … 다 bullet point로」): the lead ('감점: …' up to the first clause label), one bullet per
+  clause of the first label family ('(가)', '(나)' …, label kept), nested bullets for the next family ('(1)', '①'), remaining sentences
+  as their own bullets; a one-sentence criterion without labels stays one paragraph. Marks are cut per fragment, so every mark stays
+  on the same characters; the whole criterion is shown (no excerpt).
+- **Passages: 국문 번역 above 원문** (PI's choice: Korean on top, English below, the quoted sentence marked in both, no AI label):
+  「국문 번역」 = the Korean sentences, a sentence marked when its English sentence holds a quote (yellow = AI 채점, green dotted = AI
+  감사, both); 「원문」 = the English with the exact quote marks. A passage longer than 360 characters with marks shows only its
+  marked sentences ('…' between non-adjacent ones) + 「전체 문단」. The 'AI 추정' tag is gone (source line, element-sources dialog).
+  `lang="ko"` / `lang="en"`. Passages without `tr` show the original only.
+- **「전체 답변 보기」 = a dialog** (PI 「문항 1~5까지를 순서대로 … pop-up이 뜨는형태로. 항상 pop-up」): the button in ① opens the
+  reference dialog (focus trap, Esc / ✕, scroll lock, 320 px): title 'CDSS 답변 전체 · 모델 X · 조합 k', 「조합 k 처방」 first, then
+  1.1, 1.2 (Phase 1) and 2.1 – 5.4 under their phase headings, the current question tagged 「이 문항」 and scrolled to; AI Rater quotes
+  yellow, the audit's green only after the reveal. `opened.full_answer` as before.
+- **Prescription order 신규 → 유지 → 감량 → 중단** (PI 「항상 신규가 젤 앞에. 그다음에 유지. 그다음에 중단이 젤 뒤에」, CA as well):
+  one stable sort {신규 0, 유지 1, other 1.5, 감량 2, 중단 3} wherever a combination's drugs are listed (chips, rx lists and tables,
+  choice cards, the dialog) — GC under ak8, CA (`app.js`, site `ca-v4.0.3`) always. Display only (data, payloads, quote matching
+  unchanged).
+- **Model letters per model:** a Part has 2 models × 2 patients; 모델 A = the first model in the session order, 모델 B = the other,
+  the same letter for both patients (`modelLetter`); the position stays in the progress ('1/4'). Pills 'P051 · 모델 A · 1/4' (choice)
+  and 'P051 · 모델 A · 조합 k' (judgment), top bar '모델 A · P051 · 1/4 · 조합 고르기' / '… · 판정 3/4' (≤ 410 px without '1/4 · ';
+  English ≤ 460 px without position and patient), dock kicker 'P051 · 모델 A · 판정 n / 4', recap and resume lines with the patient.
+  How-to: 「모델 A·B는 Part마다 새로 붙인 이름입니다.」.
+- **Patient record:** full on the first answer of each patient in the session order, key summary + 「전체 환자 기록 펼치기」 on the
+  second; a continuation's note says the patient was seen in the previous Part and that the CDSS answers are different.
+- **Start screen:** Part cards 'P051 · P011 · CDSS 모델 2개 · 약 40분' (the time said once).
+
+### Combination change (v8)
+PI 「조합1을 골라서 … 뒤로가기해서 조합2로 변경하면 조합2에 대한 문항들이 생성되도록 … 유기적으로」.
+- A revisited choice screen is not locked: every card selectable, the current one tagged 「선택함」. The dock: 「계속 →」 (current
+  selected) / 「조합 k로 바꾸기 →」 (another selected).
+- If the current combination has an answered judgment (질문 1 answered), an in-page confirm 「조합 k로 바꾸시겠습니까?」 with 「취소」
+  (focused) / 「바꾸기」 (Esc = 취소; taps ignored for 350 ms after it opens); otherwise the switch is immediate.
+- Switch: `S.choices[unit]` = {combo, chosen_at = now, choice_ms = cumulative active time on that choice screen, details_opened,
+  changes, `switches` (+1), `history` [{combo, at}] incl. the first choice}; the old combination's answers stay in the state (never
+  deleted, never re-sent); the page goes to the first incomplete judgment of the new combination; a `gc_progress` with `choices[]` is
+  queued at once (as `lockChoice`). Switching back restores the earlier answers.
+- Counts, progress, the top bar, the flow, the END recap and `gc_finish` use the current choices only (16 judgments). Judgments of a
+  combination left behind that were already sent stay in `GC_Judgments`.
+
+### Backend v9.4
+`2026-12-07.gc-backend-v9.4` = v9.3 + (for the combination change of v8): GC_Sessions `ItemsDone`, `AgreeN` / `DisagreeN`,
+`RaterAgreeN` …, `AuditAgreeN` … of an audit_check session count only the judgments of the session's current choice per answer
+(GC_Choices, latest ChosenAt) — the same basis as `ItemsTotal`; the judgments of a combination left behind are counted in the new
+right-end column **`ItemsSwitched`** (GC_Sessions col 64; blank for sessions without a choice). A `gc_progress` (the switch) recomputes
+them at once. GC_Choices keeps the latest choice per answer (as v9.3; `switches` / `history` stay in GC_Raw). Summary: [7-2]–[7-6]
+already keep only each physician's latest choice per answer (note: 「조합을 바꾸면(세트 v8~) … 이번 집계에서 뺀 판정 n건」);
+GC_Adjudication and [3] keep every answered judgment (as v9.3). Tests: `tools/test_gc_v9.js` "8) backend v9.4".
+
 ## Set v7 — audit check (site `gc-v7.1`, backend `2026-12-07.gc-backend-v9.3`)
-**Status:** built 2026-12-05; `cases/sets/v7.json` `"status": "draft"` until it goes live, then frozen (data_version `v7.gc-a37f4b2a`
+**Status:** built 2026-12-05, live 2026-12-07 (site v7.1), frozen; **superseded by v8 the same day** (sessions started on v7 finish on v7 with the screens below). Before that: `"status": "draft"` until it went live (data_version `v7.gc-a37f4b2a`
 at build time; `v7.gc-66875bf7` before the checked peers, `v7.gc-a468574f` before the peers below); `cases/active.json` = `{ "set": "v4", "gc_set": "v7" }`. Go-live order: backend v9.3 pasted and checked ("Backend v9")
 → v7 frozen, rebuilt, tests → push after the PI's approval → whoever has a v6 session in progress reloads `/gc/` and picks
 「처음부터 다시 하기」 (「이어서 하기」 finishes it on v6). PI 2026-12-05: per CDSS answer the physician picks one of its three drug
@@ -1255,7 +1404,7 @@ categories, rater deduction types and audit-evidence source labels are translate
 Conventions as CA (`docs/DATA_CONTRACT.md`): text cells with leading apostrophe, real booleans/numbers, label + `_code`.
 The lists below are the base columns; columns appended by later instruments are listed in their sections (Instrument v3, Instrument v4,
 Audit display order, Tracks — set v6: `GC_Sessions.Kind`, sheets `GC_Pilot` / `GC_PilotSummary`; Backend v9: `GC_Sessions.Choices`,
-`ChoicesN`, `RestartOf`, `GC_Judgments.Kind`, `VerdictSource`, sheet `GC_Choices`). The GC_Codebook sheet describes every column.
+`ChoicesN`, `RestartOf`, `GC_Judgments.Kind`, `VerdictSource`, sheet `GC_Choices`; Backend v9.4: `GC_Sessions.ItemsSwitched`). The GC_Codebook sheet describes every column.
 - **Visits**: GC intro views (same columns as the CA `Visits`; `TypeParam` = the link's `?part=`).
 - **GC_Sessions** (one row per session = one Part):
   `FirstSeenAt, ServerUpdatedAt, SessionId, IsTest, EvaluatorName, EvaluatorCode, EvaluatorId, Part, SequenceIndex,
