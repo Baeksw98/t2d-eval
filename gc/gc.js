@@ -582,6 +582,7 @@
     if (gone) handOver();
     closeRef();
     closeDrawer();
+    closeConfirm();   // 세트 v8 조합 바꾸기 확인 창: 멈춘 탭에서는 「바꾸기」가 아무것도 하지 않으므로 닫는다 (리뷰 B1)
     render();
   }
   // 이 페이지의 세션이 저장소에서 지워졌거나 다른 세션으로 바뀌었을 때: 이 페이지의 메모리에만 있는 보내지 못한 응답을 잃지 않도록
@@ -1658,6 +1659,15 @@
     render();
     window.scrollTo(0, 0);
     focusTop();
+    // 세트 v8: 다시 본 조합 고르기 화면(조합을 바꾸려고 돌아옴)은 조합 카드에서 시작 — 환자의 첫 답변은 환자 기록 전체가 위에 있어
+    //   카드가 몇 화면 아래에 있다 (리뷰 A2). 처음 보는 화면은 그대로 맨 위 (환자 기록부터)
+    if (st.c && isAK8() && chosenCombo(st.u)) scrollToPicks();
+  }
+  function scrollToPicks() {
+    var h = $('gcPickH'), bar = $('topbar');
+    if (!h) return;
+    var y = h.getBoundingClientRect().top + (window.pageYOffset || 0) - (bar ? bar.offsetHeight : 0) - 12;
+    window.scrollTo(0, Math.max(0, Math.round(y)));
   }
 
   var starting = false;
@@ -1831,6 +1841,8 @@
         // 세트 v8: 다시 본 조합 고르기 화면에서 다른 조합을 고름 → 바꾸기 (그 조합에 답한 판정이 있으면 먼저 확인)
         var pk8 = pickOf(cst.u), cur8 = chosenCombo(cst.u), to8 = pk8 && Number(pk8.combo);
         if (to8 && to8 !== cur8) { askSwitch(cst.u, to8); return; }
+        // 마무리 화면의 「조합 바꾸기」로 열었고(검토) 같은 조합 그대로: 그 조합에 마치지 않은 판정이 있으면 그 판정으로, 없으면 요약으로
+        if (S.review) { var td8 = reviewTodo(cst.u, -1); if (td8 >= 0) { S.stepIdx = td8; enterStep(); } else goFinal(); return; }
       }
       var item = curItem();
       if (item) {
@@ -1843,7 +1855,12 @@
           return;
         }
         commitCurrent();
-        if (S.review) { goFinal(); return; }
+        if (S.review) {
+          // 세트 v8: 검토 중 조합을 바꿨으면 그 조합의 마치지 않은 판정을 차례로 (모두 마치면 요약으로)
+          var td = isAK8() ? reviewTodo(curStep().u, S.stepIdx) : -1;
+          if (td >= 0) { S.stepIdx = td; enterStep(); return; }
+          goFinal(); return;
+        }
       }
       if (S.stepIdx < STEPS.length - 1) { S.stepIdx += 1; enterStep(); return; }
       goFinal();
@@ -2035,11 +2052,55 @@
 
   function editFromFinal(idx) {
     if (!S || S.screen !== 'final' || staleTab) return;
-    if (!(idx >= 0 && idx < STEPS.length) || STEPS[idx].i < 0) return;
+    // 판정의 「수정」 · 세트 v8 은 모델 제목의 「조합 바꾸기」(조합 고르기 단계)도 (리뷰 A3: 모델 D 를 마친 뒤에도 조합을 바꿀 수 있게)
+    if (!(idx >= 0 && idx < STEPS.length) || (STEPS[idx].i < 0 && !(STEPS[idx].c && isAK8()))) return;
     tick();
     S.screen = 'eval'; S.stepIdx = idx; S.review = true;
     enterStep();
   }
+  // 세트 v8 검토(마무리에서 연 화면): 답변 u 의 지금 조합에서 아직 마치지 않은 판정 단계 (skip = 지금 단계는 빼고) — 없으면 -1
+  function reviewTodo(u, skip) {
+    var idx = -1;
+    STEPS.forEach(function (st, n) {
+      if (idx >= 0 || n === skip || st.u !== u || st.i < 0) return;
+      if (!jComplete(unitItems(S.order[u])[st.i])) idx = n;
+    });
+    return idx;
+  }
+
+  // ---- 세트 v8 (ak8): 휴대폰 · 브라우저의 뒤로 가기 (리뷰 A1 · SPEC §6) ----
+  //   검증 화면(eval)에 있는 동안 같은 주소의 기록 하나(state {gc8: 1})를 더 쌓아 둔다. 뒤로 가기로 그 기록을 벗어나면(popstate)
+  //   페이지를 떠나지 않고 화면 안에서 한 걸음: 확인 창 · 팝업(전체 답변 · 출처 · 다른 판정) · 환자 정보가 열려 있으면 닫고, 아니면
+  //   「이전」 (마무리에서 연 검토 화면이면 요약으로) — 그 뒤 기록을 다시 쌓는다. 화면 안에서 돌아갈 곳이 없으면(첫 단계 · 마무리 ·
+  //   완료 · 다른 탭 등) 한 번 더 뒤로 = 페이지를 떠남 (진행 상태는 저장되어 있음 — 예전과 같음). v1–v7 화면은 기록을 쌓지 않는다
+  var HIST_KEY = 'gc8', histSeen = false;
+  try { histSeen = !!(history.state && history.state[HIST_KEY]); } catch (_) {}
+  function histGuard() {
+    if (!S || S.screen !== 'eval' || !isAK8() || staleTab || askResume || leaving) return;
+    try {
+      var hs = history.state;
+      histSeen = true;
+      // 뒤로 가기로 기록 사이를 오갈 때 브라우저가 예전 스크롤 자리로 되돌리지 않게 (화면은 앱이 그림 — 쌓기 전에: 새 기록도 이어받음)
+      if ('scrollRestoration' in history && history.scrollRestoration !== 'manual') history.scrollRestoration = 'manual';
+      if (hs && hs[HIST_KEY]) return;
+      history.pushState({ gc8: 1 }, '');
+    } catch (_) {}
+  }
+  window.addEventListener('popstate', function (e) {
+    if (!histSeen || leaving) return;   // 이 페이지가 쌓은 기록이 아님 (v1–v7)
+    if (e.state && e.state[HIST_KEY]) return;   // 앞으로 가기로 쌓아 둔 기록에 돌아옴
+    if (S && S.screen === 'eval' && isAK8() && !staleTab && !askResume) {
+      if (cfmOpen()) closeConfirm();
+      else if (refDlgOpen()) closeRef();
+      else if (!elDrawer.hidden) closeDrawer();
+      else if (S.review) { tick(); commitCurrent(); goFinal(); return; }
+      else if (S.stepIdx > 0) goBack();
+      else { try { history.back(); } catch (_) {} return; }
+      histGuard();
+      return;
+    }
+    try { history.back(); } catch (_) {}
+  });
 
   function decisionTime(j) { return Math.round(j.active_ms + j.idle_ms); }
   // 답을 고를 때마다: 시간·언어·이력 기록 → 저장 → 그 질문만 다시 그림 (질문 1을 처음 다 답하면 AI 감사 의견을 연다)
@@ -2604,6 +2665,7 @@
   //   종류의 다음 머리 또는 문장 끝까지, 번호를 앞에 둔 채), 항목 안의 다른 종류 번호 = 그 항목 아래 목록. 번호 앞의 글 = 첫 문장이면
   //   머리 줄에 붙이고('감점: SGLT2i가 활성 약물인데'), 아니면 글머리표 하나(그 아래에 번호 항목). 번호가 없는 문장 = 글머리표 하나
   //   (뒤의 '다만 … 해당 없음이다(…).' 같은 문장도). 문장이 하나뿐이고 번호도 없으면 문단 하나 (lvl 0 하나)
+  var CRIT_INTRO_RE = /다음(?:은|이|과\s*같|\s*가운데|\s*중)|[:：]\s*$/;
   function critFrags(crit) {
     var s = String(crit || ''), d = critDepths(s), out = [];
     var heads = critHeads(s).filter(function (h) { return d[h.at] === 0; });
@@ -2616,15 +2678,21 @@
     if (!sents.length) return out;
     if (sents.length === 1 && !heads.length) { add(0, s.length, 0); return out; }
     var lead = /^\s*감점\s*[:：]/.exec(s), leadEnd = lead ? lead[0].length : 0;
+    // 목록을 이끄는 문장('다음은 감점하지 않는다.' · '다음이 없으면 충족이다(…).' · '…:') 뒤에 번호로 시작하는 문장들 = 그 문장 아래
+    //   글머리표 (리뷰 B3: 예외 ①②③ 이 감점 조건과 같은 층에 보였다). 같은 종류의 번호로 시작하는 문장이 이어지는 동안
+    var intro = false, introFam = null;
     sents.forEach(function (sn, si) {
       var from = si === 0 ? leadEnd : sn[0], to = sn[1];
       var hs = heads.filter(function (h) { return h.at >= from && h.at < to; });
       if (!hs.length) {
         if (si === 0) add(0, leadEnd, 0);
         add(from, to, 1);
+        intro = CRIT_INTRO_RE.test(s.slice(from, to)); introFam = null;
         return;
       }
       var fam = hs[0].fam, tops = hs.filter(function (h) { return h.fam === fam; }), L = 1;
+      if (si > 0 && intro && !/\S/.test(s.slice(from, tops[0].at)) && (introFam === null || introFam === fam)) { L = 2; introFam = fam; }
+      else { intro = false; introFam = null; }
       if (si === 0) add(0, tops[0].at, 0);
       else if (/\S/.test(s.slice(from, tops[0].at))) { add(from, tops[0].at, 1); L = 2; }
       tops.forEach(function (h, k) {
@@ -4970,7 +5038,9 @@
       html += '<div class="dock-kicker"><span>' + esc(ch8 ? t('gc.ak8.kickerChosen', { p: pt8, m: ml8, k: ch8 })
           : t('gc.ak8.kickerChoice', { p: pt8, m: ml8 })) + '</span></div>' +
         nav(!sel8 ? t('gc.ak.pickFirst') : !ch8 ? t('gc.ak.startK', { k: sel8, ro: josa(String(sel8), 'ro') })
-          : sel8 === ch8 ? t('gc.ak.continue') : t('gc.ak8.switchK', { k: sel8, ro: josa(String(sel8), 'ro') }), !!sel8);
+          : sel8 !== ch8 ? t('gc.ak8.switchK', { k: sel8, ro: josa(String(sel8), 'ro') })
+          // 마무리에서 연 검토(「조합 바꾸기」): 같은 조합 그대로면 요약으로 (그 조합에 마치지 않은 판정이 있으면 「계속」)
+          : S.review && reviewTodo(st.u, -1) < 0 ? t('gc.dock.saveBack') : t('gc.ak.continue'), !!sel8);
     } else if (st.c) {
       // audit_check 조합 고르기: 고르기 전 = 비활성 '조합을 골라 주세요' · 고른 뒤 = 「조합 k로 시작」(누르면 잠금) · 잠긴 뒤(이전으로 돌아옴) = 「계속」
       var lk = chosenCombo(st.u), pko = pickOf(st.u), pc = lk || (pko && pko.combo) || 0;
@@ -4992,7 +5062,11 @@
       // audit_check 판정: 진행 = 이 모델 안의 판정 k/n + 남은 질문(1 · 2)으로 가는 버튼 · 버튼 = 다음 / 다음 모델 (모델의 마지막 판정) /
       //   마무리 (마지막 모델의 마지막 판정)
       var ai = curItem(), aj = jm(ai), ps = akPos(st.u, st.i), done = jComplete(ai, aj), apq = pendingQ(ai, aj);
-      var lab = S.review ? t('gc.dock.saveBack') : ps.k < ps.n ? t('gc.dock.next') : t(st.u < nUnits() - 1 ? 'gc.ak.nextModel' : 'gc.ak.toFinal');
+      // 세트 v8: 다음 답변의 글자가 이미 본 모델일 수 있으므로(환자마다 같은 글자) 「다음 답변」 (리뷰 A5) · 검토 중 조합을 바꿨으면
+      //   그 조합의 다른 마치지 않은 판정이 남아 있는 동안 「다음」
+      var a8 = isAK8();
+      var lab = S.review ? t(a8 && reviewTodo(st.u, S.stepIdx) >= 0 ? 'gc.dock.next' : 'gc.dock.saveBack') : ps.k < ps.n ? t('gc.dock.next')
+        : t(st.u < nUnits() - 1 ? (a8 ? 'gc.ak8.nextAns' : 'gc.ak.nextModel') : 'gc.ak.toFinal');
       html += '<div class="dock-kicker"><span>' + esc(isAK8() ? t('gc.ak8.kickerItem', { p: ai.patient, m: modelLetter(st.u), k: ps.k, n: ps.n })
           : t('gc.ak.kickerItem', { m: modelLetter(st.u), k: ps.k, n: ps.n })) + '</span>' +
         (apq ? '<button type="button" class="req-hint gc-to-q" data-act="to-q" title="' + esc(t('gc.dock.toQ')) + '">' +
@@ -5048,8 +5122,15 @@
     var rows = [];
     STEPS.forEach(function (st, idx) {
       if (st.c) {   // audit_check: 모델마다 '모델 A · 조합 2' (그 아래 이 모델의 판정들, 번호 = 모델 안의 순번)
-        rows.push('<li class="gc-recap-unit">' + esc(isAK8() ? t('gc.ak8.recapModel', { p: unitPatient(st.u), m: modelLetter(st.u), c: chosenCombo(st.u) })
-          : t('gc.ak.recapModel', { m: modelLetter(st.u), c: chosenCombo(st.u) })) + '</li>');
+        if (isAK8()) {
+          // 세트 v8: 제목 옆 「조합 바꾸기」 → 그 답변의 조합 고르기 (리뷰 A3: 모델 D 를 마친 뒤에도 조합을 바꿀 수 있게)
+          var rp = unitPatient(st.u), rm = modelLetter(st.u);
+          rows.push('<li class="gc-recap-unit ak8"><span class="gc-recap-ut">' + esc(t('gc.ak8.recapModel', { p: rp, m: rm, c: chosenCombo(st.u) })) + '</span>' +
+            '<button type="button" class="link-btn" data-edit="' + idx + '" aria-label="' + esc(t('gc.ak8.recapSwitchAria', { p: rp, m: rm })) + '">' +
+            esc(t('gc.ak8.recapSwitch')) + '</button></li>');
+          return;
+        }
+        rows.push('<li class="gc-recap-unit">' + esc(t('gc.ak.recapModel', { m: modelLetter(st.u), c: chosenCombo(st.u) })) + '</li>');
         return;
       }
       if (st.i < 0) {
@@ -5638,6 +5719,7 @@
     elLayout.classList.toggle('no-dock', !elDock.innerHTML);
     updateTopbar();
     updateDockSize();
+    histGuard();   // 세트 v8: 검증 화면이면 뒤로 가기용 기록 (리뷰 A1)
   }
 
   // ---------------------------------------------------------------------------

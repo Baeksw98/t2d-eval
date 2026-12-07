@@ -56,6 +56,15 @@
  *             nothing; a reload in the middle of a judgment → the restart question (line '… · P051 · 모델 A · 1/4 · 판정 n건 완료') →
  *             「이어서 하기」 → the same judgment with its answer; counts per model always 4, the final screen 16 rows of the current
  *             choices; gc_finish = the 16 judgments of the current choices, choices with switches / history.
+ *   nav       iPhone 13, review fixes of 2026-12-07 — A1 the phone's back button (landing → /gc/: with 「전체 답변 보기」 open it closes
+ *             the dialog, with the patient drawer open it closes it, on judgment 2 it goes to judgment 1, on judgment 1 to the choice
+ *             screen, on the first step with nothing open it leaves to the landing page; the URL and history.state {gc8: 1} kept on
+ *             the page), A2 a revisited choice screen opens at 「처방 조합 3개」 (a first visit at the top), B1 the confirm 「조합 2로
+ *             바꾸시겠습니까?」 open when another tab takes the session over → the confirm closes, nothing inert, the takeover button
+ *             works, nothing switched, A5 「다음 답변」 on an answer's last judgment, A3 「조합 바꾸기」 on the final screen (review: no
+ *             「이전」; same card → the summary; another card → confirm → the new combination's judgments one after another; back
+ *             while reviewing → the summary; submit refused with unfinished judgments; 「계속」 → the first unfinished one) → the
+ *             summary (16 rows), gc_finish with the new combination and switches 1.
  *   live-v7   a v7 preview session made by the live code (Part A: model A's largest combination, two judgments) opened with /gc/?preview=v8: the restart question
  *             with 「검증 방식이 바뀌었습니다 …」 → 「이어서 하기」 continues it on set v7 with v7's screens (verdicts 'Met (−1)' /
  *             'Not met (0)', pills '모델 A · 조합 k', ③ without its own 「감점 기준」, the full answer as a <details>).
@@ -63,7 +72,7 @@
  * others in parallel:
  *   be-switch  Part A (?test=1) with the combination change: GC_Choices is upserted to the new combination at once (one row per
  *             answer), GC_Raw holds the gc_progress with switches 1; at the end GC_Choices = the latest combination per answer,
- *             GC_Sessions ItemsTotal 16 (ItemsDone is noted — it also counts the judgments of the abandoned combination: backend),
+ *             GC_Sessions ItemsTotal 16, ItemsDone 16 and ItemsSwitched 4 (backend v9.4: counts follow the current combinations),
  *             GC_Judgments holds 20 rows; /__gcsummary?tests=1: [7-1] / [7-2] / [7-3] / [7-4] / [7-6] grow by exactly the 16 judgments
  *             of the latest combinations (per cell × model) and the note 「이번 집계에서 뺀 판정 N건」 by the 4 of the abandoned one.
  *   be-b      Part B (order from the server), plain: GC_Sessions (Kind, SetId v8, Status completed, ItemsDone / ItemsTotal 16,
@@ -128,7 +137,7 @@ const PART = (id) => PARTS.find(p => p.id === id);
 const ITEM = {}, IDX = {};
 Object.values(G.units).forEach(u => u.items.forEach((it, i) => { ITEM[it.id] = it; IDX[it.id] = i; }));
 const AKV = GC_CONFIG.INSTRUMENT_VERSIONS.ak7;
-const BACKEND_V9 = '2026-12-07.gc-backend-v9.3';
+const BACKEND_V9 = '2026-12-07.gc-backend-v9.4';   // the current backend (v9.4 = v9.3 + the counts of a changed combination)
 const outOf = (key) => CADATA.outputs[(G.units[key] && G.units[key].out) || key];
 // the Part card's time: one value when both ends are equal (gc.js minutesRange — set v8: '약 40분')
 const minText = (p, lang) => { const TT = lang === 'en' ? TE : T; return p.minutes[0] === p.minutes[1] ? TT('gc.min.about', { m: p.minutes[0] }) : TT('gc.min.range', { lo: p.minutes[0], hi: p.minutes[1] }); };
@@ -1000,7 +1009,8 @@ async function checkItem(R, sess, u, it, k, n, label, rev, revisit) {
     d.tglA.forEach(b => tglOk(b, 'gcStep3', b.akt === 'critA' ? 'gc.ak.tglCrit' : 'gc.ak.tglCite', b.akt === 'a' ? LA : null));
   }
   R.check(d.kicker === TT('gc.ak8.kickerItem', { p, m, k, n }), `[${label}] dock kicker "${d.kicker}"`);
-  const next = k < n ? TT('gc.dock.next') : u < sess.order.length - 1 ? TT('gc.ak.nextModel') : TT('gc.ak.toFinal');
+  // the last judgment of an answer: 「다음 답변」 (review A5 — the next answer's letter can be a model already seen: letters per model)
+  const next = k < n ? TT('gc.dock.next') : u < sess.order.length - 1 ? TT('gc.ak8.nextAns') : TT('gc.ak.toFinal');
   R.check(d.next === next && d.back, `[${label}] dock "${d.next}" back ${d.back} (expected "${next}")`);
   const top = TT('gc.ak.topModel', { l: m }) + ' · ' + p + ' · ' + (u + 1) + '/' + sess.order.length + ' · ' + TT('gc.ak.topItem', { k, n });
   R.check(d.top === top && d.patientBtn, `[${label}] top bar "${d.top}" (expected "${top}")`);
@@ -1397,7 +1407,8 @@ async function checkFinal(R, sess) {
   const page = R.page, c = counts(sess), label = `${sess.part}${sess.seq} final`, en = R.lang === 'en', TT = en ? TE : T;
   const d = await page.evaluate(() => ({
     h1: (document.querySelector('#main h1') || {}).textContent, stats: Array.from(document.querySelectorAll('#main .stat')).map(x => [x.querySelector('b').textContent, x.querySelector('span').textContent]),
-    units: Array.from(document.querySelectorAll('.gc-recap > li.gc-recap-unit')).map(x => x.textContent),
+    units: Array.from(document.querySelectorAll('.gc-recap > li.gc-recap-unit')).map(x => (x.querySelector('.gc-recap-ut') || x).textContent),
+    sw: Array.from(document.querySelectorAll('.gc-recap > li.gc-recap-unit')).map(x => { const b = x.querySelector('button[data-edit]'); return b ? [b.textContent, b.getAttribute('aria-label')] : null; }),
     rows: Array.from(document.querySelectorAll('.gc-recap > li.gc-recap-row')).map(x => ({ no: x.querySelector('.gc-r-no').textContent, t: x.querySelector('.gc-r-t').textContent,
       pv: (x.querySelector('.gc-r-pv .vd') || {}).textContent || null, aria: x.querySelector('[data-edit]').getAttribute('aria-label') })),
     top: document.getElementById('topbarProgress').textContent
@@ -1406,6 +1417,9 @@ async function checkFinal(R, sess) {
   R.check(JSON.stringify(d.stats) === JSON.stringify([[`${c.rA} · ${c.rD}`, TT('gc.stat.r')], [`${c.aA} · ${c.aD}`, TT('gc.stat.a')]]), `[${label}] stats ${JSON.stringify(d.stats)}`);
   const units = sess.order.map((k, u) => TT('gc.ak8.recapModel', { p: G.units[k].patient, m: sess.letters[u], c: sess.choice[k] }));
   R.check(JSON.stringify(d.units) === JSON.stringify(units), `[${label}] recap models ${JSON.stringify(d.units)} (expected ${JSON.stringify(units)})`);
+  // each model heading: 「조합 바꾸기」 (review A3 — the choice can still be changed after model D)
+  const sw = sess.order.map((k, u) => [TT('gc.ak8.recapSwitch'), TT('gc.ak8.recapSwitchAria', { p: G.units[k].patient, m: sess.letters[u] })]);
+  R.check(JSON.stringify(d.sw) === JSON.stringify(sw), `[${label}] recap 「조합 바꾸기」 ${JSON.stringify(d.sw)} (expected ${JSON.stringify(sw)})`);
   let bad = 0;
   sess.items.forEach((it, x) => {
     const r = d.rows[x] || {}, a = sess.ans[it.id];
@@ -1707,6 +1721,209 @@ async function runSwitch(browser) {
   return R;
 }
 
+// ---------------------------------------------------------------------------------------------------------------------------
+// 'nav' — review fixes of 2026-12-07: A1 the phone's back button (dialogs close, 「이전」, the first step leaves the page),
+//   A2 a revisited choice opens at the cards, A3 「조합 바꾸기」 on the final screen (switch, unfinished judgments, back to the
+//   summary), A5 「다음 답변」, B1 a takeover by another tab closes the combination-change confirm
+// ---------------------------------------------------------------------------------------------------------------------------
+const histOf = (page) => page.evaluate(() => ({ url: location.pathname + location.search, st: history.state }));
+async function phoneBack(R, label) {
+  const page = R.page;
+  await sleep(520);   // the app ignores next / back for 450 ms after a screen change
+  await page.goBack({ timeout: 8000 }).catch((e) => R.note(`[${label}] goBack: ${e.message.split('\n')[0]}`));
+  await sleep(450);
+}
+async function cardsAt(page) {
+  return page.evaluate(() => { const h = document.getElementById('gcPickH'), bar = document.getElementById('topbar'); if (!h) return null;
+    return { top: Math.round(h.getBoundingClientRect().top), bar: bar ? bar.offsetHeight : 0, y: Math.round(window.scrollY), doc: document.documentElement.scrollHeight, vh: window.innerHeight }; });
+}
+const dockOf = (page) => page.evaluate(() => ({ next: (document.querySelector('#dock [data-act="next"]') || {}).textContent || null, back: !!document.querySelector('#dock [data-act="back"]') }));
+async function runNav(browser) {
+  const R = makeRun('nav');
+  const page = await newPage(browser, R, 'iPhone 13');
+  try {
+    await page.goto(`${BASE}/`);   // the landing page first (where a physician comes from); the phone's back button leaves to it
+    await page.waitForSelector('body');
+    const sess = await intro(R, { part: 'A', seq: 1, plan: planFor(1) });
+    const k0 = sess.order[0], c1 = akItems(k0, 1), gcPath = (await histOf(page)).url;
+    let s, h, d, c;
+    c = await cardsAt(page);
+    R.check(c && c.y === 0, `[nav A2] a first visit of a choice screen starts at the top (scrollY ${c && c.y})`);
+    await pickCombo(R, 1);
+    await clickNext(R, 'nav start C1');
+    sess.choice[k0] = 1;
+    s = await S(page); h = await histOf(page);
+    R.check(s.itemId === c1[0].id && h.st && h.st.gc8 === 1, `[nav A1] judgment 1 keeps a history entry for the back button (${s.itemId}, state ${JSON.stringify(h.st)})`);
+    // A1: back with the full-answer dialog open → the dialog closes, the judgment stays, the focus back on the button
+    await page.click('#gcStep1 [data-act="fullans"]');
+    await page.waitForSelector('#refDlg:not([hidden])');
+    sess.opened[c1[0].id] = { criterion: false, full_answer: true, source: false, refs: 0, peers: 0, cites: 0, patient: true };
+    await phoneBack(R, 'nav back dialog');
+    s = await S(page); h = await histOf(page);
+    const dlg = await page.evaluate(() => ({ open: !document.getElementById('refDlg').hidden, inert: document.getElementById('layout').inert, focus: document.activeElement && document.activeElement.getAttribute('data-act') }));
+    R.check(!dlg.open && !dlg.inert && dlg.focus === 'fullans' && s.itemId === c1[0].id && h.url === gcPath && h.st && h.st.gc8 === 1,
+      `[nav A1] back with 「전체 답변 보기」 open: dialog ${dlg.open} inert ${dlg.inert} focus ${dlg.focus} item ${s.itemId} url ${h.url} state ${JSON.stringify(h.st)}`);
+    // the patient drawer closes the same way
+    await page.click('#patientBtn');
+    await page.waitForSelector('#drawer:not([hidden])');
+    await phoneBack(R, 'nav back drawer');
+    s = await S(page); h = await histOf(page);
+    const dr = await page.evaluate(() => document.getElementById('drawer').hidden);
+    R.check(dr && s.itemId === c1[0].id && h.url === gcPath, `[nav A1] back with the patient drawer open: hidden ${dr} item ${s.itemId} url ${h.url}`);
+    // back on judgment 2 = 「이전」 (judgment 1, its answers kept)
+    const a1 = await quickJudgment(R, sess, 0, c1[0], 1, 4);
+    await phoneBack(R, 'nav back judgment 2');
+    s = await S(page); h = await histOf(page);
+    R.check(s.itemId === c1[0].id && h.url === gcPath && h.st && h.st.gc8 === 1, `[nav A1] back on judgment 2 → judgment 1 (${s.itemId}) url ${h.url} state ${JSON.stringify(h.st)}`);
+    await checkAnswerState(R, c1[0], a1, 'nav A1 judgment 1 after back');
+    // back again → the choice screen (revisit): A2 it opens at the cards (the first answer of the patient has the full record above)
+    await phoneBack(R, 'nav back choice');
+    s = await S(page);
+    R.check(s.c && s.u === 0 && s.stepIdx === 0, `[nav A1] back on judgment 1 → the choice screen (${s.c} ${s.u} ${s.stepIdx})`);
+    c = await cardsAt(page);
+    R.check(c && c.y > 200 && c.top >= c.bar && c.top <= c.bar + 40, `[nav A2] the revisited choice screen opens at 「처방 조합 3개」 ${JSON.stringify(c)}`);
+    await checkChoice(R, sess, 0, { chosen: 1, sel: 1 }, 'nav revisit');
+    await shot(R, 'revisit_cards');
+    // B1: the confirm 「조합 2로 바꾸시겠습니까?」 open, another tab takes the session over → the confirm closes, the takeover button works
+    await pickCombo(R, 2);
+    await clickNext(R, 'nav ask');
+    R.check(!!(await confirmInfo(page)), '[nav B1] the confirm did not open');
+    const p2 = watchPage(R, await R.ctx.newPage());
+    await p2.goto(`${BASE}/gc/?preview=${SET}&src=e2e`);
+    await p2.waitForSelector('#resumeAsk', { timeout: 10000 });
+    await p2.click('#resumeBtn');
+    await p2.waitForFunction(() => window.__GC_APP__ && window.__GC_APP__.state() && !window.__GC_APP__.asking(), null, { timeout: 15000 });
+    await page.waitForSelector('#staleCard', { timeout: 8000 });
+    const st1 = await page.evaluate(() => ({ cfm: !!document.querySelector('#cfmDlg:not([hidden])'), bd: !!document.querySelector('#cfmBackdrop:not([hidden])'),
+      inert: document.getElementById('layout').inert, top: document.getElementById('topbar').inert, ov: document.body.style.overflow }));
+    R.check(!st1.cfm && !st1.bd && !st1.inert && !st1.top && st1.ov === '', `[nav B1] the stale tab still shows the confirm or stays inert ${JSON.stringify(st1)}`);
+    await checkScreen(R, 'nav B1 stale');
+    await page.click('[data-act="takeover"]');
+    await page.waitForFunction(() => window.__GC_APP__ && window.__GC_APP__.state() && !window.__GC_APP__.asking() && !document.getElementById('staleCard'), null, { timeout: 15000 });
+    await sleep(600);
+    s = await S(page);
+    R.check(s.c && s.u === 0 && s.choices[k0].combo === 1 && s.choices[k0].switches === 0, `[nav B1] after the takeover: choice ${s.c} u ${s.u} ${JSON.stringify(s.choices[k0])} (nothing switched)`);
+    await p2.close();
+    // A1: back on the first step with nothing open → the page is left (to the landing page)
+    await phoneBack(R, 'nav back first step');
+    await page.waitForURL(u => !/\/gc\//.test(new URL(u).pathname), { timeout: 8000 }).catch(() => {});
+    R.check(!/\/gc\//.test(new URL(page.url()).pathname), `[nav A1] back on the first step did not leave the page (${page.url()})`);
+    // back to the session: the restart question → 「이어서 하기」 → the choice screen of model A (C1 kept)
+    await page.goto(`${BASE}/gc/?preview=${SET}&src=e2e`);
+    await page.waitForSelector('#resumeAsk', { timeout: 10000 });
+    await page.click('#resumeBtn');
+    await page.waitForFunction(() => window.__GC_APP__ && window.__GC_APP__.state() && !window.__GC_APP__.asking(), null, { timeout: 15000 });
+    await sleep(520);
+    s = await S(page);
+    R.check(s.c && s.u === 0 && s.choices[k0].combo === 1, `[nav] resumed on ${s.c} ${s.u} ${JSON.stringify(s.choices[k0])}`);
+    // the card picked before the takeover (2) is still selected on the reloaded screen (impl2: a pending pick survives a reload of
+    //   that screen) → card 1 again → 「계속」
+    await pickCombo(R, 1);
+    d = await dockOf(page);
+    R.check(d.next === T('gc.ak.continue'), `[nav] the chosen card again: dock "${d.next}"`);
+    await clickNext(R, 'nav continue C1');   // 「계속」 → judgment 1 (answered)
+    await clickNext(R, 'nav C1 j1');
+    for (let k = 2; k <= 4; k++) {
+      if (k === 4) {   // A5: the last judgment of an answer → 「다음 답변」
+        d = await dockOf(page);
+        R.check(d.next === T('gc.ak8.nextAns'), `[nav A5] last judgment of model A: "${d.next}" (expected "${T('gc.ak8.nextAns')}")`);
+      }
+      await quickJudgment(R, sess, 0, c1[k - 1], k, 4);
+    }
+    for (let u = 1; u < 4; u++) {
+      const key = sess.order[u], cb = sess.plan.combo(key);
+      c = await cardsAt(page);
+      R.check(c && c.y === 0, `[nav A2] the first visit of answer ${u + 1} starts at the top (scrollY ${c && c.y})`);
+      await pickCombo(R, cb); await clickNext(R, `nav u${u} start`);
+      sess.choice[key] = cb;
+      const list = akItems(key, cb);
+      for (let k = 1; k <= 4; k++) await quickJudgment(R, sess, u, list[k - 1], k, 4);
+    }
+    const rebuild = () => { sess.items = sess.order.flatMap(k => akItems(k, sess.choice[k])); };
+    rebuild();
+    s = await S(page);
+    R.check(s.screen === 'final' && !s.review, `[nav] final screen (${s.screen}, review ${s.review})`);
+    await checkFinal(R, sess);
+    // A3: 「조합 바꾸기」 of the second answer → its choice screen (review: no 「이전」; same card → 「저장하고 요약으로」), at the cards
+    const u1 = 1, k1 = sess.order[u1], cOld = sess.choice[k1], cNew = (cOld % 3) + 1, lNew = akItems(k1, cNew);
+    await sleep(450);
+    const swBtn = await page.$$('.gc-recap > li.gc-recap-unit button[data-edit]');
+    R.check(swBtn.length === 4, `[nav A3] ${swBtn.length} 「조합 바꾸기」 buttons on the final screen`);
+    await swBtn[u1].click();
+    await page.waitForFunction(() => { const s = window.__GC_APP__.state(); return s.screen === 'eval'; }, null, { timeout: 5000 });
+    await sleep(300);
+    s = await S(page); d = await dockOf(page); c = await cardsAt(page);
+    R.check(s.c && s.u === u1 && s.review && !d.back && d.next === T('gc.dock.saveBack'), `[nav A3] 조합 바꾸기 → choice u${s.u} review ${s.review}, dock "${d.next}" back ${d.back}`);
+    R.check(c && c.top >= c.bar && c.top <= c.bar + 40, `[nav A2/A3] the choice screen opened from the summary starts at the cards ${JSON.stringify(c)}`);
+    await checkScreen(R, 'nav A3 choice');
+    // the same card → back to the summary, nothing changed
+    await clickNext(R, 'nav A3 same');
+    s = await S(page);
+    R.check(s.screen === 'final' && s.choices[k1].combo === cOld && !s.review, `[nav A3] same card → summary (${s.screen}) ${JSON.stringify(s.choices[k1])}`);
+    // again, another card → 「조합 k로 바꾸기」 → the confirm → the new combination's first judgment (review: 「다음」 while others are open)
+    await sleep(450);
+    await (await page.$$('.gc-recap > li.gc-recap-unit button[data-edit]'))[u1].click();
+    await page.waitForFunction(() => window.__GC_APP__.state().screen === 'eval', null, { timeout: 5000 });
+    await pickCombo(R, cNew);
+    d = await dockOf(page);
+    R.check(d.next === T('gc.ak8.switchK', { k: cNew, ro: josa(String(cNew), 'ro') }), `[nav A3] dock "${d.next}" after picking ${cNew}`);
+    await clickNext(R, 'nav A3 switch');
+    const cf = await confirmInfo(page);
+    R.check(!!cf && cf.msg === T('gc.ak8.switchQ', { k: cNew, ro: josa(String(cNew), 'ro') }), `[nav A3] confirm ${JSON.stringify(cf)}`);
+    await sleep(400);
+    await page.click('#cfmYes');
+    await page.waitForFunction(() => { const s = window.__GC_APP__.state(), st = window.__GC_APP__.steps()[s.stepIdx]; return st && st.i >= 0; }, null, { timeout: 5000 });
+    s = await S(page); d = await dockOf(page);
+    R.check(s.itemId === lNew[0].id && s.review && s.choices[k1].combo === cNew && s.choices[k1].switches === 1 && d.next === T('gc.dock.next') && !d.back,
+      `[nav A3] switched: on ${s.itemId} (expected ${lNew[0].id}) review ${s.review} ${JSON.stringify(s.choices[k1])} dock "${d.next}" back ${d.back}`);
+    sess.choice[k1] = cNew;
+    await quickJudgment(R, sess, u1, lNew[0], 1, 4);
+    s = await S(page);
+    R.check(s.itemId === lNew[1].id && s.review, `[nav A3] review goes on to the next unfinished judgment (${s.itemId}, expected ${lNew[1].id})`);
+    await quickJudgment(R, sess, u1, lNew[1], 2, 4, { next: false });
+    // A1: back in review → the summary; two judgments of the new combination still open → submit refused
+    await phoneBack(R, 'nav back review');
+    s = await S(page);
+    R.check(s.screen === 'final' && !s.review, `[nav A1] back while reviewing → the summary (${s.screen}, review ${s.review})`);
+    const pend = await page.$$eval('.gc-recap > li.gc-recap-row .gc-r-res .muted', els => els.length);
+    R.check(pend === 2, `[nav A3] ${pend} judgments shown as pending on the summary (expected 2)`);
+    const fields = await page.$$eval('#endItems .seg[data-field]', els => els.map(e => e.getAttribute('data-field')));
+    for (const [i, f] of fields.entries()) await page.click(`#endItems .seg[data-field="${f}"] button >> nth=${(i + 2) % 5}`);
+    await sleep(450);
+    await page.click('#submitBtn');
+    await sleep(300);
+    s = await S(page);
+    R.check(s.screen === 'final' && (await toastText(page)) === T('gc.err.incomplete'), `[nav A3] submit with open judgments: ${s.screen}, toast "${await toastText(page)}"`);
+    // 「조합 바꾸기」 again, the same (new) card → 「계속」 → the first unfinished judgment (3) → 4 → the summary
+    await sleep(450);
+    await (await page.$$('.gc-recap > li.gc-recap-unit button[data-edit]'))[u1].click();
+    await page.waitForFunction(() => window.__GC_APP__.state().screen === 'eval', null, { timeout: 5000 });
+    d = await dockOf(page);
+    R.check(d.next === T('gc.ak.continue'), `[nav A3] the current card with unfinished judgments: dock "${d.next}" (expected 「계속」)`);
+    await clickNext(R, 'nav A3 continue');
+    s = await S(page);
+    R.check(s.itemId === lNew[2].id, `[nav A3] 「계속」 → the first unfinished judgment (${s.itemId}, expected ${lNew[2].id})`);
+    await quickJudgment(R, sess, u1, lNew[2], 3, 4);
+    d = await dockOf(page);
+    R.check(d.next === T('gc.dock.saveBack'), `[nav A3] the last unfinished judgment: dock "${d.next}"`);
+    await quickJudgment(R, sess, u1, lNew[3], 4, 4);
+    s = await S(page);
+    R.check(s.screen === 'final' && !s.review, `[nav A3] all done → the summary (${s.screen})`);
+    rebuild();
+    await checkFinal(R, sess);
+    await submit(R, sess);
+    await checkDone(R, sess);
+    const f = checkFinish(R, sess, await outboxOf(page), 'nav finish');
+    if (f) {
+      const ch1 = f.choices[u1] || {};
+      R.check(ch1.combo === cNew && ch1.switches === 1 && JSON.stringify((ch1.history || []).map(x => x.combo)) === JSON.stringify([cOld, cNew]),
+        `[nav A3] gc_finish choice of answer 2 ${JSON.stringify(ch1)}`);
+    }
+  } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
+  await R.ctx.close();
+  return R;
+}
+
 // a v7 session made by the live code (Part A: model A's combination 1, two judgments), then the working tree's page
 async function liveV7Start(R, q) {
   const page = R.page, L = liveFiles();
@@ -1890,7 +2107,9 @@ async function runBeSwitch(browser) {
     R.check(row.Kind === 'audit_check' && row.SetId === SET && row.Status === 'completed' && Number(row.ItemsTotal) === 16 && Number(row.ChoicesN) === 4 &&
       row.Choices === sess.order.map((k, u) => `${u + 1}:${k}=C${sess.choice[k]}`).join(' > ') && row.BackendVersion === BACKEND_V9,
     `[be-switch] GC_Sessions ${JSON.stringify({ Kind: row.Kind, SetId: row.SetId, Status: row.Status, ItemsTotal: row.ItemsTotal, ItemsDone: row.ItemsDone, Choices: row.Choices, ChoicesN: row.ChoicesN, BV: row.BackendVersion })}`);
-    if (Number(row.ItemsDone) !== 16) R.note(`GC_Sessions ItemsDone ${row.ItemsDone} (ItemsTotal ${row.ItemsTotal}): the backend counts the 4 judgments of the abandoned combination too (backend, not the site)`);
+    // backend v9.4: the session counts follow the current combinations; the 4 answered judgments of the abandoned one → ItemsSwitched
+    R.check(Number(row.ItemsDone) === 16 && Number(row.ItemsSwitched) === 4,
+      `[be-switch] GC_Sessions ItemsDone ${row.ItemsDone} / ItemsSwitched ${row.ItemsSwitched} (expected 16 / 4: backend v9.4 counts the current combinations)`);
     const ch = D.CH.filter(r => r.SessionId === sess.sessionId);
     R.check(ch.length === 4 && sess.order.every((k, u) => { const r = ch.find(x => x.UnitKey === k); return r && Number(r.ChosenCombo) === sess.choice[k] && Number(r.UnitOrder) === u + 1 && r.SetId === SET; }),
       `[be-switch] GC_Choices ${JSON.stringify(ch.map(r => [r.UnitKey, r.ChosenCombo, r.UnitOrder]))} (expected the latest combination per answer)`);
@@ -1998,6 +2217,7 @@ const PREVIEW_RUNS = {
   'a3-desk': (b) => runChain(b, 'a3-desk', 'desktop', {}, 3),
   en: (b) => runEn(b),
   switch: (b) => runSwitch(b),
+  nav: (b) => runNav(b),
   'live-v7': (b) => runLiveV7(b)
 };
 const BACKEND_FIRST = { 'be-switch': (b) => runBeSwitch(b) };

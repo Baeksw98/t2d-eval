@@ -22,6 +22,8 @@ const ACT_MIN = {
   // a CA-only active set (e.g. v2, "gc": false) has no GC design: the pages keep the HTML / v1 fallback times for GC
   gc: !ACT.gc ? [10, 25] : (ACT.gc.minutes || [Math.min(...ACT.gc.parts.map(p => p.minutes[0])), Math.max(...ACT.gc.parts.map(p => p.minutes[1]))])
 };
+// the landing writes one value when both ends are equal (GC set v8: [40, 40] → '약 40분', site.pick.minutes1)
+const koMin = r => Number(r[0]) === Number(r[1]) ? `약 ${r[0]}분` : `약 ${r[0]}–${r[1]}분`;
 const ACT_NP = new Set(ACT.units.map(u => u.patient)).size, ACT_NM = new Set(ACT.units.map(u => u.model)).size;
 // the active GC set (assets/site.js compares a stored GC state's set_id with it) and a set that is not active (an archived one)
 const GCSET = String(ACT.gc_set_id || ACT.set_id), OLDSET = GCSET === 'v6' ? 'v3' : 'v6';
@@ -123,7 +125,7 @@ const SITE_PAGES = ['/', '/about/', '/qr/', '/qr/main/', '/qr/ca/', '/qr/gc/'];
     ok(!(await p.isVisible('#pcGcRestart')), 'no "starts over" hint on the GC card without saved state');
     ok(hrefs.some(h => h === '/about/?src=qr&site=h1&wave=2'), 'About link carries params');
     ok(!(await p.isVisible('#resume')), 'no resume banner without saved state');
-    ok((await p.innerText('.pick-card.ca .pc-meta')).trim() === `약 ${ACT_MIN.ca[0]}–${ACT_MIN.ca[1]}분` && (await p.innerText('.pick-card.gc .pc-meta')).trim() === `약 ${ACT_MIN.gc[0]}–${ACT_MIN.gc[1]}분`, 'landing card times (active set ' + ACT.set_id + ')');
+    ok((await p.innerText('.pick-card.ca .pc-meta')).trim() === koMin(ACT_MIN.ca) && (await p.innerText('.pick-card.gc .pc-meta')).trim() === koMin(ACT_MIN.gc), 'landing card times (active set ' + ACT.set_id + ')');
     // assets/features.js: a gated area keeps its card visible and a click opens the "disabled" dialog; an open area navigates
     const flags = await p.evaluate(() => Object.assign({}, window.T2D_FEATURES || {}));
     if (flags.gc === false) {
@@ -443,7 +445,7 @@ const SITE_PAGES = ['/', '/about/', '/qr/', '/qr/main/', '/qr/ca/', '/qr/gc/'];
     const d = await p.evaluate(() => window.T2D_DESIGN && { id: T2D_DESIGN.set_id, ca: T2D_DESIGN.ca.minutes, gc: T2D_DESIGN.gc ? T2D_DESIGN.gc.minutes : null, n: T2D_DESIGN.units.length });
     ok(!!d && d.id === ACT.set_id, 'landing loads data/design.js (set ' + (d && d.id) + ', active ' + ACT.set_id + ')');
     const mins = await p.$$eval('[data-minutes]', els => els.map(e => e.getAttribute('data-minutes') + '=' + e.textContent));
-    ok(d && mins.join('|') === `ca=약 ${d.ca[0]}–${d.ca[1]}분|gc=약 ${ACT_MIN.gc[0]}–${ACT_MIN.gc[1]}분`, 'landing times = the active set (GC: its Parts, or the v1 fallback for a CA-only set) ' + mins.join('|'));
+    ok(d && mins.join('|') === `ca=${koMin(d.ca)}|gc=${koMin(ACT_MIN.gc)}`, 'landing times = the active set (GC: its Parts, or the v1 fallback for a CA-only set) ' + mins.join('|'));
     await p.goto(base + '/about/', { waitUntil: 'networkidle' });
     ok(await p.isVisible('#setNow') && (await p.innerText('#setNow')) === `지금 쓰는 케이스 세트 ${ACT.set_id} · 환자 ${ACT_NP}명 × 모델 ${ACT_NM}종`, 'About shows the current case set: ' + (await p.innerText('#setNow')));
     // QR GC page / poster: the step and invitation texts describe the active GC set's instrument (v7~ audit_check: one regimen per

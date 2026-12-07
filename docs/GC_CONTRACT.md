@@ -92,15 +92,20 @@ What changed from v7 (PI 2026-12-07, verbatim requests in quotes):
 PI: 「인용출처는 항상 국문 번역과 원문은 영어로 … 그 해당 paragraph 문단에서 어느 sentence에서 인용을 가져와서 평가하는건지가 나오도록」.
 - File `cases/expert/gc_translations.json` (`gc.expert.translations`): {`passages`: {sha1 of the exact passage text: {`elements`,
   `en` [sentences], `spans` [[start, end)] character offsets into the passage, `ko` [Korean sentences]}}}. Scope: every passage of every
-  element in the frame of the audit_check Parts (Phases 3–5, all 8 answers × 3 combinations) = 507 passages, 638 sentences, so any
+  element in the frame of the audit_check Parts (Phases 3–5, all 8 answers × 3 combinations) = 507 passages, 556 sentences, so any
   combination a physician chooses is covered.
 - Method: the passages were split into sentences (abbreviations such as e.g. / i.e. / et al. / Fig. / Rec. kept inside); every sentence
   was translated by two independent AI translators (faithful, Korean guideline register; drug names, abbreviations, recommendation
   numbers, grades, numbers and units unchanged), then an AI adjudicator compared both with the English and wrote the final Korean,
   logging every meaning-level difference (8 batches: 38 meaning-level differences between the two translators decided, 12 places where both were
   corrected, terminology unified across batches). Automated checks of the final file: every number of the English is in the Korean; every
-  English negation has a Korean one. Grade letters that the guideline text carries inside a sentence (e.g. '…, metabolic surgery, A and
-  additional …') are kept where they are. The study team should spot-check it (as `gc_sources.json`).
+  English negation has a Korean one. The study team should spot-check it (as `gc_sources.json`).
+- **Evidence grades** (ADA A / B / C / E, printed in the guideline text after the statement they grade; review finding A6: a bare
+  letter in Korean reads as part of a drug or patient group, e.g. 「제2형 당뇨병 B가」): the Korean shows them as 「[근거 X]」 at the
+  same place, the KDA guideline convention — 24 inside a sentence ('SGLT 억제제[근거 A] 또는', particle after the noun:
+  '제2형 당뇨병[근거 B]이 있는'), 92 after a sentence ('… 권고된다. [근거 A]'): a grade at the start of the next English sentence
+  (10) or a grade-only 'sentence' (82) belongs to the sentence before it, so that sentence's span was extended over the letter. The
+  English text is unchanged (it shows the letters as printed); 'stage C', 'Child-Pugh class A or B', 'vitamin B12' are not grades.
 - Passages written in Korean (HIRA notices, 21) or made only of drug names / doses / units (5, e.g. 'Rosuvastatin 5–10 mg',
   '<140/90 mmHg') have `ko` = `en` and **no** `tr` on screen (the original only); abbreviation-only passages ('nsMRA', 'HFrEF GDMT')
   are spelled out in Korean.
@@ -117,8 +122,10 @@ verdict words, `verdict_style` = `deduct`. v1–v7 screens are unchanged (`tools
   shows a verdict (✗ line, 질문 1 options incl. 그대로, recap, stats, peers). AI texts (Rater reason, audit opinion, ref labels/texts,
   peer pop-ups — everything through `screenTerms`) are rewritten for display by `deductTerms`: 'Met(감점)' / 'Met (−1)' / 'Met' → 감점,
   'Not met (0)' / 'Not met' → 감점 없음, never inside a Latin word ('Metformin'), particles fixed (감점 없음은, 감점과 …). The Korean word
-  「충족」 in AI texts (126 times in v8: 「…맡기지 않았으면 충족이다」 = the answer meets the element = 감점 없음, or plain Korean) is
-  not rewritten.
+  「충족」 in AI texts (26 times in 23 of the 96 v8 judgments: 14 in AI Rater reasons, 12 in audit opinions — 「…충족입니다」 = the answer
+  meets the element = 감점 없음, mixed with plain uses such as 「조건을 충족하므로」, 「이미 충족되어 있어 감점 기준 (나)에 해당」) is not
+  rewritten: a rule would invert plain uses; a reviewed per-occurrence list would be data for the PI to approve. The rubric criteria use
+  it too (23 times in 19 of 45 elements; rubric text, never rewritten).
 - **③ AI 감사 has its own evidence** (PI 「여기에서도 감점기준/인용출처가 바로 나오도록 … 스크롤이 올라가고 이런건 좋지 않」): toggles
   [감점 기준] [인용 출처 n] (one open at a time; n only when ≥ 2). ③ 「감점 기준」 = the criterion with both marks (AI 채점 yellow,
   AI 감사 green dotted) + 「이 기준의 가이드라인 출처 n곳」; ③ 「인용 출처」 = all of the audit's own entries, a passage the AI Rater
@@ -127,8 +134,10 @@ verdict words, `verdict_style` = `deduct`. v1–v7 screens are unchanged (`tools
   ③ 「감점 기준」 = `opened.criterion`, ③ 「인용 출처」 = `opened.cites` / `opened.source` (no new payload field).
 - **감점 기준 as bullets** (PI 「(가) (나) (다) … 다 bullet point로」): the lead ('감점: …' up to the first clause label), one bullet per
   clause of the first label family ('(가)', '(나)' …, label kept), nested bullets for the next family ('(1)', '①'), remaining sentences
-  as their own bullets; a one-sentence criterion without labels stays one paragraph. Marks are cut per fragment, so every mark stays
-  on the same characters; the whole criterion is shown (no excerpt).
+  as their own bullets; a one-sentence criterion without labels stays one paragraph. Numbered sentences that follow a sentence
+  introducing them ('다음은 감점하지 않는다.' · '다음이 없으면 충족이다(…).' — `CRIT_INTRO_RE`) are bullets under that sentence (review
+  B3: the exceptions ①②③ of Q3.4-05 looked like more deduction rules; v8: Q3.4-05, Q4.2-19). Marks are cut per fragment, so every
+  mark stays on the same characters; the whole criterion is shown (no excerpt).
 - **Passages: 국문 번역 above 원문** (PI's choice: Korean on top, English below, the quoted sentence marked in both, no AI label):
   「국문 번역」 = the Korean sentences, a sentence marked when its English sentence holds a quote (yellow = AI 채점, green dotted = AI
   감사, both); 「원문」 = the English with the exact quote marks. A passage longer than 360 characters with marks shows only its
@@ -138,6 +147,12 @@ verdict words, `verdict_style` = `deduct`. v1–v7 screens are unchanged (`tools
   reference dialog (focus trap, Esc / ✕, scroll lock, 320 px): title 'CDSS 답변 전체 · 모델 X · 조합 k', 「조합 k 처방」 first, then
   1.1, 1.2 (Phase 1) and 2.1 – 5.4 under their phase headings, the current question tagged 「이 문항」 and scrolled to; AI Rater quotes
   yellow, the audit's green only after the reveal. `opened.full_answer` as before.
+- **The phone's / browser's back button** (review A1; SPEC 「back-button behaviour」): while an evaluation screen is open the page
+  keeps one extra history entry (same URL, `history.state` {gc8: 1}, `history.scrollRestoration` 'manual'). Back then stays on the
+  page and does one step: closes the open confirm / dialog (full answer, sources, other judgment) / patient drawer, else 「이전」
+  (a judgment reopened from the summary → back to the summary); with nothing to go back to (the first step, the final / done screen,
+  a stopped tab) it leaves the page as before (the state is stored; the next visit asks 「이어서 하기」). v1–v7 add no entry.
+- **The last judgment of an answer:** 「다음 답변 →」 (review A5: the next answer can carry a letter already seen — letters per model).
 - **Prescription order 신규 → 유지 → 감량 → 중단** (PI 「항상 신규가 젤 앞에. 그다음에 유지. 그다음에 중단이 젤 뒤에」, CA as well):
   one stable sort {신규 0, 유지 1, other 1.5, 감량 2, 중단 3} wherever a combination's drugs are listed (chips, rx lists and tables,
   choice cards, the dialog) — GC under ak8, CA (`app.js`, site `ca-v4.0.3`) always. Display only (data, payloads, quote matching
@@ -154,7 +169,12 @@ verdict words, `verdict_style` = `deduct`. v1–v7 screens are unchanged (`tools
 ### Combination change (v8)
 PI 「조합1을 골라서 … 뒤로가기해서 조합2로 변경하면 조합2에 대한 문항들이 생성되도록 … 유기적으로」.
 - A revisited choice screen is not locked: every card selectable, the current one tagged 「선택함」. The dock: 「계속 →」 (current
-  selected) / 「조합 k로 바꾸기 →」 (another selected).
+  selected) / 「조합 k로 바꾸기 →」 (another selected). It opens scrolled to 「처방 조합 3개」 (review A2: on a patient's first answer
+  the full record above put the cards several screens down); a first visit starts at the top.
+- **After model D** (review A3): each model heading of the summary has 「조합 바꾸기」 → that answer's choice screen in review mode
+  (no 「이전」). The current card → 「저장하고 요약으로 →」 (or 「계속 →」 to its first unfinished judgment); another card → the switch
+  (confirm as below) → the new combination's unfinished judgments one after another (「다음 →」, the last one 「저장하고 요약으로 →」),
+  then the summary. Back in review = the summary; submitting is refused while a judgment of the current choices is unfinished.
 - If the current combination has an answered judgment (질문 1 answered), an in-page confirm 「조합 k로 바꾸시겠습니까?」 with 「취소」
   (focused) / 「바꾸기」 (Esc = 취소; taps ignored for 350 ms after it opens); otherwise the switch is immediate.
 - Switch: `S.choices[unit]` = {combo, chosen_at = now, choice_ms = cumulative active time on that choice screen, details_opened,

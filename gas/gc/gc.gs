@@ -129,7 +129,9 @@ function gcSessHeaders_() {
     'Kind',
     // AI 감사 확인 (백엔드 v9~, 세트 v7~): 고른 조합 '<모델 순서>:<답변>=C<조합>' (' > ' 로 연결) · 고른 답변 수 (GC_Choices 에서),
     // 처음부터 다시 하기로 시작한 세션이면 그 앞 세션 ID (entry.restart_of, 모든 세트)
-    'Choices', 'ChoicesN', 'RestartOf'];
+    'Choices', 'ChoicesN', 'RestartOf',
+    // AI 감사 확인 (백엔드 v9.4~, 세트 v8~ 은 고른 조합을 바꿀 수 있음): 바꾸기 전 조합의 판정 수 (ItemsDone · 동의 수에서는 뺌)
+    'ItemsSwitched'];
 }
 
 function gcJudgHeaders_() {
@@ -495,14 +497,24 @@ function gcBalancedSeq_(t, n, part, setId) {
   return counter % n;
 }
 
-/** ItemsDone / AgreeN / DisagreeN (+ 두 질문 문항: 질문 1·2 동의/비동의 수): 이 세션의 GC_Judgments 행(요청 중 메모리 반영분 포함)에서 다시 센다 */
+/**
+ * ItemsDone / AgreeN / DisagreeN (+ 두 질문 문항: 질문 1·2 동의/비동의 수): 이 세션의 GC_Judgments 행(요청 중 메모리 반영분 포함)에서 다시 센다.
+ * AI 감사 확인 세션 (백엔드 v9.4~; 세트 v8~ 은 고른 조합을 바꿀 수 있음): GC_Choices 에 이 세션의 선택이 있는 답변은 지금 고른 조합의
+ * 판정만 센다 (= ItemsTotal 과 같은 기준). 바꾸기 전 조합의 판정은 GC_Judgments 에 그대로 남고 ItemsSwitched 로만 센다 (선택이 없는 세션 = 빈칸).
+ */
 function gcCounts_(ss, db, sid) {
   var t = table_(ss, db, GC_SHEET.JUDG, gcJudgHeaders_());
   var cs = t.map.SessionId, cv = t.map.PhysVerdict, ca = t.map.Agree, cr = t.map.RaterAgree, cq = t.map.AuditAgree, cq2 = t.map.Audit2Agree;
+  var ci = t.map.ItemId;
   var c = { ItemsDone: 0, AgreeN: 0, DisagreeN: 0, RaterAgreeN: 0, RaterDisagreeN: 0, AuditAgreeN: 0, AuditDisagreeN: 0 };
   var any2 = false, c2 = { Audit2AgreeN: 0, Audit2DisagreeN: 0 };
+  var cur = gcSessChoices_(ss, db, sid), hasCur = Object.keys(cur).length > 0, switched = 0;
   t.rows.forEach(function (r) {
     if (String(r[cs - 1]) !== String(sid) || GC_VERDICTS.indexOf(String(r[cv - 1])) < 0) return;
+    if (hasCur && ci) {
+      var uc = gcItemUnitCombo_(r[ci - 1]);
+      if (uc && Object.prototype.hasOwnProperty.call(cur, uc.unit) && cur[uc.unit] !== uc.combo) { switched++; return; }
+    }
     c.ItemsDone++;
     if (isTrue_(r[ca - 1])) c.AgreeN++; else c.DisagreeN++;
     var ra = cr ? gcBoolCell_(r[cr - 1]) : null, aa = cq ? gcBoolCell_(r[cq - 1]) : null;
@@ -512,7 +524,27 @@ function gcCounts_(ss, db, sid) {
     if (a2 !== null) { any2 = true; c2[a2 ? 'Audit2AgreeN' : 'Audit2DisagreeN']++; }
   });
   if (any2) { c.Audit2AgreeN = c2.Audit2AgreeN; c.Audit2DisagreeN = c2.Audit2DisagreeN; }
+  c.ItemsSwitched = hasCur ? switched : '';
   return c;
+}
+
+/** 이 세션의 조합 선택 (GC_Choices, 답변마다 최신 1행 — gcWriteChoices_ 가 늦게 온 이전 선택을 무시함) → { UnitKey: 조합 번호 } */
+function gcSessChoices_(ss, db, sid) {
+  var t = table_(ss, db, GC_SHEET.CHOICES, gcChoiceHeaders_());
+  var cs = t.map.SessionId, cu = t.map.UnitKey, cc = t.map.ChosenCombo, out = {};
+  if (!cs || !cu || !cc) return out;
+  t.rows.forEach(function (r) {
+    if (String(r[cs - 1]) !== String(sid)) return;
+    var unit = String(r[cu - 1] || ''), combo = gcNum_(r[cc - 1]);
+    if (unit && combo !== '') out[unit] = combo;
+  });
+  return out;
+}
+
+/** ItemId "P051_claude|C2|Q3.6-06" → { unit: 'P051_claude', combo: 2 }; 조합이 없는 id (Phase 1 'P051_claude|P1|…' 등) → null */
+function gcItemUnitCombo_(itemId) {
+  var m = /^([^|]+)\|C(\d+)\|/.exec(String(itemId || ''));
+  return m ? { unit: m[1], combo: Number(m[2]) } : null;
 }
 
 /** 시트 칸의 TRUE/FALSE → true / false, 빈칸·그 밖 → null */
@@ -812,8 +844,9 @@ function gcProgress_(ss, db, p) {
       if (tot !== '') row.ItemsTotal = tot;
     }
   }
-  // AI 감사 확인 (세트 v7~): 진행 중에 고른 조합 · 판정 수도 갱신 (이 요청의 선택은 gcHandle_ 가 먼저 GC_Choices 에 기록)
-  if (kind === GC_AC_KIND) Object.assign(row, gcAcSessCols_(ss, db, p));
+  // AI 감사 확인 (세트 v7~): 진행 중에 고른 조합 · 판정 수도 갱신 (이 요청의 선택은 gcHandle_ 가 먼저 GC_Choices 에 기록).
+  //   백엔드 v9.4~: 조합을 바꾸면(세트 v8~) ItemsDone · 동의 수도 바로 지금 고른 조합 기준으로 다시 센다
+  if (kind === GC_AC_KIND) Object.assign(row, gcAcSessCols_(ss, db, p), gcCounts_(ss, db, p.session_id));
   Object.assign(row, gcEvalCols_(p), gcLangSetCols_(p));
   tWrite_(t, idx, row);
 }

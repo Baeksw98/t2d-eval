@@ -253,7 +253,8 @@ const H_GC_SESS = ['FirstSeenAt', 'ServerUpdatedAt', 'SessionId', 'IsTest', 'Eva
   'Audit2AgreeN', 'Audit2DisagreeN',   // v6: question 3 (AI audit 2) counts appended
   'AuditPattern', 'AuditPatternSource',   // v7: audit display-order pattern (set v5~) appended
   'Kind',   // v8: the session Part's kind (tracks set v6~: main / rater_compare / audit_compare) appended
-  'Choices', 'ChoicesN', 'RestartOf'];   // v9: combinations chosen (set v7 audit_check), entry.restart_of appended
+  'Choices', 'ChoicesN', 'RestartOf',   // v9: combinations chosen (set v7 audit_check), entry.restart_of appended
+  'ItemsSwitched'];   // v9.4: judgments of a combination left behind (set v8 combination change)
 const H_GC_JUDG = ['ServerUpdatedAt', 'SessionId', 'IsTest', 'EvaluatorName', 'EvaluatorCode', 'EvaluatorId', 'Part', 'SequenceIndex',
   'SessionOrdinal', 'UnitOrder', 'ItemOrder', 'UnitKey', 'PatientId', 'Model', 'Combo', 'Question', 'Element', 'ItemId', 'TargetKey',
   'AuditMark', 'AuditCategory', 'RaterVerdict', 'AuditCorrected', 'AIFinal', 'Agree', 'PhysVerdict', 'PhysVerdict_code', 'AgreeWithRater',
@@ -298,7 +299,7 @@ const PART_UNITS = {};
 GC_CONFIG.PARTS.forEach(p => { PART_UNITS[p.id] = p.sequences[0].slice(); });
 const partItems = part => PART_UNITS[part].reduce((a, k) => a.concat(GC_DATA.units[k].items.map(it => it.id)), []);
 const uuid = () => crypto.randomUUID();
-const BACKEND_NOW = '2026-12-07.gc-backend-v9.3';
+const BACKEND_NOW = '2026-12-07.gc-backend-v9.4';
 const T0 = Date.parse('2026-11-20T01:00:00Z');
 const iso = ms => new Date(T0 + ms).toISOString();
 
@@ -2849,7 +2850,7 @@ function makeV2() {
   // one-question instrument of site v7.0; never pasted, but a stale deployment must not swallow two-question answers)
   [[undefined, false], ['', false], ['2026-12-04.gc-backend-v8', false], ['gc-backend-v7', false], ['2026-12-04.ca-backend-v9', false],
     ['gc-backend-v', false], ['2026-12-05.gc-backend-v9', false], ['2026-12-06.gc-backend-v9.1', false], ['2026-12-06.gc-backend-v9.2', false],
-    ['2026-12-07.gc-backend-v9.3', true], ['gc-backend-v9.10', true], ['2027-01-10.gc-backend-v10', true], ['gc-backend-v12', true], ['gc-backend-v10.0', true]]
+    ['2026-12-07.gc-backend-v9.3', true], ['2026-12-07.gc-backend-v9.4', true], ['gc-backend-v9.10', true], ['2027-01-10.gc-backend-v10', true], ['gc-backend-v12', true], ['gc-backend-v10.0', true]]
     .forEach(([v, want]) => eq(`ak7 safety net: backendOk(${JSON.stringify(v)})`, F.backendOk(v), want));
   const bv = (CODE_REAL.match(/var GC_BACKEND_VERSION = '([^']+)'/) || [])[1];
   ok('ak7 safety net: the built backend (gas/GcCode.gs ' + bv + ') is accepted', !!bv && F.backendOk(bv));
@@ -3153,7 +3154,7 @@ function makeV2() {
   vm.runInNewContext([grab(/var FIELD_TERMS = \{[^\n]*\};/, 'FIELD_TERMS'), grab(/var AFTER_CONSONANT = \{[^\n]*\};/, 'AFTER_CONSONANT'),
     grab(/var DEDUCT_RE = [^\n]*;/, 'DEDUCT_RE'), grab(/var PEER_N = [\s\S]*?var PEER_RE = [^;]*;/, 'PEER_N … PEER_RE'),
     grab(/var CLAUSE_RE = [^\n]*;/, 'CLAUSE_RE'), grab(/var EL_BEFORE_RE = [^\n]*;/, 'EL_BEFORE_RE'), grab(/var RX_RANK = \{[^\n]*\};/, 'RX_RANK'),
-    grab(/var AK_PSG_MAX = [^;]*;/, 'AK_PSG_MAX'),
+    grab(/var AK_PSG_MAX = [^;]*;/, 'AK_PSG_MAX'), grab(/var CRIT_INTRO_RE = [^\n]*;/, 'CRIT_INTRO_RE'),
     ...['vStyle', 'deductTerms', 'screenTerms', 'natCmp', 'akIdx', 'peerCites', 'peerAt', 'esc', 'normMap', 'quoteSpans', 'akSpans', 'akQ',
       'markRanges', 'hl2', 'nRanges', 'parseEvidence', 'auditRefs', 'isGuideRef', 'refKind', 'isOwnCritRef', 'labFamily', 'critHeads', 'sentLabels',
       'clauseRanges', 'akCritMarks', 'critDepths', 'critSents', 'critFrags', 'clipRanges', 'critListHTML', 'rxRank', 'rxOrder', 'rxShown',
@@ -3260,6 +3261,22 @@ function makeV2() {
   eq('v8 B: lead + (가) with nested (1)(2) + (나) + the remaining sentence as its own bullet',
     JSON.stringify(fr1.map(x => x.lvl)), JSON.stringify([0, 1, 2, 2, 1, 1]));
   eq('v8 B: one sentence without clause labels = one paragraph', F.critListHTML('감점: 목표를 정하지 않음.', [], []), '<p class="gc-ak-ct" lang="ko">감점: 목표를 정하지 않음.</p>');
+  // review B3: the numbered sentences after a sentence that introduces them ('다음은 감점하지 않는다.' · '다음이 없으면 충족이다(…).')
+  //   are bullets UNDER it (the exceptions ①②③ of Q3.4-05 looked like more deduction rules); a sentence that does not start with the
+  //   same kind of number ends that list; numbered sentences without such a sentence before them stay at the first level
+  const fr2 = F.critFrags('감점: A이다. 다음은 감점하지 않는다. ① 하나인 경우. ② 둘인 경우. 다만 셋이다. (가) 넷.');
+  eq('v8 B: numbered sentences after an introducing sentence are nested under it, until a sentence without that number',
+    JSON.stringify(fr2.map(x => x.lvl)), JSON.stringify([0, 1, 1, 2, 2, 1, 1]));
+  const lvOf = (el, startsWith) => {
+    const it = items.find(x => x[0].element === el);
+    if (!it) return 'no ' + el;
+    const crit = it[0].criterion, fr = F.critFrags(crit);
+    return startsWith.map(st => { const f = fr.find(x => crit.slice(x.a, x.b).startsWith(st)); return f ? f.lvl : -1; }).join();
+  };
+  eq('v8 B: Q3.4-05 — 「다음은 감점하지 않는다.」 at level 1, its exceptions ① ② ③ at level 2 (the ①–⑤ of the health-status sentence stay nested too)',
+    lvOf('Q3.4-05', ['다음은 감점하지 않는다', '① 답변이', '② 기록에 복약', '③ 새로 추가한', '① 치료가 필요한', '(가) 혈당을']), '1,2,2,2,2,2');
+  eq('v8 B: Q4.2-19 — (가) (나) under 「다음이 없으면 충족이다(…).」',
+    lvOf('Q4.2-19', ['모든 환자에게 적용하며', '(가) 답변이', '(나) 답변 스스로']), '1,2,2');
 
   // R: prescription order (stable), gc.js under ak8 only, app.js (CA) always
   const rx = ['중단', '유지', '증량', '신규', '감량', '유지', '신규', ''].map((d, i) => ({ drug: 'd' + i, decision: d }));

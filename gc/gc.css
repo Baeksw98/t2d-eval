@@ -837,3 +837,7 @@ details.gc-rx[open] { padding-bottom: 14px; }
   .gc-cfm-backdrop:not([hidden]) { animation: gcFadeIn .15s ease-out; }
   .gc-cfm:not([hidden]) { animation: gcDlgIn .18s ease-out; }
 }
+/* 마무리 요약의 모델 제목 + 「조합 바꾸기」 (리뷰 A3): 제목 왼쪽, 단추 오른쪽 (누르기 쉬운 44px) */
+.gc-recap-unit.ak8 { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.gc-recap-unit.ak8 .gc-recap-ut { min-width: 0; }
+.gc-recap-unit.ak8 .link-btn { flex: none; min-height: 44px; min-width: 44px; padding: 0 8px; font-size: 13px; font-weight: 600; color: var(--teal-ink); }

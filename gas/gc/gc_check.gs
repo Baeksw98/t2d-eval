@@ -381,7 +381,7 @@ function gc_v7_(o, G) {
     '이의 전체 = ✗ + △ 내용 + △ 인용. "기타" 내용 원문은 ' +
     'GC_Judgments.AuditOther 와 GC_Adjudication.Comments ([감사 기타]).');
   o.note('[7-2]–[7-6] 의 판정 = 전문의 × 판정 최신 1건 중 그 전문의가 그 답변(모델)에서 가장 최근에 고른 조합의 판정 ([7-1] 과 같은 선택). ' +
-    '「처음부터 다시 하기」 뒤 같은 답변에서 다른 조합을 고르면 이전 조합의 판정은 뺍니다' +
+    '조합을 바꾸면(세트 v8~: 고른 뒤에도 바꿀 수 있음) 또는 「처음부터 다시 하기」 뒤 같은 답변에서 다른 조합을 고르면 이전 조합의 판정은 뺍니다' +
     (cur.superseded.length ? ' — 이번 집계에서 뺀 판정 ' + cur.superseded.length + '건 (전문의 ' + nEv(cur.superseded) + '명; GC_Judgments · GC_Adjudication · [3] 에는 남음).' : '.'));
   o.gap();
 
@@ -520,7 +520,7 @@ var GC_AC_SUM_CB = [
     '감사 칸 × 모델, 원 비율 — [7-2]–[7-5] 와 같은 판정 중 두 질문 문항(사이트 v7.1~)의 행만']
 ];
 
-/** GC_Codebook 설명 (백엔드 v9~): GC_Choices · GC_Judgments.Kind · VerdictSource · GC_Sessions.Choices · ChoicesN · RestartOf */
+/** GC_Codebook 설명 (백엔드 v9~): GC_Choices · GC_Judgments.Kind · VerdictSource · GC_Sessions.Choices · ChoicesN · RestartOf · ItemsSwitched (v9.4~) */
 function gcCbCheckDefs_(a, V) {
   var S = function (k, desc, type) { a(GC_SHEET.SESS + '.' + k, desc, type); };
   var J = function (k, desc, type) { a(GC_SHEET.JUDG + '.' + k, desc, type); };
@@ -531,6 +531,9 @@ function gcCbCheckDefs_(a, V) {
   S('Choices', 'AI 감사 확인 Part(세트 v7~)에서 고른 처방 조합 (GC_Choices 의 이 세션 행, 모델 순서대로). 그 밖의 세션 = 빈칸',
     '<모델 순서>:<UnitKey>=C<조합> (" > " 로 연결), 예: 1:P051_claude=C2 > 2:P051_gpt=C1');
   S('ChoicesN', '조합을 고른 답변(모델) 수 (AI 감사 확인 Part; 그 밖의 세션 = 빈칸)', '정수 (0–4)');
+  S('ItemsSwitched', 'AI 감사 확인 Part 에서 전문의가 조합을 바꾸기 전에 답한 판정 수 (백엔드 v9.4~; 세트 v8~ 은 고른 조합을 바꿀 수 있음). ' +
+    '이 판정들은 GC_Judgments 에 그대로 남지만 ItemsDone · AgreeN · RaterAgreeN · AuditAgreeN … 에서는 빠짐 (= ItemsTotal 과 같이 지금 고른 ' +
+    '조합 기준). 다시 그 조합으로 돌아가면 다시 셈. 선택이 없는 세션 = 빈칸', '정수 / 빈칸');
   S('RestartOf', '「처음부터 다시 하기」로 시작한 세션이면 그 앞(지운) 세션의 ID (entry.restart_of; 모든 세트, 백엔드 v9~; 이름과 관계없이 기기의 ' +
     '기록 그대로 — 원자료). 같은 전문의의 두 세션은 요약에서 전문의 × 판정 최신 1건으로 셈. 앞 세션이 같은 전문의(같은 EvaluatorId, 어느 한쪽에 ' +
     '없으면 같은 EvaluatorCode)의 것일 때만 대체로 봄(백엔드 v9.1~): 대체된 세션은 [1] 의 시작만 · 진행 중 · 완료율 분모 · 참여율(v9.2~)에서 빠지고(오른쪽 끝 열에 ' +
@@ -552,15 +555,17 @@ function gcCbCheckDefs_(a, V) {
     'N = 감사 모두 ✓ · Rater 감점 없음 / v6: 칸(Met · Not met × ✓ · △ · ✗) / v7: major · minor-content · minor-quote · met-ok · notmet-ok');
   J('SampleWeight', '표본 가중치 N/n (판정 하나가 대표하는 자격 판정 수).' + W, '실수 (소수 넷째 자리)');
   a(GC_SHEET.CHOICES + '.SessionId', 'GC 검증 세션 ID (GC_Sessions.SessionId)', 'UUID');
-  H('UnitOrder', '세션 안의 모델(답변) 순서 = 화면의 모델 A · B · C · D', '정수 (1–4)');
+  H('UnitOrder', '세션 안의 답변 순서 (세트 v7: 화면의 모델 A · B · C · D; 세트 v8: 환자 2명 × 모델 2개 — 화면의 모델 A · B 는 모델마다 붙인 이름)', '정수 (1–4)');
   H('UnitKey', '답변 식별자 (환자_모델; 전문의에게는 "모델 A" 처럼 순서로만 표시)', '예: P051_claude');
-  H('ChosenCombo', '전문의가 이 환자에게 가장 적합하다고 고른 처방 조합 (CDSS 가 제시한 순서의 번호; 화면에는 조합 이름 없이 "조합 1 · 2 · 3")', '1 / 2 / 3');
+  H('ChosenCombo', '전문의가 이 환자에게 가장 적합하다고 고른 처방 조합 (CDSS 가 제시한 순서의 번호; 화면에는 조합 이름 없이 "조합 1 · 2 · 3"). ' +
+    '세트 v8~: 고른 뒤에도 바꿀 수 있음 — 이 행은 가장 최근의 선택 (바꾼 횟수 · 순서는 요청 원문 GC_Raw 의 choices[].switches · history)', '1 / 2 / 3');
   H('CdssFirst', '고른 조합이 CDSS 가 처음 제시한 조합(조합 1)인지', 'TRUE/FALSE');
-  H('ChosenAt', '조합을 고른(「조합 k로 시작」을 누른) 시각 (기기 기준). 고른 뒤에는 바꿀 수 없음', '날짜시간');
-  H('ChoiceSec', '조합 선택 화면의 active 시간 (고를 때까지)', '실수 (초)');
+  H('ChosenAt', '조합을 고른(「조합 k로 시작」을 누른) 시각 (기기 기준). 세트 v7: 고른 뒤에는 바꿀 수 없음; 세트 v8~: 마지막으로 고르거나 바꾼 시각 ' +
+    '(늦게 도착한 이전 선택은 무시)', '날짜시간');
+  H('ChoiceSec', '조합 선택 화면의 active 시간 (세트 v7: 고를 때까지; 세트 v8~: 마지막 선택까지 그 화면에 머문 시간의 합)', '실수 (초)');
   H('DetailsOpened', '「처방 자세히」를 펼쳐 본 조합 번호', '예: 1;3 (빈칸 = 펼치지 않음)');
   H('PickChanges', '고르기 전에 선택한 카드를 바꾼 횟수', '정수');
-  H('ItemsInCombo', '고른 조합에서 확인할 판정 수 (세트 자료; 이의 ≤ 6 + ✓ 2)', '정수');
+  H('ItemsInCombo', '고른 조합에서 확인할 판정 수 (세트 자료; v7: 이의 ≤ 6 + ✓ 2, v8: 4)', '정수');
   H('UiLang', '보낼 때의 화면 언어', 'ko / en');
   H('IsTest', '시험 응답 여부 (TRUE 면 요약에서 제외)', 'TRUE/FALSE');
 }

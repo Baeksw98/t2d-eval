@@ -2,7 +2,7 @@
 window.T2D_DESIGN = {
  "set_id": "v4",
  "data_version": "v4.ca-56e63193",
- "gc_data_version": "v7.gc-a37f4b2a",
+ "gc_data_version": "v8.gc-1ac61c3d",
  "status": "frozen",
  "title": {
   "ko": "가상 환자 P011·P051 × CDSS 4종, 7문장 답안 (2026년 12월 본평가)",
@@ -132,8 +132,8 @@ window.T2D_DESIGN = {
   "minutes_per_item": 1.8,
   "tracks": true,
   "minutes": [
-   30,
-   60
+   40,
+   40
   ],
   "parts": [
    {
@@ -147,37 +147,37 @@ window.T2D_DESIGN = {
     "sequences": [
      [
       "P051_claude",
-      "P051_gpt",
-      "P051_glm",
-      "P051_deepseek"
+      "P051_deepseek",
+      "P011_claude",
+      "P011_deepseek"
      ],
      [
-      "P051_gpt",
+      "P011_deepseek",
+      "P011_claude",
       "P051_deepseek",
-      "P051_claude",
-      "P051_glm"
-     ],
-     [
-      "P051_deepseek",
-      "P051_glm",
-      "P051_gpt",
       "P051_claude"
      ],
      [
-      "P051_glm",
-      "P051_claude",
       "P051_deepseek",
-      "P051_gpt"
+      "P051_claude",
+      "P011_deepseek",
+      "P011_claude"
+     ],
+     [
+      "P011_claude",
+      "P011_deepseek",
+      "P051_claude",
+      "P051_deepseek"
      ]
     ],
-    "items": 62,
+    "items": 48,
     "minutes": [
-     30,
-     60
+     40,
+     40
     ],
     "items_range": [
-     12,
-     28
+     16,
+     16
     ]
    },
    {
@@ -190,42 +190,42 @@ window.T2D_DESIGN = {
     },
     "sequences": [
      [
-      "P011_claude",
+      "P051_gpt",
+      "P051_glm",
       "P011_gpt",
-      "P011_glm",
-      "P011_deepseek"
-     ],
-     [
-      "P011_gpt",
-      "P011_deepseek",
-      "P011_claude",
       "P011_glm"
      ],
      [
-      "P011_deepseek",
       "P011_glm",
       "P011_gpt",
-      "P011_claude"
+      "P051_glm",
+      "P051_gpt"
      ],
      [
+      "P051_glm",
+      "P051_gpt",
       "P011_glm",
-      "P011_claude",
-      "P011_deepseek",
       "P011_gpt"
+     ],
+     [
+      "P011_gpt",
+      "P011_glm",
+      "P051_gpt",
+      "P051_glm"
      ]
     ],
-    "items": 56,
+    "items": 48,
     "minutes": [
-     30,
-     55
+     40,
+     40
     ],
     "items_range": [
-     12,
-     25
+     16,
+     16
     ]
    }
   ],
   "minutes_per_choice": 2.5
  },
- "gc_set_id": "v7"
+ "gc_set_id": "v8"
 };
