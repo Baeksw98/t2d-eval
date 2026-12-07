@@ -939,11 +939,14 @@ function wantRow(C, ph, m, a, itemOrder) {
   const key = r => r[0] + '.' + r[1];
   const k9 = new Map(c9.map(r => [key(r), r]));
   const CHANGED = new Set(['GC_Sessions.ItemsTotal', 'GC_Sessions.Kind', 'GC_Judgments.Stratum', 'GC_Judgments.SampleWeight', 'GC_Raw.MsgId',
-    'GC_Judgments.OpenedCriterion', 'GC_Judgments.OpenedSource']);   // v9.3: the v7.1 toggles 「감점 기준」 / 「인용 출처」 (GC_Judgments only)
+    'GC_Judgments.OpenedCriterion', 'GC_Judgments.OpenedSource',   // v9.3: the v7.1 toggles 「감점 기준」 / 「인용 출처」 (GC_Judgments only)
+    // v9.4: the session counts of an audit_check session follow the current combination per answer (wording only)
+    'GC_Sessions.ItemsDone', 'GC_Sessions.AgreeN', 'GC_Sessions.DisagreeN', 'GC_Sessions.RaterAgreeN', 'GC_Sessions.RaterDisagreeN',
+    'GC_Sessions.AuditAgreeN', 'GC_Sessions.AuditDisagreeN']);
   const lost = c8.filter(r => !k9.has(key(r))).map(key);
   const changed = c8.filter(r => k9.has(key(r)) && JSON.stringify(k9.get(key(r))) !== JSON.stringify(r)).map(key);
   eq('GC_Codebook: no v8 row lost', lost.join(','), '');
-  eq('GC_Codebook: changed v8 rows = ItemsTotal, Kind, Stratum, SampleWeight (v7 wording added), GC_Raw.MsgId (v9.2 dedupe), GC_Judgments OpenedCriterion / OpenedSource (v9.3: v7.1 toggles; GC_Pilot unchanged)', changed.filter(k => !CHANGED.has(k)).join(','), '');
+  eq('GC_Codebook: changed v8 rows = ItemsTotal, Kind, Stratum, SampleWeight (v7 wording added), GC_Raw.MsgId (v9.2 dedupe), GC_Judgments OpenedCriterion / OpenedSource (v9.3: v7.1 toggles; GC_Pilot unchanged), GC_Sessions counts (v9.4: current combination)', changed.filter(k => !CHANGED.has(k)).join(','), '');
   const k8 = new Set(c8.map(key));
   const added = c9.filter(r => !k8.has(key(r))).map(key);
   const ADDED = NEW_SESS.map(c => 'GC_Sessions.' + c).concat(NEW_JUDG.map(c => 'GC_Judgments.' + c), H_CHOICES.map(c => 'GC_Choices.' + c),
@@ -1889,6 +1892,196 @@ function wantRow(C, ph, m, a, itemOrder) {
   judge(e, q, comboItems(q.order[0], 1)[0], { agree: true, at: T() }, 1);
   const sq = objs(e.SS, 'GC_Sessions').find(x => x.SessionId === q.sid) || {};
   eqj('v9.4: a v7 session with a choice → ItemsDone 1, ItemsSwitched 0', [sq.ItemsDone, sq.ItemsSwitched], [1, 0]);
+})();
+
+// =====================================================================
+// 9) backend v9.4, review fixes (2026-12-07): (a) all six GC_Sessions counts with varied answers across a switch, a late judgment of the
+//    combination left behind and the switch back; (b) choices ordered by PickChanges (a switch made after the device clock moved back is
+//    taken, a late older copy is not); (c) gc_progress recounts only when a GC_Choices row changed (or ItemsSwitched is still blank);
+//    (d) [7-2]–[7-6] split by set when judgments of two audit_check sets are present (v7 + v8, active v8)
+// =====================================================================
+(function v94fixes() {
+  const V8 = setJson('v8');
+  const PART8 = {};
+  V8.parts.forEach(p => { PART8[p.id] = p; });
+  const APP8 = '2026-12-07.gc-v8.0';
+  let tick = 0;
+  const T = () => iso(50000000 + 1000 * (++tick));
+  const e = makeEnv({ active: 'v8' });
+  const C = e.ctx;
+  const ph = physician('세트비교', 'A', { set: 'v8' });
+  const b8 = (action, extra) => Object.assign(base7(ph, action, extra), { app_version: APP8, data_version: V8.data_version });
+  const st = e.post(b8('gc_start', { device: DEVICE }));
+  ph.seq = st.seq_index; ph.order = PART8.A.sequences[st.seq_index].slice();
+  const eqj = (name, got, want) => eq(name, JSON.stringify(got), JSON.stringify(want));
+  const items8 = (u, c) => V8.units[u].items.filter(m => m.combo === c);
+  const FLIP = v => (v === 'met' ? 'deducted' : 'met');
+  const sent = [];   // { m, ra, aa, phys } in arrival order
+  /** two-question judgment (site v8): question 1 = ra (false → the other verdict, reason 'criterion'), question 2 = aa */
+  const j8 = (m, k, ra, aa) => {
+    const phys = ra ? m.rater_verdict : FLIP(m.rater_verdict);
+    return {
+      item_id: m.id, unit: m.unit, unit_order: ph.order.indexOf(m.unit) + 1, item_order: k + 1, patient: m.patient, combo: m.combo,
+      question: m.question, element: m.element, target_key: m.target_key, audit_mark: m.audit_mark, audit_category: m.audit_category || '',
+      rater_verdict: m.rater_verdict, audit_corrected: m.audit_corrected || '', ai_final: m.final,
+      rater_agree: ra, rater_verdict_agree: ra, rater_reasons: ra ? [] : ['criterion'], rater_reasons_ko: [], rater_other: '',
+      audit_agree: aa, audit_kind: kindOf(m), audit_reasons: aa ? [] : ['other'], audit_reasons_ko: [], audit_other: aa ? '' : '기타',
+      agree: phys === m.final, phys_verdict: phys, comment: '', pre_audit_rater_agree: ra, pre_audit_phys_verdict: phys, consistency_note: '',
+      answered_at: T(), item_ms: 30000, active_ms: 20000, ttfd_ms: 8000, reveal_ms: 9000, audit_ttfd_ms: 3000, changes: 0, visits: 1,
+      ui_lang: 'ko', ui_langs: ['ko'], ui_lang_mixed: false, opened: { criterion: true, full_answer: false, basis: false, patient: false },
+      n_audits: 1, stratum: m.stratum, stratum_N: m.stratum_N, stratum_n: m.stratum_n, kind: 'audit_check', base_id: m.base_id, cell: m.cell };
+  };
+  /** answer with the current choices (choicesSnap = an older copy of the choices, for a judgment queued before a switch) */
+  const answer = (m, k, ra, aa, choicesSnap) => {
+    const p = b8('gc_judgment', { judgment: j8(m, k, ra, aa) });
+    if (choicesSnap) p.choices = choicesSnap.map(c => Object.assign({}, c));
+    sent.push({ m, ra, aa, phys: ra ? m.rater_verdict : FLIP(m.rater_verdict) });
+    return e.post(p);
+  };
+  const sess = () => objs(e.SS, 'GC_Sessions').find(x => x.SessionId === ph.sid) || {};
+  const choiceRow = u => objs(e.SS, 'GC_Choices').find(x => x.SessionId === ph.sid && x.UnitKey === u) || {};
+  /** the site's lock / switch: a switch first taps another card (changes + 1), then 「조합 k로 바꾸기」 (switches + 1, history) */
+  const pick = (u, combo, at) => {
+    at = at || T();
+    const c = ph.choices.find(x => x.unit === u);
+    if (!c) ph.choices.push({ unit: u, unit_order: ph.order.indexOf(u) + 1, combo, chosen_at: at, choice_ms: 40000, details_opened: [],
+      changes: 0, switches: 0, history: [{ combo, at }] });
+    else Object.assign(c, { combo, chosen_at: at, choice_ms: c.choice_ms + 5000, changes: c.changes + 1, switches: c.switches + 1,
+      history: c.history.concat([{ combo, at }]) });
+    return e.post(b8('gc_progress', { progress: { furthest_unit: u, furthest_item: '', last_activity_at: at } }));
+  };
+  const current = () => sent.filter(x => { const c = ph.choices.find(y => y.unit === x.m.unit); return c && c.combo === x.m.combo; });
+  const COLS = ['ItemsDone', 'ItemsSwitched', 'AgreeN', 'DisagreeN', 'RaterAgreeN', 'RaterDisagreeN', 'AuditAgreeN', 'AuditDisagreeN'];
+  const want = () => {
+    const cur = current(), n = cur.length, ag = cur.filter(x => x.phys === x.m.final).length;
+    return [n, sent.length - n, ag, n - ag, cur.filter(x => x.ra).length, cur.filter(x => !x.ra).length,
+      cur.filter(x => x.aa).length, cur.filter(x => !x.aa).length];
+  };
+  const got = () => { const s = sess(); return COLS.map(k => s[k]); };
+
+  // (a) varied answers: C1 three judgments, switch to C2, two of C2, a late C1 judgment queued before the switch, back to C1
+  const u0 = ph.order[0], c1 = items8(u0, 1), c2 = items8(u0, 2);
+  pick(u0, 1);
+  const snapC1 = ph.choices.map(c => Object.assign({}, c, { history: c.history.slice() }));
+  answer(c1[0], 0, true, false); answer(c1[1], 1, false, true); answer(c1[2], 2, false, false);
+  eqj('v9.4 fixes (a): C1 answered 3 (question 1 T/F/F, question 2 F/T/F) → ' + COLS.join(' · '), got(), want());
+  eqj('v9.4 fixes (a): the hand count of the same state', got(), [3, 0, c1.slice(0, 3).filter((m, i) => (i === 0 ? m.rater_verdict : FLIP(m.rater_verdict)) === m.final).length,
+    3 - c1.slice(0, 3).filter((m, i) => (i === 0 ? m.rater_verdict : FLIP(m.rater_verdict)) === m.final).length, 1, 2, 1, 2]);
+  const sw = pick(u0, 2);
+  ok('v9.4 fixes (a): the switch is answered ok', sw.ok && sw.backend === BACKEND, JSON.stringify(sw));
+  eqj('v9.4 fixes (a): switched to C2 → every count drops to C2 (none yet), ItemsSwitched 3', got(), [0, 3, 0, 0, 0, 0, 0, 0]);
+  answer(c2[0], 0, true, true); answer(c2[1], 1, false, true);
+  eqj('v9.4 fixes (a): two of C2 answered → counts of C2 only', got(), want());
+  const late = answer(c1[3], 3, true, false, snapC1);   // queued before the switch: its choices still say C1 (changes 0)
+  ok('v9.4 fixes (a): a late C1 judgment is stored (GC_Judgments) and answered ok', late.ok &&
+    objs(e.SS, 'GC_Judgments').some(x => x.SessionId === ph.sid && x.ItemId === c1[3].id), JSON.stringify(late));
+  eqj('v9.4 fixes (a): …but its older choices do not undo the switch (GC_Choices C2, PickChanges 1) and it counts as switched',
+    [choiceRow(u0).ChosenCombo, choiceRow(u0).PickChanges].concat(got()), [2, 1].concat(want()));
+  eqj('v9.4 fixes (a): want() at that point = C2 two, switched 4', want().slice(0, 2), [2, 4]);
+  pick(u0, 1);
+  eqj('v9.4 fixes (a): back to C1 → the four C1 judgments count again (ItemsSwitched 2), every count recomputed', got(), want());
+  eqj('v9.4 fixes (a): …= ItemsDone 4, ItemsSwitched 2', got().slice(0, 2), [4, 2]);
+
+  // (b) the device clock moved back before a switch: the switch is taken (PickChanges 1 > 0); a late copy of the first choice is not
+  const u1 = ph.order[1];
+  const t1 = T();
+  pick(u1, 1, t1);
+  const back = iso(50000000 - 600000);   // 10 minutes before the first choice (and before every other time of this run)
+  pick(u1, 3, back);
+  eqj('v9.4 fixes (b): a switch whose chosen_at is earlier than the stored one (clock moved back) is taken: C3, PickChanges 1',
+    [choiceRow(u1).ChosenCombo, choiceRow(u1).PickChanges, choiceRow(u1).ChosenAt], [3, 1, back]);
+  const old = b8('gc_progress', { progress: {} });
+  old.choices = old.choices.map(c => (c.unit === u1 ? Object.assign({}, c, { combo: 1, chosen_at: t1, changes: 0 }) : c));
+  e.post(old);
+  eqj('v9.4 fixes (b): a late copy of the first choice (later chosen_at, PickChanges 0) is ignored', [choiceRow(u1).ChosenCombo, choiceRow(u1).PickChanges], [3, 1]);
+  eq('v9.4 fixes (b): GC_Sessions.Choices follows (answer 2 = C3)', (sess().Choices || '').split(' > ')[1], '2:' + u1 + '=C3');
+
+  // (c) gc_progress recounts (reads GC_Judgments) only when a GC_Choices row changed, the session row is new, or ItemsSwitched is blank
+  const orig = C.gcCounts_;
+  let calls = 0;
+  C.gcCounts_ = function () { calls++; return orig.apply(this, arguments); };
+  const beacon = () => e.post(b8('gc_progress', { progress: { furthest_unit: 2, furthest_item: '', last_activity_at: T() } }));
+  calls = 0; beacon(); beacon();
+  eq('v9.4 fixes (c): two beacons with unchanged choices → no recount', calls, 0);
+  const before = got();
+  eqj('v9.4 fixes (c): …and the stored counts are kept', got(), before);
+  calls = 0; pick(u1, 2);
+  eq('v9.4 fixes (c): a beacon carrying a switch → one recount', calls, 1);
+  calls = 0; answer(items8(u1, 2)[0], 0, true, true);
+  ok('v9.4 fixes (c): a gc_judgment always recounts (gcUpsertSession_)', calls >= 1, String(calls));
+  eqj('v9.4 fixes (c): counts after the judgment = current choices', got(), want());
+  // a session row written before v9.4 (ItemsSwitched blank) is filled by the next beacon, then left alone
+  const sh = e.SS.getSheetByName('GC_Sessions'), hdr = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+  const rIdx = objs(e.SS, 'GC_Sessions').findIndex(x => x.SessionId === ph.sid) + 2, cSw = hdr.indexOf('ItemsSwitched') + 1;
+  sh.getRange(rIdx, cSw).setValue('');
+  calls = 0; beacon();
+  eqj('v9.4 fixes (c): blank ItemsSwitched (a v9.3 row) → one recount fills it', [calls, sess().ItemsSwitched], [1, want()[1]]);
+  calls = 0; beacon();
+  eq('v9.4 fixes (c): …and the next beacon does not recount', calls, 0);
+  C.gcCounts_ = orig;
+
+  // (d) the same physician also answered on v7 (a session started before the switch, its answers delivered now): [7-2]–[7-6] by set
+  const q = physician('세트비교', 'A');
+  start7(e, q);
+  const v7sent = [];
+  q.order.slice(0, 2).forEach((u, ui) => {
+    choose(q, u, 1 + ui, { at: T() });
+    comboItems(u, 1 + ui).slice(0, 3).forEach((m, k) => {
+      const a = { agree: k !== 1, code: 'other', explicit: m.rater_verdict, at: T() };
+      judge(e, q, m, a, k + 1);
+      v7sent.push({ m, aa: a.agree });
+    });
+  });
+  // finish the v8 session's other answers so both sets have a full picture
+  ph.order.slice(1).forEach(u => {
+    const c = ph.choices.find(x => x.unit === u) || (pick(u, 1), ph.choices.find(x => x.unit === u));
+    items8(u, c.combo).forEach((m, k) => { if (!sent.some(x => x.m.id === m.id)) answer(m, k, k !== 2, k % 2 === 0); });
+  });
+  C.buildGcSummary(false);
+  const S = read(e.SS, 'GC_Summary') || [];
+  const b72 = sec7(S, '[7-2] AI', '[7-3]'), rows72 = blockRows(b72);
+  const CELL_KO = Object.fromEntries(C.GC_AC_CELLS.map(x => [x[0], x[1]]));
+  const cats = [['major', CELL_KO.major, ['major']], ['minor-content', CELL_KO['minor-content'], ['minor-content']],
+    ['minor-quote', CELL_KO['minor-quote'], ['minor-quote']], ['obj', '이의 전체 (✗ + △)', ['major', 'minor-content', 'minor-quote']]];
+  ok('v9.4 fixes (d): [7-2] rows are split by set (v8 first = active, then v7); no unprefixed row',
+    rows72.length > 0 && rows72.every(r => /^v[78] · /.test(String(r[0]))) && String(rows72[0][0]).startsWith('v8 · ') &&
+    rows72.some(r => String(r[0]).startsWith('v7 · ')), JSON.stringify(rows72.map(r => r[0] + ' / ' + r[1]).slice(0, 6)));
+  const cur8 = current();
+  const bySet = { v8: cur8.map(x => ({ m: x.m, aa: x.aa })), v7: v7sent };
+  let bad = [];
+  ['v8', 'v7'].forEach(sid => {
+    const models = [...new Set(Object.values(setJson(sid).units).map(u => u.model))];
+    cats.forEach(([, label, cells]) => models.concat(['전체']).forEach(md => {
+      const arr = bySet[sid].filter(x => cells.includes(x.m.cell) && (md === '전체' || x.m.model === md));
+      const row = rows72.find(r => r[0] === sid + ' · ' + label && r[1] === md);
+      const w = [arr.length, arr.length ? 1 : 0, arr.filter(x => x.aa).length];
+      if (!row || row[2] !== w[0] || row[3] !== w[1] || row[4] !== w[2]) bad.push(sid + ' ' + label.slice(0, 6) + ' ' + md + ' want ' + w + ' got ' + (row ? row.slice(2, 5) : 'none'));
+    }));
+  });
+  ok('v9.4 fixes (d): [7-2] per set × cell × model = that set\'s current judgments only (n, 전문의 n = 1, 동의 n)', !bad.length, bad.slice(0, 5).join(' | '));
+  ok('v9.4 fixes (d): [7-2] note names the split', b72.some(r => /^※ \[7-2\]–\[7-6\] 은 세트별로 나눕니다 \(v8 · v7;/.test(String(r[0]))),
+    JSON.stringify(b72.filter(r => /^※/.test(String(r[0]))).map(r => String(r[0]).slice(0, 60))));
+  const pre = (id, next) => blockRows(sec7(S, id, next)).map(r => String(r[0]));
+  const r73 = pre('[7-3]', '[7-4]'), r74 = pre('[7-4]', '[7-5]'), r76 = pre('[7-6]', null);
+  const r75 = blockRows(sec7(S, '[7-5]', '[7-6]')).map(r => String(r[1]));
+  ok('v9.4 fixes (d): [7-3], [7-4], [7-6] rows carry the set prefix (both sets); [7-5] groups too',
+    [r73, r74, r76].every(rs => rs.length && rs.every(x => /^v[78] · /.test(x)) && rs.some(x => x.startsWith('v7 · ')) && rs.some(x => x.startsWith('v8 · '))) &&
+    r75.some(x => x.startsWith('v8 · ')) && r75.some(x => x.startsWith('v7 · ')), JSON.stringify([r73.slice(0, 2), r74.slice(0, 2), r76.slice(0, 2), r75.slice(0, 4)]));
+  const all74 = blockRows(sec7(S, '[7-4]', '[7-5]'));
+  eqj('v9.4 fixes (d): [7-4] 전체 per set = that set\'s current judgment count', ['v8', 'v7'].map(sid => (all74.find(r => r[0] === sid + ' · 전체') || [])[1]),
+    [cur8.length, v7sent.length]);
+  // one set only → the v9.3 layout (no prefix): a fresh env with the v8 session alone
+  const e1 = makeEnv({ active: 'v8' });
+  const p1 = physician('한세트', 'B', { set: 'v8' });
+  const b1 = (action, extra) => Object.assign(base7(p1, action, extra), { app_version: APP8, data_version: V8.data_version });
+  const s1 = e1.post(b1('gc_start', { device: DEVICE }));
+  p1.seq = s1.seq_index; p1.order = PART8.B.sequences[s1.seq_index].slice();
+  p1.choices.push({ unit: p1.order[0], unit_order: 1, combo: 1, chosen_at: T(), choice_ms: 1000, details_opened: [], changes: 0 });
+  items8(p1.order[0], 1).forEach((m, k) => e1.post(b1('gc_judgment', { judgment: Object.assign(j8(m, k, true, true), { unit_order: 1 }) })));
+  e1.ctx.buildGcSummary(false);
+  const rowsOne = blockRows(sec7(read(e1.SS, 'GC_Summary') || [], '[7-2] AI', '[7-3]'));
+  ok('v9.4 fixes (d): with one audit_check set the [7-2] rows keep the v9.3 labels (no set prefix)',
+    rowsOne.length > 0 && rowsOne.every(r => !/^v\d+ · /.test(String(r[0]))) && rowsOne[0][0] === CELL_KO.major, JSON.stringify(rowsOne.slice(0, 2).map(r => r.slice(0, 3))));
 })();
 
 console.log(`\n${passes} passed, ${failures} failed`);

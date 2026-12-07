@@ -284,7 +284,9 @@ function gcTargetKey_(itemId) {
 /** doPost(gc_main.gs)가 잠금을 잡고 검사를 마친 뒤 호출. result 에 응답 필드를 채운다. */
 function gcHandle_(ss, db, p, result) {
   gcHide_(p, '_set', gcSetData_(p.set_id));   // 이 세션의 케이스 세트 자료 (doPost 가 잠금 전에 읽어 둔 메모 → 캐시 → 사이트 → 내장 사본)
-  gcWriteChoices_(ss, db, p);   // 조합 선택 (세트 v7~: 요청마다 그때까지의 선택 전체) → GC_Choices, 세션 행보다 먼저 (Choices · ItemsTotal)
+  // 조합 선택 (세트 v7~: 요청마다 그때까지의 선택 전체) → GC_Choices, 세션 행보다 먼저 (Choices · ItemsTotal).
+  // 새로 쓰거나 바꾼 행 수(_choicesN)는 gcProgress_ 가 판정 수를 다시 셀지 정하는 데 씀 (백엔드 v9.4~)
+  gcHide_(p, '_choicesN', gcWriteChoices_(ss, db, p));
   if (p.action === 'gc_start') {
     var st = gcStart_(ss, db, p);
     result.seq_index = st.seq;
@@ -845,8 +847,16 @@ function gcProgress_(ss, db, p) {
     }
   }
   // AI 감사 확인 (세트 v7~): 진행 중에 고른 조합 · 판정 수도 갱신 (이 요청의 선택은 gcHandle_ 가 먼저 GC_Choices 에 기록).
-  //   백엔드 v9.4~: 조합을 바꾸면(세트 v8~) ItemsDone · 동의 수도 바로 지금 고른 조합 기준으로 다시 센다
-  if (kind === GC_AC_KIND) Object.assign(row, gcAcSessCols_(ss, db, p), gcCounts_(ss, db, p.session_id));
+  //   백엔드 v9.4~: 조합을 바꾸면(세트 v8~) ItemsDone · 동의 수도 바로 지금 고른 조합 기준으로 다시 센다 — 이 요청이 GC_Choices 행을 새로 쓰거나
+  //   바꾼 때(_choicesN > 0), 새 세션 행, 또는 선택이 있는데 ItemsSwitched 가 아직 빈 행(v9.4 전에 만든 행)만. gc_progress(화면을 떠날 때의
+  //   신호 포함)는 판정을 쓰지 않으므로 그 밖에는 마지막 gc_judgment 때 센 값이 그대로 맞다 (요청마다 GC_Judgments 전체를 읽지 않게)
+  if (kind === GC_AC_KIND) {
+    var acc = gcAcSessCols_(ss, db, p);
+    Object.assign(row, acc);
+    if (idx < 0 || p._choicesN > 0 || (acc.ChoicesN > 0 && gcCellText_(tGet_(t, idx, 'ItemsSwitched')) === '')) {
+      Object.assign(row, gcCounts_(ss, db, p.session_id));
+    }
+  }
   Object.assign(row, gcEvalCols_(p), gcLangSetCols_(p));
   tWrite_(t, idx, row);
 }
@@ -2049,13 +2059,13 @@ function gcCbDefs_(a) {
   S('Order', '제시된 답변(unit) 순서', 'UnitKey > UnitKey');
   S('Status', '진행 상태 (후퇴하지 않음)', 'started → in_progress → completed');
   a('ItemsTotal', '이 세션에서 검증할 판정 수', '정수');
-  a('ItemsDone', '저장된 판정 수 (GC_Judgments 에서 다시 셈; 사전 검증 Part 세션은 GC_Pilot 에서)', '정수');
-  a('AgreeN', 'AI 최종 판정에 동의한 수', '정수');
-  a('DisagreeN', 'AI 최종 판정에 비동의한 수', '정수');
-  S('RaterAgreeN', '질문 1(AI 채점)에 동의한 판정 수 (두 질문 문항)', '정수');
-  S('RaterDisagreeN', '질문 1(AI 채점)에 비동의한 판정 수', '정수');
-  S('AuditAgreeN', '질문 2(AI 감사)에 동의한 판정 수', '정수');
-  S('AuditDisagreeN', '질문 2(AI 감사)에 비동의한 판정 수', '정수');
+  a('ItemsDone', '저장된 판정 수 (GC_Judgments 에서 다시 셈; 사전 검증 Part 세션은 GC_Pilot 에서; AI 감사 확인 세션(세트 v7~): 답변마다 지금 고른 조합의 판정만 (백엔드 v9.4~; 바꾸기 전 조합의 판정은 ItemsSwitched))', '정수');
+  a('AgreeN', 'AI 최종 판정에 동의한 수 (ItemsDone 과 같은 판정)', '정수');
+  a('DisagreeN', 'AI 최종 판정에 비동의한 수 (ItemsDone 과 같은 판정)', '정수');
+  S('RaterAgreeN', '질문 1(AI 채점)에 동의한 판정 수 (두 질문 문항; ItemsDone 과 같은 판정 — AI 감사 확인 세션은 지금 고른 조합의 판정만)', '정수');
+  S('RaterDisagreeN', '질문 1(AI 채점)에 비동의한 판정 수 (ItemsDone 과 같은 판정)', '정수');
+  S('AuditAgreeN', '질문 2(AI 감사)에 동의한 판정 수 (ItemsDone 과 같은 판정)', '정수');
+  S('AuditDisagreeN', '질문 2(AI 감사)에 비동의한 판정 수 (ItemsDone 과 같은 판정)', '정수');
   a('PartPreselected', '링크(?part=)로 Part 가 미리 선택되었는지', 'TRUE/FALSE');
   S('ConsentInherited', '앞선 Part 의 동의를 승계했는지', 'TRUE/FALSE');
   S('InstrumentVersion', '검증 도구 버전', '문자열');

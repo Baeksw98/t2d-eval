@@ -104,7 +104,11 @@ function gcWriteChoices_(ss, db, p) {
     var idx = tFind_(t, { SessionId: p.session_id, UnitKey: unit });
     if (idx >= 0) {
       var prevAt = gcTime_(tGet_(t, idx, 'ChosenAt')), newAt = gcTime_(c.chosen_at);
-      if (!isNaN(prevAt) && !isNaN(newAt) && newAt < prevAt) return;   // 늦게 도착한 이전 선택
+      // 늦게 도착한 이전 선택은 쓰지 않는다. 순서 = PickChanges(사이트의 changes: 카드를 바꿔 고를 때마다 늘고, 조합을 바꾸려면 다른 카드를
+      // 골라야 하므로 바꿀 때마다 커짐) → 같으면 ChosenAt (백엔드 v9.4~: 기기 시계가 뒤로 간 뒤 바꾼 조합도 받음; 둘 중 하나가 비면 ChosenAt 만)
+      var prevCh = gcNum_(tGet_(t, idx, 'PickChanges')), newCh = gcNum_(c.changes);
+      if (prevCh !== '' && newCh !== '' && newCh !== prevCh) { if (newCh < prevCh) return; }
+      else if (!isNaN(prevAt) && !isNaN(newAt) && newAt < prevAt) return;
       // 이 요청에 없는 값(빈칸)으로 이미 있는 값을 지우지 않는다 (예: 순서 배정 전의 gc_start)
       ['SequenceIndex', 'SessionOrdinal', 'UnitOrder', 'ItemsInCombo'].forEach(function (k) {
         if (row[k] === '' && tGet_(t, idx, k) !== '') delete row[k];
@@ -310,6 +314,21 @@ function gc_v7_(o, G) {
   var mgroups = models.map(function (md) { return [md || '(없음)', function (v) { return v.item.model === md; }]; });
   if (models.length > 1) mgroups.push(['전체', function () { return true; }]);
   var cellIn = function (cells) { return function (v) { return cells.indexOf(v.item.cell) >= 0; }; };
+  // 백엔드 v9.4~: [7-2]–[7-6] 의 판정이 둘 이상의 세트에서 오면 (예: v7 에서 시작한 세션의 답 + v8) 세트별로 나눈다 — 표본 설계 · 가중치(N/n)가
+  // 세트마다 다르고, 같은 전문의가 두 세트에서 같은 판정 id 에 답하면 한 표 안에서 두 번 세게 되므로. 줄 이름 앞에 'v8 · ' ([7-1] 의 Part 와 같음).
+  // 세트가 하나면 이전과 같은 표 (줄 이름 그대로, 모델 묶음 = mgroups)
+  var setOrd = G.sets.map(function (st) { return st.id; });
+  var setIds = sm_uniq_(A.map(function (v) { return v.item.set; })).sort(function (a, b) {
+    var ia = setOrd.indexOf(a), ib = setOrd.indexOf(b);
+    return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib) || (a < b ? -1 : a > b ? 1 : 0);
+  });
+  var SG = setIds.length > 1 ? setIds.map(function (sid) {
+    var ms = sm_uniq_(G.items.filter(function (it) { return it.ac && it.set === sid; }).map(function (it) { return it.model; })
+      .concat(A.filter(function (v) { return v.item.set === sid; }).map(function (v) { return v.item.model; })));
+    var mg = ms.map(function (md) { return [md || '(없음)', function (v) { return v.item.model === md; }]; });
+    if (ms.length > 1) mg.push(['전체', function () { return true; }]);
+    return { pre: sid + ' · ', sid: sid, models: ms, mg: mg, f: function (v) { return v.item.set === sid; } };
+  }) : [{ pre: '', sid: null, models: models, mg: mgroups, f: function () { return true; } }];
 
   // [7-1] 조합 선택
   var parts = gc_acParts_(G, CH);
@@ -359,22 +378,26 @@ function gc_v7_(o, G) {
     ['minor-quote', GC_AC_CELLS[2][1], cellIn(['minor-quote'])], ['obj', '이의 전체 (✗ + △)', cellIn(GC_AC_OBJ)]];
   o.title('[7-2] AI 감사 이의(✗ · △)의 타당성 — 전문의가 AI 감사 의견에 동의한 비율, 감사 칸 × 모델 (전문의 × 판정 최신 1건)');
   o.head(['감사 칸', '모델', '판정 n', '전문의 n', '동의 n', '동의율', '95% CI 하한', '95% CI 상한', '가중 동의율 (N/n)', '가중치 합']);
-  objCats.forEach(function (cat) {
-    mgroups.forEach(function (g) {
-      var arr = Aq.filter(cat[2]).filter(g[1]), a = arr.filter(function (v) { return v.aAgree === true; }).length;
-      o.add([cat[1], g[0], arr.length, nEv(arr), a, pct(a, arr.length)].concat(ci(a, arr.length))
-        .concat([gc_wRate_(arr, function (v) { return v.aAgree === true; }), arr.length ? gc_wSum_(arr) : '']));
+  SG.forEach(function (sg) {
+    objCats.forEach(function (cat) {
+      sg.mg.forEach(function (g) {
+        var arr = Aq.filter(sg.f).filter(cat[2]).filter(g[1]), a = arr.filter(function (v) { return v.aAgree === true; }).length;
+        o.add([sg.pre + cat[1], g[0], arr.length, nEv(arr), a, pct(a, arr.length)].concat(ci(a, arr.length))
+          .concat([gc_wRate_(arr, function (v) { return v.aAgree === true; }), arr.length ? gc_wSum_(arr) : '']));
+      });
     });
   });
   o.sub('[7-2] (이어서) AI 감사 이의에 동의하지 않은 이유 — 질문 2 의 이유 (사이트 v7.1~ 은 여럿 고를 수 있어 합이 1 을 넘을 수 있음; ' +
     '비율의 분모 = 그 칸의 비동의 판정 수)');
   o.head(['감사 칸', '이유', 'code', 'n', '비율', '분모 (비동의 n)'].concat(models.map(function (md) { return '모델 ' + (md || '(없음)') + ' n'; })));
-  objCats.slice(0, 3).forEach(function (cat) {
-    var dis = Aq.filter(cat[2]).filter(function (v) { return v.aAgree === false; });
-    GC_REASONS.audit[cat[0] === 'major' ? 'major' : 'minor'].forEach(function (x) {
-      var hit = dis.filter(function (v) { return v.aCodes.indexOf(x[0]) >= 0; });
-      o.add([cat[1], x[1], x[0], hit.length, pct(hit.length, dis.length), dis.length]
-        .concat(models.map(function (md) { return hit.filter(function (v) { return v.item.model === md; }).length; })));
+  SG.forEach(function (sg) {
+    objCats.slice(0, 3).forEach(function (cat) {
+      var dis = Aq.filter(sg.f).filter(cat[2]).filter(function (v) { return v.aAgree === false; });
+      GC_REASONS.audit[cat[0] === 'major' ? 'major' : 'minor'].forEach(function (x) {
+        var hit = dis.filter(function (v) { return v.aCodes.indexOf(x[0]) >= 0; });
+        o.add([sg.pre + cat[1], x[1], x[0], hit.length, pct(hit.length, dis.length), dis.length]
+          .concat(models.map(function (md) { return hit.filter(function (v) { return v.item.model === md; }).length; })));
+      });
     });
   });
   o.note('동의 = 질문 2 "AI 감사의 의견에 동의하십니까?" 에 동의 — AI 감사의 이의가 맞다고 본 판정(✗: 감사의 보정 판정, △: 근거의 오류 지적). ' +
@@ -383,6 +406,10 @@ function gc_v7_(o, G) {
   o.note('[7-2]–[7-6] 의 판정 = 전문의 × 판정 최신 1건 중 그 전문의가 그 답변(모델)에서 가장 최근에 고른 조합의 판정 ([7-1] 과 같은 선택). ' +
     '조합을 바꾸면(세트 v8~: 고른 뒤에도 바꿀 수 있음) 또는 「처음부터 다시 하기」 뒤 같은 답변에서 다른 조합을 고르면 이전 조합의 판정은 뺍니다' +
     (cur.superseded.length ? ' — 이번 집계에서 뺀 판정 ' + cur.superseded.length + '건 (전문의 ' + nEv(cur.superseded) + '명; GC_Judgments · GC_Adjudication · [3] 에는 남음).' : '.'));
+  if (SG.length > 1) {
+    o.note('[7-2]–[7-6] 은 세트별로 나눕니다 (' + setIds.join(' · ') + '; 줄 이름 앞의 세트) — 세트마다 뽑은 판정 · 가중치(N/n)가 다르고, ' +
+      '같은 전문의가 두 세트에서 같은 판정에 답했을 수 있어 합치지 않습니다. 이전 세트의 판정 = 그 세트로 시작한 세션이 그 세트로 마친(또는 보낸) 답.');
+  }
   o.gap();
 
   // [7-3] ✓ 확인
@@ -394,20 +421,20 @@ function gc_v7_(o, G) {
     '가중 동의율', '가중 판정 오류를 놓침 비율', '가중 근거 문제를 놓침 비율',
     '질문 1 판정 n', '전문의 판정 ≠ AI 채점 판정 n', '비율', '95% CI 하한', '95% CI 상한', '가중 비율']);
   var diffR = function (v) { return v.v !== '' && v.v !== v.item.rater; };
-  okCats.forEach(function (cat) {
-    mgroups.forEach(function (g) {
-      var arr = Aq.filter(cat[2]).filter(g[1]), n = arr.length;
+  SG.forEach(function (sg) { okCats.forEach(function (cat) {
+    sg.mg.forEach(function (g) {
+      var arr = Aq.filter(sg.f).filter(cat[2]).filter(g[1]), n = arr.length;
       var a = arr.filter(function (v) { return v.aAgree === true; }).length;
       var mv = arr.filter(has('missed_verdict')).length, mb = arr.filter(has('missed_basis')).length, ot = arr.filter(has('other')).length;
       // 질문 1 (사이트 v7.1~): 전문의 판정이 AI 채점 판정과 다른 ✓ 판정 = AI 감사가 놓친 판정 오류 (전문의 판정 기준)
-      var q1 = A.filter(cat[2]).filter(g[1]).filter(function (v) { return v.two && v.v !== ''; }), dr = q1.filter(diffR).length;
-      o.add([cat[1], g[0], n, nEv(arr), a, pct(a, n)].concat(ci(a, n)).concat([mv, pct(mv, n)]).concat(ci(mv, n))
+      var q1 = A.filter(sg.f).filter(cat[2]).filter(g[1]).filter(function (v) { return v.two && v.v !== ''; }), dr = q1.filter(diffR).length;
+      o.add([sg.pre + cat[1], g[0], n, nEv(arr), a, pct(a, n)].concat(ci(a, n)).concat([mv, pct(mv, n)]).concat(ci(mv, n))
         .concat([mb, pct(mb, n), ot, pct(ot, n), gc_wRate_(arr, function (v) { return v.aAgree === true; }),
           gc_wRate_(arr, has('missed_verdict')), gc_wRate_(arr, has('missed_basis'))])
         .concat([q1.length, q1.length ? dr : '', pct(dr, q1.length)]).concat(q1.length ? ci(dr, q1.length) : ['', ''])
         .concat([q1.length ? gc_wRate_(q1, diffR) : '']));
     });
-  });
+  }); });
   o.note('판정 오류를 놓침 비율 = AI 감사가 문제 없다고 본 판정 중 전문의가 AI 채점의 판정이 틀렸다고 본 비율 — 감사가 표시하지 않은 판정을 ' +
     'AI 판정 그대로 쓰는 방식의 위험 추정에 씁니다(0건이어도 95% CI 상한을 함께 보고). ✓ 는 조합마다 두 칸(AI 채점 감점 · 충족)에서 1건씩 뽑았으므로 ' +
     '가중치(N/n)가 큽니다 — 가중 비율이 그 조합의 ✓ 판정 전체에 대한 추정입니다. 오른쪽 끝 "전문의 판정 ≠ AI 채점 판정" = 질문 1(AI 채점)의 답으로 정한 ' +
@@ -437,11 +464,14 @@ function gc_v7_(o, G) {
       .concat(q1.length ? ci(ra, q1.length) : ['', ''])
       .concat([q1.length ? gc_wRate_(q1, function (v) { return v.rAgree === true; }) : '', pre.length, pre.length ? chg : '', pct(chg, pre.length)]));
   };
-  GC_AC_CELLS.forEach(function (c) { vRow(c[1], A.filter(cellIn([c[0]]))); });
-  vRow('이의 전체 (✗ + △)', A.filter(cellIn(GC_AC_OBJ)));
-  vRow('✓ 전체', A.filter(cellIn(GC_AC_OK)));
-  vRow('전체', A);
-  if (models.length > 1) models.forEach(function (md) { vRow('모델 ' + (md || '(없음)'), A.filter(function (v) { return v.item.model === md; })); });
+  SG.forEach(function (sg) {
+    var As = A.filter(sg.f);
+    GC_AC_CELLS.forEach(function (c) { vRow(sg.pre + c[1], As.filter(cellIn([c[0]]))); });
+    vRow(sg.pre + '이의 전체 (✗ + △)', As.filter(cellIn(GC_AC_OBJ)));
+    vRow(sg.pre + '✓ 전체', As.filter(cellIn(GC_AC_OK)));
+    vRow(sg.pre + '전체', As);
+    if (sg.models.length > 1) sg.models.forEach(function (md) { vRow(sg.pre + '모델 ' + (md || '(없음)'), As.filter(function (v) { return v.item.model === md; })); });
+  });
   o.note('전문의 판정 = 질문 1 "AI 채점의 판정과 근거에 동의하십니까?" 의 답(VerdictSource q1: 동의 또는 "그대로" → AI 채점 판정, 비동의 → 고른 ' +
     '올바른 판정; 사이트 v7.1~ · 백엔드 v9.3~). 사이트 v7.0 의 한 질문 문항(실제 응답 없음)은 감사 의견에 대한 답에서 표로 정함(agree = 동의 → ✗ 면 ' +
     '감사 보정 판정, △ · ✓ 면 AI 채점 판정; reason = 비동의 이유로 정해짐; explicit = "기타"에서 직접 고름). AI 최종 = ✗ 면 감사 보정 판정, 그 밖 = AI 채점 ' +
@@ -454,23 +484,32 @@ function gc_v7_(o, G) {
   o.title('[7-5] 소요 시간 — AI 감사 확인 Part (판정: 전문의 × 판정 최신 1건, 조합 선택: 전문의 × 답변 최신 1건)');
   o.head(['지표', '대상', 'n', '중앙값', 'Q1', 'Q3', '최소', '최대']);
   var col = function (arr, k) { return arr.map(function (v) { return sm_num_(v.o[k]); }).filter(sm_fin_); };
-  var tgroups = GC_AC_CELLS.map(function (c) { return [c[1], A.filter(cellIn([c[0]]))]; })
-    .concat([['이의 전체 (✗ + △)', A.filter(cellIn(GC_AC_OBJ))], ['✓ 전체', A.filter(cellIn(GC_AC_OK))], ['전체', A]]);
+  var tgroups = [];
+  SG.forEach(function (sg) {
+    var As = A.filter(sg.f);
+    tgroups = tgroups.concat(GC_AC_CELLS.map(function (c) { return [sg.pre + c[1], As.filter(cellIn([c[0]]))]; })
+      .concat([[sg.pre + '이의 전체 (✗ + △)', As.filter(cellIn(GC_AC_OBJ))], [sg.pre + '✓ 전체', As.filter(cellIn(GC_AC_OK))], [sg.pre + '전체', As]]));
+  });
   [['AI 감사 확인 판정 화면 표시 시간 (초, ItemSec)', 'ItemSec'], ['AI 감사 확인 판정 화면 active 시간 (초, ActiveSec)', 'ActiveSec'],
     ['AI 감사 확인 첫 결정까지 시간 (초, TTFDSec)', 'TTFDSec'],
     ['AI 감사 의견이 열릴 때까지 시간 (초, AuditRevealSec = 질문 1 에 답하기까지; 사이트 v7.1~)', 'AuditRevealSec']].forEach(function (m) {
     tgroups.forEach(function (g) { o.add(sm_descRow_(m[0], g[0], col(g[1], m[1]), 1)); });
   });
-  var secs = CH.map(function (c) { return c.sec; }).filter(sm_fin_);
-  o.add(sm_descRow_('조합 선택 화면 시간 (초, GC_Choices.ChoiceSec)', '전체', secs, 1));
+  SG.forEach(function (sg) {
+    var secs = CH.filter(function (c) { return sg.sid === null || c.setId === sg.sid; }).map(function (c) { return c.sec; }).filter(sm_fin_);
+    o.add(sm_descRow_('조합 선택 화면 시간 (초, GC_Choices.ChoiceSec)', sg.pre + '전체', secs, 1));
+  });
   parts.forEach(function (P) {
     o.add(sm_descRow_('조합 선택 화면 시간 (초, GC_Choices.ChoiceSec)', P.label,
       CH.filter(function (c) { return c.setId + '\u0001' + c.part === P.key; }).map(function (c) { return c.sec; }).filter(sm_fin_), 1));
   });
   var done = G.pool.filter(function (s) { return s.kind === GC_AC_KIND && s.status === 'completed' && s.row && !s.pilot; });
-  o.add(sm_descRow_('AI 감사 확인 세션 총 active 시간 (분)', '완료 세션', done.map(function (s) { return sm_num_(s.row.TotalActiveMin); }).filter(sm_fin_), 1));
-  o.add(sm_descRow_('AI 감사 확인 세션 시작~제출 경과 시간 (분)', '완료 세션', done.map(function (s) { return sm_num_(s.row.TotalWallMin); }).filter(sm_fin_), 1));
-  o.add(sm_descRow_('AI 감사 확인 세션의 판정 수 (ItemsTotal = 고른 조합의 판정 수 합)', '완료 세션', done.map(function (s) { return sm_num_(s.row.ItemsTotal); }).filter(sm_fin_), 1));
+  SG.forEach(function (sg) {
+    var dn = done.filter(function (s) { return sg.sid === null || s.setId === sg.sid; }), lab = sg.pre + '완료 세션';
+    o.add(sm_descRow_('AI 감사 확인 세션 총 active 시간 (분)', lab, dn.map(function (s) { return sm_num_(s.row.TotalActiveMin); }).filter(sm_fin_), 1));
+    o.add(sm_descRow_('AI 감사 확인 세션 시작~제출 경과 시간 (분)', lab, dn.map(function (s) { return sm_num_(s.row.TotalWallMin); }).filter(sm_fin_), 1));
+    o.add(sm_descRow_('AI 감사 확인 세션의 판정 수 (ItemsTotal = 고른 조합의 판정 수 합)', lab, dn.map(function (s) { return sm_num_(s.row.ItemsTotal); }).filter(sm_fin_), 1));
+  });
   o.note('가중 추정(N/n)의 모집단: 답변마다 전문의가 고른 조합의 Phase 3–5 판정 중 같은 감사 칸의 판정 전체(cases/sets/v7.json gc.sampling.strata). ' +
     '전문의가 고르지 않은 조합에는 일반화되지 않으며, 조합 선택이 무작위가 아니므로(이 환자에게 가장 적합하다고 본 조합) 모든 추정은 "전문의가 고른 조합" 조건부입니다. ' +
     '✗ 는 조합마다 모두(최대 6건) 보므로 가중치 1, △ 는 이의 6건을 채울 만큼, ✓ 는 칸마다 1건이므로 가중치가 큽니다. CI 는 Wilson(전문의 군집 · 층 미보정) — 보고용 CI 는 부트스트랩 등으로 따로 계산하세요.');
@@ -485,11 +524,11 @@ function gc_v7_(o, G) {
   var head76 = ['감사 칸', '모델', '판정 n', '전문의 n', '질문 1 비동의 n', '비율'];
   GC_REASONS.rater.forEach(function (x) { head76.push(x[1] + ' (' + x[0] + ') n', '비율'); });
   o.head(head76.concat(['확인 알림: 판정 다름 (verdict) n', '비율', '✓ 인데 질문 1 비동의 (basis) n', '비율']));
-  q1Cats.forEach(function (cat) {
-    mgroups.forEach(function (g) {
-      var arr = A2.filter(cat[1]).filter(g[1]), n = arr.length;
+  SG.forEach(function (sg) { q1Cats.forEach(function (cat) {
+    sg.mg.forEach(function (g) {
+      var arr = A2.filter(sg.f).filter(cat[1]).filter(g[1]), n = arr.length;
       var dis = arr.filter(function (v) { return v.rAgree === false; });
-      var r = [cat[0], g[0], n, nEv(arr), dis.length, pct(dis.length, n)];
+      var r = [sg.pre + cat[0], g[0], n, nEv(arr), dis.length, pct(dis.length, n)];
       GC_REASONS.rater.forEach(function (x) {
         var k = dis.filter(function (v) { return v.rCodes.indexOf(x[0]) >= 0; }).length;
         r.push(k, pct(k, dis.length));
@@ -497,7 +536,7 @@ function gc_v7_(o, G) {
       var nv = arr.filter(function (v) { return v.note === 'verdict'; }).length, nb = arr.filter(function (v) { return v.note === 'basis'; }).length;
       o.add(r.concat([nv, pct(nv, n), nb, pct(nb, n)]));
     });
-  });
+  }); });
   o.note('질문 1 비동의 = "AI 채점의 판정과 근거에 동의하십니까?" 에 비동의 (판정은 "그대로" 두고 근거만 문제 삼은 답 포함). 원 비율(가중치 없음). ' +
     '사이트 v7.0 의 한 질문 행(질문 1 없음)은 뺍니다. 확인 알림(ConsistencyNote; 비율의 분모 = 판정 n) = 질문 2 에 동의했지만 질문 1 의 판정이 ' +
     'AI 최종 판정과 다름(verdict), 또는 ✓ 인데 질문 1 에 비동의(basis) — 화면은 막지 않습니다. "기타" 내용 원문은 GC_Judgments.RaterOther 와 ' +
@@ -561,10 +600,10 @@ function gcCbCheckDefs_(a, V) {
     '세트 v8~: 고른 뒤에도 바꿀 수 있음 — 이 행은 가장 최근의 선택 (바꾼 횟수 · 순서는 요청 원문 GC_Raw 의 choices[].switches · history)', '1 / 2 / 3');
   H('CdssFirst', '고른 조합이 CDSS 가 처음 제시한 조합(조합 1)인지', 'TRUE/FALSE');
   H('ChosenAt', '조합을 고른(「조합 k로 시작」을 누른) 시각 (기기 기준). 세트 v7: 고른 뒤에는 바꿀 수 없음; 세트 v8~: 마지막으로 고르거나 바꾼 시각 ' +
-    '(늦게 도착한 이전 선택은 무시)', '날짜시간');
+    '(늦게 도착한 이전 선택은 무시: PickChanges 가 작으면, 같으면 ChosenAt 이 이르면)', '날짜시간');
   H('ChoiceSec', '조합 선택 화면의 active 시간 (세트 v7: 고를 때까지; 세트 v8~: 마지막 선택까지 그 화면에 머문 시간의 합)', '실수 (초)');
   H('DetailsOpened', '「처방 자세히」를 펼쳐 본 조합 번호', '예: 1;3 (빈칸 = 펼치지 않음)');
-  H('PickChanges', '고르기 전에 선택한 카드를 바꾼 횟수', '정수');
+  H('PickChanges', '조합 선택 화면에서 선택한 카드를 다른 카드로 바꾼 횟수 (세트 v7: 고르기 전까지; 세트 v8~: 마지막으로 고르거나 바꿀 때까지, 다시 본 화면 포함 — 조합을 바꿀 때마다 커지므로 백엔드 v9.4~ 는 늦게 도착한 이전 선택을 이 값 → ChosenAt 순으로 가림)', '정수');
   H('ItemsInCombo', '고른 조합에서 확인할 판정 수 (세트 자료; v7: 이의 ≤ 6 + ✓ 2, v8: 4)', '정수');
   H('UiLang', '보낼 때의 화면 언어', 'ko / en');
   H('IsTest', '시험 응답 여부 (TRUE 면 요약에서 제외)', 'TRUE/FALSE');
