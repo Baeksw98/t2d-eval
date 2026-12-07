@@ -162,7 +162,21 @@
  *     first entries point to ② (「② 「인용 출처」에 표시」 / 「② 「감점 기준」에 표시」) and ② then shows the audit's marks. On a subset
  *     of the judgments of every chain (CFG_BASE.toggles) and on EVERY judgment of 'b-a-desktop' they are clicked: open / close,
  *     ②'s two exclusive, ③'s independent, the pointers (② opens, scrolled to, focused; ③ stays open), the patient button inside a
- *     panel, the guideline-source pop-up — j.opened.criterion / cites / source / patient as the app counts them;
+ *     panel, the guideline-source pop-up — j.opened.criterion / cites / source / patient as the app counts them; every open panel
+ *     (its 「전체」 expanded for the check, then restored): blinding, no field name, no horizontal scroll (checkScreen);
+ *   - the evidence against an ORACLE computed from the data alone (the 'Evidence oracle' section: gc_items.js + cases.js + the contract
+ *     rules, never gc/gc.js), on every judgment screen before and after question 1 (checkEvidence): ② / ③ 「인용 출처」 entries in order
+ *     (guideline passage with its source line and the AI's marks per character, passage quotes it cannot mark, guideline quote not
+ *     found + 「가이드라인 원문에서 그대로 찾지 못한 인용」, a 지침 기준 quote placed nowhere = a plain quote entry — never that line,
+ *     patient record + its button, text), the toggle iff the list is not empty, the badge = the count from 2, data-guide (→
+ *     opened.source) iff a guideline passage / not-found guideline quote is listed, ③'s pointers iff the audit marks the criterion /
+ *     shares a passage (that passage never also in ③), 「감점 기준」 marks per character (감점 기준 quotes found in the criterion —
+ *     never a 지침 기준 quote, whose label stays visible —, the clauses a text names) + its legend + the quotes not found; ① the marks per character of the answer and of the
+ *     cited other answers (yellow = the AI rater's quotes and answer references, green = the audit's answer references only once
+ *     question 1 opened it), the heading of the cited answers, the legend; 「① 답변에 표시되지 않은 인용」 in ② and ③ (where each
+ *     quote is: 「조합 c 처방 표의 문구」 / another combination's answer / not found; ③ never repeats ②'s); every text node of #main,
+ *     hidden panels included: blinding and field names. Once per chain a panel is left OPEN through the reveal (it stays open and
+ *     shows the audit's marks) and while leaving the judgment: the next judgment starts with every toggle closed;
  *   - the two questions (instrument v3): 질문 1 agree / disagree → 올바른 판정 ('그대로' + the other verdicts) + reasons
  *     (RATER_REASONS, several, 기타 + text with the focus there); 질문 2 agree / disagree → reasons by the audit's kind (AUDIT_REASONS
  *     ok / minor / major, several, 기타); the AI audit opens the first time 질문 1 is complete and stays open (pre_audit_* = 질문 1
@@ -172,9 +186,10 @@
  *   - top bar '모델 B · 2/4 · 조합 고르기' / '모델 B · 2/4 · 판정 3/5' (decision D3; never cut with an ellipsis — iPhone SE 320 px in
  *     se-dark); dock kicker and button (다음 / 다음 모델 / 마무리); reference pop-ups (title, who, focus, close by Escape / backdrop /
  *     button), 전체 답변, the patient drawer;
- *   final screen (title, stats 'AI 감사 동의 · 비동의', recap per model '모델 A · 조합 2' with rows k · element · title — no audit
- *   mark — 'AI 채점 동의/비동의', 'AI 감사 동의/비동의', '선생님 판정' + verdict; end items, comment), done screen (status, stats,
- *   JSON download blinded), payloads (gc_judgment per completed or changed judgment, gc_finish: every judgment with exactly the
+ *   final screen (title, stats 'AI 채점 동의 · 비동의' (질문 1) then 'AI 감사 동의 · 비동의' (질문 2) with the run's counts, recap
+ *   per model '모델 A · 조합 2' with rows k · element · title — no audit mark — 'AI 채점 동의/비동의', 'AI 감사 동의/비동의', '선생님
+ *   판정' + verdict; end items, comment), done screen (status, stats: judgments n / n, AI 채점 동의 · 비동의, AI 감사 동의 · 비동의,
+ *   time; JSON download blinded), payloads (gc_judgment per completed or changed judgment, gc_finish: every judgment with exactly the
  *   fields of gc.js buildJudgment — rater_agree, rater_verdict_agree, rater_reasons (+ _ko, rater_other), audit_agree, audit_kind,
  *   audit_reasons (+ _ko, audit_other), agree, phys_verdict = 질문 1, comment, pre_audit_rater_agree, pre_audit_phys_verdict,
  *   consistency_note, the times (reveal_ms ≥ ttfd_ms, audit_ttfd_ms), changes, visits, ui_lang*, opened {criterion, full_answer,
@@ -184,7 +199,10 @@
  *   configured. Coverage with all three Part chains (a-b-iphone, b-a-desktop, se-dark; asserted at the end, the answers as finally
  *   sent): every combination of every model (24), all 118 judgments; 질문 1 agreed and every verdict option per AI-rater verdict,
  *   every RATER_REASONS code (기타 included); 질문 2 agreed and every AUDIT_REASONS code (기타 included) for each kind ok / minor /
- *   major; several reasons at once on both questions; both conflict notices; changed answers (질문 1 after the audit opened).
+ *   major; several reasons at once on both questions; both conflict notices; changed answers (질문 1 after the audit opened); the
+ *   evidence of all 118 judgments against the oracle before and after 질문 1, both ③ → ② pointers clicked, the judgments with a 지침
+ *   기준 quote (S3) and with a prescription-table quote (S1) shown with the audit open, P011_claude|C3|Q5.1-05's 지침 기준 quote a ②
+ *   「인용 출처」 entry with its label (not moved into 「감점 기준」). Every chain (and be-a-b) keeps one panel open through a reveal and leaves the judgment with it open (E5).
  * Backend mode (--backend; the server's repository must have cases/active.json gc_set = v7, else the run prints SKIPPED): normal
  *   ?test=1 sessions; /__sheets?app=gc:
  *   be-a-b       Part A → Part B (desktop): GC_Sessions (Kind audit_check, ItemsTotal blank before a choice, then Σ chosen
@@ -193,8 +211,10 @@
  *                (one row per model), GC_Judgments (one row per judgment, the v9.3 two-question columns: RaterAgree, RaterReasons /
  *                RaterReasonCodes (several), RaterOther, AuditKind, AuditAgree, AuditReasons / AuditReasonCodes (several),
  *                AuditOther, PhysVerdict (+ _code) = 질문 1, VerdictSource 'q1', Agree*, PreAuditRaterAgree, PreAuditPhysVerdict,
- *                ConsistencyNote, AuditRevealSec / AuditTTFDSec in seconds, BackendVersion, Kind, stratum and weight, ItemOrder,
- *                UnitOrder, empty ClientMismatch). Part A opens every cited judgment's pop-up (peers): GC_Raw.Payload keeps
+ *                ConsistencyNote, BackendVersion, Kind, stratum and weight, ItemOrder, UnitOrder, empty ClientMismatch; from that
+ *                session's own payloads in GC_Raw — its gc_finish, else the last gc_judgment of the judgment —: OpenedCriterion,
+ *                OpenedPatient, OpenedFullAnswer, OpenedSource as sent, and AuditRevealSec / AuditTTFDSec / TTFDSec / ItemSec /
+ *                ActiveSec = Math.round(ms / 100) / 10 of reveal_ms / audit_ttfd_ms / ttfd_ms / item_ms / active_ms). Part A opens every cited judgment's pop-up (peers): GC_Raw.Payload keeps
  *                opened.peers / opened.refs as sent.
  *   be-restart  answers sent while offline stay in the outbox; 「처음부터 다시 하기」 (the confirm names the unsent count) moves them
  *                to gc:state:v2:unsent; back online in two tabs at once they are delivered once (one tab sends: Web Locks; GC_Raw
@@ -486,6 +506,267 @@ function makePlanner(offset) {
 // coverage over the three preview chains (final answers as sent): rater codes, kind × audit answer, AI-rater verdict × question-1 verdict
 const COVER = { raterCodes: new Set(), auditPairs: new Set(), q1: new Set(), multiR: 0, multiA: 0, notes: new Set(), flips: 0,
   items: new Set(), blocks: new Set(), chains: new Set(), tglItems: new Set() };
+// evidence coverage over the three preview chains: judgments whose evidence was checked before / after question 1 (id:pre, id:post),
+//   ③ → ② pointers clicked, the 지침 기준 quote of EV_S3_CRIT shown with its label in ② 「인용 출처」 (S3)
+Object.assign(COVER, { ev: new Set(), go: new Set(), s3crit: false });
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Evidence oracle (set v7, site v7.1): what ①, ② 「감점 기준」 / 「인용 출처」, ③ 「인용 출처」 and the two 「① 답변에 표시되지 않은
+//   인용」 lists must show, computed from the DATA alone (gc_items.js + cases.js) by the rules of docs/GC_CONTRACT.md "Judgment screen
+//   (site v7.1)" / "Evidence toggles (v7.1)" — written independently of gc/gc.js (no code shared; a scratch comparison over all 118
+//   judgments agreed). Quotes are found with whitespace / quote-mark differences ignored ('...' = '…', each '…' piece of ≥ 4
+//   characters, every occurrence) in guideline passages, the criterion and prescription tables, word for word in the answers (≥ 4
+//   characters to mark, ≥ 2 to place).
+// ---------------------------------------------------------------------------------------------------------------------------
+const ALL_Q_O = ['2.1', '2.2', '2.3', '3.1', '3.2', '3.3', '3.4', '3.5', '3.6', '3.7', '3.8', '4.1', '4.2', '4.3', '5.1', '5.2', '5.3', '5.4'];
+// text without whitespace differences and with straight quote marks; idx[i] = the place of character i in the original
+function evNorm(str) {
+  const s = String(str == null ? '' : str);
+  let o = '';
+  const idx = [];
+  let gap = false;
+  for (let i = 0; i < s.length; i++) {
+    let ch = s[i];
+    if (/\s/.test(ch)) { gap = o.length > 0; continue; }
+    if (gap) { o += ' '; idx.push(i - 1); gap = false; }
+    if (ch === '“' || ch === '”') ch = '"';
+    else if (ch === '‘' || ch === '’') ch = "'";
+    o += ch; idx.push(i);
+  }
+  return { s: o, idx };
+}
+// the places [[from, to)] of quote q in text (quote marks / whitespace ignored; '...' = '…'; each '…' piece of ≥ 4 characters, every
+// occurrence)
+function evSpans(text, q) {
+  const N = evNorm(text), out = [];
+  String(q == null ? '' : q).replace(/\.{3}/g, '…').split('…').forEach(piece => {
+    const p = evNorm(piece).s.trim();
+    if (p.length < 4) return;
+    for (let at = N.s.indexOf(p); at >= 0; at = N.s.indexOf(p, at + p.length)) out.push([N.idx[at], N.idx[at + p.length - 1] + 1]);
+  });
+  return out;
+}
+const evNQ = (q) => evNorm(String(q == null ? '' : q).replace(/\.{3}/g, '…')).s.trim();
+// one flag per character ('r' AI 채점, 'a' AI 감사, 'b' both, '-' none) over the non-space characters of text
+function evFlags(text, rr, ar) {
+  const s = String(text == null ? '' : text), f = new Array(s.length).fill(0);
+  (rr || []).forEach(([a, b]) => { for (let i = a; i < b; i++) f[i] |= 1; });
+  (ar || []).forEach(([a, b]) => { for (let i = a; i < b; i++) f[i] |= 2; });
+  let o = '';
+  for (let i = 0; i < s.length; i++) if (!/\s/.test(s[i])) o += '-rab'[f[i]];
+  return o;
+}
+const evStrip = (s) => String(s == null ? '' : s).replace(/\s+/g, '');
+// the number of separate marked places (overlapping or touching ones count once)
+function evRuns(ranges) {
+  const f = [];
+  (ranges || []).forEach(([a, b]) => { for (let i = a; i < b; i++) f[i] = 1; });
+  let n = 0;
+  for (let i = 0; i < f.length; i++) if (f[i] && !f[i - 1]) n++;
+  return n;
+}
+// where a reference points (its label; a guideline reference = 'seg' or a '가이드라인 …' label)
+function evRefKind(x) {
+  const l = String((x && x.label) || '');
+  if (Array.isArray(x && x.seg) || /^가이드라인/.test(l)) return 'guide';
+  if (/^CDSS 답변/.test(l)) return 'answer';
+  if (/^채점 항목/.test(l)) return 'crit';
+  if (/^환자 기록/.test(l)) return 'patient';
+  return 'other';
+}
+const evOwnLabel = (x, it, what) => { const m = String((x && x.label) || '').match(new RegExp(`^채점 항목(?: (\\S+))? ${what}$`)); return !!m && (!m[1] || m[1] === it.element); };
+// 지침 기준 of this element (the rubric's Korean guideline criterion) — S3
+const evRubricGuide = (x, it) => evOwnLabel(x, it, '지침 기준');
+// a quote of this element's 감점 기준: its label says so (a 지침 기준 quote never, even when its words stand in the criterion — S3: the
+// AI's label must stay visible, the audit may object to it)
+const evCritQuote = (x, it) => !!(x && x.quote) && evOwnLabel(x, it, '감점 기준');
+const evSegs = (it) => (it && it.source && it.source.quote ? String(it.source.quote).split(' … ') : []);
+// clause numbers of the criterion: '(가)' '(1)' '①' that head a clause (a space after it; not after '·' '[' '(' '–' '~', an element id
+// (+ 의) or '여기' (+ 의))
+const EV_CLAUSE = /\((?:[0-9]{1,2}|[가-하])\)|[①-⑳]/g;
+function evHeads(crit) {
+  const s = String(crit || ''), out = [];
+  for (const m of s.matchAll(EV_CLAUSE)) {
+    const before = s.slice(0, m.index), next = s[m.index + m[0].length];
+    if (next === undefined || !/\s/.test(next)) continue;
+    if (/[·[(–~]\s*$/.test(before) || /Q[0-9]\.[0-9]+-[0-9]+\s*(?:의\s*)?$/.test(before) || /여기\s*(?:의\s*)?$/.test(before)) continue;
+    out.push({ at: m.index, lab: m[0], fam: /^\([0-9]/.test(m[0]) ? 'n' : /^\(/.test(m[0]) ? 'k' : 'c' });
+  }
+  return out;
+}
+// the clause numbers a reason / opinion names for this element (not the ones right after another element's id)
+function evNamed(text, element) {
+  const s = String(text || ''), out = [];
+  for (const m of s.matchAll(EV_CLAUSE)) {
+    const e = /(Q[0-9]\.[0-9]+-[0-9]+)\s*(?:의\s*)?$/.exec(s.slice(0, m.index));
+    if (e && e[1] !== element) continue;
+    if (!out.includes(m[0])) out.push(m[0]);
+  }
+  return out;
+}
+// the part a named number heads (only when it heads exactly one clause): to the next head of its kind or the end of its sentence
+function evClauses(crit, labels) {
+  const s = String(crit || ''), heads = evHeads(s), out = [];
+  labels.forEach(lab => {
+    const hs = heads.filter(h => h.lab === lab);
+    if (hs.length !== 1) return;
+    const h = hs[0];
+    let end = s.length;
+    heads.forEach(o => { if (o.fam === h.fam && o.at > h.at && o.at < end) end = o.at; });
+    const dot = s.slice(h.at, end).search(/[.!?](?=\s|$)/);
+    if (dot >= 0) end = h.at + dot + 1;
+    out.push([h.at, end]);
+  });
+  return out;
+}
+// marks in ② 「감점 기준」 of one side: its 감점 기준 quotes (found → marks, else listed as not found) + the clauses its text names
+function evCritMarks(it, refs, text) {
+  const crit = String(it.criterion || ''), ranges = [], miss = [];
+  (refs || []).forEach(x => {
+    if (!evCritQuote(x, it)) return;
+    const sp = evSpans(crit, x.quote);
+    if (sp.length) ranges.push(...sp); else if (!miss.includes(x.quote)) miss.push(x.quote);
+  });
+  ranges.push(...evClauses(crit, evNamed(text, it.element)));
+  return { ranges, miss };
+}
+// the passages (index k of the element's guideline excerpts) a guideline / 지침 기준 quote stands for: its 'seg' (guideline) else
+// the passages that hold it
+function evPsgOf(it, x) {
+  const segs = evSegs(it);
+  let ks = evRefKind(x) === 'guide' && Array.isArray(x.seg) ? x.seg.filter(k => k >= 0 && k < segs.length) : [];
+  if (!ks.length) ks = segs.map((sg, k) => (evSpans(sg, x.quote).length ? k : -1)).filter(k => k >= 0);
+  return ks;
+}
+// 「인용 출처」 of one side (who 'r' = ② AI 채점, 'a' = ③ AI 감사), in reference order:
+//   { t: 'psg', k, qs } one entry per passage · { t: 'nf', x } a guideline quote in no passage · { t: 'quote', x, kind } patient record /
+//   other element / 지침 기준 not placed / anything else · { t: 'text', x } a reference without a quote · ③: { t: 'go', key } first
+//   ('crit' when the audit marks the criterion, then 'r' when a passage is also ②'s — shown there only)
+function evCiteList(it, who) {
+  const refs = who === 'r' ? (it.rater.refs || []) : (it.audits[0].refs || []);
+  const list = [], byK = {};
+  refs.forEach(x => {
+    if (!x.quote) { if (x.text || x.label) list.push({ t: 'text', x }); return; }
+    const kind = evRefKind(x);
+    if (kind === 'answer' || evCritQuote(x, it)) return;
+    const rg = evRubricGuide(x, it);
+    if (kind !== 'guide' && !rg) { list.push({ t: 'quote', x, kind }); return; }
+    const ks = evPsgOf(it, x);
+    if (!ks.length) { list.push(rg ? { t: 'quote', x, kind } : { t: 'nf', x }); return; }
+    ks.forEach(k => {
+      if (!byK[k]) list.push(byK[k] = { t: 'psg', k, qs: [] });
+      if (!byK[k].qs.includes(x.quote)) byK[k].qs.push(x.quote);
+    });
+  });
+  if (who !== 'a') return list;
+  const rK = new Set(evCiteList(it, 'r').filter(e => e.t === 'psg').map(e => e.k));
+  const own = list.filter(e => !(e.t === 'psg' && rK.has(e.k)));
+  const cm = evCritMarks(it, it.audits[0].refs, it.audits[0].explanation);
+  return [].concat(String(it.criterion || '').trim() && (cm.ranges.length || cm.miss.length) ? [{ t: 'go', key: 'crit' }] : [],
+    own.length < list.length ? [{ t: 'go', key: 'r' }] : [], own);
+}
+// the audit's quotes of a passage ② shows (green there once the audit is open): { k: [quote] }
+function evShared(it) {
+  const res = {};
+  (it.audits[0].refs || []).forEach(x => {
+    if (!x.quote || evRefKind(x) === 'answer' || evCritQuote(x, it)) return;
+    if (evRefKind(x) !== 'guide' && !evRubricGuide(x, it)) return;
+    evPsgOf(it, x).forEach(k => { (res[k] = res[k] || []); if (!res[k].includes(x.quote)) res[k].push(x.quote); });
+  });
+  return res;
+}
+// what one entry shows: psg → the passage with the marks (flags) and the quotes it cannot mark; others → their quote
+function evEntryView(it, e, who, open) {
+  if (e.t === 'go') return { go: e.key };
+  if (e.t === 'text') return { text: e.x.text || e.x.label };
+  if (e.t !== 'psg') return { cq: [e.x.quote], nf: e.t === 'nf', pt: e.kind === 'patient' };
+  const txt = evSegs(it)[e.k] || '', mine = [], qa = who === 'r' && open ? (evShared(it)[e.k] || []) : [], aa = [], un = [];
+  e.qs.forEach(q => { const sp = evSpans(txt, q); if (sp.length) mine.push(...sp); else un.push([who, q]); });
+  qa.forEach(q => { const sp = evSpans(txt, q); if (sp.length) aa.push(...sp); else un.push(['a', q]); });
+  return { psg: evStrip(txt), flags: who === 'a' ? evFlags(txt, [], mine) : evFlags(txt, mine, aa), un, nr: who === 'a' ? 0 : evRuns(mine), na: who === 'a' ? 0 : evRuns(aa) };
+}
+// ---- ① CDSS 답변 and 「① 답변에 표시되지 않은 인용」
+function evAnswer(out, combo, q) {
+  const a = out.combinations[combo - 1].answers[q];
+  return a && typeof a === 'object' ? { text: a.answer || '', callout: a.next_visit || '' } : { text: a == null ? '' : String(a), callout: '' };
+}
+const evHas = (ap, q) => ap.text.includes(q) || ap.callout.includes(q);
+// the question of this combination whose answer holds quote q word for word ('here' = this judgment's question), else ''
+function evFind(out, it, q) {
+  q = String(q || '').trim();
+  if (q.length < 2) return '';
+  if (evHas(evAnswer(out, it.combo, it.question), q)) return 'here';
+  return ALL_Q_O.find(x => x !== it.question && evHas(evAnswer(out, it.combo, x), q)) || '';
+}
+// exact marks (quotes of ≥ 4 characters, every occurrence) over one text
+function evMarks(text, qs) {
+  const out = [];
+  (qs || []).forEach(q => { q = String(q || '').trim(); if (q.length < 4) return; for (let k = text.indexOf(q); k >= 0; k = text.indexOf(q, k + q.length)) out.push([k, k + q.length]); });
+  return out;
+}
+// the AI rater's quotes for ① (its quotes + the quotes of its CDSS-answer references) and the audit's (its answer references)
+const evRQ = (it) => (it.rater.quotes || []).concat((it.rater.refs || []).filter(x => x.quote && /^CDSS 답변/.test(x.label || '')).map(x => x.quote));
+const evAQ = (it) => (it.audits[0].refs || []).filter(x => x.quote && evRefKind(x) === 'answer').map(x => x.quote);
+// ① as the physician sees it: the answer (callout + text flags), the other answers of this combination that hold a quote (in question
+// order, with their flags), the heading of that list and the legend
+function evStep1(it, out, open) {
+  const rq = evRQ(it), aq = open ? evAQ(it) : [];
+  const body = (ap) => ({ callout: ap.callout ? evFlags(ap.callout, evMarks(ap.callout, rq), evMarks(ap.callout, aq)) : null,
+    text: evFlags(ap.text, evMarks(ap.text, rq), evMarks(ap.text, aq)) });
+  const hit = new Set(), by = { r: false, a: false };
+  [['r', rq], ['a', aq]].forEach(([w, qs]) => qs.forEach(q => { const l = evFind(out, it, q); if (l && l !== 'here') { hit.add(l); by[w] = true; } }));
+  const others = ALL_Q_O.filter(q => hit.has(q));
+  const parts = [evAnswer(out, it.combo, it.question)].concat(others.map(q => evAnswer(out, it.combo, q)));
+  const has = (qs) => parts.some(ap => qs.some(q => { q = String(q || '').trim(); return q.length >= 4 && evHas(ap, q); }));
+  return { body: body(parts[0]), others: others.map((q, i) => ({ q, ...body(parts[i + 1]) })), citedK: others.length ? (by.r && by.a ? 'gc.ans.citedBoth' : by.r ? 'gc.ans.citedR' : 'gc.ans.citedA') : null,
+    legR: has(rq), legA: has(aq) };
+}
+// the strings of a prescription table row (only what the table shows: drug, class, 'drug (class)', dose, frequency,
+// 'dose · frequency', titration, alternatives — nothing stitched from several cells)
+function evRxTexts(rx) {
+  const v = (s) => { s = String(s == null ? '' : s).trim(); return s && !/^[-–—]+$/.test(s) ? s : ''; };
+  const d = v(rx.drug), c = v(rx.class), ds = v(rx.dose), f = v(rx.frequency);
+  return [d, c, c ? `${d} (${c})` : '', ds, f, ds && f ? `${ds} · ${f}` : '', v(rx.titration), v(rx.alternatives)]
+    .filter(Boolean).map(s => evNorm(s).s);
+}
+// is quote q a phrase of combination c's prescription table (each '…' piece ≥ 4 characters, inside the cells of one drug)?
+function evInRx(out, c, q) {
+  const cb = out.combinations[c - 1], parts = evNQ(q).split('…').map(p => p.trim()).filter(Boolean);
+  if (!cb || !parts.length || parts.some(p => p.length < 4)) return false;
+  return (cb.prescription || []).some(rx => { const f = evRxTexts(rx); return parts.every(p => f.some(s => s.includes(p))); });
+}
+// the quotes of a list that ① cannot mark (in no answer of this combination), with where they are: [{ q, key, vars, cls }]
+function evMissList(it, out, xs) {
+  const res = [], seen = new Set(), n = out.combinations.length;
+  xs.forEach(x => {
+    const q = String(x.q || '').trim(), nq = evNQ(q);
+    if (!q || seen.has(nq) || evFind(out, it, q)) return;
+    seen.add(nq);
+    let loc = null;
+    if (q.length >= 4) for (let c = 1; c <= n && !loc; c++) { if (c === it.combo) continue; const qq = ALL_Q_O.find(z => evHas(evAnswer(out, c, z), q)); if (qq) loc = { c, q: qq }; }
+    const rxOther = () => { for (let c = 1; c <= n; c++) if (c !== it.combo && evInRx(out, c, q)) return c; return 0; };
+    const lab = /처방/.test(x.label || '') ? String(x.label).match(/조합\s*(\d+)/) : null;
+    const rc = evInRx(out, it.combo, q) ? it.combo : loc ? 0 : rxOther();
+    res.push(rc ? { q, key: 'gc.ak.locRx', vars: { c: rc }, cls: 'other' }
+      : loc ? { q, key: 'gc.loc.otherCombo', vars: { c: loc.c, q: loc.q, cur: it.combo }, cls: 'other' }
+        : /처방/.test(x.label || '') ? { q, key: 'gc.ak.locRx', vars: { c: lab ? Number(lab[1]) : it.combo }, cls: 'other' }
+          : { q, key: 'gc.loc.miss', vars: {}, cls: 'miss' });
+  });
+  return res;
+}
+const evAnsRefs = (refs) => (refs || []).filter(x => x.quote && evRefKind(x) === 'answer').map(x => ({ q: x.quote, label: x.label }));
+function evMissR(it, out) { return evMissList(it, out, (it.rater.quotes || []).map(q => ({ q })).concat(evAnsRefs(it.rater.refs))); }
+function evMissA(it, out) {
+  const shown = new Set(evMissR(it, out).map(x => evNQ(x.q)));
+  return evMissList(it, out, evAnsRefs(it.audits[0].refs)).filter(x => !shown.has(evNQ(x.q)));
+}
+// a guideline passage / not-found guideline quote in the list → the panel holds the guideline text (data-guide → opened.source; a 지침
+//   기준 entry does not count: it is the rubric's text, not the guideline's)
+const evGuide = (list) => list.some(e => e.t === 'psg' || e.t === 'nf');
+// the judgments with a 지침 기준 quote (S3) and with an answer quote of a prescription table (S1), from the data
+const EV_S3 = Object.values(ITEM).filter(it => (it.rater.refs || []).concat(it.audits[0].refs || []).some(x => x.quote && evRubricGuide(x, it))).map(it => it.id);
+const EV_S1 = Object.values(ITEM).filter(it => evMissR(it, outOf(it.unit)).concat(evMissA(it, outOf(it.unit))).some(x => x.key === 'gc.ak.locRx')).map(it => it.id);
+const EV_S3_CRIT = 'P011_claude|C3|Q5.1-05';   // its AI rater's 지침 기준 quote stands word for word in the criterion → still a 「인용 출처」 entry with its label
 
 // ---------------------------------------------------------------------------------------------------------------------------
 // Live site files (git show <rev>) served through Playwright routes
@@ -696,6 +977,9 @@ async function clickAct(R, act, label) {
   await page.click(`#dock [data-act="${act}"]`);
   await page.waitForFunction(b => { const s = window.__GC_APP__.state(); return s.screen !== b.screen || s.stepIdx !== b.stepIdx; },
     { screen: before.screen, stepIdx: before.stepIdx }, { timeout: 8000 });
+  // a new screen: every toggle closed again (E5 — the panel left open on the judgment just left must not follow)
+  if (R.keep && R.keep.left && R.pnl && R.pnl.id === R.keep.id && Object.keys(AK_PNL).some(k => R.pnl[k])) R.keep.pending = true;
+  R.pnl = null;
 }
 const clickNext = (R, label) => clickAct(R, 'next', label);
 const clickBack = (R, label) => clickAct(R, 'back', label);
@@ -1112,16 +1396,20 @@ async function checkItem(R, sess, u, it, k, n, label, review) {
   R.check(d.elemK === T('gc.ak.elemK') && d.elemT === `${it.element} · ${it.title}`, `[${label}] ② element "${d.elemK}" "${d.elemT}"`);
   R.check(rv === 'deducted' && it.rater.type ? d.rCat === T('gc.rater.type') + screenTerms(it.rater.type) : d.rCat === null, `[${label}] ② type "${d.rCat}"`);
   R.check(d.rWhyK === T('gc.rater.reason') && d.rWhy === (screenTerms(it.rater.reason || '').trim() || '—'), `[${label}] ② reason "${String(d.rWhy).slice(0, 60)}…"`);
-  // ② toggles: 「감점 기준」 iff the element has a criterion, 「인용 출처」 iff its panel has entries; the count only from 2 entries
-  const crit = String(it.criterion || '').trim(), P = d.P;
-  const wantT = (crit ? ['crit'] : []).concat(P[AK_PNL.r] ? ['r'] : []);
-  R.check(JSON.stringify(d.tglR.map(b => b.akt)) === JSON.stringify(wantT) && !!P[AK_PNL.crit] === !!crit, `[${label}] ② toggles ${JSON.stringify(d.tglR.map(b => b.akt))} (criterion ${!!crit})`);
+  // ② toggles (the oracle, from the data): 「감점 기준」 iff the element has a criterion, 「인용 출처」 iff the AI rater's computed list is
+  //   not empty; the count = the list's length, shown only from 2
+  const crit = String(it.criterion || '').trim(), P = d.P, LR = evCiteList(it, 'r'), LA = evCiteList(it, 'a');
+  const wantT = (crit ? ['crit'] : []).concat(LR.length ? ['r'] : []);
+  R.check(JSON.stringify(d.tglR.map(b => b.akt)) === JSON.stringify(wantT) && !!P[AK_PNL.crit] === !!crit, `[${label}] ② toggles ${JSON.stringify(d.tglR.map(b => b.akt))} (expected ${JSON.stringify(wantT)}: criterion ${!!crit}, ${LR.length} cited sources)`);
   if (!(it.rater.refs || []).length) R.check(!P[AK_PNL.r], `[${label}] 「인용 출처」 for an AI rater without references`);
+  // closed on entering — except the panel a run left open on purpose on this judgment (R.pnl: kept open through the reveal, E5)
+  const keptOpen = (akt) => !!(R.pnl && R.pnl.id === it.id && R.pnl[akt]);
   const tglOk = (b, step, lab) => {
-    const p = P[AK_PNL[b.akt]];
-    R.check(!!p && b.id === AK_PNL[b.akt] + 'T' && b.ctl === AK_PNL[b.akt] && b.lab === lab && b.ex === 'false' && p.hidden && p.role === 'region' && p.lab === b.id &&
-      p.tab === '-1' && p.step === step, `[${label}] toggle ${b.akt}: ${JSON.stringify(b)} panel ${JSON.stringify(p)} (expected "${lab}", closed, in ${step})`);
-    if (p && b.akt !== 'crit') R.check(p.ents >= 1 && b.n === (p.ents >= 2 ? String(p.ents) : null), `[${label}] toggle ${b.akt}: count "${b.n}" for ${p.ents} entries`);
+    const p = P[AK_PNL[b.akt]], open = keptOpen(b.akt);
+    R.check(!!p && b.id === AK_PNL[b.akt] + 'T' && b.ctl === AK_PNL[b.akt] && b.lab === lab && b.ex === String(open) && p.hidden === !open && p.role === 'region' && p.lab === b.id &&
+      p.tab === '-1' && p.step === step, `[${label}] toggle ${b.akt}: ${JSON.stringify(b)} panel ${JSON.stringify(p)} (expected "${lab}", ${open ? 'open (kept)' : 'closed'}, in ${step})`);
+    const L = b.akt === 'r' ? LR : b.akt === 'a' ? LA : null;
+    if (p && L) R.check(p.ents === L.length && b.n === (L.length >= 2 ? String(L.length) : null), `[${label}] toggle ${b.akt}: count "${b.n}" for ${p.ents} entries (computed ${L.length})`);
     else R.check(b.n === null, `[${label}] 「감점 기준」 with a count "${b.n}"`);
   };
   d.tglR.forEach(b => tglOk(b, 'gcStep2', T(b.akt === 'crit' ? 'gc.ak.tglCrit' : 'gc.ak.tglCite')));
@@ -1145,11 +1433,13 @@ async function checkItem(R, sess, u, it, k, n, label, review) {
     R.check(d.line3 === akLineText(it, 'ko'), `[${label}] ③ line "${d.line3}" (expected "${akLineText(it, 'ko')}")`);
     R.check(a.category ? d.cat3 === T('gc.ak.type') + screenTerms(a.category) : d.cat3 === null, `[${label}] ③ type "${d.cat3}"`);
     R.check(d.why3 === (ex || null), `[${label}] ③ opinion "${String(d.why3).slice(0, 60)}…"`);
-    R.check(JSON.stringify(d.tglA.map(b => b.akt)) === JSON.stringify(P[AK_PNL.a] ? ['a'] : []), `[${label}] ③ toggles ${JSON.stringify(d.tglA.map(b => b.akt))}`);
+    R.check(JSON.stringify(d.tglA.map(b => b.akt)) === JSON.stringify(LA.length ? ['a'] : []) && !!P[AK_PNL.a] === !!LA.length,
+      `[${label}] ③ toggles ${JSON.stringify(d.tglA.map(b => b.akt))} (computed ${LA.length} cited sources)`);
     d.tglA.forEach(b => tglOk(b, 'gcStep3', T('gc.ak.tglCite')));
     R.check((d.aMarks1 > 0) === d.aLegend, `[${label}] ① marks of the AI audit ${d.aMarks1}, legend ${d.aLegend}`);
   }
   await checkPanels(R, it, label, rev);
+  await checkEvidence(R, it, label, rev);
   await checkPeerMarks(R, it, label, 'ko', rev);
   R.check(d.kicker === T('gc.ak.kickerItem', { m, k, n }), `[${label}] dock kicker "${d.kicker}"`);
   const next = review ? T('gc.dock.saveBack') : k < n ? T('gc.dock.next') : u < sess.order.length - 1 ? T('gc.ak.nextModel') : T('gc.ak.toFinal');
@@ -1187,6 +1477,193 @@ async function checkPanels(R, it, label, rev) {
   if (first.includes('r')) R.check(p.citeRA > 0, `[${label}] ③ points to ② 「인용 출처」 but ② shows no mark / quote of the AI audit`);
   if (first.includes('crit')) R.check(p.critA > 0, `[${label}] ③ points to ② 「감점 기준」 but it shows no mark / quote of the AI audit`);
   return p;
+}
+
+// ---- the evidence on the screen against the oracle ----
+// the evidence as the page shows it, closed panels included: per non-space character 'r' / 'a' / 'b' / '-' as the marks paint it (①
+//   answer and cited answers, 「감점 기준」, each guideline passage — the full text: 「원문 전체」 / 「감점 기준 전체」 when the panel shows an
+//   excerpt), the entries of the three panels, the two 「① 답변에 표시되지 않은 인용」 lists, and every text node of #main (blinding,
+//   field names — hidden panels and closed <details> included)
+async function evInfo(page) {
+  return page.evaluate(({ src, fl, fre }) => {
+    const WS = /\s/;
+    const flags = (el) => {
+      if (!el) return null;
+      let o = '';
+      const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = w.nextNode(); n; n = w.nextNode()) {
+        const mk = n.parentElement && n.parentElement.closest('mark.gc-hl');
+        const f = mk && el.contains(mk) ? (mk.classList.contains('r') ? 1 : 0) | (mk.classList.contains('a') ? 2 : 0) : 0;
+        for (let i = 0; i < n.data.length; i++) if (!WS.test(n.data[i])) o += '-rab'[f];
+      }
+      return o;
+    };
+    const marked = (f) => String(f || '').replace(/-/g, '').length;
+    const tx = (el) => (el ? el.textContent : null);
+    const strip = (el) => (el ? el.textContent.replace(/\s+/g, '') : null);
+    // a quote block: [who r / a, its small 'AI 채점' / 'AI 감사' line, the quote without it]
+    const cq = (b) => { const sm = b.querySelector(':scope > small.gc-ak-cq-who'), c = b.cloneNode(true); c.querySelectorAll('small').forEach(x => x.remove());
+      return [b.classList.contains('a') ? 'a' : b.classList.contains('r') ? 'r' : '?', sm ? sm.textContent : null, c.textContent]; };
+    const legend = (root) => { const l = root.querySelector(':scope > p.gc-hl-legend'); return l ? Array.from(l.querySelectorAll(':scope > span')).map(s => s.textContent) : null; };
+    const body = (root) => { if (!root) return { callout: 'missing', text: 'missing' }; const co = root.querySelector(':scope > span.callout > span[lang]'), p = root.querySelector(':scope > p');
+      return { callout: co ? flags(co) : null, text: p && p.hasAttribute('lang') ? flags(p) : '' }; };
+    const ans = document.querySelector('#gcStep1 .gc-ak-ans');
+    const s1 = ans ? { body: body(ans.querySelector(':scope > .gc-ans-body')),
+      others: Array.from(ans.querySelectorAll(':scope > .gc-cited > .gc-cited-row')).map(r => Object.assign({ q: r.getAttribute('data-q') }, body(r))),
+      citedK: tx(ans.querySelector(':scope > .gc-cited > h4.mini')), legR: !!ans.querySelector(':scope > p.gc-hl-legend mark.gc-hl.r'),
+      legA: !!ans.querySelector(':scope > p.gc-hl-legend mark.gc-hl.a') } : null;
+    const amiss = (step) => { const d = document.querySelector(`#${step} .gc-ak-amiss`); return d ? { h: tx(d.querySelector(':scope > h3.mini')),
+      li: Array.from(d.querySelectorAll('li')).map(li => { const s = li.querySelector('span.qloc'); return [tx(li.querySelector('q')), tx(s), s ? s.className.replace(/\bqloc\b/, '').trim() : null]; }) } : null; };
+    const cb = document.getElementById('gcAkCritB');
+    const crit = cb ? (() => {
+      const vis = cb.querySelector(':scope > p.gc-ak-ct'), det = cb.querySelector(':scope > details[data-akm="crit"]'), full = det ? det.querySelector(':scope > p.gc-ak-ct') : vis;
+      return { legend: legend(cb), visN: marked(flags(vis)), full: { text: strip(full), flags: flags(full) }, more: det ? tx(det.querySelector(':scope > summary')) : null,
+        nfK: tx(cb.querySelector(':scope > h4.mini')), nf: Array.from(cb.querySelectorAll(':scope > blockquote.gc-ak-cq')).map(cq), nP: cb.querySelectorAll(':scope > p.gc-ak-ct').length };
+    })() : null;
+    const ent = (li) => {
+      const go = li.querySelector(':scope > button[data-akgo]');
+      if (go) return { t: 'go', key: go.getAttribute('data-akgo'), ctl: go.getAttribute('aria-controls'), text: go.textContent };
+      const src = li.querySelector(':scope > p.gc-ak-ent-src'), vis = li.querySelector(':scope > p.gc-psg-t'), miss = tx(li.querySelector(':scope > p.qloc.miss'));
+      const det = li.querySelector(':scope > details');
+      if (vis) {
+        const full = det ? det.querySelector(':scope > p.gc-psg-t') : vis, ff = flags(full);
+        return { t: 'psg', src: tx(src), text: strip(full), flags: ff, visN: marked(flags(vis)), fullN: marked(ff), more: det ? tx(det.querySelector(':scope > summary')) : null, miss,
+          un: Array.from(li.querySelectorAll(':scope > blockquote.gc-ak-cq')).map(cq) };
+      }
+      const t = li.querySelector(':scope > p.gc-ak-ent-t');
+      if (t) return { t: 'text', text: t.textContent };
+      const b = li.querySelector(':scope > blockquote.gc-ak-cq');
+      return { t: 'cq', lab: tx(src), cq: b ? cq(b) : null, miss, more: det ? tx(det.querySelector(':scope > summary')) : null, nAll: det ? det.querySelectorAll('div.gc-psg').length : 0,
+        pt: li.querySelectorAll(':scope > button.gc-ak-ptbtn').length };
+    };
+    const pnl = (id) => { const p = document.getElementById(id); return p ? { legend: legend(p), guide: p.hasAttribute('data-guide'),
+      ents: Array.from(p.querySelectorAll(':scope > ul.gc-ak-ents > li.gc-ak-ent')).map(ent) } : null; };
+    const parts = [], w = document.createTreeWalker(document.getElementById('main'), NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) if (n.data.trim()) parts.push(n.data);
+    const all = parts.join(' '), m = all.match(new RegExp(src, fl)), fm = all.match(new RegExp(fre));
+    return { s1, miss2: amiss('gcStep2'), miss3: amiss('gcStep3'), crit, r: pnl('gcAkCiteR'), a: pnl('gcAkCiteA'),
+      blind: m ? all.slice(Math.max(0, m.index - 40), m.index + 40) : null, field: fm ? all.slice(Math.max(0, fm.index - 30), fm.index + 40) : null };
+  }, { src: BLIND.re.source, fl: BLIND.re.flags, fre: FIELD_RE.source });
+}
+// where two flag strings first differ
+const flagDiff = (g, w) => {
+  const s = String(g == null ? '(none)' : g), t = String(w == null ? '(none)' : w);
+  let i = 0;
+  while (i < s.length && s[i] === t[i]) i++;
+  return `at ${i}: "${s.slice(i, i + 24)}" (expected "${t.slice(i, i + 24)}"; lengths ${s.length} / ${t.length})`;
+};
+// the judgment screen's evidence against the oracle (rev = question 1 complete, the AI audit open): ①, the two lists of quotes ①
+//   cannot mark, 「감점 기준」, ② and ③ 「인용 출처」 (entries, marks, legend, data-guide), hidden text — one check per area
+async function checkEvidence(R, it, label, rev) {
+  const d = await evInfo(R.page), out = outOf(it.unit);
+  const E = { s1: [], miss: [], crit: [], r: [], a: [] };
+  R.check(!d.blind, `[${label}] blinding: hidden text "…${d.blind}…" in #main`);
+  R.check(!d.field, `[${label}] a rubric field name in the text of #main: …${d.field}…`);
+  // ① the marks of the AI rater (yellow) and — once question 1 opened it — of the audit's answer references (green)
+  const e1 = evStep1(it, out, rev);
+  if (!d.s1) E.s1.push('no answer block');
+  else {
+    if (d.s1.body.callout !== e1.body.callout) E.s1.push(`answer callout marks ${flagDiff(d.s1.body.callout, e1.body.callout)}`);
+    if (d.s1.body.text !== e1.body.text) E.s1.push(`answer marks ${flagDiff(d.s1.body.text, e1.body.text)}`);
+    if (JSON.stringify(d.s1.others.map(o => o.q)) !== JSON.stringify(e1.others.map(o => o.q))) E.s1.push(`cited answers ${JSON.stringify(d.s1.others.map(o => o.q))} (expected ${JSON.stringify(e1.others.map(o => o.q))})`);
+    else e1.others.forEach((o, i) => {
+      const g = d.s1.others[i];
+      if (g.text !== o.text || g.callout !== o.callout) E.s1.push(`cited answer ${o.q} marks ${flagDiff(g.callout + '|' + g.text, o.callout + '|' + o.text)}`);
+    });
+    if (d.s1.citedK !== (e1.citedK ? T(e1.citedK) : null)) E.s1.push(`cited answers heading "${d.s1.citedK}" (expected "${e1.citedK ? T(e1.citedK) : null}")`);
+    if (d.s1.legR !== e1.legR || d.s1.legA !== e1.legA) E.s1.push(`legend yellow ${d.s1.legR} green ${d.s1.legA} (expected ${e1.legR} / ${e1.legA})`);
+  }
+  // 「① 답변에 표시되지 않은 인용」: ② the AI rater's quotes + answer references ① cannot mark, ③ the audit's not already in ②'s list
+  const mh = TX('gc.ak.ansMissKHtml', { nb: '1' }), ml = (l) => l.map(x => [x.q, T(x.key, x.vars), x.cls]);
+  const chkMiss = (got, want, where) => {
+    if (!want.length) { if (got) E.miss.push(`${where} list shown: ${JSON.stringify(got.li)}`); return; }
+    if (!got || got.h !== mh || JSON.stringify(got.li) !== JSON.stringify(ml(want))) E.miss.push(`${where} ${JSON.stringify(got)} (expected ${JSON.stringify(ml(want))})`);
+  };
+  chkMiss(d.miss2, evMissR(it, out), '②');
+  if (rev) chkMiss(d.miss3, evMissA(it, out), '③');
+  else if (d.miss3) E.miss.push('③ list before question 1');
+  if (d.miss2 && d.miss3) {
+    const s2 = new Set(d.miss2.li.map(x => evNQ(x[0]))), dup = d.miss3.li.filter(x => s2.has(evNQ(x[0])));
+    if (dup.length) E.miss.push(`③ repeats ②'s quotes ${JSON.stringify(dup.map(x => x[0]))}`);
+  }
+  // 「감점 기준」: the marks of each side (the audit's only once it is open), legend, the quotes not found
+  if (!String(it.criterion || '').trim()) { if (d.crit) E.crit.push('a 「감점 기준」 body for an element without a criterion'); }
+  else if (!d.crit) E.crit.push('no 「감점 기준」 body');
+  else {
+    const Rm = evCritMarks(it, it.rater.refs, it.rater.reason), Am = rev ? evCritMarks(it, it.audits[0].refs, it.audits[0].explanation) : { ranges: [], miss: [] };
+    const want = evFlags(it.criterion, Rm.ranges, Am.ranges), nr = evRuns(Rm.ranges), na = evRuns(Am.ranges);
+    if (d.crit.full.text !== evStrip(it.criterion)) E.crit.push('the text is not the criterion');
+    else if (d.crit.full.flags !== want) E.crit.push(`marks ${flagDiff(d.crit.full.flags, want)}`);
+    const leg = nr || na ? [].concat(nr ? [TX('gc.ak.legendNHtml', { mk: T('gc.rater.who'), n: nr })] : [], na ? [TX('gc.ak.legendNHtml', { mk: T('gc.audit.name'), n: na })] : []) : null;
+    if (JSON.stringify(d.crit.legend) !== JSON.stringify(leg)) E.crit.push(`legend ${JSON.stringify(d.crit.legend)} (expected ${JSON.stringify(leg)})`);
+    if (d.crit.nP !== 1 || d.crit.visN !== want.replace(/-/g, '').length) E.crit.push(`the shown part holds ${d.crit.visN} of ${want.replace(/-/g, '').length} marked characters`);
+    if (d.crit.more !== null && (!(nr || na) || d.crit.more !== T('gc.ak.critFull'))) E.crit.push(`「${d.crit.more}」 (marks ${nr} / ${na})`);
+    const nf = Rm.miss.map(q => ['r', T('gc.rater.who'), q]).concat(Am.miss.map(q => ['a', T('gc.audit.name'), q]));
+    if (JSON.stringify(d.crit.nf) !== JSON.stringify(nf) || d.crit.nfK !== (nf.length ? T('gc.ak.critNfK') : null)) E.crit.push(`not found "${d.crit.nfK}" ${JSON.stringify(d.crit.nf)} (expected ${JSON.stringify(nf)})`);
+  }
+  // 「인용 출처」 of ② ('r') and ③ ('a'): toggle iff the computed list is not empty, its entries in order, data-guide
+  const chkPanel = (who) => {
+    const list = evCiteList(it, who), g = d[who], id = AK_PNL[who], err = (m) => E[who].push(m);
+    if (who === 'a' && !rev) { if (g) err('③ 「인용 출처」 before question 1'); return; }
+    if (!list.length) { if (g) err(`${id} shown for an empty list`); return; }
+    if (!g) { err(`no ${id} (computed ${list.length} entries)`); return; }
+    if (g.guide !== evGuide(list)) err(`data-guide ${g.guide} (expected ${evGuide(list)}: ${list.map(e => e.t).join(',')})`);
+    if (g.ents.length !== list.length) err(`${g.ents.length} entries ${JSON.stringify(g.ents.map(e => e.t + (e.key ? ':' + e.key : '')))} (expected ${JSON.stringify(list.map(e => e.t + (e.key ? ':' + e.key : '')))})`);
+    let nr = 0, na = 0;
+    list.forEach((e, i) => {
+      const v = evEntryView(it, e, who, rev), x = g.ents[i] || {}, at = `entry ${i + 1}`;
+      if (e.t === 'go') {
+        const t = TX(e.key === 'crit' ? 'gc.ak.critGoHtml' : 'gc.ak.citeGoHtml', { nb: '2' });
+        if (x.t !== 'go' || x.key !== e.key || x.ctl !== AK_PNL[e.key] || x.text !== t) err(`${at} ${JSON.stringify(x)} (expected the pointer to ② ${e.key} "${t}")`);
+        return;
+      }
+      if (e.t === 'text') { if (x.t !== 'text' || x.text !== screenTerms(e.x.text || e.x.label || '')) err(`${at} ${JSON.stringify(x)} (expected the text "${e.x.text || e.x.label}")`); return; }
+      if (e.t === 'psg') {
+        nr += v.nr; na += v.na;
+        if (x.t !== 'psg') { err(`${at}: ${x.t} (expected guideline passage ${e.k})`); return; }
+        if (!x.src || !x.src.trim()) err(`${at}: no source line`);
+        if (x.text !== v.psg) err(`${at}: not guideline passage ${e.k}`);
+        else if (x.flags !== v.flags) err(`${at} (passage ${e.k}) marks ${flagDiff(x.flags, v.flags)}`);
+        if (x.visN !== x.fullN) err(`${at}: the shown excerpt holds ${x.visN} of ${x.fullN} marked characters`);
+        if (x.more !== null && x.more !== T('gc.ak.psgAll')) err(`${at}: 「${x.more}」`);
+        const by = who === 'r' && rev && (evShared(it)[e.k] || []).length > 0;
+        const un = v.un.map(([w, q]) => [w, by ? T(w === 'a' ? 'gc.audit.name' : 'gc.rater.who') : null, q]);
+        if (JSON.stringify(x.un) !== JSON.stringify(un) || x.miss !== (un.length ? T('gc.ak.psgNoMark') : null)) err(`${at}: quotes not marked ${JSON.stringify([x.miss, x.un])} (expected ${JSON.stringify(un)})`);
+        return;
+      }
+      if (x.t !== 'cq' || !x.cq || x.cq[0] !== who || x.cq[1] !== null || x.cq[2] !== e.x.quote) { err(`${at} ${JSON.stringify(x)} (expected the ${e.t} quote "${e.x.quote}")`); return; }
+      if (e.t === 'nf') {   // a guideline quote in no passage: 「가이드라인 원문에서 그대로 찾지 못한 인용」 + every passage behind 「…」
+        const n = evSegs(it).length;
+        if (x.miss !== T('gc.ak.guideNf') || !x.lab || (n ? x.more !== T('gc.refdlg.all', { n }) || x.nAll !== n : x.more !== null) || x.pt) err(`${at}: not-found guideline quote ${JSON.stringify(x)}`);
+      } else {   // a plain quote (patient record, another element, a 지침 기준 quote placed nowhere — S3: never 'not found in the guideline')
+        if (x.lab !== screenTerms(e.x.label || '') || x.miss !== null || x.more !== null || x.pt !== (e.kind === 'patient' ? 1 : 0)) err(`${at}: quote ${JSON.stringify(x)} (expected label "${screenTerms(e.x.label || '')}", ${e.kind})`);
+      }
+    });
+    const leg = who === 'r' && (nr || na) ? [].concat(nr ? [TX('gc.ak.legendNHtml', { mk: T('gc.rater.who'), n: nr })] : [], na ? [TX('gc.ak.legendNHtml', { mk: T('gc.audit.name'), n: na })] : []) : null;
+    if (JSON.stringify(g.legend) !== JSON.stringify(leg)) err(`legend ${JSON.stringify(g.legend)} (expected ${JSON.stringify(leg)})`);
+  };
+  chkPanel('r');
+  chkPanel('a');
+  if (d.r && d.a) {   // a passage both cite: in ② only
+    const rs = new Set(d.r.ents.filter(x => x.t === 'psg').map(x => x.text)), both = d.a.ents.filter(x => x.t === 'psg' && rs.has(x.text));
+    if (both.length) E.a.push(`${both.length} guideline passage(s) in both 「인용 출처」 panels: ${both.map(x => x.src).join(' | ')}`);
+  }
+  // S3: P011_claude|C3|Q5.1-05 — the AI rater's 지침 기준 quote (its words stand in the criterion; the audit objects that it is 감점
+  // 기준, not 지침 기준) is a ② 「인용 출처」 entry that shows the AI's label, never moved into 「감점 기준」
+  if (it.id === EV_S3_CRIT) {
+    const x = (it.rater.refs || []).find(y => y.quote && evRubricGuide(y, it));
+    const e = x && d.r ? d.r.ents.find(z => z.t === 'cq' && z.cq && z.cq[2] === x.quote) : null;
+    const ok = !!x && evSpans(it.criterion, x.quote).length > 0 && !!e && e.lab === screenTerms(x.label) && /지침 기준/.test(e.lab || '');
+    R.check(ok, `[${label}] the AI rater's 지침 기준 quote "${x && x.quote}" is not a ② 「인용 출처」 entry labelled "${x && screenTerms(x.label)}": ${JSON.stringify(e)}`);
+    if (ok && COVER_RUNS.includes(R.name)) COVER.s3crit = true;
+  }
+  // S3: a 지침 기준 quote is never 「가이드라인 원문에서 그대로 찾지 못한 인용」
+  ['r', 'a'].forEach(who => (d[who] ? d[who].ents : []).forEach(x => {
+    if (x.t === 'cq' && x.cq && x.miss === T('gc.ak.guideNf') && (who === 'r' ? it.rater.refs : it.audits[0].refs).some(y => y.quote === x.cq[2] && evRubricGuide(y, it))) E[who].push(`the 지침 기준 quote "${x.cq[2]}" marked 「${x.miss}」`);
+  }));
+  const NAME = { s1: '① CDSS 답변 marks', miss: '「① 답변에 표시되지 않은 인용」', crit: '② 「감점 기준」', r: '② 「인용 출처」', a: '③ 「인용 출처」' };
+  Object.keys(E).forEach(k => R.check(!E[k].length, `[${label}] evidence ${NAME[k]}: ${E[k].slice(0, 4).join(' | ')}${E[k].length > 4 ? ` (+${E[k].length - 4})` : ''}`));
+  if (COVER_RUNS.includes(R.name)) COVER.ev.add(`${it.id}:${rev ? 'post' : 'pre'}`);
 }
 
 // the questions as the simulation expects them: question 1 (agree / disagree → the correct verdict + reasons, several, 기타 text),
@@ -1302,8 +1779,32 @@ async function checkOpened(R, sess, it, L) {
     (Number(o.refs) || 0) === rec.refs && (Number(o.peers) || 0) === rec.peers && (Number(o.cites) || 0) === rec.cites,
   `[${L}] opened ${JSON.stringify(o)} (expected ${JSON.stringify(rec)})`);
 }
+// an open panel (E1): its text with every 「전체」 (<details>) inside expanded — blinding, no rubric field name, no horizontal scroll of
+//   the page or of the panel — then the <details> restored (the app keeps their state in ui.akMore) and the whole screen (checkScreen)
+async function checkOpenPanel(R, id, label) {
+  const r = await R.page.evaluate(({ pid, src, fl, fre }) => {
+    const p = document.getElementById(pid);
+    if (!p || p.hidden) return null;
+    const ds = Array.from(p.querySelectorAll('details')), was = ds.map(x => x.open);
+    ds.forEach(x => { x.open = true; });
+    const txt = p.innerText, m = txt.match(new RegExp(src, fl)), fm = txt.match(new RegExp(fre));
+    const res = { n: ds.length, sw: document.documentElement.scrollWidth, w: window.innerWidth, psw: p.scrollWidth, pcw: p.clientWidth,
+      blind: m ? txt.slice(Math.max(0, m.index - 40), m.index + 40).replace(/\s+/g, ' ') : null, field: fm ? txt.slice(Math.max(0, fm.index - 30), fm.index + 40).replace(/\s+/g, ' ') : null };
+    ds.forEach((x, i) => { x.open = was[i]; });
+    return res;
+  }, { pid: id, src: BLIND.re.source, fl: BLIND.re.flags, fre: FIELD_RE.source });
+  if (!R.check(!!r, `[${label}] ${id} is not open`)) return;
+  R.check(!r.blind, `[${label}] blinding: "…${r.blind}…" in the open ${id}`);
+  R.check(!r.field, `[${label}] a rubric field name in the open ${id}: …${r.field}…`);
+  R.check(r.sw <= r.w + 1 && r.psw <= r.pcw + 1, `[${label}] the open ${id} (${r.n} 「전체」 expanded) scrolls sideways: page ${r.sw} > ${r.w} or panel ${r.psw} > ${r.pcw}`);
+  await sleep(30);   // the <details> toggle events (coalesced) settle on the restored state
+  await checkScreen(R, `${label} ${id} open`);
+}
+// the expected open state of the panels of a judgment the run left a panel open on (R.pnl, E5) follows every click
+const notePnl = (R, it, b1) => { if (R.pnl && R.pnl.id === it.id) Object.entries(AK_PNL).forEach(([k, id]) => { if (b1[id]) R.pnl[k] = b1[id].open; }); };
 // one toggle click: its panel opens / closes (aria-expanded = shown); opening one of ②'s two closes the other, ③'s leaves ② alone;
-//   counted as the app counts it (opened.criterion; 「인용 출처」: opened.cites + opened.source when the panel holds guideline passages)
+//   counted as the app counts it (opened.criterion; 「인용 출처」: opened.cites + opened.source when the oracle's list holds a guideline
+//   passage / not-found guideline quote — data-guide must say the same)
 async function clickTgl(R, sess, it, key, label) {
   const page = R.page, rec = sess.opened[it.id], id = AK_PNL[key];
   const b0 = await tglInfo(page);
@@ -1316,8 +1817,12 @@ async function clickTgl(R, sess, it, key, label) {
     const want = open && x === other ? false : b0[x].open;
     R.check(b1[x].open === want && b1[x].ex === String(want), `[${label}] toggle ${key}: ${x} open ${b1[x].open} aria-expanded ${b1[x].ex} (expected ${want})`);
   });
-  if (open) { if (key === 'crit') rec.criterion = true; else { rec.cites++; if (b1[id].guide) rec.source = true; } }
+  notePnl(R, it, b1);
+  const guide = key !== 'crit' && evGuide(evCiteList(it, key));
+  if (key !== 'crit') R.check(b1[id].guide === guide, `[${label}] toggle ${key}: data-guide ${b1[id].guide} (computed ${guide})`);
+  if (open) { if (key === 'crit') rec.criterion = true; else { rec.cites++; if (guide) rec.source = true; } }
   await checkOpened(R, sess, it, `${label} toggle ${key}`);
+  if (open) await checkOpenPanel(R, id, `${label} toggle ${key}`);
   return open;
 }
 // ③'s first entries → ② (a pointer click): the ② panel opens (the other ② panel closes), is scrolled to and gets the focus; ③ stays open
@@ -1335,8 +1840,14 @@ async function clickGo(R, sess, it, key, label) {
   const other = key === 'crit' ? AK_PNL.r : AK_PNL.crit;
   if (b1[other]) R.check(!b1[other].open, `[${label}] ③ → ② ${key}: ${other} still open`);
   R.check(b1[AK_PNL.a].open, `[${label}] ③ → ② ${key} closed ③ 「인용 출처」`);
-  if (!b0[id].open) { if (key === 'crit') rec.criterion = true; else { rec.cites++; if (b1[id].guide) rec.source = true; } }
+  notePnl(R, it, b1);
+  (R.goKeys = R.goKeys || new Set()).add(key);
+  if (COVER_RUNS.includes(R.name)) COVER.go.add(key);
+  const guide = key === 'r' && evGuide(evCiteList(it, 'r'));
+  if (key === 'r') R.check(b1[id].guide === guide, `[${label}] ③ → ② r: data-guide ${b1[id].guide} (computed ${guide})`);
+  if (!b0[id].open) { if (key === 'crit') rec.criterion = true; else { rec.cites++; if (guide) rec.source = true; } }
   await checkOpened(R, sess, it, `${label} go ${key}`);
+  await checkOpenPanel(R, id, `${label} go ${key}`);
 }
 // 「환자 기록 보기」 inside a 「인용 출처」 panel: the patient drawer (opened.patient)
 async function ptFromPanel(R, sess, it, id, label) {
@@ -1527,6 +2038,7 @@ async function resumeMidItem(R, sess, u, it, k, n, label) {
   await sleep(600);   // '기타' text is saved 400 ms after typing
   const before = await S(page), snap0 = await pressedSnapshot(page);
   await page.reload();
+  R.pnl = null;   // a reload: every toggle closed
   await page.waitForFunction(() => window.__GC_APP__ && window.__GC_APP__.state(), null, { timeout: 15000 });
   await passResumeAsk(R, label, { where: T('gc.resume.at.akItem', { m: LET[u], k }), line: akLine(sess, u + 1, undefined, it.id) });
   sess.sim[it.id].visits++;
@@ -1539,6 +2051,15 @@ async function resumeMidItem(R, sess, u, it, k, n, label) {
   R.check(JSON.stringify(snap0) === JSON.stringify(snap1), `[${label}] screen after the reload differs: ${JSON.stringify(snap0)} → ${JSON.stringify(snap1)}`);
   await checkItem(R, sess, u, it, k, n, label + ' resumed');
   await shot(R, label);
+}
+// E5: the panel kept open through the reveal is still open (aria-expanded true, shown) and now holds the AI audit's marks / quotes
+async function checkKept(R, it, key, label) {
+  const id = AK_PNL[key];
+  const d = await R.page.evaluate((pid) => { const p = document.getElementById(pid), b = document.getElementById(pid + 'T');
+    return { open: !!p && !p.hidden && p.getClientRects().length > 0, ex: b ? b.getAttribute('aria-expanded') : null,
+      a: p ? p.querySelectorAll('mark.gc-hl.a, blockquote.gc-ak-cq.a').length : 0 }; }, id);
+  R.check(d.open && d.ex === 'true' && d.a > 0, `[${label}] the panel ${id} kept open through the reveal: open ${d.open} aria-expanded ${d.ex}, ${d.a} marks / quotes of the AI audit`);
+  R.keep.revealed = label;
 }
 async function pressedSnapshot(page) {
   return page.evaluate(() => ({
@@ -1558,6 +2079,11 @@ async function runItem(R, sess, u, it, k, n) {
   s.visits = 1;
   sess.opened[it.id] = { criterion: false, full_answer: false, patient: false, source: false, refs: 0, peers: 0, cites: 0 };
   await checkItem(R, sess, u, it, k, n, label);
+  if (R.keep && R.keep.pending) {   // E5: the judgment after the one left with a panel open starts with every toggle closed
+    const t = await tglInfo(page), open = Object.entries(t).filter(([, v]) => v && (v.open || v.ex !== 'false')).map(([id]) => id);
+    R.check(!open.length, `[${label}] toggles open on entering, after ${R.keep.label} was left with ${AK_PNL[R.keep.key]} open: ${open.join(', ')}`);
+    R.keep.pending = false; R.keep.next = label;
+  }
   await checkQ(R, sess, it, label + ' start');
   if (k === 1 && cfg.revisit && cfg.revisit(u)) await revisitChoice(R, sess, u, it);
   if (cfg.shots && cfg.shots(u, k)) await shot(R, `item_${label}`, true);
@@ -1569,12 +2095,27 @@ async function runItem(R, sess, u, it, k, n) {
   if (cfg.extras && cfg.extras(K)) await openExtras(R, sess, it, label);
   const plan = sess.planner(it, K);
   const resumeHere = cfg.resumeAt && cfg.resumeAt.u === u && cfg.resumeAt.k === k;
+  // E5 (once per run): a panel left OPEN through the reveal — ② 「인용 출처」 when the audit shares a passage with it, else ② 「감점 기준」
+  //   when the audit marks the criterion; after the reveal it is still open and shows the audit's marks; it is left open when the
+  //   judgment is left (the next one starts closed)
+  let keep = null;
+  if (tgl && !R.keep && k < n && !resumeHere) {
+    const la = evCiteList(it, 'a');
+    keep = la.some(e => e.t === 'go' && e.key === 'r') ? 'r' : la.some(e => e.t === 'go' && e.key === 'crit') ? 'crit' : null;
+    if (keep) {
+      R.keep = { id: it.id, key: keep, label };
+      R.pnl = { id: it.id, crit: false, r: false, a: false };
+      await clickTgl(R, sess, it, keep, label + ' keep open');
+    }
+  }
   for (const [i, a] of plan.acts.entries()) {
     if (resumeHere && i === plan.acts.length - 1) await resumeMidItem(R, sess, u, it, k, n, label + ' reload');
     if (await doAct(R, sess, it, a, label)) {
       // question 1 complete: ③ AI 감사 + question 2 open (once) — the screen again, ③'s toggles and peer markers
       await checkItem(R, sess, u, it, k, n, label + ' audit open');
+      if (keep) await checkKept(R, it, keep, label + ' audit open');
       if (tgl) await exerciseToggles(R, sess, u, it, label, 'post', refs);
+      if (keep) { await clickTgl(R, sess, it, keep, label + ' keep open again'); R.keep.left = true; }
       await openRefs(R, sess, u, it, refs, label + ' audit', 'audit');
       if (cfg.peers && (it.peers || []).some(p => p.by === 'audit')) await checkPeerDialogs(R, sess, u, it, label + ' audit', !!cfg.kbd, 'audit');
       if (cfg.shots && cfg.shots(u, k)) await shot(R, `item_${label}_audit`, true);
@@ -1934,10 +2475,15 @@ async function checkFinal(R, sess, label) {
       pvK: (x.querySelector('.gc-r-pv small') || {}).textContent || null, pending: !!x.querySelector('.gc-r-res .muted'),
       aria: x.querySelector('[data-edit]').getAttribute('aria-label'), mk: x.querySelectorAll('.mk').length })),
     order: Array.from(document.querySelectorAll('.gc-recap > li')).map(x => x.classList.contains('gc-recap-unit') ? 'U' : 'R').join(''),
-    top: document.getElementById('topbarProgress').textContent, dock: document.getElementById('dock').innerHTML.trim()
+    top: document.getElementById('topbarProgress').textContent, dock: document.getElementById('dock').innerHTML.trim(),
+    auditMk: document.querySelectorAll('.gc-recap .mk, .gc-recap mark.gc-hl, .gc-recap .gc-ak-line, .gc-recap .gc-hl-legend').length
   }));
   R.check(d.h1 === T('gc.fin.title', { n: sess.items.length }), `[${label}] final title "${d.h1}"`);
-  R.check(JSON.stringify(d.stats) === JSON.stringify([[`${c.aA} · ${c.aD}`, T('gc.stat.a')]]), `[${label}] stats ${JSON.stringify(d.stats)} (expected ${c.aA} · ${c.aD})`);
+  // E7: the recap shows the physician's answers only — no audit mark, line, highlight or legend anywhere in it
+  R.check(d.auditMk === 0, `[${label}] ${d.auditMk} audit marks / highlights in the recap`);
+  // S2 (site v7.1): question 1 then question 2, agreed · disagreed over the Part's judgments as the run answered them
+  const wantStats = [[`${c.rA} · ${c.rD}`, T('gc.stat.r')], [`${c.aA} · ${c.aD}`, T('gc.stat.a')]];
+  R.check(JSON.stringify(d.stats) === JSON.stringify(wantStats), `[${label}] stats ${JSON.stringify(d.stats)} (expected ${JSON.stringify(wantStats)})`);
   R.check(JSON.stringify(d.units) === JSON.stringify(sess.order.map((k, u) => T('gc.ak.recapModel', { m: LET[u], c: sess.choice[k].combo }))), `[${label}] recap models ${JSON.stringify(d.units)}`);
   const wantOrder = sess.order.map((k, u) => 'U' + 'R'.repeat(sess.nBefore[u + 1] - sess.nBefore[u])).join('');
   R.check(d.order === wantOrder, `[${label}] recap layout ${d.order} (expected ${wantOrder})`);
@@ -2023,11 +2569,15 @@ async function checkDone(R, sess) {
   await sleep(200);
   const d = await page.evaluate(() => ({
     status: (document.querySelector('#main .status-line') || {}).textContent, stats: Array.from(document.querySelectorAll('#main .stat b')).map(b => b.textContent),
+    statK: Array.from(document.querySelectorAll('#main .stat')).map(x => (x.querySelector('span') || {}).textContent || null),
     next: Array.from(document.querySelectorAll('[data-next-part]')).map(b => [b.getAttribute('data-next-part'), b.textContent]),
     dl: !!document.getElementById('dlBtn'), top: document.getElementById('topbarProgress').textContent
   }));
   R.check(d.status === T(BACKEND ? 'gc.done.ok' : 'gc.done.preview'), `[${label}] status "${d.status}"`);
-  R.check(d.stats[0] === `${sess.items.length} / ${sess.items.length}` && d.stats[1] === `${c.aA} · ${c.aD}` && d.stats.length === 3, `[${label}] stats ${JSON.stringify(d.stats)}`);
+  // judgments n / n, AI 채점 동의 · 비동의 (question 1), AI 감사 동의 · 비동의 (question 2), time
+  R.check(d.stats.length === 4 && d.stats[0] === `${sess.items.length} / ${sess.items.length}` && d.stats[1] === `${c.rA} · ${c.rD}` && d.stats[2] === `${c.aA} · ${c.aD}` &&
+    JSON.stringify(d.statK) === JSON.stringify([T('gc.done.statItems'), T('gc.stat.r'), T('gc.stat.a'), T('gc.done.statTime')]) && !!String(d.stats[3] || '').trim(),
+  `[${label}] stats ${JSON.stringify(d.stats)} ${JSON.stringify(d.statK)} (expected ${sess.items.length} / ${sess.items.length}, ${c.rA} · ${c.rD}, ${c.aA} · ${c.aD}, time)`);
   const others = PARTS.filter(p => p.id !== sess.part && !(sess.donePrev || []).includes(p.id));
   R.check(JSON.stringify(d.next) === JSON.stringify(others.map(p => [p.id, T('gc.done.nextBtn', { part: p.label.ko }) + ' ' + minText(p)])), `[${label}] next Parts ${JSON.stringify(d.next)}`);
   R.check(d.dl && d.top === T('gc.top.done'), `[${label}] download button ${d.dl} top bar "${d.top}"`);
@@ -2229,6 +2779,8 @@ async function chain(browser, name, dev, ctxOpts, first, second, cfgs, o = {}) {
       await runPart(R, s2);
       last = s2;
     }
+    R.check(!!(R.keep && R.keep.revealed && R.keep.next), `[${name}] no panel kept open through the reveal and then left open (E5): ${JSON.stringify(R.keep || null)}`);
+    if (R.keep) R.log(`E5: ${AK_PNL[R.keep.key]} kept open on ${R.keep.label} (${R.keep.id}) through the reveal; next judgment ${R.keep.next} closed`);
     if (o.restartDone) {   // ?restart=1 (the landing card) on a finished session: cleared too — a fresh start (PI 2026-12-06; card-new)
       await R.page.goto(`${BASE}/gc/?${BACKEND ? 'test=1' : 'preview=' + SET}&restart=1&src=e2e`);
       await R.page.waitForSelector('#eligCard', { timeout: 15000 });
@@ -2447,6 +2999,7 @@ async function runEn(browser) {
         const sm = b.akt === 'crit' && G.sources && G.sources[it.element];
         R.check(o.open && o.ex === 'true' && (b.akt !== 'crit' || o.src === (sm && srcSegs(it).length ? TE('gc.ak.critSrc', { n: sm.items.length }) : null)) &&
           o.pt.every(x => x === TE('gc.ak.ptOpen')), `[en] judgment ${k}: ${b.akt} panel ${JSON.stringify(o)}`);
+        await checkOpenPanel(R, b.id.slice(0, -1), `en judgment ${k} ${b.akt}`);   // E1: the open panel in English
         if (!seen.has(b.akt)) { seen.add(b.akt); await shot(R, `en_toggle_${b.akt}`); }
         await page.click('#' + b.id);
       }
@@ -2459,6 +3012,7 @@ async function runEn(browser) {
         await page.click('#gcAkCiteAT');
         const o = await page.evaluate(() => ({ open: !document.getElementById('gcAkCiteA').hidden, go: Array.from(document.querySelectorAll('#gcAkCiteA [data-akgo]')).map(b => b.textContent) }));
         R.check(o.open, `[en] judgment ${k}: ③ panel ${JSON.stringify(o)}`);
+        await checkOpenPanel(R, 'gcAkCiteA', `en judgment ${k} a`);
         if (!seen.has('a')) { seen.add('a'); await shot(R, 'en_toggle_a'); }
         await page.click('#gcAkCiteAT');
       }
@@ -4067,6 +4621,25 @@ function checkSheetsSession(R, sess, D, tag) {
   });
   const jud = D.JUD.filter(r => r.SessionId === sess.sessionId);
   R.check(jud.length === n && new Set(jud.map(r => r.ItemId)).size === n, `[${tag}] ${jud.length} GC_Judgments rows (${new Set(jud.map(r => r.ItemId)).size} items; expected ${n})`);
+  // E6: what the session itself sent, as GC_Raw stored it — per judgment its copy in the session's gc_finish, else its last
+  //   gc_judgment (a Payload cut at 49 000 characters: the same POST as the browser sent it, with a note)
+  const PJ = {}, rawP = D.RAW.filter(r => r.SessionId === sess.sessionId && /^gc_(judgment|finish)$/.test(r.Action));
+  let cut = 0;
+  rawP.forEach(r => {
+    let p = null;
+    try { p = JSON.parse(r.Payload); } catch (_) {
+      cut++;
+      p = [...R.posts].reverse().find(x => x.session_id === sess.sessionId && x.msg_id === r.MsgId) || null;
+    }
+    if (!p) return;
+    if (p.action === 'gc_judgment' && p.judgment && !(PJ[p.judgment.item_id] && PJ[p.judgment.item_id].fin)) PJ[p.judgment.item_id] = { j: p.judgment, fin: false };
+    if (p.action === 'gc_finish') (p.judgments || []).forEach(j => { PJ[j.item_id] = { j, fin: true }; });
+  });
+  if (cut) R.note(`[${tag}] ${cut} GC_Raw Payload(s) not JSON (cut at 49 000 characters): the POST the browser sent was used`);
+  R.check(rawP.some(r => r.Action === 'gc_finish'), `[${tag}] no gc_finish of the session in GC_Raw`);
+  const num = (v) => (v === null || v === undefined || v === '' || typeof v === 'boolean' || !isFinite(Number(v)) ? '' : Number(v));
+  const sec = (ms) => { const x = num(ms); return x === '' ? '' : Math.round(x / 100) / 10; };   // backend gcSec_
+  const bool = (v) => (v === undefined || v === null || v === '' ? '' : !!v);
   let bad = 0;
   jud.forEach(r => {
     const it = ITEM[r.ItemId];
@@ -4090,6 +4663,15 @@ function checkSheetsSession(R, sess, D, tag) {
     eq('ItemOrder', e.item_order); eq('UnitOrder', e.unit_order); eq('Stratum', it.stratum || ''); eq('StratumN', it.stratum_N == null ? '' : it.stratum_N);
     eq('StratumSampled', it.stratum_n == null ? '' : it.stratum_n); eq('SampleWeight', w); eq('ClientMismatch', ''); eq('SetId', SET); eq('Changes', e.changes);
     eq('OpenedSource', e.opened.source); eq('NAudits', 1);
+    const pj = PJ[it.id] && PJ[it.id].j;
+    if (!pj) errs.push('no payload of this judgment in GC_Raw');
+    else {
+      const o = pj.opened || {};
+      [['OpenedCriterion', bool(o.criterion)], ['OpenedPatient', bool(o.patient)], ['OpenedFullAnswer', bool(o.full_answer)], ['OpenedSource', o.source === undefined ? '' : bool(o.source)],
+        ['AuditRevealSec', sec(pj.reveal_ms)], ['AuditTTFDSec', sec(pj.audit_ttfd_ms)], ['TTFDSec', sec(pj.ttfd_ms)], ['ItemSec', sec(pj.item_ms)], ['ActiveSec', sec(pj.active_ms)]]
+        .forEach(([k, v]) => { if (String(r[k]) !== String(v)) errs.push(`${k} ${JSON.stringify(r[k])} ≠ ${JSON.stringify(v)} (GC_Raw ${PJ[it.id].fin ? 'gc_finish' : 'gc_judgment'})`); });
+      if (sec(pj.reveal_ms) === '' || sec(pj.audit_ttfd_ms) === '') errs.push(`reveal_ms ${pj.reveal_ms} / audit_ttfd_ms ${pj.audit_ttfd_ms} missing in the payload`);
+    }
     if (errs.length) { if (++bad <= 5) R.fail(`[${tag}] GC_Judgments ${r.ItemId}: ${errs.slice(0, 6).join('; ')}`); else R.failed++; } else R.ok();
   });
 }
@@ -4124,6 +4706,8 @@ async function runBeAB(browser) {
     const s2 = await continueTo(R, s1, 'B', { planner, cfg: { ...CFG_BASE, choice: PLANS['be-a-b'].B, recapEdit: true, backAt: { u: 1, k: 2 } } });
     await runPart(R, s2);
     sessions.push(s2);
+    R.check(!!(R.keep && R.keep.revealed && R.keep.next), `[be-a-b] no panel kept open through the reveal and then left open (E5): ${JSON.stringify(R.keep || null)}`);
+    if (R.keep) R.log(`E5: ${AK_PNL[R.keep.key]} kept open on ${R.keep.label} (${R.keep.id}) through the reveal; next judgment ${R.keep.next} closed`);
     COVER.chains.add('be-a-b');
   } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
   await R.ctx.close();
@@ -4800,9 +5384,19 @@ async function runBeSafety(browser) {
     R.check(COVER.notes.has('verdict') && COVER.notes.has('basis'), `conflict notices sent: ${[...COVER.notes]} (expected verdict and basis)`);
     R.check(COVER.flips >= 5 && (COVER.preDiff || 0) >= 3, `changed answers: ${COVER.flips} judgments, question 1 changed after the audit opened ${COVER.preDiff || 0}`);
     R.check(COVER.tglItems.size >= 30, `toggles exercised on ${COVER.tglItems.size} judgments`);
+    // the evidence against the oracle (E2 / E3): every judgment before and after question 1, both ③ → ② pointers clicked, the S3
+    //   judgments (지침 기준 quotes) and S1 judgments (prescription-table quotes) rendered with the audit open, S3's quote in 「감점 기준」
+    const evMiss = Object.keys(ITEM).filter(id => !COVER.ev.has(id + ':pre') || !COVER.ev.has(id + ':post'));
+    R.check(!evMiss.length, `evidence not checked before and after question 1 on ${evMiss.length} judgments: ${evMiss.slice(0, 5).join(', ')}`);
+    R.check(COVER.go.has('crit') && COVER.go.has('r'), `③ → ② pointers clicked: ${[...COVER.go].join(', ')} (expected crit and r)`);
+    const s3 = EV_S3.filter(id => COVER.ev.has(id + ':post')), s1 = EV_S1.filter(id => COVER.ev.has(id + ':post'));
+    R.check(EV_S3.length >= 5 && s3.length === EV_S3.length, `judgments with a 지침 기준 quote rendered with the audit open: ${s3.length} of ${EV_S3.length}`);
+    R.check(EV_S1.length >= 3 && s1.length === EV_S1.length, `judgments with a prescription-table quote rendered with the audit open: ${s1.length} of ${EV_S1.length}`);
+    R.check(COVER.s3crit, `the 지침 기준 quote of ${EV_S3_CRIT} was never checked as a labelled ② 「인용 출처」 entry`);
     console.log(`coverage: ${COVER.blocks.size} combinations, ${COVER.items.size}/${Object.keys(ITEM).length} judgments, rater reasons ${COVER.raterCodes.size}/${GC_CONFIG.RATER_REASONS.length}, ` +
       `question-1 answers ${q1Want.length - q1Miss.length}/${q1Want.length} (${[...COVER.q1].sort().join(' ')}), kind × question-2 answers ${COVER.auditPairs.size}/${pairs.length + COVER.auditPairs.size}, ` +
-      `several reasons q1 ${COVER.multiR} / q2 ${COVER.multiA}, notices ${[...COVER.notes]}, changed ${COVER.flips} (q1 after the audit ${COVER.preDiff || 0}), toggles on ${COVER.tglItems.size} judgments`);
+      `several reasons q1 ${COVER.multiR} / q2 ${COVER.multiA}, notices ${[...COVER.notes]}, changed ${COVER.flips} (q1 after the audit ${COVER.preDiff || 0}), toggles on ${COVER.tglItems.size} judgments, ` +
+      `evidence checked ${COVER.ev.size}/${2 * Object.keys(ITEM).length} screens (pre + post), pointers ${[...COVER.go].join('+')}, S3 ${EV_S3.length} / S1 ${EV_S1.length} judgments, S3 label kept ${COVER.s3crit}`);
   }
   console.log('\n==== summary ====');
   let P = 0, F = 0;

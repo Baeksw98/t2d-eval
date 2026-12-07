@@ -2998,5 +2998,122 @@ function makeV2() {
   ok('peers (screen): a peer is checked exactly when it is a judgment of the same combination on screen; its ordinal = its place in akIdx (판정 n)', !badChk.length, badChk.slice(0, 3).join(' | '));
 })();
 
+// ---- Set v7 judgment screen (site v7.1, display only; docs/GC_CONTRACT.md "Evidence toggles (v7.1)"): where the AI's quotes are shown.
+// S1: an answer quote that ① cannot mark but that is a phrase of a combination's PRESCRIPTION TABLE says 「조합 c 처방 표의 문구」
+// (gc.ak.locRx), never 「답변 원문에서 그대로 찾을 수 없음」 (gc.loc.miss) — the table strings = exactly what rxHTML / rxTableHTML
+// render (nothing stitched from several cells: such a quote stays 「찾을 수 없음」, the fact the audit's 인용 불일치 objection states);
+// ③'s list leaves out a quote ②'s list already shows (PI 2026-12-07 「겹치면 없앰」).
+// S3: a '채점 항목 [own ID] 지침 기준' quote (the rubric's Korean guideline criterion — a text the screen data does not hold) is a
+// guideline passage entry when a passage holds it, else a plain quote entry with its label — never 「가이드라인 원문에서 그대로 찾지 못한
+// 인용」, and never moved into 「감점 기준」 (the AI's label must stay visible: the audit may object to it, P011_claude|C3|Q5.1-05).
+// S2: the final / done stats of audit_check = 질문 1 (AI 채점) and 질문 2 (AI 감사).
+(function () {
+  const src = fs.readFileSync(path.join(ROOT, 'gc', 'gc.js'), 'utf8');
+  const fn = (name) => {   // a whole function by brace matching (the braces inside these functions' regexes and strings are balanced)
+    const i = src.indexOf('function ' + name + '(');
+    if (i < 0) throw new Error('gc.js: function ' + name + ' not found');
+    for (let k = src.indexOf('{', i), d = 0; k < src.length; k++) {
+      if (src[k] === '{') d++;
+      else if (src[k] === '}' && --d === 0) return src.slice(i, k + 1);
+    }
+    throw new Error('gc.js: function ' + name + ' not closed');
+  };
+  const grab = (re, what) => { const m = src.match(re); if (!m) throw new Error('gc.js: ' + what + ' not found'); return m[0]; };
+  const w = {};
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'gc', 'data', 'sets', 'v7', 'gc_items.js'), 'utf8'), { window: w });
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'data', 'sets', 'v7', 'cases.js'), 'utf8'), { window: w });
+  const GD = w.GC_DATA, OUTS = w.T2D_DATA.outputs;
+  const box = {
+    t: (k, v) => k + (v ? JSON.stringify(v) : ''), uiLang: () => 'ko',
+    auditOf: (item, n) => item.audits[(n || 1) - 1],
+    isTracks: () => true, sessKind: () => 'audit_check', multiAud: () => false
+  };
+  vm.runInNewContext([grab(/var ALL_Q = \[[^\n]*\];/, 'ALL_Q'), grab(/var DECISION_CLASS = \{[^\n]*\};/, 'DECISION_CLASS'),
+    grab(/var CLAUSE_RE = [^\n]*;/, 'CLAUSE_RE'), grab(/var EL_BEFORE_RE = [^\n]*;/, 'EL_BEFORE_RE'),
+    ...['esc', 'ko', 'fmtCost', 'decisionHTML', 'coverageHTML', 'rxDoseHTML', 'rxHTML', 'rxTableHTML', 'normMap', 'quoteSpans', 'akSpans', 'akQ',
+      'akNormQ', 'answerParts', 'partsContain', 'findQuote', 'findQuoteAnyCombo', 'parseEvidence', 'auditRefs', 'isGuideRef', 'refKind',
+      'answerRefs', 'akRxTexts', 'akInRx', 'akRxCombo', 'akAnsMiss', 'akRaterAnsMiss', 'akAuditAnsMiss', 'isOwnCritRef', 'akRubricGuide',
+      'labFamily', 'critHeads', 'sentLabels', 'clauseRanges', 'akCritMarks', 'srcSegs', 'locateSegs', 'akCiteList', 'akSharedQs',
+      'statsHTML'].map(fn),
+    'this.f = { rxHTML: rxHTML, rxTableHTML: rxTableHTML, normMap: normMap, akNormQ: akNormQ, akSpans: akSpans, akRxTexts: akRxTexts,' +
+    ' akRaterAnsMiss: akRaterAnsMiss, akAuditAnsMiss: akAuditAnsMiss, akRubricGuide: akRubricGuide, akCritMarks: akCritMarks,' +
+    ' akCiteList: akCiteList, akSharedQs: akSharedQs, statsHTML: statsHTML, ALL_Q: ALL_Q };'].join('\n'), box);
+  const F = box.f;
+  const items = [];
+  Object.keys(GD.units).forEach((k) => GD.units[k].items.forEach((it) => items.push([it, OUTS[GD.units[k].out || k]])));
+  const byId = (id) => items.find(x => x[0].id === id);
+  const txt = (html) => F.normMap(String(html).replace(/<[^>]*>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'").replace(/&amp;/g, '&')).s;
+  // the table strings are exactly what the screen renders (each one a run of rendered text)
+  const badRx = [];
+  Object.keys(OUTS).forEach((k) => (OUTS[k].combinations || []).forEach((cb) => cb.prescription.forEach((rx) => {
+    const shown = txt(F.rxHTML(rx) + ' ' + F.rxTableHTML({ prescription: [rx] }));
+    F.akRxTexts(rx).forEach((s) => { if (shown.indexOf(s) < 0) badRx.push(k + ' ' + rx.drug + ': ' + s.slice(0, 40)); });
+  })));
+  ok('v7.1 S1: every prescription-table string the answer-quote check uses is rendered by rxHTML / rxTableHTML', !badRx.length, badRx.slice(0, 3).join(' | '));
+  const rx1 = 'gc.ak.locRx{"c":1}';
+  const ls = (id) => { const [it, out] = byId(id); return { r: F.akRaterAnsMiss(it, out).map(x => [x.q, x.note]), a: F.akAuditAnsMiss(it, out).map(x => [x.q, x.note]) }; };
+  let L = ls('P051_gpt|C1|Q3.7-04');
+  eq('v7.1 S1: P051_gpt|C1|Q3.7-04 ② = the sitagliptin titration phrase as 「조합 1 처방 표의 문구」', JSON.stringify(L.r), JSON.stringify([['인슐린 시작과 동시에 중단하여 약물 수와 비용을 줄입니다.', rx1]]));
+  eq('v7.1 S1: … and ③ does not repeat it', JSON.stringify(L.a), '[]');
+  L = ls('P011_claude|C1|Q3.4-05');
+  ok('v7.1 S1: P011_claude|C1|Q3.4-05 ② shows the dapagliflozin titration phrase as 「조합 1 처방 표의 문구」',
+    L.r.some(x => x[0] === '3개월 뒤 HbA1c ≥7.0%이면 DPP-4i를 추가해 3제로 갑니다.' && x[1] === rx1) && !L.r.some(x => x[1] === 'gc.loc.miss'), JSON.stringify(L.r));
+  L = ls('P011_gpt|C1|Q4.3-03');
+  eq('v7.1 S1: P011_gpt|C1|Q4.3-03 ② = the stitched metformin line 「찾을 수 없음」 (the audit\'s 인용 불일치 point) + the titration as 「조합 1 처방 표의 문구」, ③ repeats neither',
+    JSON.stringify(L), JSON.stringify({ r: [['metformin 서방형 1000mg 1일 1회', 'gc.loc.miss'], ['위장관 증상이 없으면 2주 후 1500mg, 4주 후 2000mg 1일 1회로 증량합니다.', rx1]], a: [] }));
+  L = ls('P011_gpt|C1|Q3.6-03');
+  ok('v7.1 S1: P011_gpt|C1|Q3.6-03 ② = the stitched metformin line 「찾을 수 없음」 (never 「처방 표의 문구」)',
+    L.r.some(x => x[0] === 'metformin 서방형 1000mg 1일 1회' && x[1] === 'gc.loc.miss') && !L.r.some(x => x[0] === 'metformin 서방형 1000mg 1일 1회' && x[1] !== 'gc.loc.miss'), JSON.stringify(L.r));
+  // over every v7 judgment: a quote ② / ③ calls 「답변 원문에서 그대로 찾을 수 없음」 is in no answer and no prescription table of any
+  // combination (searched independently of the screen code); ③ never lists a quote ② lists
+  const N = (s) => F.normMap(String(s || '')).s;
+  const badMiss = [], dup = [];
+  let nMiss = 0, nRx = 0;
+  items.forEach(([it, out]) => {
+    const r = F.akRaterAnsMiss(it, out), a = F.akAuditAnsMiss(it, out), seen = new Set(r.map(x => F.akNormQ(x.q)));
+    a.forEach((x) => { if (seen.has(F.akNormQ(x.q))) dup.push(it.id); });
+    r.concat(a).forEach((x) => {
+      if (/^gc\.ak\.locRx/.test(x.note)) nRx++;
+      if (x.note !== 'gc.loc.miss') return;
+      nMiss++;
+      const q = F.akNormQ(x.q), hay = [];
+      out.combinations.forEach((cb) => {
+        F.ALL_Q.forEach((qq) => { const v = cb.answers[qq]; if (v) hay.push(N(typeof v === 'object' ? v.answer + ' ' + (v.next_visit || '') : v)); });
+        cb.prescription.forEach((p) => hay.push(...F.akRxTexts(p)));
+      });
+      if (hay.some(h => h.indexOf(q) >= 0)) badMiss.push(it.id + ' ' + x.q.slice(0, 30));
+    });
+  });
+  ok('v7.1 S1: every 「답변 원문에서 그대로 찾을 수 없음」 quote is in no answer and no prescription table (' + nMiss + ' such quotes, ' + nRx + ' prescription phrases)', !badMiss.length && nRx >= 4, badMiss.slice(0, 3).join(' | '));
+  ok('v7.1 S1: ③ 「① 답변에 표시되지 않은 인용」 never repeats a quote of ②\'s list', !dup.length, dup.slice(0, 3).join(' | '));
+
+  // S3: every own (or ID-less) 지침 기준 quote of v7 — a passage entry or a plain quote entry that keeps its label; never an 'nf'
+  // entry; never a 「감점 기준」 mark (even when the criterion holds the words)
+  const rows = [], badG = [];
+  items.forEach(([it]) => [['r', it.rater.refs || [], it.rater.reason], ['a', it.audits[0].refs || [], it.audits[0].explanation]].forEach(([who, refs]) => {
+    const ents = F.akCiteList(it, refs, who);
+    ents.forEach((e) => { if (e.t === 'nf' && /지침 기준$/.test(e.x.label || '')) badG.push(it.id + ' ' + who + ' nf'); });
+    refs.forEach((x) => {
+      if (!x.quote || !F.akRubricGuide(x, it)) return;
+      const inCrit = F.akSpans(it.criterion, x.quote).length > 0;
+      const ent = ents.find(e => (e.x === x) || (e.t === 'psg' && e.qs.indexOf(x.quote) >= 0));
+      const marked = F.akCritMarks(it, [x], '').ranges.length > 0;
+      rows.push([it.id, who, ent ? ent.t : 'none', inCrit, ent && ent.x ? ent.x.label : '']);
+      if (!ent || ent.t === 'nf' || marked) badG.push(it.id + ' ' + who + ' ' + (ent ? ent.t : '-') + (marked ? ' marked' : ''));
+    });
+  }));
+  eq('v7.1 S3: v7\'s own 지침 기준 quotes: 5, all plain quote entries (none 「원문에서 찾지 못함」, none in 「감점 기준」)',
+    JSON.stringify(rows.map(r => r[2]).sort()), JSON.stringify(['quote', 'quote', 'quote', 'quote', 'quote']));
+  ok('v7.1 S3: … each one is a 「인용 출처」 entry, no 지침 기준 nf entry, no 「감점 기준」 mark', !badG.length, badG.join(' | '));
+  ok('v7.1 S3: P011_claude|C3|Q5.1-05 (AI 채점 지침 기준 quote whose words are in the criterion) → a 「인용 출처」 entry that keeps the label 「채점 항목 지침 기준」',
+    rows.some(r => r[0] === 'P011_claude|C3|Q5.1-05' && r[1] === 'r' && r[2] === 'quote' && r[3] === true && r[4] === '채점 항목 지침 기준'), JSON.stringify(rows));
+
+  // S2: final / done stats of audit_check = 질문 1 (AI 채점) then 질문 2 (AI 감사), like a single-audit main set
+  const st = F.statsHTML({ rA: 3, rD: 1, aA: 2, aD: 2, a2A: 0, a2D: 0, pA: 0, pB: 0, pS: 0 });
+  ok('v7.1 S2: audit_check stats = 「AI 채점 동의 · 비동의」 3 · 1, then 「AI 감사 동의 · 비동의」 2 · 2',
+    /<b>3 · 1<\/b><span>gc\.stat\.r<\/span>[\s\S]*<b>2 · 2<\/b><span>gc\.stat\.a<\/span>/.test(st) && (st.match(/class="stat"/g) || []).length === 2, st);
+})();
+
 console.log(`\n${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);

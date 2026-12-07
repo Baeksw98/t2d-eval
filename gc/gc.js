@@ -4145,6 +4145,16 @@
   var AK_PNL = { crit: 'gcAkCrit', r: 'gcAkCiteR', a: 'gcAkCiteA' };
   var AK_PSG_MAX = 360;   // 이보다 긴 가이드라인 발췌는 표시가 든 문장만 (세트 v7 발췌 길이 중앙값 163자 · 95% 373자 · 최대 804자)
   function akQ(q) { return String(q || '').replace(/\.{3}/g, '…'); }
+  // 인용을 서로 견줄 때의 모양 (공백 · 따옴표 모양 차이 무시, '...' = '…')
+  function akNormQ(q) { return normMap(akQ(q)).s.trim(); }
+  // '채점 항목 지침 기준' · '채점 항목 <이 항목 ID> 지침 기준' = 채점표의 한국어 지침 기준 문장의 인용. 그 글은 화면 데이터에 없다
+  //   (Part 문서에는 감점 기준과 영어 가이드라인 원문만) → 가이드라인 발췌에 있으면 그 발췌로, 아니면 출처 표시 + 인용만
+  //   (「원문에서 찾지 못함」이라고 하지 않음 — 원문을 볼 수 없으므로). 감점 기준 안의 글이어도 감점 기준 표시로 옮기지 않는다:
+  //   AI 가 붙인 출처 표시('지침 기준')가 화면에 남아야 감사의 「인용 불일치」 지적을 확인할 수 있음 (P011_claude|C3|Q5.1-05)
+  function akRubricGuide(x, item) {
+    var m = String((x && x.label) || '').match(/^채점 항목(?: (\S+))? 지침 기준$/);
+    return !!m && (!m[1] || m[1] === item.element);
+  }
   // 이 채점 항목 감점 기준 안의 표시 [[시작, 끝)]: 감점 기준 인용(원문 그대로 찾은 것) + 사유·의견이 든 번호 '(가)'가 이끄는 부분
   //   (다른 채점 항목 ID 바로 뒤의 번호는 빼고) → { ranges, miss: 감점 기준에서 찾지 못한 인용 }
   function akCritMarks(item, refs, text) {
@@ -4158,20 +4168,60 @@
     if (labs.length) ranges = ranges.concat(clauseRanges(crit, labs));
     return { ranges: ranges, miss: miss };
   }
+  // 처방 표의 칸 글 (rxHTML · rxTableHTML 이 그리는 그대로만: 약물 · 계열 · '약물 (계열)' · 용량 · 복용법 · '용량 · 복용법' · 조절 계획 ·
+  //   대체 약물; 빈 값과 '-' 는 그리지 않으므로 뺌). 칸을 이어 붙인 글은 화면에 없으므로 넣지 않는다 — 그런 인용(예: 'metformin 서방형
+  //   1000mg 1일 1회')은 「답변 원문에서 그대로 찾을 수 없음」 (감사의 「인용 불일치」 지적과 같은 사실)
+  function akRxTexts(rx) {
+    var v = function (s) { s = String(s == null ? '' : s).trim(); return s && !/^[-–—]+$/.test(s) ? s : ''; };
+    var drug = v(rx.drug), cls = v(rx.class), dose = v(rx.dose), freq = v(rx.frequency);
+    return [drug, cls, cls ? drug + ' (' + cls + ')' : '', dose, freq, dose && freq ? dose + ' · ' + freq : '', v(rx.titration), v(rx.alternatives)]
+      .filter(Boolean).map(function (s) { return normMap(s).s; });
+  }
+  // 인용 q 가 조합 c 의 처방 표 문구인지 ('…' 로 이은 조각은 모두 4자 이상이고 한 약물의 칸들 안에)
+  function akInRx(out, c, q) {
+    var cb = out && out.combinations && out.combinations[c - 1];
+    var parts = akNormQ(q).split('…').map(function (p) { return p.trim(); }).filter(Boolean);
+    if (!cb || !parts.length || parts.some(function (p) { return p.length < 4; })) return false;
+    return (cb.prescription || []).some(function (rx) {
+      var f = akRxTexts(rx);
+      return parts.every(function (p) { return f.some(function (s) { return s.indexOf(p) >= 0; }); });
+    });
+  }
+  // 인용이 든 처방 표의 조합 (이 조합 먼저, 다음 다른 조합; 없으면 0)
+  function akRxCombo(out, item, q, others) {
+    if (!item.combo || !out || !out.combinations) return 0;
+    if (!others) return akInRx(out, item.combo, q) ? item.combo : 0;
+    for (var c = 1; c <= out.combinations.length; c++) if (c !== item.combo && akInRx(out, c, q)) return c;
+    return 0;
+  }
   // CDSS 답변 인용 중 ① 에 표시되지 않는 것 (① = 이 답 + 인용이 든 같은 조합의 다른 답): [{ q, note, cls }]
-  //   xs = [{ q, label }] — 다른 조합의 답 · 처방 표의 문구 · 답변에서 찾을 수 없음
+  //   xs = [{ q, label }] — 이 조합의 처방 표 문구 · 다른 조합의 답 · 다른 조합의 처방 표 문구 · (출처 표시가 처방) 처방 표의 문구 ·
+  //   답변에서 찾을 수 없음. 같은 인용(akNormQ)은 한 번만
   function akAnsMiss(item, out, xs) {
     var res = [], seen = {};
     xs.forEach(function (x) {
-      var q = String(x.q || '').trim();
-      if (!q || seen[q] || findQuote(out, item, q)) return;
-      seen[q] = 1;
+      var q = String(x.q || '').trim(), nq = akNormQ(q);
+      if (!q || seen[nq] || findQuote(out, item, q)) return;
+      seen[nq] = 1;
       var loc = findQuoteAnyCombo(out, item, q), rx = /처방/.test(x.label || '') ? String(x.label).match(/조합\s*(\d+)/) : null;
-      res.push(loc && loc.combo !== item.combo ? { q: q, note: t('gc.loc.otherCombo', { c: loc.combo, q: loc.q, cur: item.combo }), cls: 'other' }
+      var other = !!loc && loc.combo !== item.combo, rc = akRxCombo(out, item, q) || (other ? 0 : akRxCombo(out, item, q, true));
+      res.push(rc ? { q: q, note: t('gc.ak.locRx', { c: rc }), cls: 'other' }
+        : other ? { q: q, note: t('gc.loc.otherCombo', { c: loc.combo, q: loc.q, cur: item.combo }), cls: 'other' }
         : /처방/.test(x.label || '') ? { q: q, note: t('gc.ak.locRx', { c: rx ? Number(rx[1]) : item.combo }), cls: 'other' }
         : { q: q, note: t('gc.loc.miss'), cls: 'miss' });
     });
     return res;
+  }
+  // ② 와 ③ 의 「① 답변에 표시되지 않은 인용」: ② = AI 채점의 인용 + 답변 reference · ③ = AI 감사의 답변 reference 중 ② 목록에 없는 것
+  //   (PI 2026-12-07 「겹치면 없앰」 — 같은 인용은 한 번만)
+  function akRaterAnsMiss(item, out) {
+    var r = item.rater;
+    return akAnsMiss(item, out, r.quotes.map(function (q) { return { q: q }; }).concat(answerRefs(r.refs)));
+  }
+  function akAuditAnsMiss(item, out) {
+    var shown = {};
+    akRaterAnsMiss(item, out).forEach(function (x) { shown[akNormQ(x.q)] = 1; });
+    return akAnsMiss(item, out, answerRefs(auditRefs(auditOf(item, 1)))).filter(function (x) { return !shown[akNormQ(x.q)]; });
   }
   function akAnsMissHTML(list, who) {
     if (!list.length) return '';
@@ -4184,8 +4234,9 @@
     return (refs || []).filter(function (x) { return x.quote && refKind(x) === 'answer'; }).map(function (x) { return { q: x.quote, label: x.label }; });
   }
   // 「인용 출처」 항목 (who = 'r' AI 채점 · 'a' AI 감사), 인용 순서: { t: 'psg', k, qs } 가이드라인 발췌 k (같은 발췌를 든 인용은 한 항목) ·
-  //   { t: 'nf', x } 원문 발췌에서 찾지 못한 가이드라인 인용 · { t: 'quote', x, kind } 환자 기록 등 · { t: 'text', x } 인용 없는 근거 ·
-  //   { t: 'go' } (③) 감점 기준 인용이 있음 → ② 「감점 기준」으로
+  //   { t: 'nf', x } 원문 발췌에서 찾지 못한 가이드라인 인용 · { t: 'quote', x, kind } 환자 기록 · 다른 채점 항목의 기준 · 원문이 화면에
+  //   없는 지침 기준 (akRubricGuide) 등 · { t: 'text', x } 인용 없는 근거 · { t: 'go' } (③) 감점 기준 인용이 있음 → ② 「감점 기준」으로.
+  //   지침 기준 항목은 채점표의 글이지 가이드라인 원문이 아니므로 패널의 data-guide(→ opened.source)를 켜지 않는다 (akHasGuide: psg · nf 만)
   function akCiteList(item, refs, who) {
     var segs = srcSegs(item), byK = {}, list = [], rK = {};
     if (who === 'a') akCiteList(item, item.rater.refs, 'r').forEach(function (e) { if (e.t === 'psg') rK[e.k] = 1; });
@@ -4193,11 +4244,11 @@
       var kind = refKind(x), lab = String(x.label || '');
       if (!x.quote) { if (x.text || lab) list.push({ t: 'text', x: x }); return; }
       if (kind === 'answer' || isOwnCritRef(x, item)) return;   // ① 답변 · ② 감점 기준의 표시
-      var gm = lab.match(/^채점 항목(?: (\S+))? 지침 기준$/), guide = kind === 'guide' || (!!gm && (!gm[1] || gm[1] === item.element));
-      if (!guide) { list.push({ t: 'quote', x: x, kind: kind }); return; }
+      var rg = akRubricGuide(x, item);
+      if (kind !== 'guide' && !rg) { list.push({ t: 'quote', x: x, kind: kind }); return; }
       var ks = kind === 'guide' && Array.isArray(x.seg) ? x.seg.filter(function (k) { return k >= 0 && k < segs.length; }) : [];
       if (!ks.length) ks = locateSegs(item, akQ(x.quote));
-      if (!ks.length) { list.push({ t: 'nf', x: x }); return; }
+      if (!ks.length) { list.push(rg ? { t: 'quote', x: x, kind: kind } : { t: 'nf', x: x }); return; }
       ks.forEach(function (k) {
         var e = byK[k];
         if (!e) { e = byK[k] = { t: 'psg', k: k, qs: [], shared: !!rK[k] }; list.push(e); }
@@ -4217,9 +4268,8 @@
   function akSharedQs(item) {
     var res = {}, a = auditOf(item, 1), segs = srcSegs(item);
     auditRefs(a).forEach(function (x) {
-      if (!x.quote || refKind(x) === 'answer' || isOwnCritRef(x, item)) return;
-      var lab = String(x.label || ''), gm = lab.match(/^채점 항목(?: (\S+))? 지침 기준$/);
-      if (!(refKind(x) === 'guide' || (!!gm && (!gm[1] || gm[1] === item.element)))) return;
+      if (!x.quote || refKind(x) === 'answer' || isOwnCritRef(x, item)) return;   // akCiteList 와 같은 규칙
+      if (!(refKind(x) === 'guide' || akRubricGuide(x, item))) return;
       var ks = refKind(x) === 'guide' && Array.isArray(x.seg) ? x.seg.filter(function (k) { return k >= 0 && k < segs.length; }) : [];
       if (!ks.length) ks = locateSegs(item, akQ(x.quote));
       ks.forEach(function (k) { (res[k] = res[k] || []).indexOf(x.quote) < 0 && res[k].push(x.quote); });
@@ -4378,8 +4428,7 @@
   // ② AI 채점: 판정 → 채점 항목(ID · 제목) → 감점 유형 → 판정 사유(다른 판정 표시) → ① 에 표시되지 않은 인용 → [감점 기준] [인용 출처 n]
   function akRaterStepHTML(item, out) {
     var r = item.rater, why = screenTerms(r.reason).trim(), crit = String(item.criterion || '').trim();
-    var miss = akAnsMiss(item, out, r.quotes.map(function (q) { return { q: q }; }).concat(answerRefs(r.refs)));
-    var cites = akCiteList(item, r.refs, 'r');
+    var miss = akRaterAnsMiss(item, out), cites = akCiteList(item, r.refs, 'r');
     var tg = (crit ? akTglHTML('crit', t('gc.ak.tglCrit'), 0) : '') + (cites.length ? akTglHTML('r', t('gc.ak.tglCite'), cites.length) : '');
     return stepHTML(2, 'gc-rater gc-ak-raterstep', stepHeadHTML(2, esc(t('gc.ak.raterK')), '', vdHTML(r.verdict)) +
       '<div class="gc-ak-blk gc-ak-elem">' +
@@ -4398,7 +4447,7 @@
   //   → ① 에 표시되지 않은 인용 → [인용 출처 n]
   function akAuditStepHTML(item, out) {
     var a = auditOf(item, 1), refs = auditRefs(a), expl = screenTerms(a.explanation || '').trim();
-    var miss = akAnsMiss(item, out, answerRefs(refs)), cites = akCiteList(item, refs, 'a');
+    var miss = akAuditAnsMiss(item, out), cites = akCiteList(item, refs, 'a');   // ② 목록에 있는 인용은 다시 싣지 않음
     return stepHTML(3, 'gc-audit gc-ak-audit ' + markOf(a.mark).key, stepHeadHTML(3, esc(t('gc.audit.title')), '', mkHTML(a.mark)) +
       '<p class="gc-ak-line">' + akLineHTML(item) + '</p>' +
       (a.category ? catHTML('gc.ak.type', a.category) : '') +
@@ -4541,7 +4590,11 @@
     var sk = isTracks() ? sessKind() : 'main';
     var prefStat = '<div class="stat"><b>' + c.pA + ' · ' + c.pB + ' · ' + c.pS + '</b><span>' + esc(t(sk === 'rater_compare' ? 'gc.stat.prefRc' : 'gc.stat.prefAc')) + '</span></div>';
     if (sk === 'rater_compare') return prefStat;
-    if (sk === 'audit_check') return '<div class="stat"><b>' + c.aA + ' · ' + c.aD + '</b><span>' + esc(t('gc.stat.a')) + '</span></div>';
+    // audit_check: 질문 1 (AI 채점) · 질문 2 (AI 감사) — 감사가 하나인 본평가 세트와 같게
+    if (sk === 'audit_check') {
+      return '<div class="stat"><b>' + c.rA + ' · ' + c.rD + '</b><span>' + esc(t('gc.stat.r')) + '</span></div>' +
+        '<div class="stat"><b>' + c.aA + ' · ' + c.aD + '</b><span>' + esc(t('gc.stat.a')) + '</span></div>';
+    }
     if (sk === 'audit_compare') {
       return '<div class="stat"><b>' + c.rA + ' · ' + c.rD + '</b><span>' + esc(t('gc.stat.r')) + '</span></div>' +
         '<div class="stat"><b>' + (c.aA + c.a2A) + ' · ' + (c.aD + c.a2D) + '</b><span>' + esc(t('gc.stat.aAB')) + '</span></div>' + prefStat;

@@ -118,8 +118,11 @@ combination is chosen (rebuilt after a choice and on resume). Forward navigation
   count per combination anywhere. `itemsDone` (the restart question's 「판정 n건 완료」, `gc_progress.items_done`) counts confirmed
   judgments only — complete and committed with [다음] / [이전] (`sent_sig`); an answer picked on the screen but not confirmed is not
   counted (a restart would not keep it).
-- **Final screen:** END_ITEMS; recap grouped by answer (「모델 A · 조합 2」), one row per judgment (audit mark, element, 「AI 채점」 동의 /
-  비동의 and 「AI 감사」 동의 / 비동의 (v7.1; v7.0: one 동의 / 비동의), 「선생님 판정」 = the question-1 verdict, 수정) linking back to it. Done screen and the continuation into the other Part as before (the other Part has the other patient).
+- **Final screen:** END_ITEMS; recap grouped by answer (「모델 A · 조합 2」), one row per judgment (number, element, title — no audit
+  mark (v7.1) —, 「AI 채점」 동의 / 비동의 (질문 1) and 「AI 감사」 동의 / 비동의 (질문 2) (v7.0: one 동의 / 비동의), 「선생님 판정」 =
+  the question-1 verdict, 수정) linking back to it. Stats on the final and done screens (v7.1): 「AI 채점 동의 · 비동의」 (질문 1), then
+  「AI 감사 동의 · 비동의」 (질문 2) — the 2×2 layout of a single-audit main set. Done screen and the continuation into the other Part as
+  before (the other Part has the other patient).
 - **Analysis:** the choice is itself a physician judgment (the regimen most appropriate for this patient): sheet `GC_Choices`,
   GC_Summary [7-1]; `CdssFirst` = the CDSS's first-listed combination was chosen (1/3 expected if the choice were random).
 
@@ -136,15 +139,20 @@ PI 2026-12-07 (「해당 조합이 뭔지 … 질문은 뭐고 답변은 뭔지 
    (「AI 채점이 인용한 다른 답」 / 「AI 채점·감사가 인용한 다른 답」); legend; 「전체 답변 보기」.
 2. **② AI 채점** (`akRaterStepHTML`): verdict badge → 「채점 항목」 「Q3.4-06 · title」 → 감점 유형 (Met (−1) only) → 판정 사유
    (screenTerms; the peer markers of `by: 'rater'`; no evidence chip) → 「① 답변에 표시되지 않은 인용」 when an answer quote cannot be
-   marked in ① (in another combination's answer 「조합 {c}의 답 {q}에 있는 문장 · …」, a prescription-table phrase 「조합 {c} 처방 표의
-   문구」, not found 「답변 원문에서 그대로 찾을 수 없음」) → toggles 「감점 기준」 「인용 출처 n」 ("Evidence toggles").
+   marked in ① (in order: a phrase of this combination's prescription table 「조합 {c} 처방 표의 문구」; another combination's answer
+   「조합 {c}의 답 {q}에 있는 문장 · …」; another combination's prescription table; a reference labelled 처방; else 「답변 원문에서 그대로
+   찾을 수 없음」. A table phrase = a run of text the table renders (drug, class, 'drug (class)', dose, frequency, 'dose · frequency',
+   titration, alternatives; each '…' piece ≥ 4 characters inside one drug's cells) — never cells stitched together: 「metformin 서방형
+   1000mg 1일 1회」 (P011_gpt|C1|Q3.6-03, Q4.3-03) stays 「찾을 수 없음」, the fact the audit's 인용 불일치 objection states) → toggles
+   「감점 기준」 「인용 출처 n」 ("Evidence toggles").
 3. **질문 1 · AI 채점의 판정과 근거에 동의하십니까?** = question 1 of instrument v3 (동의 / 비동의 → 올바른 판정 incl. 「그대로」 +
    `RATER_REASONS` chips, 기타 → text); sub-line 「② 의 판정 {vd}과 근거를 함께 봐 주세요.」 (`gc.q1.subAkHtml`).
 4. **③ AI 감사** (`akAuditStepHTML`), locked 「질문 1에 답하시면 AI 감사 의견이 열립니다.」 until question 1 is complete; opening it
    is v3's `revealAudit` (`pre_audit_*` snapshot, `reveal_ms`) and redraws ② 's two panels with the audit's marks (`akRefresh`): mark
    chip → one line (✗ 「AI 채점 ~~Met (−1)~~ → AI 감사 **Not met (0)**」; △ 「판정 **Met (−1)**은 그대로 두고, AI 채점의 근거(사유·인용)에
    작은 오류가 있다고 봅니다.」; ✓ 「AI 채점의 판정 **Not met (0)**과 근거에 문제가 없다고 봅니다.」) → 「유형: <category>」 → the opinion
-   (screenTerms; the peer markers of `by: 'audit'`) → 「① 답변에 표시되지 않은 인용」 → toggle 「인용 출처 n」.
+   (screenTerms; the peer markers of `by: 'audit'`) → 「① 답변에 표시되지 않은 인용」 without the quotes ② 's list already shows (same
+   quote after whitespace / quote-mark normalisation; PI 「겹치면 없앰」) → toggle 「인용 출처 n」.
 5. **질문 2 · AI 감사의 의견에 동의하십니까?** = question 2 of v3: 동의 / 비동의 → the reasons of `GC_CONFIG.AUDIT_REASONS[kind]`
    (PI-approved labels and codes, several allowed; 기타 → text). Complete = questions 1 and 2 complete (as v3); 다음 is enabled only then.
    v3's consistency note applies. Buttons 이전 / 다음 (「다음 모델 →」 at an answer's last judgment, 「마무리 →」 at the last answer's
@@ -168,12 +176,15 @@ the "판정 화면의 근거" block of `gc/gc.js` (`akCiteList`, `akSharedQs`, `
   - this element's 감점 기준 (reference label 「채점 항목 감점 기준」 / 「채점 항목 <this id> 감점 기준」) and the clause numbers
     「(가)」 「(1)」 「①」 a reason or opinion names → marks inside ② 「감점 기준」 (a number right after another element's id belongs to
     that element; a number that heads more than one clause of the criterion is not marked);
-  - a guideline reference or 「채점 항목 지침 기준」 → 「인용 출처」: one entry per guideline passage k of the element (`seg`, else the
+  - a guideline reference or 「채점 항목 [this id] 지침 기준」 → 「인용 출처」: one entry per guideline passage k of the element (`seg`, else the
     passage that holds the quote, `locateSegs`; several quotes of one passage = one entry): source line (short name, 「AI 추정」 when
     the place comes from the AI-proxy map `gc_sources.json`) + the passage with the quotes marked — a passage over 360 characters
     shows the sentences with marks + 「원문 전체」; quotes not found in the passage under 「이 발췌에서 그대로 찾지 못한 인용」; a
     guideline quote found in no passage → its own entry 「가이드라인 원문에서 그대로 찾지 못한 인용」 + 「이 채점 항목의 가이드라인 원문
-    전체 (발췌 n개)」;
+    전체 (발췌 n개)」. A 지침 기준 quote (the rubric's Korean guideline criterion, a text the screen data does not hold) found in no
+    passage → a plain entry: its label (「채점 항목 지침 기준」) + the quote, no 「찾지 못한」 line, no 「원문 전체」, no `data-guide`
+    (→ no `opened.source`); 5 in v7, all plain. Never moved into 「감점 기준」, even when its words stand in the criterion: the AI's
+    label must stay visible, the audit may object to it (P011_claude|C3|Q5.1-05: the audit says the quote is 감점 기준, not 지침 기준);
   - a patient-record quote, another element's criterion, anything else → an entry with its label and quote (patient: a button
     「환자 기록 보기」 opens the patient drawer); a reference without a quote → its text.
 - **No duplicates:** a passage that both ② and ③ cite is shown only in ② 「인용 출처」 (once the audit is open, the audit's quotes are
@@ -402,8 +413,9 @@ set v7** — otherwise the safety net keeps the answers on the physicians' devic
   over 1); [7-3] adds 「질문 1 판정 n」 and 「전문의 판정 ≠ AI 채점 판정」 (n, %, CI, weighted) per ✓ cell — the direct estimate of a
   verdict error the audit missed; [7-4] Agree = physician verdict (question 1) vs AI final, adds VerdictSource `q1`, question-1
   agreement (n, %, CI, weighted) and 「감사 후 질문 1 변경」 (the answer at the audit's reveal ≠ the last answer; anchoring check);
-  [7-5] adds AuditRevealSec; [4], [4-2], [4-3], [4-5] still leave the audit_check judgments out (the question-1 results are in
-  [7-3] / [7-4]). GC_Codebook: Kind, VerdictSource (`q1`), OpenedSource (v7.1: the 「인용 출처」 panel with guideline text or the
+  [7-5] adds AuditRevealSec; new **[7-6]** = question-1 disagreement reasons and ConsistencyNote (below); [4] · [4-2]–[4-7] · [4-12]
+  leave the audit_check judgments out (the note lists exactly these; [4-8]–[4-11] / [4-13] hold two-audit items only, so none of v7),
+  as do the comment ratios of [8] (the question-1 results are in [7-3] / [7-4] / [7-6]). GC_Codebook: Kind, VerdictSource (`q1`), OpenedSource (v7.1: the 「인용 출처」 panel with guideline text or the
   「이 기준의 가이드라인 출처」 pop-up), OpenedCriterion (v7.1: the ② 「감점 기준」 toggle). `tools/test_gc_v9.js` checks it (the
   v9.3 block).
 - **`backend`** in every POST answer (`gcJson_`: results, errors, 'busy', the `view` beacon); `doGet` had it already.
@@ -433,31 +445,36 @@ set v7** — otherwise the safety net keeps the answers on the physicians' devic
 - **Counts:** `GC_Sessions` `AuditAgreeN` / `AuditDisagreeN` count the audit question; `RaterAgreeN` / `RaterDisagreeN` question 1
   (v7.0 rows: 0); `GC_Adjudication` `AuditAgreeN` = physicians who agreed with the audit's opinion, `RaterAgreeN` = with the AI Rater
   (v7.0 rows only: blank).
-- **GC_Summary:** [0] adds the line 「AI 감사 확인 Part (세트 v7~) 검증 대상 판정 수 — 세 조합 전체」 (118); [4], [4-2], [4-3], [4-5]
-  leave the audit_check judgments out (another instrument and sample; a note says so), as do the weighted tables [4-8]–[4-12] and the
-  comment ratio of [8]. **Restart in the summary:** [1] does not count a session replaced by 「처음부터 다시 하기」 (= another session's
+- **GC_Summary:** [0] adds the line 「AI 감사 확인 Part (세트 v7~) 검증 대상 판정 수 — 세 조합 전체」 (118; third cell → [7-1]–[7-6]);
+  [4] · [4-2]–[4-7] · [4-12] leave the audit_check judgments out (another sample; the [4] note lists them), [4-8]–[4-11] / [4-13] take
+  two-audit items only (none in v7), and the comment ratios of [8] leave them out too. **Restart in the summary:** [1] does not count a session replaced by 「처음부터 다시 하기」 (= another session's
   `RestartOf`, the same physician — v9.1 above) as started / in progress / in the completion rate's denominator (it is not a
   drop-out); when there is one, a column 「처음부터 다시 하기로 대체된 세션」 is appended at the right end with a note. [2] and every per-physician column read the replacing
   session's answers first (the profile can be corrected on the restart start screen), the replaced session's only where those are blank.
-  New block **[7-1]–[7-5]** (built when an audit_check set is read or a choice exists) on the audit_check judgments of non-test,
-  non-pilot sessions, the latest answer per physician × judgment; choices: the latest per physician × set × answer; [7-2]–[7-5] keep
+  New block **[7-1]–[7-6]** (built when an audit_check set is read or a choice exists) on the audit_check judgments of non-test,
+  non-pilot sessions, the latest answer per physician × judgment; choices: the latest per physician × set × answer; [7-2]–[7-6] keep
   only the judgments of that latest choice (a restart that chose another combination for the same answer drops the first
-  combination's judgments from [7-2]–[7-5] — they stay in GC_Judgments, GC_Adjudication and [3]; a note after [7-2] gives 「이번 집계에서
-  뺀 판정 n건 (전문의 m명 …)」), so [7-1] and [7-2]–[7-5] describe the same choices:
+  combination's judgments from [7-2]–[7-6] — they stay in GC_Judgments, GC_Adjudication and [3]; a note after [7-2] gives 「이번 집계에서
+  뺀 판정 n건 (전문의 m명 …)」), so [7-1] and [7-2]–[7-6] describe the same choices:
   - **[7-1] 조합 선택** per Part × answer (+ per model and overall when there is more than one Part): physicians, n and % per
     combination, the share of combination 1 (the CDSS's first-listed) with Wilson CI (1/3 if random), choice rows of all sessions,
     median ChoiceSec.
   - **[7-2] validity of the AI audit's objections:** cell (✗, △ content, △ quote, all objections) × model and overall — judgments,
-    physicians, agree n, raw %, Wilson CI, weighted % (N/n), weight sum; then the distribution of the disagreement reasons (one per
-    judgment; denominator = that cell's disagreements; per model).
+    physicians, agree n, raw %, Wilson CI, weighted % (N/n), weight sum; then the distribution of the disagreement reasons (v7.1:
+    several per judgment, so the shares can sum over 1; denominator = that cell's disagreements; per model).
   - **[7-3] ✓ checks** (all ✓, `met-ok`, `notmet-ok`) × model: agree, `missed_verdict`, `missed_basis`, other — raw with CI and
     weighted; report the CI upper bound of the missed-verdict rate even with 0 events.
   - **[7-4] physician verdict vs AI final** (Agree) and vs the AI Rater, by cell, all objections, all ✓, overall and per model — raw,
     CI, weighted; distribution of the physician verdicts; VerdictSource counts.
-  - **[7-5] time:** ItemSec, ActiveSec, TTFDSec by cell (median, Q1, Q3, min, max); ChoiceSec overall and per Part; completed
-    sessions' TotalActiveMin, TotalWallMin and ItemsTotal.
+  - **[7-5] time:** ItemSec, ActiveSec, TTFDSec (v9.3: + AuditRevealSec) by cell (median, Q1, Q3, min, max); ChoiceSec overall and
+    per Part; completed sessions' TotalActiveMin, TotalWallMin and ItemsTotal.
+  - **[7-6] question 1 (AI 채점) disagreement** (v9.3): the 5 cells, 이의 전체, ✓ 전체, 전체 × the 4 models + 전체 (40 rows) — judgments,
+    physicians, 질문 1 비동의 n and %, then one n + share per `GC_REASONS.rater` code (기타 last; several per judgment, shares over
+    the disagreements can sum over 1), then ConsistencyNote `verdict` (질문 2 agreed but the question-1 verdict ≠ AI final) and
+    `basis` (✓ but question 1 disagreed), n + share of the judgments. Two-question rows only (v7.0 rows left out), unweighted; the
+    기타 text is in GC_Judgments.RaterOther and GC_Adjudication.Comments ([채점 기타]).
   - The notes repeat the population of the weights (above: the chosen combinations only, conditional on a non-random choice) and the
-    unadjusted Wilson CIs. GC_Codebook describes every new column, `GC_Choices`, the VerdictSource values and [7-1]–[7-5].
+    unadjusted Wilson CIs. GC_Codebook describes every new column, `GC_Choices`, the VerdictSource values and [7-1]–[7-6].
 - **Redeploy v8 → v9** (header of `gas/gc/gc_main.gs`): ① paste the whole `gas/GcCode.gs` (replace everything) → save; ② run `setup`
   (last log line 「✅ GC 응답 시트 준비 완료」; it only appends the new columns and creates `GC_Choices`); ③ 배포 → 배포 관리 → ✏️ on the
   deployment in use (the v8 deployment of 2026-12-05 = the URL in `gc/gc-config.js` ENDPOINT); ④ 버전 「새 버전」 → 배포 — **not 새
@@ -1304,8 +1321,9 @@ Sheets written:
   × item (latest); a physician's level = `Eval_ai_freq` of their first session that has it; Wilson CI per level, with a
   note that judgments cluster within physicians), inter-physician agreement (percent agreement; Fleiss κ when every item in
   a Part has the same n ≥ 2), score table per output (Phase 1, Phase 2–5, per combination: raw Rater → AI audit →
-  physician-adjudicated), time per item (median, IQR), END_ITEMS distribution. Audit_check judgments (set v7): [7-1]–[7-5] ("Backend
-  v9"); they are left out of [4], [4-2], [4-3], [4-5], [4-8]–[4-12] and of the comment ratio in [8]. Sessions replaced by 「처음부터
+  physician-adjudicated), time per item (median, IQR), END_ITEMS distribution. Audit_check judgments (set v7): [7-1]–[7-6] ("Backend
+  v9"); they are left out of [4] · [4-2]–[4-7] · [4-12] (and [4-8]–[4-11] / [4-13], two-audit items only) and of the comment ratios
+  in [8]. Sessions replaced by 「처음부터
   다시 하기」 are not drop-outs in [1] ("Backend v9").
 - **GC_Codebook**: Sheet, Column, Description, Type / values, InSheet for every GC sheet (incl. dynamic `Eval_*` / `End_*`).
 The GC data needed server-side (item metadata, concordance_base, parts) is read from the site per set (above); a fallback copy of

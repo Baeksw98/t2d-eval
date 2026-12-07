@@ -195,9 +195,12 @@
     (no verdict table on the site). **Evidence toggles** (PI 2026-12-07, contract "Evidence toggles"): ② [감점 기준] [인용 출처 n]
     (exclusive), ③ [인용 출처 n]; n only when ≥ 2; no evidence chips at sentence ends; AI quotes marked where they are (answer → ①,
     own criterion + clause numbers (가)/(1) → 「감점 기준」, guideline → passage entries in 「인용 출처」, long passages excerpted +
-    「원문 전체」); a passage both cite is shown only in ② (audit marks green after the reveal) and ③ points to it (「② 「인용 출처」에
-    표시」 / 「② 「감점 기준」에 표시」); the audit's marks never show before 질문 1; tracking `opened.criterion`, `opened.cites`
-    (GC_Raw only), `opened.source`. After 모델 D: END_ITEMS (recap: AI 채점 / AI 감사 동의 + 선생님 판정). Only the chosen combinations count; top bar
+    「원문 전체」; a 지침 기준 quote = passage entry or a plain entry with its label, never 「찾지 못한」 and never moved into
+    「감점 기준」); a passage both cite is shown only in ② (audit marks green after the reveal) and ③ points to it (「② 「인용 출처」에
+    표시」 / 「② 「감점 기준」에 표시」); 「① 답변에 표시되지 않은 인용」: 「조합 c 처방 표의 문구」 only for text the table renders, ③
+    leaves out ②'s quotes; the audit's marks never show before 질문 1; tracking `opened.criterion`, `opened.cites`
+    (GC_Raw only), `opened.source`. After 모델 D: END_ITEMS (recap, no audit mark: AI 채점 / AI 감사 동의 + 선생님 판정; stats AI 채점
+    동의 · 비동의 then AI 감사). Only the chosen combinations count; top bar
     '모델 B · 2/4 · 조합 고르기' / '모델 B · 2/4 · 판정 3/5' (letter + position; English below 460 px hides the position); no count
     per combination anywhere. The element's sources = the button 「이 기준의 가이드라인 출처 n곳」 inside 「감점 기준」; the question
     text drops exam field-name suffixes (`questionText`, e.g. 「(next_visit 답변에 포함)」);
@@ -228,12 +231,13 @@
     `GC_Judgments` (+ `Kind` col 85, `VerdictSource` 86; **v9.3:** a row with `rater_agree` = the two-question columns — RaterAgree …
     = 질문 1, AuditAgree … = 질문 2, PhysVerdict = 질문 1, VerdictSource `q1`, PreAudit*, AuditRevealSec; a v7.0 row without it keeps
     v9's table `gcAcDerive_` and blank Rater columns); `GC_Sessions` + `Choices`, `ChoicesN`, `RestartOf` (cols
-    61–63; ItemsTotal = the chosen combinations' judgments); new sheet `GC_Choices` (session × answer, upsert); GC_Summary [7-1]–[7-5]
+    61–63; ItemsTotal = the chosen combinations' judgments); new sheet `GC_Choices` (session × answer, upsert); GC_Summary [7-1]–[7-6]
     (choices, validity of the audit's objections raw + weighted, ✓ checks (v9.3: + physician verdict ≠ AI Rater from 질문 1),
-    physician vs AI final (v9.3: + 질문 1 agreement and 「감사 후 질문 1 변경」), time (v9.3: + AuditRevealSec)). Weighted estimates hold only
-    for the combinations the physicians chose (a non-random choice). [7-2]–[7-5] keep only the judgments of each physician's latest
-    choice per answer, as [7-1] (a restart with another combination drops the first one there; note with the count). [4], [4-2],
-    [4-3], [4-5] leave audit_check judgments out (note). [1]: a session replaced by 「처음부터 다시 하기」 (another session's
+    physician vs AI final (v9.3: + 질문 1 agreement and 「감사 후 질문 1 변경」), time (v9.3: + AuditRevealSec), [7-6] (v9.3) 질문 1
+    비동의 reasons + ConsistencyNote per cell × model). Weighted estimates hold only
+    for the combinations the physicians chose (a non-random choice). [7-2]–[7-6] keep only the judgments of each physician's latest
+    choice per answer, as [7-1] (a restart with another combination drops the first one there; note with the count). [4] ·
+    [4-2]–[4-7] · [4-12] and the comment ratios of [8] leave audit_check judgments out (note). [1]: a session replaced by 「처음부터 다시 하기」 (another session's
     `RestartOf`, **v9.1: only when both are the same physician** — same `EvaluatorId`, else same `EvaluatorCode`; another physician
     who took over on the device leaves the old session counted as it was, with a note) is not a drop-out (out of started / in progress
     / the completion denominator / 「이어서 검증한 세션」; right-end column + note when present); [2] and the per-physician columns read

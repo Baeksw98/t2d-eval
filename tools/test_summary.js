@@ -14,7 +14,7 @@
  *   v3.4          — Eval_ai_freq only (residents: year only), incl. a v3.3 evaluator (E001) whose v3.4 continuation
  *                   session (S2) answered ai_freq. Section 4 runs a v3.4-only sheet (no legacy rows may appear).
  *
- * Last, it runs tools/test_gc_v9.js (GC backend v9, gas/GcCode.gs: set v7 audit_check storage, GC_Choices, summaries [7-1]–[7-5],
+ * Last, it runs tools/test_gc_v9.js (GC backend v9, gas/GcCode.gs: set v7 audit_check storage, GC_Choices, summaries [7-1]–[7-6],
  * v1–v6 rows and summaries identical to backend v8) as one PASS/FAIL line, so tools/test_gc.js (which runs this file) covers it too.
  */
 'use strict';

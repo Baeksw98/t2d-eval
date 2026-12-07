@@ -165,7 +165,7 @@ python3 tools/build_cases.py
   `GC_Sessions.Kind`). **붙여 넣고 `setup()` → 새 버전 배포 → 웹 앱 GET 으로 `gc-backend-v8` 확인 → 그다음에 `gc_set` 을 v6 으로.** 순서가 바뀌면
   비교 검증 답이 본평가 시트(`GC_Judgments`)에 섞여 들어갑니다.
 - AI 감사 확인 세트(v7~: 모델마다 조합 고르기)를 GC 에 처음 쓸 때 한 번: GC `gc-backend-v9.3`(= v9 + 요약 규칙 + 받은 요청 기록 규칙 + 두 질문 문항; 새 시트 `GC_Choices`, `GC_Sessions` 의
-  `Choices`·`ChoicesN`·`RestartOf`, `GC_Judgments` 의 `Kind`·`VerdictSource`, 요약 [7-1]–[7-5], 모든 응답에 `backend`; v9.1: 「처음부터 다시 하기」의
+  `Choices`·`ChoicesN`·`RestartOf`, `GC_Judgments` 의 `Kind`·`VerdictSource`, 요약 [7-1]–[7-6], 모든 응답에 `backend`; v9.1: 「처음부터 다시 하기」의
   대체는 같은 전문의일 때만, [0] 의 기기 수 = DeviceId 수; v9.2: [1] 참여율은 대체된 세션을 빼고 셈, 다시 받은 같은 응답(msg_id)은
   GC_Raw 에 한 번만; v9.3: 사이트 v7.1 의 두 질문 — 질문 1 RaterAgree … · 질문 2 AuditAgree …, 전문의 판정 = 질문 1, VerdictSource q1,
   [7-3]–[7-5] 에 질문 1 열).
@@ -280,7 +280,7 @@ AI 감사 확인 세트(`audit_check`, v7~): `[mixed-kinds]` audit_check 와 다
     「처음부터 다시 하기」. (`active.json` 의 `gc_set` = `v7`, og:description 시간, `qr/gc-*`·`qr/main-*` 은 이미 바꿈.)
 - 분석: 응답 시트의 `SetId` 열로 세트를 구분합니다. CA 요약을 v4 만으로 보려면 스크립트 속성 `SUMMARY_SET` = `v4`.
   v6 의 비교 검증 답은 `GC_Pilot` 시트(요약 `GC_PilotSummary`), 본평가 답은 지금처럼 `GC_Judgments` 로 갑니다.
-  v7 의 답은 `GC_Judgments`(`Kind` = `audit_check`, `VerdictSource`), 조합 선택은 `GC_Choices`, 요약은 `GC_Summary` [7-1]–[7-5].
+  v7 의 답은 `GC_Judgments`(`Kind` = `audit_check`, `VerdictSource`), 조합 선택은 `GC_Choices`, 요약은 `GC_Summary` [7-1]–[7-6].
   가중치(N/n)로 낸 추정은 평가자가 고른 조합의 판정에만 해당합니다(고르지 않은 조합에는 일반화하지 않음).
 
 ## A GC-only set from final scoring reports (e.g. a CDSS re-run with another exam)
