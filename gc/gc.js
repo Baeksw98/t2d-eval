@@ -2106,7 +2106,7 @@
   }
 
   // ---- 세트 v8 (ak8): 휴대폰 · 브라우저의 뒤로 가기 (리뷰 A1 · SPEC §6) ----
-  //   검증 화면(eval)에 있는 동안 같은 주소의 기록을 HIST_DEPTH 개 더 쌓아 둔다 (state {gc8: 1} … {gc8: 3}; histDepth = 지금 기록의 번호,
+  //   검증 화면(eval)에 있는 동안 같은 주소의 기록을 HIST_DEPTH 개 더 쌓아 둔다 (state {gc8: 1} … {gc8: 6}; histDepth = 지금 기록의 번호,
   //   0 = 이 페이지의 처음 기록). 뒤로 가기 한 번 = 기록 하나 아래로(popstate) → 페이지를 떠나지 않고 화면 안에서 한 걸음: 확인 창 ·
   //   팝업(전체 답변 · 출처 · 다른 판정) · 환자 정보가 열려 있으면 닫고, 아니면 「이전」 (마무리에서 연 검토 화면이면 요약으로).
   //   화면 안에서 돌아갈 곳이 없으면(첫 단계 · 마무리 · 완료 · 다른 탭 · 하던 검증 질문) 페이지를 떠남 = 이 페이지의 기록을 모두 건너뜀
@@ -2114,10 +2114,11 @@
   //   기록은 사용자가 누를 때(클릭 · 키 = 사용자 활성화)와 누른 적이 있는 문서의 화면 그리기에서만 채운다 — popstate 안에서는 쌓지
   //   않는다: Chromium(안드로이드 Chrome · 삼성 인터넷 · 카카오톡 인앱)은 뒤로 가기 직후 누름 없이 쌓은 기록이 있으면 이 페이지의
   //   기록을 '건너뛸 기록'으로 표시해, 누름 없이 한 번 더 뒤로 가면 화면 안의 한 걸음 대신 페이지를 떠났다 (리뷰 결과 R1-2). 그래서
-  //   누름 없이 이어서 뒤로 가기는 HIST_DEPTH 번까지 화면 안에서 한 걸음씩 (화면을 한 번 누르면 다시 채움). 기록이 바닥(0)에 닿으면
+  //   누름 없이 이어서 뒤로 가기는 HIST_DEPTH(6) 번까지 화면 안에서 한 걸음씩 (화면을 한 번 누르면 다시 채움; 스크롤은 누름이 아님 —
+  //   읽으며 판정 여러 개를 거슬러 가도 되도록 6; 실제 브라우저 뒤로 가기로 확인, 2026-12-07). 기록이 바닥(0)에 닿으면
   //   하나를 다시 쌓는다: Chromium 은 결과가 같고(다음 뒤로 가기 = 떠남 — 쌓지 않아도 떠남), iOS(WebKit)는 그 기록을 건너뛰지 않으므로
   //   누름 없이도 계속 한 걸음씩 된다
-  var HIST_KEY = 'gc8', HIST_DEPTH = 3, histSeen = false, histDepth = 0, histNoPush = false;
+  var HIST_KEY = 'gc8', HIST_DEPTH = 6, histSeen = false, histDepth = 0, histNoPush = false;
   function histReadDepth() { try { var hs = history.state; return (hs && Number(hs[HIST_KEY])) || 0; } catch (_) { return 0; } }
   histDepth = histReadDepth(); histSeen = histDepth > 0;
   function histOn() { return !!(S && S.screen === 'eval' && isAK8() && !staleTab && !askResume && !leaving); }
