@@ -15,7 +15,7 @@ window.GC_CONFIG = {
   ENDPOINT: 'https://script.google.com/macros/s/AKfycbwP_zsz4_MkJzbQxjFzRgGrmaHXVL_uaRLJ659Fx13Q21Kqrs5IqMKfBou6lfvXJMK5RQ/exec',
 
   STUDY_ID: 'T2D-GC-2026',
-  APP_VERSION: '2026-12-09.gc-v10.0',
+  APP_VERSION: '2026-12-09.gc-v10.1',
   // 응답의 instrument_version: 세트의 AI 감사 수로 고릅니다 (감사 1개 = v3 문항, 감사 2개 = v4 문항, 감사 2개 + 판정의 audit_first
   // (세트 v5~) = '2o' v4.1 문항: 두 감사의 제시 순서를 판정마다 균형 있게 바꿈). 없으면 INSTRUMENT_VERSION. 백엔드는 300자까지 저장
   // (백엔드 v9~; v8 이하는 120자).

@@ -188,7 +188,7 @@
     screen), a continuation goes back to its draft with the previous Part's unsent answers (`settleStarting`); 「이전 검증 이어서 하기」
     parks a session another tab stored meanwhile instead of overwriting it (contract "Sessions of an archived set").
 - **GC = set v10 (built, frozen and live 2026-12-09; PI request 2026-12-09 「누락된 부분들 … 다 넣고 … 판정에 관련된 부분들은 넣지맙시다」;
-  `docs/GC_CONTRACT.md` "Set v10", site `gc-v10.0`, backend v9.5 unchanged):** v9's 96 judgments exactly (AI verdicts, texts, selection,
+  `docs/GC_CONTRACT.md` "Set v10", site `gc-v10.1`, backend v9.5 unchanged; v10.1: another element id in a ② / ③ AI text gets its name, `idNamesHTML`):** v9's 96 judgments exactly (AI verdicts, texts, selection,
   translations untouched) + 「채점 기준 전체」 shows everything both AIs received for the element: 근거 종류 · 강도 · 출처, 목적, 적용 대상, the
   judgment's 채점표 적용 근거 (`cases/expert/gc_sheet_v10.json`), every condition's examples and folded 근거 (guideline KO above EN —
   `cases/expert/gc_translations_v10.json`; 채점 원칙 / 환자 기록 / 국내 허가사항 notes), 다른 항목에서 판단, the question (근거로 보는 답,

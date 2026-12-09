@@ -2715,6 +2715,16 @@
       return esc(x) + (x !== self && HAS(names, x) ? '<span class="gc-rub-idnm">(' + esc(names[x]) + ')</span>' : '');
     }).join('');
   }
+  // 세트 v10~: ② · ③ 의 AI 글에 나온 다른 채점 항목 번호 뒤에 그 이름 (태그 밖 글자만; 이 판정의 항목은 그대로)
+  function idNamesHTML(html, self) {
+    var N = G && G.rubric && G.rubric.method ? G.rubric.names || {} : null;
+    if (!N) return html;
+    return String(html).split(/(<[^>]*>)/).map(function (x) {
+      return x.charAt(0) === '<' ? x : x.replace(/Q\d\.\d-\d\d/g, function (id) {
+        return id !== self && HAS(N, id) ? id + '<span class="gc-rub-idnm">(' + esc(N[id]) + ')</span>' : id;
+      });
+    }).join('');
+  }
   function rubRefsHTML(refs, R) {
     if (!(refs || []).length) return '';
     var Q = R.quotes || {};
@@ -5330,7 +5340,7 @@
   function ak9RaterStepHTML(item, out) {
     var r = item.rater, why = screenTerms(r.reason || '').trim(), cond = ak9CondHTML(r, item), cites = ak9CiteList(r);
     var tg = (cond ? akTglHTML('crit', t('gc.ak9.tglCond'), 0) : '') + (cites.length ? akTglHTML('r', t('gc.ak9.tglCite'), cites.n) : '');
-    return stepHTML(2, 'gc-rater gc-ak-raterstep gc-ak9', stepHeadHTML(2, esc(t('gc.ak.raterK')), '', vdHTML(r.verdict)) +
+    return idNamesHTML(stepHTML(2, 'gc-rater gc-ak-raterstep gc-ak9', stepHeadHTML(2, esc(t('gc.ak.raterK')), '', vdHTML(r.verdict)) +
       '<div class="gc-ak-blk gc-ak-elem">' +
         '<h3 class="gc-ak-k">' + esc(t('gc.ak.elemK')) + '</h3>' +
         '<p class="gc-ak-elem-t"><span class="gc-elem-id">' + esc(item.element) + '</span><span class="gc-ak-dot" aria-hidden="true"> · </span><span lang="ko">' + esc(item.title) + '</span></p>' +
@@ -5340,7 +5350,7 @@
       (why ? reasonWithMarksHTML(why, [], item, out, t('gc.rater.who'), []) : '<p class="gc-why">—</p>') +
       (tg ? '<div class="gc-ak-tgls">' + tg + '</div>' : '') +
       (cond ? akPnlHTML('crit', cond) : '') +
-      (cites.length ? akPnlHTML('r', ak9CiteHTML(cites, item, out, 'r'), ak9HasGuide(cites)) : ''));
+      (cites.length ? akPnlHTML('r', ak9CiteHTML(cites, item, out, 'r'), ak9HasGuide(cites)) : '')), item.element);
   }
   // 'AI 채점의 잘못' (△ · ✗): 분류 칩 (보임) + 설명 (접힘 — 감사 사유와 겹치는 내용이므로, PI 2026-12-09 「가릴 수 있는 건 가리고」).
   //   분류가 둘 이상이면 설명이 '분류: …' 로 이어져 있으므로 분류마다 한 문단 (분류 이름은 칩으로)
@@ -5388,7 +5398,7 @@
     var a = auditOf(item, 1), expl = screenTerms(a.explanation || '').trim(), cond = ak9CondHTML(a, item), cites = ak9CiteList(a), ind = a.indep;
     var tg = (cond ? akTglHTML('critA', t('gc.ak9.tglCond'), 0) : '') + (cites.length ? akTglHTML('a', t('gc.ak9.tglCite'), cites.n) : '') +
       (ind ? akTglHTML('ind', t('gc.ak9.tglInd'), 0) : '');
-    return stepHTML(3, 'gc-audit gc-ak-audit gc-ak9 ' + markOf(a.mark).key, stepHeadHTML(3, esc(t('gc.audit.title')), '', mkHTML(a.mark)) +
+    return idNamesHTML(stepHTML(3, 'gc-audit gc-ak-audit gc-ak9 ' + markOf(a.mark).key, stepHeadHTML(3, esc(t('gc.audit.title')), '', mkHTML(a.mark)) +
       '<p class="gc-ak-line">' + akLineHTML(item) + '</p>' +
       '<h3 class="mini">' + esc(t('gc.ak9.auditReason')) + '</h3>' +
       (expl ? reasonWithMarksHTML(expl, [], item, out, t('gc.audit.name'), []) : '<p class="gc-why">—</p>') +
@@ -5396,7 +5406,7 @@
       (tg ? '<div class="gc-ak-tgls">' + tg + '</div>' : '') +
       (cond ? akPnlHTML('critA', cond) : '') +
       (cites.length ? akPnlHTML('a', ak9CiteHTML(cites, item, out, 'a'), ak9HasGuide(cites)) : '') +
-      (ind ? akPnlHTML('ind', ak9IndHTML(item, out, ind)) : ''));
+      (ind ? akPnlHTML('ind', ak9IndHTML(item, out, ind)) : '')), item.element);
   }
   function renderAkItemMain() {
     var st = curStep(), item = curItem(), key = S.order[st.u], j = jm(item), out = outOf(key);

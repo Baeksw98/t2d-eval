@@ -32,7 +32,9 @@ audit's own evidence in separate blocks, the audit's stage-1 independent scoring
 Every set (v9 and sessions of the archived sets): an unfinished session first asks 「이어서 하기」 / 「처음부터 다시 하기」 ("Restart
 (처음부터 다시)").
 
-## Set v10 — set v9 + the full scoring material in 「채점 기준 전체」 (site `gc-v10.0`, backend `2026-12-09.gc-backend-v9.5`, no repaste)
+## Set v10 — set v9 + the full scoring material in 「채점 기준 전체」 (site `gc-v10.1`, backend `2026-12-09.gc-backend-v9.5`, no repaste)
+
+Site `gc-v10.1` (2026-12-09): in ② AI 채점 and ③ AI 감사 (reason, 감사 사유, 「AI 채점의 잘못」, 감사의 독립 채점, evidence panels) an element id other than the judgment's own is followed by its name from `GC_DATA.rubric.names` (`gc/gc.js` `idNamesHTML`, text outside tags only; display only, payloads unchanged; v9 and older sets unchanged). In v10 this touches 4 judgments (claude C1 Q3.4-06 → Q3.5-11, deepseek C1 Q4.2-11 → Q4.2-14, glm C1 Q3.3-01 → Q3.3-03, glm C3 Q4.2-11 → Q4.2-14).
 **Status:** built 2026-12-09 at the PI's request of that day (「누락된 부분들 그런것들은 다 넣고 … 판정에 관련된 부분들은 넣지맙시다 … 그냥
 그것대로 넣는게 필요합니다」), frozen and made the active GC set the same day (`cases/active.json` = `{ "set": "v4", "gc_set": "v10" }`).
 **The judgments are v9's, unchanged:** the same report, Parts, orders, combinations, 96 judgments (ids, cells, strata, weights), AI Rater /
