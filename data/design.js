@@ -2,7 +2,7 @@
 window.T2D_DESIGN = {
  "set_id": "v4",
  "data_version": "v4.ca-56e63193",
- "gc_data_version": "v8.gc-1ac61c3d",
+ "gc_data_version": "v9.gc-374751f6",
  "status": "frozen",
  "title": {
   "ko": "가상 환자 P011·P051 × CDSS 4종, 7문장 답안 (2026년 12월 본평가)",
@@ -128,13 +128,10 @@ window.T2D_DESIGN = {
   ]
  },
  "gc": {
-  "per_session": 4,
+  "per_session": 2,
   "minutes_per_item": 1.8,
   "tracks": true,
-  "minutes": [
-   40,
-   40
-  ],
+  "minutes": null,
   "parts": [
    {
     "id": "A",
@@ -147,34 +144,15 @@ window.T2D_DESIGN = {
     "sequences": [
      [
       "P051_claude",
-      "P051_deepseek",
-      "P011_claude",
-      "P011_deepseek"
+      "P051_deepseek"
      ],
      [
-      "P011_deepseek",
-      "P011_claude",
       "P051_deepseek",
       "P051_claude"
-     ],
-     [
-      "P051_deepseek",
-      "P051_claude",
-      "P011_deepseek",
-      "P011_claude"
-     ],
-     [
-      "P011_claude",
-      "P011_deepseek",
-      "P051_claude",
-      "P051_deepseek"
      ]
     ],
     "items": 48,
-    "minutes": [
-     40,
-     40
-    ],
+    "minutes": null,
     "items_range": [
      16,
      16
@@ -191,41 +169,21 @@ window.T2D_DESIGN = {
     "sequences": [
      [
       "P051_gpt",
-      "P051_glm",
-      "P011_gpt",
-      "P011_glm"
+      "P051_glm"
      ],
      [
-      "P011_glm",
-      "P011_gpt",
       "P051_glm",
       "P051_gpt"
-     ],
-     [
-      "P051_glm",
-      "P051_gpt",
-      "P011_glm",
-      "P011_gpt"
-     ],
-     [
-      "P011_gpt",
-      "P011_glm",
-      "P051_gpt",
-      "P051_glm"
      ]
     ],
     "items": 48,
-    "minutes": [
-     40,
-     40
-    ],
+    "minutes": null,
     "items_range": [
      16,
      16
     ]
    }
-  ],
-  "minutes_per_choice": 2.5
+  ]
  },
- "gc_set_id": "v8"
+ "gc_set_id": "v9"
 };

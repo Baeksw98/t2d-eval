@@ -20,7 +20,9 @@ const ACT = (() => { const w = {}; vm.runInNewContext(fs.readFileSync(path.join(
 const ACT_MIN = {
   ca: ACT.ca.minutes,
   // a CA-only active set (e.g. v2, "gc": false) has no GC design: the pages keep the HTML / v1 fallback times for GC
-  gc: !ACT.gc ? [10, 25] : (ACT.gc.minutes || [Math.min(...ACT.gc.parts.map(p => p.minutes[0])), Math.max(...ACT.gc.parts.map(p => p.minutes[1]))])
+  // GC set v9~ (gc.show_minutes false): gc.minutes and every Part's minutes null → no GC time anywhere (null here)
+  gc: !ACT.gc ? [10, 25] : (ACT.gc.minutes || (ACT.gc.parts.filter(p => !p.pilot).every(p => p.minutes === null) ? null
+    : [Math.min(...ACT.gc.parts.map(p => p.minutes[0])), Math.max(...ACT.gc.parts.map(p => p.minutes[1]))]))
 };
 // the landing writes one value when both ends are equal (GC set v8: [40, 40] → '약 40분', site.pick.minutes1)
 const koMin = r => Number(r[0]) === Number(r[1]) ? `약 ${r[0]}분` : `약 ${r[0]}–${r[1]}분`;
@@ -125,7 +127,9 @@ const SITE_PAGES = ['/', '/about/', '/qr/', '/qr/main/', '/qr/ca/', '/qr/gc/'];
     ok(!(await p.isVisible('#pcGcRestart')), 'no "starts over" hint on the GC card without saved state');
     ok(hrefs.some(h => h === '/about/?src=qr&site=h1&wave=2'), 'About link carries params');
     ok(!(await p.isVisible('#resume')), 'no resume banner without saved state');
-    ok((await p.innerText('.pick-card.ca .pc-meta')).trim() === koMin(ACT_MIN.ca) && (await p.innerText('.pick-card.gc .pc-meta')).trim() === koMin(ACT_MIN.gc), 'landing card times (active set ' + ACT.set_id + ')');
+    ok((await p.innerText('.pick-card.ca .pc-meta')).trim() === koMin(ACT_MIN.ca) &&
+      (ACT_MIN.gc ? (await p.innerText('.pick-card.gc .pc-meta')).trim() === koMin(ACT_MIN.gc) : !(await p.isVisible('.pick-card.gc .pc-meta'))),
+    'landing card times (active set ' + ACT.set_id + (ACT_MIN.gc ? '' : '; GC set ' + ACT.gc_set_id + ' without a time: no GC time line') + ')');
     // assets/features.js: a gated area keeps its card visible and a click opens the "disabled" dialog; an open area navigates
     const flags = await p.evaluate(() => Object.assign({}, window.T2D_FEATURES || {}));
     if (flags.gc === false) {
@@ -458,8 +462,8 @@ const SITE_PAGES = ['/', '/about/', '/qr/', '/qr/main/', '/qr/ca/', '/qr/gc/'];
     await p.goto(base + '/', { waitUntil: 'networkidle' });
     const d = await p.evaluate(() => window.T2D_DESIGN && { id: T2D_DESIGN.set_id, ca: T2D_DESIGN.ca.minutes, gc: T2D_DESIGN.gc ? T2D_DESIGN.gc.minutes : null, n: T2D_DESIGN.units.length });
     ok(!!d && d.id === ACT.set_id, 'landing loads data/design.js (set ' + (d && d.id) + ', active ' + ACT.set_id + ')');
-    const mins = await p.$$eval('[data-minutes]', els => els.map(e => e.getAttribute('data-minutes') + '=' + e.textContent));
-    ok(d && mins.join('|') === `ca=${koMin(d.ca)}|gc=${koMin(ACT_MIN.gc)}`, 'landing times = the active set (GC: its Parts, or the v1 fallback for a CA-only set) ' + mins.join('|'));
+    const mins = await p.$$eval('[data-minutes]', els => els.map(e => e.getAttribute('data-minutes') + '=' + (e.closest('.pc-meta').hidden ? '(none)' : e.textContent)));
+    ok(d && mins.join('|') === `ca=${koMin(d.ca)}|gc=${ACT_MIN.gc ? koMin(ACT_MIN.gc) : '(none)'}`, 'landing times = the active set (GC: its Parts, or the v1 fallback for a CA-only set) ' + mins.join('|'));
     await p.goto(base + '/about/', { waitUntil: 'networkidle' });
     ok(await p.isVisible('#setNow') && (await p.innerText('#setNow')) === `지금 쓰는 케이스 세트 ${ACT.set_id} · 환자 ${ACT_NP}명 × 모델 ${ACT_NM}종`, 'About shows the current case set: ' + (await p.innerText('#setNow')));
     // QR GC page / poster: the step and invitation texts describe the active GC set's instrument (v7~ audit_check: one regimen per
@@ -477,8 +481,25 @@ const SITE_PAGES = ['/', '/about/', '/qr/', '/qr/main/', '/qr/ca/', '/qr/gc/'];
                 /처방 조합 3개 중 환자에게 가장 적합한 조합 하나를 고른 뒤, 그 조합의 판정마다 질문 2개에 답합니다 — AI 채점에 동의하는지, 이어서 AI 감사의 의견에 동의하는지/.test(gcSteps[2] || ''))
       : (/AI 채점에 동의하시는지/.test(gcMsg) && !/처방 조합 3개/.test(gcMsg) && /질문 2개/.test(gcSteps[2] || '') && !/처방 조합 3개/.test(gcSteps.join(' '))),
     'QR GC page: step 3 and the invitation follow the GC set\'s instrument (' + (akSet ? 'audit_check v7.1: regimen choice + two questions' : 'two questions') + ')');
+    // GC set without a time (v9~): no time in the GC invitation, steps, card hint / audience line, nor in the main invitation's GC line
+    //   (and no stray '·' or '()' left where a time was); the main poster's track box shows no GC time
+    if (!ACT_MIN.gc) {
+      const gcHint = await p.$$eval('.sheet .hint, .sheet .p-hint, .sheet .who', els => els.map(e => e.textContent).join(' | ')).catch(() => '');
+      ok(!/\d\s*분|\d\s*–\s*\d|\(\s*\)|·\s*·|·\s*$/m.test(gcMsg + '\n' + gcSteps.join('\n') + '\n' + gcHint) && !/소요 시간/.test(gcMsg) && /• (이번 안내: Part [AB]|시작 화면에서 Part [AB·]+ 중 하나 선택)/.test(gcMsg),
+        'QR GC page: no time without the set\'s minutes ' + JSON.stringify((gcMsg.match(/• [^\n]*Part[^\n]*/) || [])[0]));
+      await p.goto(base + '/qr/main/', { waitUntil: 'networkidle' });
+      const mainMsg = await p.inputValue('#msg'), gcLine = (mainMsg.match(/• 가이드라인 부합도 검증[^\n]*/) || [''])[0];
+      ok(gcLine === '• 가이드라인 부합도 검증 — 내분비대사내과 분과전문의' && /• 임상 수용성 평가 — [^\n]*\d분/.test(mainMsg), 'QR main invitation: the GC line without a time, the CA line with its time: ' + JSON.stringify(gcLine));
+      await p.goto(base + '/qr/main/?mode=poster', { waitUntil: 'networkidle' });
+      const tr = await p.$$eval('.sheet .tracks > div', els => els.map(e => e.innerText));
+      ok(tr.length === 2 && /\d분/.test(tr[0]) && !/\d\s*분/.test(tr[1]), 'QR main poster: CA box with its time, GC box without: ' + JSON.stringify(tr));
+      await p.goto(base + '/qr/gc/?mode=present', { waitUntil: 'networkidle' });
+      const ph = await p.$eval('.p-hint', e => e.textContent).catch(() => null);
+      ok(ph === null || (!/\d\s*분/.test(ph) && !/·\s*·/.test(ph)), 'QR GC present hint without a time: ' + JSON.stringify(ph));
+    }
     await p.goto(base + '/qr/gc/?lang=en', { waitUntil: 'networkidle' });
     const gcMsgEn = await p.inputValue('#msg');
+    ok(ACT_MIN.gc || (!/\bmin\b|\(\s*\)/.test(gcMsgEn) && !/• Time:/.test(gcMsgEn)), 'QR GC page in English: no time without the set\'s minutes');
     ok(akSet ? /choose the most appropriate of its three regimens; then, for each verdict on that regimen, choose whether you agree with the AI rater and then whether you agree with the AI audit/.test(gcMsgEn)
       : /agree with the AI rater/.test(gcMsgEn) && !/three regimens/.test(gcMsgEn),
       'QR GC page in English: the invitation follows the GC set\'s instrument');

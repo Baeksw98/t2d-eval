@@ -20,7 +20,17 @@
   var HOST = 'eval.asclep.org';
   var ORIGIN = 'https://' + HOST;
   var I = window.T2D && window.T2D.t ? window.T2D : null;
-  var t = function (k, v) { return I ? I.t(k, v) : k; };
+  // GC set v9~ (gc.show_minutes false → every Part's minutes null; PI 2026-12-09 「예상시간은 굳이 넣지마세요」): no GC time anywhere. gcInfo()
+  //   then passes NT as {gc_time} (and the main card's time); noTime() drops it with the words around it: '… · NT' / 'NT · …' / ' (NT)',
+  //   a message line '• 소요 시간: NT (이번 안내: Part A)' → '• 이번 안내: Part A', a line '• 소요 시간: NT' is removed
+  var NT = '\u0001';
+  function noTime(s) {
+    s = String(s);
+    if (s.indexOf(NT) < 0) return s;
+    return s.replace(/\n•[^\n•:]*:\s*\u0001\s*\(([^)\n]*)\)[^\n]*/g, function (_, x) { return '\n• ' + x.charAt(0).toUpperCase() + x.slice(1); }).replace(/\n•[^\n:]*:\s*\u0001[^\n]*/g, '')
+      .replace(/\s*\(\s*\u0001\s*\)/g, '').replace(/\s*·\s*\u0001/g, '').replace(/\u0001\s*·\s*/g, '').replace(/\u0001/g, '');
+  }
+  var t = function (k, v) { return I ? noTime(I.t(k, v)) : k; };
   var lang = function () { return I ? I.lang : 'ko'; };
   var PATHS = { main: '/', ca: '/ca/', gc: '/gc/' };
   var ORDER = ['main', 'ca', 'gc'];
@@ -48,6 +58,8 @@
     var g = (design() || {}).gc || {};
     // 사전 검증 Part(세트 v6~ 의 pilot: AI Rater·AI Audit 비교 검증)는 시니어 한 분이 하는 것이라 QR·안내물에는 넣지 않음 (본평가 Part 만)
     var parts = (g.parts || []).filter(function (p) { return p && p.id && !p.pilot; }).map(function (p) { return { p: String(p.id), r: rng(p.minutes) }; });
+    // no time (set v9~): the set's Parts carry no minutes (gc.show_minutes false → null)
+    var nt = parts.length > 0 && (g.show_minutes === false || parts.every(function (x) { return !x.r && x.p; }) && g.minutes === null);
     if (!parts.length) parts = [{ p: 'A', r: [20, 25] }, { p: 'B', r: [10, 15] }];
     // a Part whose two ends are equal (set v8: [40, 40]) → one value 'Part A 약 40분' (qr.time.gc.part1; an older cached dictionary keeps the range)
     var time = parts.map(function (x) {
@@ -55,7 +67,8 @@
       return x.r[0] === x.r[1] && hasKey('qr.time.gc.part1') ? t('qr.time.gc.part1', { p: x.p, m: x.r[0] }) : t('qr.time.gc.part', { p: x.p, lo: x.r[0], hi: x.r[1] });
     }).join(' · ');
     var all = parts.filter(function (x) { return x.r; }).map(function (x) { return x.r; });
-    return { time: time, values: parts.map(function (x) { return x.p; }), lo: all.length ? Math.min.apply(null, all.map(function (r) { return r[0]; })) : 0,
+    if (nt) time = NT;
+    return { nt: nt, time: time, values: parts.map(function (x) { return x.p; }), lo: all.length ? Math.min.apply(null, all.map(function (r) { return r[0]; })) : 0,
       hi: all.length ? Math.max.apply(null, all.map(function (r) { return r[1]; })) : 0,
       // 세트 v7~ (Part kind audit_check): 모델마다 처방 조합 하나를 고르고 판정마다 질문 하나 → 'qr.gc.*.ak' 문구
       ak: (g.parts || []).some(function (p) { return p && !p.pilot && p.kind === 'audit_check'; }) };
@@ -72,9 +85,9 @@
     var C = {
       id: id, path: PATHS[id], img: id,
       name: k('name'), file: k('file'), title: k('title'), subtitle: k('subtitle'), who: k('who'), brand: k('brand'),
-      time: id === 'ca' || caOnly ? caTime : id === 'gc' ? gc.time
+      time: id === 'ca' || caOnly ? caTime : id === 'gc' ? noTime(gc.time) : gc.nt ? ''
         : mainLo === mainHi && hasKey('qr.time.main1') ? t('qr.time.main1', { m: mainLo }) : t('qr.time.main', { lo: mainLo, hi: mainHi }),
-      hint: [k('hint1'), k('hint2')], foot: k('foot'), caTime: caTime, gcTime: gc.time
+      hint: [k('hint1'), k('hint2')], foot: k('foot'), caTime: caTime, gcTime: noTime(gc.time)
     };
     var values = id === 'ca' ? ca.values : gc.values, list = values.join('·');
     // a set with a single Type/Part: '… 중 하나를 고르세요' / '다른 Part도 이어서' do not apply → the '.one' texts when the dictionary has them
@@ -258,7 +271,7 @@
           (T.variant ? '<span class="pill">' + esc(T.variantLabel()) + '</span>' : '') + '</div>' +
         T.qrSvg('p-qr') +
         '<div><div class="p-url">' + esc(T.shortUrl()) + (T.site ? ' <small>· ' + esc(T.site) + '</small>' : '') + '</div>' +
-          '<div class="p-hint">' + esc(t('qr.present.hint', { time: C.time })) + '</div></div>' +
+          '<div class="p-hint">' + esc(t('qr.present.hint', { time: C.time || NT })) + '</div></div>' +
         '<button type="button" class="p-close" aria-label="' + esc(t('qr.close')) + '">✕</button>';
       document.body.appendChild(el);
       var btn = el.querySelector('.p-close');
@@ -323,7 +336,7 @@
       }
       var tracks = id === 'main' ? '<div class="tracks' + (gcOpen() ? '' : ' one') + '">' +
         '<div style="--c:var(--orange)"><b>' + esc(t('qr.ca.title')) + '</b><span>' + esc(t('qr.ca.audience')) + '<br>' + esc(C0.caTime) + '</span></div>' +
-        (gcOpen() ? '<div style="--c:var(--teal)"><b>' + esc(t('qr.gc.title')) + '</b><span>' + esc(t('qr.gc.audience')) + '<br>' + esc(C0.gcTime) + '</span></div>' : '') +
+        (gcOpen() ? '<div style="--c:var(--teal)"><b>' + esc(t('qr.gc.title')) + '</b><span>' + esc(t('qr.gc.audience')) + (C0.gcTime ? '<br>' + esc(C0.gcTime) : '') + '</span></div>' : '') +
         '</div>' : '';
       app.innerHTML = '<section class="sheet' + (T0.variant ? ' with-part' : '') + (tracks ? ' with-tracks' : '') + '">' +
         '<div class="brand"><span class="mark"></span>' + esc(C0.brand) + '</div>' +

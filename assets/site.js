@@ -33,7 +33,8 @@
  * 5) Language + theme: wires the header controls (T2D.controlsHTML(), inserted inline in the header) and re-renders the
  *    JS-made text (banner, times, case-set line) on 't2d:lang'.
  * 6) Active case set (window.T2D_DESIGN from data/design.js): landing card times (ca.minutes, gc.minutes or the Parts'
- *    range; the HTML keeps the v1 times as fallback) and the About 'current case set' line (#setNow, hidden without it).
+ *    range; the HTML keeps the v1 times as fallback; a GC set without a time — set v9, all minutes null — shows no GC time line,
+ *    which the HTML keeps hidden until this runs) and the About 'current case set' line (#setNow, hidden without it).
  *    The pages load <script src="data/design.js"> (About: ../data/design.js) just before this file; tools/build_cases.py
  *    writes it and keeps its ?v= stamp. qr/qr.js reads the same object for its times and Types/Parts. */
 (function () {
@@ -102,10 +103,21 @@
     });
     return hi ? [lo, hi] : null;
   }
+  // GC set v9~ (gc.show_minutes false → gc.minutes and every Part's minutes null; PI 2026-12-09 「예상시간은 굳이 넣지마세요」): no GC time
+  function noTime(track) {
+    var d = DESIGN && DESIGN[track];
+    if (!d || track !== 'gc') return false;
+    var ps = (d.parts || []).filter(function (p) { return p && !p.pilot; });
+    return d.show_minutes === false || (d.minutes === null && ps.length > 0 && ps.every(function (p) { return p.minutes === null; }));
+  }
   function renderMinutes() {
     if (!I) return;
     Array.prototype.forEach.call(document.querySelectorAll('[data-minutes]'), function (el) {
-      var r = designMinutes(el.getAttribute('data-minutes')) || [el.getAttribute('data-lo'), el.getAttribute('data-hi')];
+      // the time line (.pc-meta) is hidden in the HTML until here, so a set without a time never shows one
+      var meta = el.closest ? el.closest('.pc-meta') : null, track = el.getAttribute('data-minutes');
+      if (meta) meta.hidden = noTime(track);
+      if (noTime(track)) return;
+      var r = designMinutes(track) || [el.getAttribute('data-lo'), el.getAttribute('data-hi')];
       // both ends equal (GC set v8: [40, 40]) → one value '약 40분' (site.pick.minutes1; a cached dictionary without it keeps the range)
       var one = Number(r[0]) === Number(r[1]) && hasKey('site.pick.minutes1');
       el.textContent = one ? t('site.pick.minutes1', { m: r[0] }) : t('site.pick.minutes', { lo: r[0], hi: r[1] });
