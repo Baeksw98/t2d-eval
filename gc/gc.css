@@ -914,8 +914,9 @@ details.gc-rx[open] { padding-bottom: 14px; }
 .gc-recap-unit.ak8 .gc-recap-ut { min-width: 0; }
 .gc-recap-unit.ak8 .link-btn { flex: none; min-height: 44px; min-width: 44px; padding: 0 8px; font-size: 13px; font-weight: 600; color: var(--teal-ink); }
 
-/* ---------- 세트 v11 (모듈형): 조합 카드 탭 = 선택 표시 후 바로 시작 · 판정을 마친 뒤 아래 시트 ---------- */
+/* ---------- 세트 v11 (모듈형): 조합 카드 탭 = 선택 표시, 「계속」 = 시작 · 판정을 마친 뒤 아래 시트 ---------- */
 .gc-pick.cur { border-color: var(--accent); }
+.gc-pick.cur.sel { border-color: var(--orange); }
 .gc-pick.go { border-color: var(--orange); box-shadow: 0 0 0 3px rgba(226,112,44,.22), var(--shadow); }
 .gc-pick.go .radio-dot { border-color: var(--orange); }
 .gc-pick.go .radio-dot::after { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--orange); }

@@ -61,7 +61,7 @@ async function start(R, o) {
   if (await page.$('#evConsent')) await page.check('#evConsent');
   await page.click(`.part-card[data-part="${o.part || 'A'}"]`);
   const how = await page.evaluate(() => (document.querySelector('.gc-ak-how') || {}).innerText || '');
-  ok('[' + R.name + '] start screen how-to names the tap-to-start flow and never says 적합한/most appropriate', /./.test(how) && !/적합한|most appropriate/.test(how), how.slice(0, 200));
+  ok('[' + R.name + '] start screen how-to names the choose-then-continue flow and never says 적합한/most appropriate', /./.test(how) && !/적합한|most appropriate/.test(how), how.slice(0, 200));
   await shot(R, '0-start');
   await page.click('#startBtn');
   await page.waitForFunction(() => { const s = window.__GC_APP__.state(); return s && s.screen === 'eval' && s.order; });
@@ -92,6 +92,14 @@ const sheetInfo = (page) => page.evaluate(() => {
     next: (sh.querySelector('[data-act="mod-next"]') || {}).textContent || '', chips: sh.querySelectorAll('.drug-chip, .chip, [class*="chip"]').length,
     h: sh.getBoundingClientRect().height, bottom: sh.getBoundingClientRect().bottom };
 });
+/** tap a card (selection only) and press 「계속」 */
+async function pickGo(R, k) {
+  await sleep(450);
+  await R.page.click('[data-pick="' + k + '"]');
+  await sleep(120);
+  await R.page.click('#dock [data-act="next"]');
+  await sleep(700);
+}
 const noOverflow = (page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
 const topbar = (page) => page.evaluate(() => { const e = document.getElementById('topbarProgress'); return e ? { text: e.innerText, over: e.scrollWidth > e.clientWidth + 1 } : null; });
 
@@ -111,15 +119,19 @@ async function flow(R) {
   eq(N + 'next → combination page', stepName(s.step), 'choice');
   const cards = await page.evaluate(() => Array.from(document.querySelectorAll('.gc-pick')).map(c => ({ chips: c.querySelectorAll('.gc-pick-btn [class*="chip"], .gc-pick-btn .dc').length, txt: c.querySelector('.gc-pick-btn').innerText.length })));
   eq(N + 'three regimen cards, each with its drugs visible (no tap needed)', [cards.length, cards.every(c => c.txt > 20)], [3, true]);
-  ok(N + 'combination page: no continue button before any pick, no 적합한', await page.evaluate(() => !document.querySelector('#dock [data-act="next"]') && !/적합한/.test(document.body.innerText)));
+  ok(N + 'combination page: 「계속」 disabled before any pick, no 적합한', await page.evaluate(() => { const b = document.querySelector('#dock [data-act="next"]'); return !!b && b.getAttribute('aria-disabled') === 'true' && !/적합한/.test(document.body.innerText); }));
   await shot(R, '2-choice');
   await sleep(450);
-  // tap card 2: selection mark first, then the first judgment
+  // tap card 2: only the selection mark (the page stays), 「계속」 then starts it
   await page.click('[data-pick="2"]');
-  await sleep(100);
-  const going = await page.evaluate(() => ({ go: document.querySelectorAll('.gc-pick.go').length, dim: document.querySelectorAll('.gc-pick.dim').length }));
-  eq(N + 'tap → the card is marked (go) and the others dimmed before the page moves', going, { go: 1, dim: 2 });
+  await sleep(200);
+  const selNow = await page.evaluate(() => ({ sel: Array.from(document.querySelectorAll('.gc-pick')).map(c => c.classList.contains('sel')), pressed: Array.from(document.querySelectorAll('[data-pick]')).map(b => b.getAttribute('aria-pressed')), next: !!document.querySelector('#dock [data-act="next"]:not([aria-disabled="true"])') }));
+  eq(N + 'tap → only card 2 is marked, none dimmed, 「계속」 enabled', selNow, { sel: [false, true, false], pressed: ['false', 'true', 'false'], next: true });
+  await sleep(700);
+  s = await state(page);
+  eq(N + 'the page stays on the combination page after the tap (no jump)', [stepName(s.step), ((s.choices || {})[s.order[0]] || { list: [] }).list.length], ['choice', 0]);
   await shot(R, '3-picking');
+  await page.click('#dock [data-act="next"]');
   await sleep(700);
   s = await state(page);
   eq(N + 'then the first judgment of combination 2 (5 judgments)', [stepName(s.step), s.n, s.choices[s.order[0]].list.map(x => x.combo)], ['item', 8, [2]]);
@@ -163,16 +175,18 @@ async function flow(R) {
   // tap the card of the finished combination: goes to its first judgment (nothing is added)
   await sleep(450);
   await page.click('[data-pick="2"]');
+  await sleep(150);
+  await page.click('#dock [data-act="next"]');
   await sleep(800);
   s = await state(page);
-  eq(N + 'tapping an evaluated card adds nothing and opens its judgments', [s.n, s.choices[s.order[0]].list.length, stepName(s.step)], [13, 2, 'item']);
+  eq(N + 'selecting an evaluated card + 「계속」 adds nothing and opens its judgments', [s.n, s.choices[s.order[0]].list.length, stepName(s.step)], [13, 2, 'item']);
   // go on: finish combination 1 (5 judgments), the third combination via the sheet, then no sheet at the end of the answer
   await sleep(450);
   await page.click('[data-act="back"]'); await waitNav(R);
   await sleep(450);
   s = await state(page);
   eq(N + 'back from the opened combination → the combination page again', stepName(s.step), 'choice');
-  await page.click('[data-pick="1"]'); await sleep(800);
+  await pickGo(R, 1);
   await doCombo(R, { stopBefore: true });
   await page.click('[data-act="next"]'); await sleep(300);
   sh = await sheetInfo(page);
@@ -190,7 +204,7 @@ async function flow(R) {
   await shot(R, '8-second-answer');
   // second answer: one combination only, then 평가 마치기
   await sleep(450);
-  await page.click('[data-pick="3"]'); await sleep(800);
+  await pickGo(R, 3);
   await doCombo(R, { stopBefore: true });
   const lab3 = await page.evaluate(() => document.querySelector('#dock [data-act="next"]').textContent);
   ok(N + 'last answer: the button finishes with the sheet (' + lab3 + ')', /조합 마치기|Finish this regimen/.test(lab3), lab3);
@@ -220,8 +234,7 @@ async function resume(R) {
   await start(R, { part: 'B' });
   await sleep(450);
   await page.click('[data-act="next"]'); await waitNav(R);
-  await sleep(450);
-  await page.click('[data-pick="1"]'); await sleep(800);
+  await pickGo(R, 1);
   await answerItem(R);
   await page.click('[data-act="next"]'); await waitNav(R);
   await answerItem(R);
@@ -239,12 +252,12 @@ async function beMod(R) {
   const page = R.page, N = '[' + R.name + '] ';
   await start(R, { part: 'A' });
   await sleep(450); await page.click('[data-act="next"]'); await waitNav(R);                 // record → combinations
-  await sleep(450); await page.click('[data-pick="2"]'); await sleep(800);                  // answer 1: combination 2
+  await pickGo(R, 2);                                                                       // answer 1: combination 2
   await doCombo(R, { stopBefore: true }); await page.click('[data-act="next"]'); await sleep(400);
   await page.click('[data-act="mod-eval"][data-k="1"]'); await waitNav(R);                  // + combination 1
   await doCombo(R, { stopBefore: true }); await page.click('[data-act="next"]'); await sleep(400);
   await page.click('[data-act="mod-next"]'); await waitNav(R);                              // next model (combination 3 left out)
-  await sleep(450); await page.click('[data-pick="3"]'); await sleep(800);                  // answer 2: combination 3
+  await pickGo(R, 3);                                                                       // answer 2: combination 3
   await doCombo(R, { stopBefore: true }); await page.click('[data-act="next"]'); await sleep(400);
   await page.click('[data-act="mod-next"]'); await waitNav(R);                              // 평가 마치기 → summary
   let s = await state(page);

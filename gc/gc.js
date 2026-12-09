@@ -1674,7 +1674,7 @@
     elToast.hidden = true;
     closeRef();
     closeDrawer();
-    ui.critOpen = false; ui.ak = {}; ui.akMore = {}; ui.sheet = null; ui.modBusy = false;
+    ui.critOpen = false; ui.ak = {}; ui.akMore = {}; ui.sheet = null; ui.modSel = 0;
     closeConfirm();
     navLockUntil = performance.now() + NAV_LOCK_MS;
     var st = curStep();
@@ -1904,7 +1904,9 @@
       // audit_check: 조합 고르기 화면 — 고른 조합으로 잠그고(바꿀 수 없음) 그 조합의 첫 판정으로. 잠긴 화면(이전으로 돌아옴)은 그대로 다음으로
       var cst = curStep();
       if (isMod() && cst && cst.c) {
-        // 세트 v11: 카드를 누르면 바로 시작한다 (modPick). 여기는 다시 본 화면의 「계속」 / 검토의 「요약으로」 — 평가한 조합이 없으면 고르라는 안내
+        // 세트 v11: 카드를 누르면 선택만 (modPick) — 「계속」 = 고른 조합 시작 · 이미 평가한 조합이면 그 판정으로. 고른 조합이 없으면 다시 본 화면의 「계속」 /
+        //   검토의 「요약으로」 (평가한 조합도 없으면 고르라는 안내)
+        if (ui.modSel) { var msel = ui.modSel; ui.modSel = 0; modStart(cst.u, msel); return; }
         if (!combosOf(cst.u).length) { toast(t('gc.err.pick')); return; }
         if (S.review) { var tdm = reviewTodo(cst.u, -1); if (tdm >= 0) { S.stepIdx = tdm; enterStep(); } else goFinal(); return; }
         S.stepIdx += 1; enterStep(); return;
@@ -2088,22 +2090,19 @@
   // ---- 세트 v11 (모듈형, PI 2026-12-09): 조합 카드를 누르면 → 선택 표시(약 0.4초) → 바로 그 조합의 판정 · 마치면 아래 시트에서 다른 조합 평가 / 다음 모델 ----
   //   modPick = 카드 누름 (이미 평가한 조합이면 그 조합의 마치지 않은 판정으로, 처음이면 평가한 조합에 더함) · modStart = 실제 시작 ·
   //   openSheet / closeSheet / sheetNext = 판정을 마친 뒤의 아래 시트 (ui.sheet = 답변 u; 저장하지 않는 화면 상태 — 다시 열면 마지막 판정의 「다음」)
-  var MOD_GO_MS = 400;
+  // 세트 v11: 카드를 누르면 선택만 표시하고 (다시 누르면 그대로), 「계속」을 눌러야 그 조합으로 넘어간다 (PI 2026-12-09: 바로 넘어가면 이상함)
   function modPick(k) {
     var st = S && S.screen === 'eval' && !staleTab && !askResume && isMod() ? curStep() : null;
-    if (!st || !st.c || ui.modBusy || performance.now() < navLockUntil || !(k >= 1 && k <= outOf(S.order[st.u]).combinations.length)) return;
+    if (!st || !st.c || !(k >= 1 && k <= outOf(S.order[st.u]).combinations.length)) return;
     tick();
-    var u = st.u, idx = S.stepIdx;
-    ui.modBusy = true;
-    var btn = elMain.querySelector('[data-pick="' + k + '"]'), card = btn && btn.closest('.gc-pick');
-    Array.prototype.forEach.call(elMain.querySelectorAll('.gc-pick'), function (x) { x.classList.toggle('go', x === card); x.classList.toggle('dim', x !== card); });
-    var run = function () {
-      ui.modBusy = false;
-      var cs = S && S.screen === 'eval' && !staleTab && !askResume ? curStep() : null;
-      if (!cs || !cs.c || cs.u !== u || S.stepIdx !== idx) return;   // 그동안 화면이 바뀜 (이전 · 다른 탭)
-      modStart(u, k);
-    };
-    if (reduceMotion()) run(); else setTimeout(run, MOD_GO_MS);
+    ui.modSel = k;
+    Array.prototype.forEach.call(elMain.querySelectorAll('[data-pick]'), function (x) {
+      var on = Number(x.getAttribute('data-pick')) === k;
+      x.setAttribute('aria-pressed', String(on));
+      var card = x.closest('.gc-pick');
+      if (card) card.classList.toggle('sel', on);
+    });
+    renderDock();
   }
   function modStart(u, k) {
     var key = S.order[u], b = S.metrics.units[u] || emptyBucket(), at = nowIso(), pk = pickRec(u);
@@ -2162,8 +2161,9 @@
       var k = i + 1, ev = have.indexOf(k) >= 0, list = akIdx(key, k), its = unitItems(key);
       var dn = list.filter(function (x) { return jComplete(its[x]); }).length;
       var tag = !ev ? '' : ' <span class="gc-pick-tag">' + esc(dn >= list.length ? t('gc.mod.tagDone') : t('gc.mod.tagPart', { a: dn, n: list.length })) + '</span>';
-      return '<article class="gc-pick' + (ev ? ' cur' : '') + '">' +
-        '<button type="button" class="gc-pick-btn" data-pick="' + k + '">' +
+      var sel = ui.modSel === k;
+      return '<article class="gc-pick' + (ev ? ' cur' : '') + (sel ? ' sel' : '') + '">' +
+        '<button type="button" class="gc-pick-btn" data-pick="' + k + '" aria-pressed="' + sel + '">' +
           '<span class="cc-head"><span class="cc-no">' + esc(comboName(k)) + tag + '</span><span class="radio-dot" aria-hidden="true"></span></span>' +
           drugChipsHTML(cb, 'span') +
         '</button>' +
@@ -5647,11 +5647,10 @@
       // 세트 v11 환자 기록: 다음 = 조합 보기
       html += '<div class="dock-kicker"><span>' + esc(t('gc.mod.kickerRec', { p: unitPatient(st.u), m: modelLetter(st.u) })) + '</span></div>' + nav(t('gc.mod.toCombos'), true);
     } else if (st.c && isMod()) {
-      // 세트 v11 조합 고르기: 카드를 누르면 바로 시작 — 아래 막대는 이전 (+ 평가한 조합이 있으면 계속 · 검토면 요약으로)
-      var hv = combosOf(st.u).length;
+      // 세트 v11 조합 고르기: 카드 = 선택 표시, 「계속」 = 시작 (고르기 전: 평가한 조합이 있으면 하던 대로 「계속」 · 검토면 요약으로, 없으면 비활성 안내)
+      var hv = combosOf(st.u).length, msl = ui.modSel || 0;
       html += '<div class="dock-kicker"><span>' + esc(t('gc.mod.kickerChoice', { p: unitPatient(st.u), m: modelLetter(st.u) })) + '</span></div>' +
-        (hv || back ? '<div class="dock-nav' + (hv && back ? '' : ' single') + '">' + back +
-          (hv ? '<button type="button" class="btn btn-primary" data-act="next">' + esc(S.review ? t('gc.dock.saveBack') : t('gc.ak.continue')) + '</button>' : '') + '</div>' : '');
+        nav(msl ? t('gc.ak.continue') : hv ? (S.review ? t('gc.dock.saveBack') : t('gc.ak.continue')) : t('gc.ak.pickFirst'), !!(msl || hv));
     } else if (st.c && isAK8()) {
       // 세트 v8 조합 고르기: 고르기 전 = '조합을 골라 주세요' / 「조합 k로 시작」 · 다시 본 화면 = 지금 조합이면 「계속」, 다른 카드면
       //   「조합 k로 바꾸기」 (잠그지 않으므로 '바꿀 수 없습니다' 줄 없음)

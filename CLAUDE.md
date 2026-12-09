@@ -188,12 +188,12 @@
     screen), a continuation goes back to its draft with the previous Part's unsent answers (`settleStarting`); 「이전 검증 이어서 하기」
     parks a session another tab stored meanwhile instead of overwriting it (contract "Sessions of an archived set").
 - **GC = set v11 (built, frozen and live 2026-12-09; PI request 2026-12-09: 5 judgments per answer × combination, modular flow;
-  `docs/GC_CONTRACT.md` "Set v11", site `gc-v11.0`, instrument `ak11`, backend v9.6 — repaste needed):** v9/v10's report and Parts (P051; Part A
+  `docs/GC_CONTRACT.md` "Set v11", site `gc-v11.1`, instrument `ak11`, backend v9.6 — repaste needed):** v9/v10's report and Parts (P051; Part A
   = Claude + DeepSeek, Part B = GPT + GLM), **5 judgments per answer × combination** = ✗ all → △ all → 감점 ✓ → exactly one 감점 없음 ✓
   (`sampling.audit_check` scheme `{disagree: all, minor: all, agree: deducted_first, notmet_ok: 1, total: 5}`; 60 judgments: ✗ 15 · △ 29 · 감점 ✓ 4 ·
   감점 없음 ✓ 12 — most are △ with the Rater on 감점 없음, only 4 are 감점 ✓). **Modular flow** (`gc.flow: "mod"`, `isMod()`; ak9 judgment
   screens shared): patient record page (first answer of each patient only; later answers show the key summary) → combination page (three
-  regimen cards always visible, **one tap** = marked ~0.4 s → starts at once; 「이전」 from a combination's first judgment returns to it) →
+  regimen cards always visible, a tap only **marks** the card, 「계속」 starts it (PI 2026-12-09; v11.0 started at the tap); 「이전」 from a combination's first judgment returns to it) →
   5 judgments → **bottom sheet that stays** (remaining regimens with 「조합 k 평가하기」 + 「다음 모델로」 / last model 「평가 마치기」; no sheet
   when all 3 are done) → summary (combination sub-headings, 「조합 더 평가하기」). No 조합 바꾸기 / confirm in this flow; evaluating more
   is optional. `S.choices[key].list` = every evaluated combination in order; payload `flow: "mod"`, `choices[].combos[]`; safety net needs

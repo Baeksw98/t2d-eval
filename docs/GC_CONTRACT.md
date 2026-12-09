@@ -30,14 +30,14 @@ Set v9 (built 2026-12-09, live 2026-12-09, frozen; replaces v8): P051 only, ever
 (every judgment where the AI audit changed the AI Rater's verdict + agreements, half 감점 / half 감점 없음), the AI Rater's and the AI
 audit's own evidence in separate blocks, the audit's stage-1 independent scoring behind a toggle, no time estimate anywhere (next section).
 Set v11 (built 2026-12-09, live 2026-12-09, frozen; replaces v10): modular flow — patient record, then the three regimens on one page with
-one tap to start, 5 judgments per combination, further combinations optional via a bottom sheet (backend v9.6; next section).
+choose a card + 「계속」 to start, 5 judgments per combination, further combinations optional via a bottom sheet (backend v9.6; next section).
 Every set (v11 and sessions of the archived sets): an unfinished session first asks 「이어서 하기」 / 「처음부터 다시 하기」 ("Restart
 (처음부터 다시)").
 
-## Set v11 — modular flow, 5 judgments per combination (site `gc-v11.0`, backend `2026-12-09.gc-backend-v9.6`, **repaste needed**)
+## Set v11 — modular flow, 5 judgments per combination (site `gc-v11.1`, backend `2026-12-09.gc-backend-v9.6`, **repaste needed**)
 
 **Status:** built 2026-12-09 at the PI's request of that day (5 judgments per answer × combination; the physician evaluates as many
-combinations as they like; patient record first; regimens always visible; one tap on a combination starts it), frozen and made the
+combinations as they like; patient record first; regimens always visible; choose a combination, then 「계속」 starts it), frozen and made the
 active GC set the same day (`cases/active.json` = `{ "set": "v4", "gc_set": "v11" }`). Sessions started on v10 finish on v10
 (「이어서 하기」) or start v11 with 「처음부터 다시 하기」; the landing GC card always starts over.
 - **Data = v9/v10's report** (P051; Part A = Claude + DeepSeek, Part B = GPT + GLM; 2 orders each; AI verdicts, texts, translations and
@@ -55,9 +55,11 @@ active GC set the same day (`cases/active.json` = `{ "set": "v4", "gc_set": "v11
      same patient goes straight to its combination page, which shows the key summary + 「전체 환자 기록 펼치기」): the whole record, no
      regimen; 「조합 보기 →」.
   2. **Combination page**: three cards side by side/stacked, each with its drug chips (regimen always visible; 「처방 자세히」 folded);
-     **one tap** marks the card (~0.4 s), dims the others and starts that combination's 5 judgments (no 「계속」 button; the nav lock
-     guards a double tap). 「이전」 from the first judgment returns here. An evaluated card carries a tag (「평가함」 / 「평가 중 a/5」); tapping it
-     opens its judgments without adding anything. No 조합 바꾸기 / confirm dialog exists in this flow.
+     **a tap only marks the card** (radio, `ui.modSel`; the page does not move; another card moves the mark); **「계속」 then starts** that
+     combination's 5 judgments (PI 2026-12-09, site `gc-v11.1`: going on at the tap itself felt wrong — v11.0 started at once). 「계속」 is
+     disabled (「조합을 골라 주세요」) until a card is marked; once a combination was evaluated, 「계속」 without a mark goes on where the
+     session was (review: 「저장하고 요약으로」). 「이전」 from the first judgment returns here. An evaluated card carries a tag (「평가함」 / 「평가 중 a/5」); marking it
+     and 「계속」 opens its judgments without adding anything. No 조합 바꾸기 / confirm dialog exists in this flow.
   3. **After a combination's 5th judgment** (button 「이 조합 마치기 →」): a bottom sheet
      that stays (closes only by ✕ / Esc / back) lists the combinations not yet evaluated with their drug chips + 「조합 k 평가하기」, and
      「다음 모델로」 (last unit: 「평가 마치기」). No sheet when all three combinations are done (the button then reads 「다음 모델로 →」
