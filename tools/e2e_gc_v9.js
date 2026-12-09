@@ -946,7 +946,7 @@ function checkCites(R, label, got, it, b, who) {
     if (e.t === 'ans' && ok) {
       const nx = g.qs.filter(q => Object.values(RXF).some(k => q.startsWith((R.lang === 'en' ? TE : T)(k) + ' '))).length;
       R.rxf = (R.rxf || 0) + nx;
-      if (nx && /^a\d/.test(R.name)) COVER.rxf.add(`${it.id}|${who}|${nx}`);
+      if (nx && /^a\d/.test(R.name)) COVER.rxf.add(`${it.id}|${who}`);
     }
     if (e.t === 'ev' && e.ko) R.koPsg = (R.koPsg || 0) + 1;
   });
@@ -2923,7 +2923,7 @@ const BACKEND_RUNS = { 'be-b': (b) => runBeB(b), 'be-live-v8': (b) => runBeLiveV
         if (n) wantRx.add(`${id}|${who}`);
         (b.aq || []).filter(x => x.at === 'rx' && looseRx(x.q)).forEach(x => R.check(!!rxField(x.q), `[coverage] ${id}: the JSON quote ${x.q} does not fit the column + value pattern`));
       }); });
-    const gotRx = new Set(Array.from(COVER.rxf).map(k => k.split('|').slice(0, 2).join('|')));
+    const gotRx = COVER.rxf;   // keys `${judgment id}|${who}` (the id itself contains '|')
     const rxMiss = Array.from(wantRx).filter(k => !gotRx.has(k));
     R.check(wantRx.size > 0 && !rxMiss.length, `JSON prescription quotes never shown as column + value: ${rxMiss.join(', ') || 'none'} (of ${wantRx.size} blocks)`);
     R.log(`${COVER.items.size} of ${Object.keys(ITEM).length} judgments checked, orders ${Array.from(COVER.orders).sort().join(' ')}, rubric dialogs on ${COVER.rub.size}, JSON prescription quotes on ${wantRx.size} blocks`);
