@@ -1535,7 +1535,10 @@
       rec.cell = item.cell || '';
       rec.opened.peers = Number(o.peers) || 0;
       rec.opened.cites = Number(o.cites) || 0;   // 「인용 출처」 토글을 연 횟수 (② · ③ 합; GC_Raw 만)
-      if (isAK9()) rec.opened.indep = Number(o.indep) || 0;   // 세트 v9: 「감사의 독립 채점」을 연 횟수 (GC_Raw 만)
+      if (isAK9()) {
+        rec.opened.indep = Number(o.indep) || 0;   // 세트 v9: 「감사의 독립 채점」을 연 횟수 (GC_Raw 만)
+        rec.opened.rubric = Number(o.rubric) || 0;   // 세트 v9: 「채점 기준 전체」 팝업을 연 횟수 (GC_Raw 만)
+      }
     }
     if (isAC(item)) Object.assign(rec, prefFields(item, j, 'a'));
     return rec;
@@ -2556,7 +2559,7 @@
     if (!spec || !onItem()) return;
     tick();
     var D = ensureRefDlg(), first = D.el.hidden;
-    refOpen = idx; fullOpen = false;
+    refOpen = idx; fullOpen = false; rubOpen = false;
     fillRef(spec);
     if (first) {
       refLastFocus = document.activeElement;
@@ -2637,7 +2640,7 @@
     if (!onItem() || !isAK8()) return;
     tick();
     var D = ensureRefDlg(), first = D.el.hidden;
-    refOpen = -1; fullOpen = true;
+    refOpen = -1; fullOpen = true; rubOpen = false;
     fillFull();
     if (first) {
       refLastFocus = document.activeElement;
@@ -2655,18 +2658,74 @@
   function closeRef() {
     if (!refDlgOpen()) return;
     tick();
-    var idx = refOpen, wasFull = fullOpen;
+    var idx = refOpen, wasFull = fullOpen, wasRub = rubOpen;
     refDlg.el.hidden = true; refDlg.bd.hidden = true;
-    refOpen = -1; fullOpen = false;
+    refOpen = -1; fullOpen = false; rubOpen = false;
     if (elDrawer.hidden) {
       document.body.style.overflow = '';
       elLayout.inert = false; $('topbar').inert = false;
     }
     // 연 버튼으로 돌아감 (그 사이 화면을 다시 그렸으면(언어 전환) 같은 reference 의 새 버튼으로)
     var f = refLastFocus && document.body.contains(refLastFocus) ? refLastFocus
-      : wasFull ? elMain.querySelector('[data-act="fullans"]') : (idx >= 0 ? elMain.querySelector('[data-ref="' + idx + '"]') : null);
+      : wasFull ? elMain.querySelector('[data-act="fullans"]') : wasRub ? elMain.querySelector('[data-act="rubric"]')
+        : (idx >= 0 ? elMain.querySelector('[data-ref="' + idx + '"]') : null);
     if (f && f.focus) { try { f.focus({ preventScroll: true }); } catch (_) {} }
     save();
+  }
+  // ---- 세트 v9 (ak9): 「채점 기준 전체」 팝업 (reference 팝업과 같은 대화상자) — 이 판정의 채점 항목 이름 → 적용 대상 → 감점 조건 전체
+  //   (예) → 감점하지 않는 경우 전체 (적용 범위 · 예) → 용어 정의 (접힘). GC_DATA.rubric (cases/expert/gc_rubric_v9.json, 빌드가 판정
+  //   블록의 조건 문구와 같은지 확인 — cases_lib/rubric.py). ② · ③ 「감점 근거」의 단추로 열림: 어느 AI 의 근거도 아닌 같은 채점 기준이므로
+  //   누가 어느 조건을 적용했는지는 표시하지 않음 (그것은 각 블록의 「감점 근거」). 기록 = opened.rubric (연 횟수, GC_Raw 만)
+  var rubOpen = false;
+  function rubricOf(item) { return (isAK9() && G && G.rubric && G.rubric.elements && item && G.rubric.elements[item.element]) || null; }
+  function rubBtnHTML(item) {
+    return rubricOf(item) ? '<button type="button" class="gc-more-btn gc-ak9-rubbtn" data-act="rubric" aria-haspopup="dialog">' + esc(t('gc.ak9.rubBtn')) + '</button>' : '';
+  }
+  function rubDlgHTML(item) {
+    var r = rubricOf(item), terms = (G.rubric && G.rubric.terms) || {};
+    var row = function (x, scope) {
+      var ex = x.examples || [];
+      return '<li><span class="gc-ak9-tag">' + esc(x.label) + '</span><div class="gc-ak9-ct">' +
+        (scope ? '<small class="gc-ak9-scope" lang="ko">' + esc(scope) + '</small> ' : '') + '<span lang="ko">' + esc(x.text) + '</span>' +
+        (ex.length ? '<p class="gc-rub-exk">' + esc(t('gc.ak9.rub.ex')) + '</p><ul class="gc-rub-exs">' +
+          ex.map(function (s1) { return '<li lang="ko">' + esc(s1) + '</li>'; }).join('') + '</ul>' : '') + '</div></li>';
+    };
+    var tl = (r.terms || []).filter(function (k) { return Object.prototype.hasOwnProperty.call(terms, k); });
+    return '<div class="gc-rub">' +
+      '<p class="gc-ak-elem-t gc-rub-el"><span class="gc-elem-id">' + esc(item.element) + '</span><span class="gc-ak-dot" aria-hidden="true"> · </span><span lang="ko">' + esc(r.name) + '</span></p>' +
+      (r.applies ? '<h3 class="mini">' + esc(t('gc.ak9.rub.applies')) + '</h3><p class="gc-rub-app" lang="ko">' + esc(r.applies) + '</p>' : '') +
+      '<h3 class="mini">' + esc(t('gc.ak9.condK')) + '</h3><ul class="gc-ak9-conds gc-rub-list">' + (r.deduct || []).map(function (x) { return row(x, ''); }).join('') + '</ul>' +
+      ((r.exempt || []).length ? '<h3 class="mini">' + esc(t('gc.ak9.exK')) + '</h3><ul class="gc-ak9-conds ex gc-rub-list">' + r.exempt.map(function (x) {
+        return row(x, (x.only_for || []).length ? x.only_for.join('·') + '에만' : '');   // 보고서의 '감점하지 않는 경우 ① [(가)에만]' 과 같은 표기
+      }).join('') + '</ul>' : '') +
+      (tl.length ? '<details class="gc-more gc-rub-terms"><summary>' + esc(t('gc.ak9.rub.terms', { n: tl.length })) + '</summary><dl class="gc-rub-dl">' +
+        tl.map(function (k) { return '<dt lang="ko">' + esc(k) + '</dt><dd lang="ko">' + esc(terms[k]) + '</dd>'; }).join('') + '</dl></details>' : '') +
+    '</div>';
+  }
+  function fillRub() {
+    var D = ensureRefDlg();
+    D.close.setAttribute('aria-label', t('gc.close'));
+    D.title.textContent = t('gc.ak9.rub.title');
+    D.who.textContent = ''; D.who.hidden = true;
+    D.body.innerHTML = srcNoteHTML() + rubDlgHTML(curItem());
+  }
+  function openRub() {
+    if (!onItem() || !rubricOf(curItem())) return;
+    tick();
+    var D = ensureRefDlg(), first = D.el.hidden;
+    refOpen = -1; fullOpen = false; rubOpen = true;
+    fillRub();
+    if (first) {
+      refLastFocus = document.activeElement;
+      D.el.hidden = false; D.bd.hidden = false;
+      document.body.style.overflow = 'hidden';
+      elLayout.inert = true; $('topbar').inert = true;
+    }
+    var j = jm(curItem());
+    j.opened.rubric = (Number(j.opened.rubric) || 0) + 1;
+    save();
+    D.body.scrollTop = 0;
+    try { D.close.focus({ preventScroll: true }); } catch (_) {}
   }
   // 인용문이 들어 있는 원문 발췌 (채점 항목의 가이드라인 원문 source.quote 의 ' … ' 조각 index)
   function locateSegs(item, quote) {
@@ -5079,7 +5138,7 @@
   //   않는 경우 ① (적용 범위) · 「인용 근거」 = 답 인용 (답 x.y · 조합 k 처방; 그 자리에서 그대로 찾지 못하면 한 줄) → 읽은 답 → 기록
   //   인용 → 근거 '(가)-1' (가이드라인 = 국문 번역 위 + 원문 아래 · 채점 원칙 · 환자 기록 대조 · 국내 허가사항 · HIRA). 같은 인용이
   //   두 블록에 있어도 각 블록에 따로 (PI 「감사의 인용근거가 채점기의 인용근거와 다를 수 있는」)
-  function ak9CondHTML(b) {
+  function ak9CondHTML(b, item) {   // item: 「채점 기준 전체」 단추를 둘 판정 (② · ③ 의 「감점 근거」만 — 감사의 독립 채점에는 두지 않음)
     var h = '';
     if ((b.conds || []).length) {
       h += '<h4 class="mini gc-ak9-h">' + esc(t('gc.ak9.condK')) + '</h4><ul class="gc-ak9-conds">' + b.conds.map(function (c) {
@@ -5092,7 +5151,7 @@
           (x.scope ? '<small class="gc-ak9-scope">' + esc(x.scope) + '</small> ' : '') + esc(x.text) + '</span></li>';
       }).join('') + '</ul>';
     }
-    return h;
+    return h && item ? h + rubBtnHTML(item) : h;
   }
   // 인용 근거 목록 (n = 인용 수 · 같은 자리의 답 인용 · 기록 인용은 한 제목 아래에 모음)
   function ak9CiteList(b) {
@@ -5108,9 +5167,22 @@
     return l;
   }
   function ak9HasGuide(list) { return list.some(function (c) { return c.t === 'ev' && c.e.kind === 'guide'; }); }
+  // 처방 표를 JSON 조각으로 인용한 답 인용 ('"drug": "insulin glargine"', 결과 F4): 칸 이름 + 값으로 보이고, 이 조합의 처방 표에 그
+  //   칸 · 그 값(대소문자 · 공백 차이 무시)이 있으면 찾은 인용
+  var AK9_RXF = { drug: 'gc.ak9.rxF.drug', 'class': 'gc.ak9.rxF.class', dose: 'gc.ak.rx.dose', frequency: 'gc.ak.rx.freq', decision: 'gc.ak.rx.decision',
+    titration: 'gc.ak.rx.titration', alternatives: 'gc.ak9.rxF.alt', reimbursement: 'gc.ak9.rxF.cover', monthly_cost_krw: 'gc.ak9.rxF.cost' };
+  function ak9RxField(q) {
+    var m = /^\s*"([A-Za-z_]+)"\s*:\s*"([^"]*)"\s*$/.exec(String(q || ''));
+    return m && Object.prototype.hasOwnProperty.call(AK9_RXF, m[1]) ? { f: m[1], v: m[2] } : null;
+  }
+  function ak9RxFieldFound(out, c, fx) {
+    var cb = out && out.combinations && out.combinations[c - 1];
+    var nm = function (s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim().toLowerCase(); };
+    return !!cb && nm(fx.v) !== '' && (cb.prescription || []).some(function (rx) { return nm(rx[fx.f]) === nm(fx.v); });
+  }
   // 답 인용이 그 자리(이 조합의 답 x.y · 이 조합의 처방 표)에 그대로 있는지 ('…' 로 이은 조각 · 공백 · 따옴표 모양 차이 무시)
   function ak9AnsFound(out, item, x) {
-    if (x.at === 'rx') return akInRx(out, item.combo, x.q);
+    if (x.at === 'rx') { var fx = ak9RxField(x.q); return fx ? ak9RxFieldFound(out, item.combo, fx) : akInRx(out, item.combo, x.q); }
     var ap = answerParts(out, item.combo, x.at);
     return akSpans(ap.text, x.q).length > 0 || (!!ap.callout && akSpans(ap.callout.text, x.q).length > 0);
   }
@@ -5125,7 +5197,9 @@
       if (c.t === 'ans') {
         var lbl = c.at === 'rx' ? t('gc.ak9.ansRx', { c: item.combo }) : t('gc.ak9.ansQ', { q: c.at });
         return '<li class="gc-ak-ent"><p class="gc-ak-ent-src">' + esc(lbl) + '</p>' + c.xs.map(function (x) {
-          return '<blockquote class="gc-ak-cq ' + who + '" lang="ko">' + esc(x.q) + '</blockquote>' +
+          var fx = c.at === 'rx' ? ak9RxField(x.q) : null;
+          return (fx ? '<blockquote class="gc-ak-cq ' + who + '"><span class="gc-ak9-rxf">' + esc(t(AK9_RXF[fx.f])) + '</span> <span lang="ko">' + esc(fx.v) + '</span></blockquote>'
+            : '<blockquote class="gc-ak-cq ' + who + '" lang="ko">' + esc(x.q) + '</blockquote>') +
             (ak9AnsFound(out, item, x) ? '' : '<p class="qloc miss">' + esc(t('gc.ak9.ansNf')) + '</p>');
         }).join('') + '</li>';
       }
@@ -5149,7 +5223,7 @@
   }
   // ② AI 채점 (ak9): 판정 → 채점 항목(ID · 제목) → 감점 유형 → 판정 사유 → [감점 근거] [인용 근거 n]
   function ak9RaterStepHTML(item, out) {
-    var r = item.rater, why = screenTerms(r.reason || '').trim(), cond = ak9CondHTML(r), cites = ak9CiteList(r);
+    var r = item.rater, why = screenTerms(r.reason || '').trim(), cond = ak9CondHTML(r, item), cites = ak9CiteList(r);
     var tg = (cond ? akTglHTML('crit', t('gc.ak9.tglCond'), 0) : '') + (cites.length ? akTglHTML('r', t('gc.ak9.tglCite'), cites.n) : '');
     return stepHTML(2, 'gc-rater gc-ak-raterstep gc-ak9', stepHeadHTML(2, esc(t('gc.ak.raterK')), '', vdHTML(r.verdict)) +
       '<div class="gc-ak-blk gc-ak-elem">' +
@@ -5206,7 +5280,7 @@
   // ③ AI 감사 (ak9, 질문 1에 답하면 열림): 표시 + 한 줄 (✗ 보정 전 → 후 · △ · ✓) → 감사 사유 → AI 채점의 잘못 → [감점 근거] [인용 근거 n]
   //   [감사의 독립 채점]
   function ak9AuditStepHTML(item, out) {
-    var a = auditOf(item, 1), expl = screenTerms(a.explanation || '').trim(), cond = ak9CondHTML(a), cites = ak9CiteList(a), ind = a.indep;
+    var a = auditOf(item, 1), expl = screenTerms(a.explanation || '').trim(), cond = ak9CondHTML(a, item), cites = ak9CiteList(a), ind = a.indep;
     var tg = (cond ? akTglHTML('critA', t('gc.ak9.tglCond'), 0) : '') + (cites.length ? akTglHTML('a', t('gc.ak9.tglCite'), cites.n) : '') +
       (ind ? akTglHTML('ind', t('gc.ak9.tglInd'), 0) : '');
     return stepHTML(3, 'gc-audit gc-ak-audit gc-ak9 ' + markOf(a.mark).key, stepHeadHTML(3, esc(t('gc.audit.title')), '', mkHTML(a.mark)) +
@@ -5813,7 +5887,7 @@
     var when = isNaN(d.getTime()) ? '' : t('gc.parked.date', { m: d.getMonth() + 1, d: d.getDate() });
     var part = esc(partLabel(p) || S.part || ''), line;
     if (isAKSess()) {
-      var uNow = S.screen === 'final' ? nUnits() : curStep().u + 1;
+      var uNow = S.screen === 'final' ? nUnits() : (STEPS[resumeIdx()] || curStep()).u + 1;
       line = t((isAK8() ? 'gc.ak8.resume.' : 'gc.resume.') + (when ? 'lineAkHtml' : 'lineAkNdHtml'),
         { when: esc(when), part: part, p: esc(unitPatient(uNow - 1)), l: modelLetter(uNow - 1), u: uNow, n: nUnits(), done: doneN });
     } else line = t(when ? 'gc.resume.lineHtml' : 'gc.resume.lineNdHtml', { when: esc(when), part: part, done: doneN, total: c.total });
@@ -5832,10 +5906,19 @@
       '</section>';
     elDock.innerHTML = '';
   }
+  // 세트 v9 (결과 SF-1): 이어서 할 단계 — 저장된 단계가 이미 마친 단계(고른 조합 · 다 답한 판정)이고 첫 미완료 단계보다 앞이면 (휴대폰의
+  //   뒤로 가기로 「이전」을 거듭하다 페이지를 떠남) 첫 미완료 단계. 그 밖 · 검토 중 · v1–v8 = 저장된 단계 그대로
+  function resumeIdx() {
+    if (!S || S.screen !== 'eval' || !isAK9() || S.review || !STEPS.length) return S ? S.stepIdx : 0;
+    var st = curStep(), td = firstTodo(-1);
+    if (!st || td < 0 || td <= S.stepIdx) return S.stepIdx;
+    var done = st.c ? !!chosenCombo(st.u) : (st.i >= 0 && jComplete(unitItems(S.order[st.u])[st.i]));
+    return done ? td : S.stepIdx;
+  }
   // 이어서 하면 어디부터인지: 마무리 화면 · (audit_check) 모델 B 조합 고르기 / 모델 B 판정 2 · 판정 7 · 조합 묶음 2 · 답변 2
   function resumeWhere() {
     if (S.screen === 'final') return t('gc.resume.at.final');
-    var st = curStep();
+    var st = STEPS[resumeIdx()] || curStep();
     if (!st) return '';
     if (isAK8()) return st.c ? t('gc.ak8.resume.at.choice', { p: unitPatient(st.u), m: modelLetter(st.u) })
       : t('gc.ak8.resume.at.akItem', { p: unitPatient(st.u), m: modelLetter(st.u), k: akPos(st.u, st.i).k });
@@ -5845,7 +5928,9 @@
     return t('gc.resume.at.unit', { n: st.u + 1 });
   }
   // 「이어서 하기」(또는 묻지 않고 이어서: ?resume=1 · gc:resume_once) = 예전 부팅의 이어서 하기와 같음
-  function resumeSession(auto) {
+  // keep: 앱이 스스로 다시 불러온 경우(다른 탭에서 이어받기 · 불러오기 재시도 · 예전 방식 이어서 — gc:resume_once)는 있던 단계 그대로.
+  //   사람이 돌아와 「이어서 하기」(질문 화면 또는 첫 화면 배너의 ?resume=1)를 누른 경우에만 SF-1 (첫 미완료 단계부터)
+  function resumeSession(auto, keep) {
     if (!S || staleTab || leaving) return;
     tick();   // 묻는 동안의 시간은 세지 않는다 (T.last 만 지금으로)
     var waitFlush = null;
@@ -5865,6 +5950,11 @@
       }
     }
     askResume = false;
+    var ri = keep ? S.stepIdx : resumeIdx();   // 세트 v9: 마친 단계에서 떠났으면 첫 미완료 단계부터 (SF-1)
+    if (ri !== S.stepIdx) {
+      S.stepIdx = ri;
+      if (S.switchRun != null && STEPS[ri].u !== S.switchRun) { S.switchRun = null; S.switchRunMax = null; }
+    }
     S.metrics.resumes += 1;
     S.device.last_resume = deviceInfo();
     save();
@@ -5888,6 +5978,8 @@
     var sameStored = function () {
       var st0 = readStored();
       if (!st0 || st0.v !== 2 || st0.session_id !== S.session_id) { becomeStale(true); return false; }
+      // 묻는 동안 다른 탭이 이 세션을 마쳤으면(제출) 지우지 않고 그 상태(완료 화면)로 (결과 SF-2: 마친 Part 가 '처음부터 다시'로 대체되지 않게)
+      if (st0.screen === 'done') { resumeSession(false); return false; }
       dropDelivered(S, st0.sent_ids);
       mergeOutbox(S, st0.outbox);   // 다른 탭이 이 세션에 더 쌓은 응답 (이미 보낸 것은 빼고)
       return true;
@@ -5906,7 +5998,8 @@
     });
   }
   function restartNowFresh() {
-    var old = S;
+    var old = S, c1 = readStored();
+    if (c1 && c1.v === 2 && c1.session_id === old.session_id && c1.screen === 'done') { resumeSession(false); return; }   // SF-2 (마친 세션은 지우지 않음)
     if (!dropSession(old)) {
       var c0 = readStored();
       if (!c0 || c0.session_id !== old.session_id) becomeStale(true); else toast(t('gc.err.restart'), 5000);
@@ -6112,6 +6205,7 @@
     else if (act === 'elig-back') { draft.eligible = ''; render(); window.scrollTo(0, 0); var eb = elMain.querySelector('[data-elig="yes"]'); if (eb) eb.focus(); }
     else if (act === 'patient') openDrawer();
     else if (act === 'fullans') openFull();   // 세트 v8: 「전체 답변 보기」 팝업
+    else if (act === 'rubric') openRub();   // 세트 v9: 「채점 기준 전체」 팝업
     else if (act === 'crit') {
       ui.critOpen = !ui.critOpen;
       var gcc = $('gcCrit');
@@ -6235,7 +6329,10 @@
     // 펼침 상태를 되살린다 (toggle 기록은 이미 열어 본 것이므로 그대로)
     open.forEach(function (i) { var d = ds[i]; if (d && !d.open) d.open = true; });
     if (!elDrawer.hidden && S && S.screen === 'eval') fillDrawer();
-    if (refDlgOpen()) { if (fullOpen && onItem()) fillFull(); else if (!fullOpen && REFS[refOpen]) fillRef(REFS[refOpen]); else closeRef(); }
+    if (refDlgOpen()) {
+      if (fullOpen && onItem()) fillFull(); else if (rubOpen && onItem()) fillRub();
+      else if (!fullOpen && !rubOpen && REFS[refOpen]) fillRef(REFS[refOpen]); else closeRef();
+    }
     paintChrome();
     window.scrollTo(0, y);
     if (focusSel) { var f = elDock.querySelector(focusSel); if (f) try { f.focus({ preventScroll: true }); } catch (_) {} }
@@ -6658,7 +6755,7 @@
     var once = ssGet(RESUME_ONCE_SS);
     ssSet(RESUME_ONCE_SS, '');
     if (S && (S.screen === 'eval' || S.screen === 'final')) {
-      if (URL_RESUME || (once && once === S.session_id)) resumeSession(true);
+      if (URL_RESUME || (once && once === S.session_id)) resumeSession(true, !URL_RESUME);
       else { askResume = true; render(); focusTopShown(function () { return askResume && !staleTab; }); }
     } else {
       render();

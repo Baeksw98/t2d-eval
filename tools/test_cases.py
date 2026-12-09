@@ -1921,6 +1921,187 @@ for bad_rule, why in (({'objections': 3, 'ok': {'met-ok': 1, 'notmet-ok': 1}, 't
 ok('select_audit_check.rule_error accepts the v7 and v8 forms', not select_audit_check.rule_error({'objections': 6, 'ok': {'met-ok': 1, 'notmet-ok': 1}})
    and not select_audit_check.rule_error({'objections': 3, 'ok': 1, 'total': 4}))
 
+# =====================================================================================================================
+# Set v9 (format 5 report, screen ak9; PI 2026-12-09) — screen words, record quotes, the 8-per-combination rule re-derived
+# from the report (independently of select_audit_check), the 「채점 기준 전체」 rubric data and its build checks
+# =====================================================================================================================
+from cases_lib import gc_parse5, rubric  # noqa: E402
+
+for raw, want in (('충족으로 본다', '감점 없음으로 본다'), ('충족으로 봅니다', '감점 없음으로 봅니다'), ('충족으로 보되 감점', '감점 없음으로 보되 감점'),
+                  ('충족이다', '감점 없음이다'), ('충족이므로', '감점 없음이므로'), ('충족 판정', '감점 없음 판정'), ('충족을 주었다', '감점 없음을 주었다'),
+                  ('Met (−1)', '감점'), ('Not met (0)', '감점 없음'), ('Rater는', 'AI 채점은'),
+                  ('기준 충족으로 본다', '기준 충족으로 본다'), ('조건을 충족하지 않는다', '조건을 충족하지 않는다'), ('미충족이므로', '미충족이므로'),
+                  ('answer_quotes를 본다', '답 인용을 본다'), ('answer_quotes가', '답 인용이'), ('answer_quotes에', '답 인용에'),
+                  ('exception을', '예외를'), ('exception이', '예외가'), ('exception으로', '예외로'), ('exception', '예외'),
+                  ('next_visit 값', '다음 방문 값')):
+    eq('v9 screen_text %r → %r (verdict noun 충족 → 감점 없음; 기준 충족 · the verb 충족하다 kept; field names in Korean with '
+       'the particle fixed)' % (raw, want), gc_parse5.screen_text(raw), want)
+
+SER9 = {'LDL': ['12개월 전 97mg/dL', '현재 96mg/dL'], 'HbA1c': ['3개월 전 8.1%', '현재 8.7%'], 'SBP': ['3개월 전 132mmHg', '현재 130mmHg'],
+        'DBP': ['3개월 전 80mmHg', '현재 80mmHg']}
+eq('v9 record_quote: a bare value of exactly one series gets the series name; a stray ")" is dropped; any other quote is kept',
+   [gc_parse5.record_quote('현재 96mg/dL', SER9), gc_parse5.record_quote('3개월 전 132mmHg)', SER9), gc_parse5.record_quote('HbA1c 8.7%', SER9),
+    gc_parse5.record_quote('BMI 27.1 kg/m²', SER9)],
+   [('LDL · 현재 96mg/dL', None), ('SBP · 3개월 전 132mmHg', None), ('HbA1c 8.7%', None), ('BMI 27.1 kg/m²', None)])
+ok('v9 record_quote: a bare value in no series or in two series is refused [bad-record-quote]',
+   gc_parse5.record_quote('현재 999mg/dL', SER9)[0] is None and '[bad-record-quote]' in gc_parse5.record_quote('현재 999mg/dL', SER9)[1]
+   and gc_parse5.record_quote('현재 96mg/dL', dict(SER9, TG=['현재 96mg/dL']))[0] is None
+   and 'LDL, TG' in gc_parse5.record_quote('현재 96mg/dL', dict(SER9, TG=['현재 96mg/dL']))[1])
+
+man9 = json.loads((common.CASES / 'sets' / 'v9.json').read_text(encoding='utf-8'))
+g9, smp9 = man9['gc'], man9['gc']['sampling']
+Pv9 = common.Problems()
+mods9 = common.load_models(Pv9)
+units9 = {}
+for f in man9['sources']['gc']:
+    for u in gc_parse.parse(common.CASES / 'sources' / f, mods9, Pv9):
+        units9[u['key']] = u
+ok('v9 source (format 5) parses without errors: P051 × 4 models', not Pv9.errors and sorted(units9) == sorted(
+    'P051_' + m for m in ('claude', 'deepseek', 'gpt', 'glm')), Pv9.errors[:3])
+recs9 = [r for u in units9.values() for r in u['all'].values()]
+ok('v9: the audit\'s marks agree with its final verdict (✗ ⟺ final ≠ AI Rater; △ / ✓ keep the AI Rater\'s verdict)',
+   all((r['audits'][0]['mark'] == 'major') == (r['audits'][0]['final'] != r['rater']['verdict']) for r in recs9))
+CELLS9 = ('major', 'met-minor', 'notmet-minor', 'met-ok', 'notmet-ok')
+
+
+def cell9(rec):
+    a, v = rec['audits'][0], rec['rater']['verdict']
+    if a['final'] != v:
+        return 'major'
+    return ('met-' if v == 'deducted' else 'notmet-') + ('ok' if a['mark'] == 'ok' else 'minor')
+
+
+def rk9(i):
+    return (hashlib.sha256(('%s|%s' % (smp9['seed'], i)).encode('utf-8')).hexdigest(), i)
+
+
+def frame9(a, c):
+    return [r for r in units9[a]['all'].values() if r['combo'] == c and int(r['question'].split('.')[0]) in smp9['phases']]
+
+
+TOTAL9, MINOR1 = smp9['audit_check']['total'], smp9['audit_check']['minor_first']
+eq('v9 rule = the PI\'s answers (every ✗, agreements half 감점 / half 감점 없음, △ first, 8 per combination; Phases 2–5)',
+   [smp9['audit_check'], smp9['phases'], smp9['eligible']],
+   [{'disagree': 'all', 'agree': 'verdict_half', 'minor_first': 1, 'total': 8}, [2, 3, 4, 5], 'all'])
+sel9 = {pid: {i['id']: i for i in lst} for pid, lst in g9['items'].items()}
+bad9, exp_str9, short9, maj_all9 = [], {}, [], 0
+for p in g9['parts']:
+    pid, seq0 = p['id'], p['sequences'][0]
+    mdls = list(dict.fromkeys(a.split('_')[1] for a in seq0))
+    exp_str9[pid] = {}
+    for a in seq0:
+        par = mdls.index(a.split('_')[1]) % 2          # one patient: the checkerboard parity = the model's place
+        exp_str9[pid][a] = {}
+        for c in (1, 2, 3):
+            by = {k: sorted((r['id'] for r in frame9(a, c) if cell9(r) == k), key=rk9) for k in CELLS9}
+            want = {k: 0 for k in CELLS9}
+            want['major'] = min(TOTAL9, len(by['major']))
+            maj_all9 += len(by['major'])
+            md = sum(1 for i in by['major'][:want['major']] if units9[a]['all'][i]['rater']['verdict'] == 'deducted')
+            mm = want['major'] - md
+            room = TOTAL9 - want['major']
+            nm, nn = room // 2, room // 2
+            if room % 2:      # the odd place: towards half and half of the frame's AI Rater verdicts; a tie → the checkerboard
+                gm, gn = abs(md + nm + 1 - (mm + nn)), abs(md + nm - (mm + nn + 1))
+                if gm < gn or (gm == gn and (c - 1 + par) % 2 == 0):
+                    nm += 1
+                else:
+                    nn += 1
+            am, an = len(by['met-minor']) + len(by['met-ok']), len(by['notmet-minor']) + len(by['notmet-ok'])
+            if nm > am:
+                nn, nm = nn + nm - am, am
+                short9.append((pid, a, c, 'met'))
+            if nn > an:
+                nm, nn = nm + min(nn - an, am - nm), an
+                short9.append((pid, a, c, 'notmet'))
+            for v, n in (('met', nm), ('notmet', nn)):
+                mi, okc = v + '-minor', v + '-ok'
+                want[mi] = min(MINOR1, len(by[mi]), n)
+                want[okc] = min(n - want[mi], len(by[okc]))
+                want[mi] += min(n - want[mi] - want[okc], len(by[mi]) - want[mi])
+            got = {k: sorted((i for i in sel9[pid] if i.startswith('%s|C%d|' % (a, c)) and sel9[pid][i]['cell'] == k), key=rk9) for k in CELLS9}
+            for k in CELLS9:
+                if got[k] != by[k][:want[k]]:
+                    bad9.append((pid, a, c, k, got[k], by[k][:want[k]]))
+            if sum(want.values()) != TOTAL9:
+                bad9.append((pid, a, c, 'total', sum(want.values())))
+            exp_str9[pid][a]['C%d' % c] = {k: {'N': len(by[k]), 'n': want[k]} for k in CELLS9}
+ok('v9 selection re-derived from the report: per answer × combination every ✗ (census), the other places agreements split 감점 / '
+   '감점 없음 (odd place towards half and half, tie by the checkerboard), inside a verdict 1 △ first then ✓, each cell by '
+   'sha256(seed|id); exactly 8 everywhere (%d ✗ in the frames, all taken)' % maj_all9, not bad9, bad9[:3])
+eq('v9 gc.sampling.strata = the re-derived N / n per answer × combination × cell', smp9['strata'], exp_str9)
+eq('v9: 96 judgments (2 Parts × 2 answers × 3 combinations × 8), the cells of the selection', [sum(len(v) for v in sel9.values()),
+   sorted({i['cell'] for v in sel9.values() for i in v.values()})], [96, sorted(CELLS9)])
+if short9:
+    print('    note: v9 frames where one verdict had too few agreements: %s' % short9)
+
+G9 = common.read_window_js(ROOT / 'gc/data/sets/v9/gc_items.js', 'GC_DATA')
+TX9 = []
+
+
+def _walk9(o, path):
+    if isinstance(o, str):
+        TX9.append((path, o))
+    elif isinstance(o, list):
+        for k, x in enumerate(o):
+            _walk9(x, '%s.%d' % (path, k))
+    elif isinstance(o, dict):
+        for k, x in o.items():
+            if k not in ('id', 'unit', 'element', 'cell', 'stratum', 'why', 'combo', 'target_key', 'base_id'):
+                _walk9(x, '%s.%s' % (path, k))
+
+
+for u in G9['units'].values():
+    for it in u['items']:
+        _walk9({k: v for k, v in it.items() if k not in ('source',)}, it['id'])
+_walk9(G9.get('rubric') or {}, 'rubric')
+RE9 = {'verdict noun 충족': re.compile(r'충족(?![하한할함합했해되된될됨됩됐돼시])'), 'Met / Not met': re.compile(r'(^|[^A-Za-z])(Not met|Met)(?![A-Za-z])'),
+       'Rater': re.compile(r'(^|[^A-Za-z])Rater(?![A-Za-z])'), 'field name': re.compile(r'answer_quotes|exception|next_visit|deduct_if|guideline_text'),
+       'particle': re.compile(r'답 인용를|답 인용가|예외을|예외이(?!다|며|고|므로|라|었|나|지|면|어|니)')}
+hits9 = {k: [(pth, t[max(0, m.start() - 20):m.end() + 20]) for pth, t in TX9 for m in [rx.search(t)] if m and not (
+    k == 'verdict noun 충족' and re.search(r'기준 미?충족', t[max(0, m.start() - 4):m.end()]))] for k, rx in RE9.items()}
+ok('v9 screen data (%d texts incl. the rubric): no verdict noun 충족 (only 기준 충족 and the verb 충족하다 / 충족되다), no '
+   'Met / Not met, no "Rater", no rubric field name, no broken particle' % len(TX9), not any(hits9.values()),
+   {k: v[:2] for k, v in hits9.items() if v})
+rq9 = [(it['id'], q) for u in G9['units'].values() for it in u['items'] for b in [it['rater'], it['audits'][0], it['audits'][0].get('indep') or {}]
+       for q in b.get('rq') or []]
+ok('v9 record quotes: no bare value without its series name (%d quotes; e.g. "HbA1c · 현재 8.7%%")' % len(rq9),
+   not [x for x in rq9 if re.match(r'^(?:현재|\d+개월 전) \S+\)?$', x[1])], [x for x in rq9 if re.match(r'^(?:현재|\d+개월 전) \S+\)?$', x[1])][:3])
+
+# the rubric: GC_DATA.rubric = rubric.attach(screen units, file); the build's checks refuse each kind of drift
+RUBF9 = common.CASES / g9['expert']['rubric']
+rdoc9 = json.loads(RUBF9.read_text(encoding='utf-8'))
+shown9 = sorted({it['element'] for u in G9['units'].values() for it in u['items']})
+Pr9 = common.Problems()
+rub9 = rubric.attach(G9['units'], rdoc9, Pr9, 'v9', 'gc_rubric_v9.json')
+ok('v9 rubric: attach on the built screen units gives GC_DATA.rubric exactly, no problem (%d elements, %d definitions)'
+   % (len(shown9), len((rub9 or {}).get('terms', {}))), not Pr9.errors and rub9 == G9.get('rubric') and sorted(rub9['elements']) == shown9,
+   Pr9.errors[:3])
+ok('v9 rubric file: source = the confirmed rubric (file, commit, blob recorded), every edited definition keeps its original',
+   all(rdoc9['source'].get(k) for k in ('file', 'commit', 'blob', 'confirmed'))
+   and all(v.get('orig') and v['orig'] != v['text'] for v in rdoc9['terms'].values() if v.get('edited')))
+
+
+def rub_neg(label, mutate, tag):
+    d = json.loads(json.dumps(rdoc9))
+    mutate(d)
+    P = common.Problems()
+    r = rubric.attach(G9['units'], d, P, 'v9', 'gc_rubric_v9.json')
+    ok('v9 rubric check refuses %s %s' % (label, tag), r is None and any(tag in e for e in P.errors), P.errors[:2])
+
+
+el9 = next(it for u in G9['units'].values() for it in u['items'] if it['rater'].get('conds'))
+cond9 = el9['rater']['conds'][0]['part']
+term_el9 = next(e for e in shown9 if rdoc9['elements'][e].get('terms'))
+term9 = rdoc9['elements'][term_el9]['terms'][0]
+plain9 = next(t for t, v in rdoc9['terms'].items() if not v.get('edited'))
+rub_neg('a changed 감점 조건 text', lambda d: [x.update(text=x['text'] + ' (수정)') for x in d['elements'][el9['element']]['deduct'] if x['label'] == cond9], '[rubric-mismatch]')
+rub_neg('a renamed element', lambda d: d['elements'][el9['element']].update(name=d['elements'][el9['element']]['name'] + ' 2'), '[rubric-mismatch]')
+rub_neg('a missing element', lambda d: d['elements'].pop(el9['element']), '[missing-rubric]')
+rub_neg('a missing definition', lambda d: d['terms'].pop(term9), '[missing-term]')
+rub_neg('a definition changed without its original', lambda d: d['terms'][plain9].update(text=d['terms'][plain9]['text'] + ' 수정'), '[stale-term]')
+rub_neg('a malformed file', lambda d: d.pop('terms'), '[bad-rubric]')
+
 shutil.rmtree(SCRATCH, ignore_errors=True)
 print('\n%d passed, %d failed' % (passed, failed))
 sys.exit(1 if failed else 0)

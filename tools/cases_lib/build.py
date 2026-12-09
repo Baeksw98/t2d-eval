@@ -3,7 +3,7 @@ import hashlib
 import json
 import pathlib
 
-from . import blinding, ca_parse, design, gc_parse, tracks, validate
+from . import blinding, ca_parse, design, gc_parse, rubric, tracks, validate
 from .common import CASES, SET_ID_RE, load_json, rel, window_js
 
 
@@ -342,9 +342,21 @@ def _build_gc_tracks(b, man, models, src_base, problems, where, sid, cases_dir, 
     gc_units, parts, backend_units, sources, stats = res
     front = tracks.front_units(gc_units)
     content = {'units': front, 'sources': sources}
+    rub = None
+    if gc['expert'].get('rubric'):   # set v9~: the full rubric of the shown elements (「채점 기준 전체」, cases_lib/rubric.py)
+        rpath = pathlib.Path(cases_dir) / gc['expert']['rubric']
+        d = load_json(rpath, problems)
+        rub = rubric.attach(front, d, problems, where, rel(rpath)) if d is not None else None
+        if rub is None:
+            return None
+        blinding.check(models, problems, extra=[(rel(rpath), '채점 기준 전체 · ' + lbl, s) for lbl, s in rubric.texts(rub)])
+        content['rubric'] = rub   # only when present: the data_version of the sets without it is unchanged
     gdv = man['data_version']['gc'] or content_version(sid, 'gc', content)
     b.gc_data = {'data_version': gdv, 'set_id': sid, 'scope': gc.get('scope') or '', 'tracks': True, 'units': front,
                  'sources': sources}
+    if rub is not None:
+        b.gc_data['rubric'] = rub
+        b.notes.append('GC 채점 기준 전체: 항목 %d개 · 용어 정의 %d개 (%s)' % (len(rub['elements']), len(rub['terms']), gc['expert']['rubric']))
     if gc.get('verdict_style'):
         b.gc_data['verdict_style'] = gc['verdict_style']
     if gc.get('screen'):   # set v8~: the screen generation ('ak8' / 'ak9'), gc/gc.js isAK8() / isAK9()

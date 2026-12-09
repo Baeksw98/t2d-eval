@@ -21,7 +21,8 @@ Each block is a list of bullets:
   - Rater의 잘못 [<cat> · <cat>]: <text>              stage 2 only, exactly one when △/✗, none when ✓
   - 답 인용 [답 x.y]: “…” | 답 인용 [처방]: “…” | 답 인용: 없음
   - 읽은 답: <text>
-  - 기록 인용: “…”
+  - 기록 인용: “…”                                    a bare lab value ('현재 96mg/dL') gets its series name from the
+                                                       report's patient record ('LDL · 현재 96mg/dL'; record_quote)
   - 근거 (가)-1 · <source> · <page>: “…”              guideline (ADA / ADA/EASD: English), HIRA / 국내 허가사항 (Korean),
                                                        환자 기록 (a rubric note), 보정 규칙(SPEC § 5) (a scoring rule)
 
@@ -34,7 +35,7 @@ Record (one per judgment, the format-3 shape so the selection and the build work
   fmt 5, criterion '' (the element's full criterion is not in the report; each block names the condition it applied),
   source None.
   conds [{part '(가)', text}], exempts [{no '①', scope '(가)에만' | '', text}], aq [{at 'x.y' | 'rx', q}], read [text],
-  rq [record quote], ev [{id '(가)-1', kind guide|hira|label|record|rule, src, page, quote}].
+  rq [record quote as shown], ev [{id '(가)-1', kind guide|hira|label|record|rule, src, page, quote}].
 
 Screen texts (screen_text, applied here to every Korean text the evaluators read — never to a verbatim quote of the CDSS
 answer, the patient record or a guideline): the report's working words become the screen's (PI 2026-12-09 「판정표현도 항상
@@ -125,7 +126,11 @@ _RE_PART = re.compile(r'(?<![A-Za-z_])part' + _JOSA + r'(?![A-Za-z_])')
 # Met / Not met (report words) → 감점 / 감점 없음; the particle that follows already has its after-consonant form in the report
 _RE_VERD = re.compile(r'(?<![A-Za-z])(?:감점 기준\s*)?(Not\s+met(?:\s*\(\s*0\s*\))?|Met(?:\s*\(\s*[−\-–]\s*1\s*\))?)(?![A-Za-z])')
 # the noun 충족 as a verdict (Not met); 미충족 / 불충족 / 'X 기준 충족' / the verb forms (충족하… / 충족되… / 충족한…) are left alone
-_RE_CHUNGJOK = re.compile(r'(?<![가-힣])(?<!기준 )충족(?=이다|입니다|이므로|이며|이라|으로 보|으로 결론|\s*\(\s*Not met| 판정|을 주)')
+_RE_CHUNGJOK = re.compile(r'(?<![가-힣])(?<!기준 )충족(?=이다|입니다|이므로|이며|이라|으로 [보본봅봤볼]|으로 결론|\s*\(\s*Not met| 판정|을 주)')
+_RE_AQ = re.compile(r'(?<![A-Za-z_])answer_quotes' + _JOSA + r'(?![A-Za-z_])')
+# particles after a word that ends in a consonant (exception) → after a vowel (예외)
+_P_CONS_TO_VOWEL = {'은': '는', '이': '가', '을': '를', '과': '와', '으로': '로', '이라': '라', '이며': '며', '이다': '다'}
+_RE_EXC = re.compile(r'(?<![A-Za-z_])exception(으로|이라|이며|이다|은|이|을|과)?(?![A-Za-z_])')
 _RE_DUP = re.compile(r'(감점 없음|감점)\s*\(\s*(?:감점 없음|감점|충족)\s*\)')   # 'Met(감점)' / '충족(Not met (0))' → one word
 
 
@@ -135,9 +140,9 @@ def screen_text(s):
     s = s.replace('(시험지 안내)', '').replace('  ', ' ')
     s = re.sub(r'(?<![A-Za-z_])reference_ids(?![A-Za-z_])', '근거 번호', s)
     s = re.sub(r'근거 ID(?![A-Za-z])', '근거 번호', s)
-    s = re.sub(r'(?<![A-Za-z_])answer_quotes(?![A-Za-z_])', '답 인용', s)
-    s = re.sub(r'(?<![A-Za-z_])next_visit(?![A-Za-z_])', '다음 방문', s)
-    s = re.sub(r'(?<![A-Za-z_])exception(?![A-Za-z_])', '예외', s)
+    s = _RE_AQ.sub(lambda m: '답 인용' + _cons(m.group(1)), s)          # 'answer_quotes를' → '답 인용을'
+    s = re.sub(r'(?<![A-Za-z_])next_visit(?![A-Za-z_])', '다음 방문', s)  # the report's particles already fit (은/을/이/과)
+    s = _RE_EXC.sub(lambda m: '예외' + _P_CONS_TO_VOWEL.get(m.group(1) or '', m.group(1) or ''), s)   # 'exception을' → '예외를'
     s = _RE_PART.sub(lambda m: '조항' + _cons(m.group(1)), s)
     s = _RE_RATER.sub(lambda m: 'AI 채점' + _cons(m.group(1)), s)
     s = _RE_CHUNGJOK.sub('감점 없음', s)
@@ -163,7 +168,51 @@ def _new_block():
     return {'conds': [], 'exempts': [], 'aq': [], 'aq_none': False, 'read': [], 'rq': [], 'ev': []}
 
 
-def _bullet(blk, role, ln, where, problems, rules):
+# ---------------------------------------------------------------------------------------------------------- record quotes
+_SERIES = re.compile(r'([A-Za-z가-힣][A-Za-z가-힣0-9 \-]*?) \(((?:[^()]*?;)+[^()]*)\)')
+_BARE = re.compile(r'^(?:현재|\d+개월 전) \S+$')
+
+
+def record_series(lines):
+    """The lab series of the report's patient record (the code block under '## 환자 기록'): {name: [values]}, e.g.
+    'LDL' → ['12개월 전 97mg/dL', …, '현재 96mg/dL']."""
+    out, inrec, fence = {}, False, False
+    for ln in lines:
+        if ln.startswith('## '):
+            if inrec:
+                break
+            inrec = ln.startswith('## 환자 기록')
+            continue
+        if not inrec:
+            continue
+        if ln.startswith('```'):
+            if fence:
+                break
+            fence = True
+            continue
+        if fence:
+            for m in _SERIES.finditer(ln):
+                out.setdefault(m.group(1).strip(), [x.strip() for x in m.group(2).split(';')])
+    return out
+
+
+def record_quote(q, series):
+    """A record quote as shown: a bare value of a lab series ('현재 96mg/dL', also with a stray ')') gets its series name
+    ('LDL · 현재 96mg/dL'), when exactly one series holds it; any other quote is shown as written. Returns (text, None) or
+    (None, message) when a bare value is in no series or in more than one."""
+    v = q.strip()
+    if v.endswith(')') and v.count(')') > v.count('('):
+        v = v[:-1].rstrip()
+    if not _BARE.match(v):
+        return q, None
+    hits = [n for n, vals in (series or {}).items() if v in vals]
+    if len(hits) != 1:
+        return None, '기록 인용 "%s" 이 환자 기록의 검사 수치 %s [bad-record-quote]' % (
+            q, '어디에도 없습니다' if not hits else '여러 곳(%s)에 있어 어느 검사인지 알 수 없습니다' % ', '.join(hits))
+    return '%s · %s' % (hits[0], v), None
+
+
+def _bullet(blk, role, ln, where, problems, rules, series=None):
     """One bullet line of an actor block (role 'rater' | 'indep' | 'audit') into blk. Returns False on error."""
     m = _B_COND.match(ln)
     if m:
@@ -212,7 +261,11 @@ def _bullet(blk, role, ln, where, problems, rules):
         return True
     m = _B_RQ.match(ln)
     if m:
-        blk['rq'].append(m.group(1))
+        q, msg = record_quote(m.group(1), series)
+        if msg:
+            problems.error(where, msg, '보고서의 기록 인용에 검사 이름까지 넣으세요 (예: "LDL (… 현재 96mg/dL)")')
+            return False
+        blk['rq'].append(q)
         return True
     m = _B_EV.match(ln)
     if m:
@@ -259,6 +312,7 @@ def parse(path, lines, models, problems, rules=None):
         problems.error(where(1), '전체 모델 최종보고서의 제목 줄을 읽을 수 없습니다 [bad-title]', '형식: # P051 최종보고서 — 전체 모델 (E11_P051)')
         return []
     patient = m.group(1)
+    series = record_series(lines)
     units, cur = [], None
     sec = None            # combination of the current 채점 section (0 = Phase 1), None outside the 채점 sections
     question = None
@@ -447,7 +501,7 @@ def parse(path, lines, models, problems, rules=None):
             if elem is None or blk is None:
                 problems.error(where(ln_no), '블록 머리 줄 없이 목록 줄이 있습니다 [orphan-bullet]')
                 continue
-            if not _bullet(blk, elem['blocks'][-1][0], ln, where(ln_no), problems, rules):
+            if not _bullet(blk, elem['blocks'][-1][0], ln, where(ln_no), problems, rules, series):
                 elem['blocks'][-1] = ('bad',) + elem['blocks'][-1][1:]
             continue
         problems.error(where(ln_no), '채점 장의 줄을 읽을 수 없습니다: "%s" [bad-line]' % ln[:60])

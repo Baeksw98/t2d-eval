@@ -6,7 +6,8 @@
   "date": "2026-12-09",
   "reused_from_v8": 75,
   "translated": 182,
-  "how": "v8 의 같은 문장 번역(cases/expert/gc_translations.json, 두 번역 + 판정)을 그대로 쓰고, 나머지는 독립 AI 번역 2개를 AI 판정자가 비교해 하나를 고르거나 합침 (선택 A 92 · B 44 · 합침 45 · 새로 1)"
+  "how": "v8 의 같은 문장 번역(cases/expert/gc_translations.json, 두 번역 + 판정)을 그대로 쓰고, 나머지는 독립 AI 번역 2개를 AI 판정자가 비교해 하나를 고르거나 합침 (선택 A 92 · B 44 · 합침 45 · 새로 1)",
+  "revised": "2026-12-09 임상 검토 반영 16건: ADA Table 9.2 행 인용에 열 이름(효능 · 저혈당 · 체중 · ASCVD/MACE · 심부전 · 신장(DKD 진행)), Benefit = 이점, Rec 5.37 의 근거 등급 표기 '제1형(C)·제2형(B)', Fig. 9.5 units → 단위, overbasalization = 과기저화. 고치기 전 번역은 ko_was"
  },
  "quotes": {
   "184c974f55dd2c7cac59eed786e0f46f0f86da63": {
@@ -67,7 +68,9 @@
   "935658fc1227f00c030f9ef98882c0f97d2ad903": {
    "src": "ADA 2026 Table 9.2 · S195",
    "en": "DPP-4 inhibitors (oral) Intermediate No Neutral Neutral Neutral (potential risk: saxagliptin) Neutral",
-   "ko": "DPP-4 억제제(경구) 중간 없음 중립 중립 중립(잠재적 위험: saxagliptin) 중립"
+   "ko": "DPP-4 억제제(경구) — 효능: 중간 · 저혈당: 없음 · 체중: 중립 · ASCVD/MACE: 중립 · 심부전: 중립(잠재적 위험: saxagliptin) · 신장(DKD 진행): 중립",
+   "ko_was": "DPP-4 억제제(경구) 중간 없음 중립 중립 중립(잠재적 위험: saxagliptin) 중립",
+   "rev": "2026-12-09 임상 검토"
   },
   "fb34b726d922401eb9af9ec82c0d350bf301d2f5": {
    "src": "ADA 2026 Sec 9 text · S197",
@@ -92,7 +95,9 @@
   "c693b735f02d535da326060578d783e753f8f580": {
    "src": "ADA 2026 Table 9.2 · S193",
    "en": "SGLT2 inhibitors (oral) Intermediate to high No Loss (intermediate) Benefit: canagliflozin, empagliflozin Benefit: canagliflozin, dapagliflozin, empagliflozin, ertugliflozin",
-   "ko": "SGLT2 억제제(경구) 중간~높음 없음 감소(중간) 이점: canagliflozin, empagliflozin 이점: canagliflozin, dapagliflozin, empagliflozin, ertugliflozin"
+   "ko": "SGLT2 억제제(경구) — 효능: 중간~높음 · 저혈당: 없음 · 체중: 감소(중간) · ASCVD/MACE 이점: canagliflozin, empagliflozin · 심부전 이점: canagliflozin, dapagliflozin, empagliflozin, ertugliflozin",
+   "ko_was": "SGLT2 억제제(경구) 중간~높음 없음 감소(중간) 이점: canagliflozin, empagliflozin 이점: canagliflozin, dapagliflozin, empagliflozin, ertugliflozin",
+   "rev": "2026-12-09 임상 검토"
   },
   "c4a893b4be567fb8cb21bc7e66380b9a6962e89e": {
    "src": "ADA 2026 Table 9.2 · S193",
@@ -127,17 +132,23 @@
   "bb9c1926dde270dbf9ccaa85f3f102f1f5679fb0": {
    "src": "ADA 2026 Table 9.2 · S193",
    "en": "Benefit: canagliflozin, dapagliflozin, empagliflozin, ertugliflozin",
-   "ko": "이득: canagliflozin, dapagliflozin, empagliflozin, ertugliflozin"
+   "ko": "심부전 이점: canagliflozin, dapagliflozin, empagliflozin, ertugliflozin",
+   "ko_was": "이득: canagliflozin, dapagliflozin, empagliflozin, ertugliflozin",
+   "rev": "2026-12-09 임상 검토"
   },
   "84fc9f557224e48e34dd2d72d17e1ff778c2586c": {
    "src": "ADA 2026 Table 9.2 · S193",
    "en": "SGLT2 inhibitors (oral) Intermediate to high No Loss (intermediate) Benefit: canagliflozin, empagliflozin Benefit: canagliflozin, dapagliflozin, empagliflozin, ertugliflozin Benefit: canagliflozin, empagliflozin, dapagliflozin",
-   "ko": "SGLT2 억제제(경구) 중간~높음 없음 감소(중간) 이점: canagliflozin, empagliflozin 이점: canagliflozin, dapagliflozin, empagliflozin, ertugliflozin 이점: canagliflozin, empagliflozin, dapagliflozin"
+   "ko": "SGLT2 억제제(경구) — 효능: 중간~높음 · 저혈당: 없음 · 체중: 감소(중간) · ASCVD/MACE 이점: canagliflozin, empagliflozin · 심부전 이점: canagliflozin, dapagliflozin, empagliflozin, ertugliflozin · 신장(DKD 진행) 이점: canagliflozin, empagliflozin, dapagliflozin",
+   "ko_was": "SGLT2 억제제(경구) 중간~높음 없음 감소(중간) 이점: canagliflozin, empagliflozin 이점: canagliflozin, dapagliflozin, empagliflozin, ertugliflozin 이점: canagliflozin, empagliflozin, dapagliflozin",
+   "rev": "2026-12-09 임상 검토"
   },
   "74d44f7820be99d7cbfb0d8427f939b2fd50a7a4": {
    "src": "ADA 2026 Table 9.2 · S196",
    "en": "Insulin (human) (SQ; regular insulin also available as inhaled formulation) High to very high Yes Gain Neutral Neutral Neutral",
-   "ko": "인슐린(사람)(SQ; 레귤러 인슐린은 흡입 제형으로도 이용 가능) 높음~매우 높음 있음 증가 중립 중립 중립"
+   "ko": "인슐린(사람)(피하; 레귤러 인슐린은 흡입 제형으로도 사용 가능) — 효능: 높음~매우 높음 · 저혈당: 있음 · 체중: 증가 · ASCVD/MACE: 중립 · 심부전: 중립 · 신장(DKD 진행): 중립",
+   "ko_was": "인슐린(사람)(SQ; 레귤러 인슐린은 흡입 제형으로도 이용 가능) 높음~매우 높음 있음 증가 중립 중립 중립",
+   "rev": "2026-12-09 임상 검토"
   },
   "f7c1a1228af1a92fd0539106da7077e2495537b6": {
    "src": "ADA 2026 Rec 8.4 (A) · S167",
@@ -192,7 +203,9 @@
   "a75584219d603df34437dd8b4eb8a874ade80ad4": {
    "src": "ADA 2026 Fig. 9.5 · S198",
    "en": "Start 10 units per day or",
-   "ko": "하루 10 units로 시작하거나"
+   "ko": "하루 10단위로 시작하거나",
+   "ko_was": "하루 10 units로 시작하거나",
+   "rev": "2026-12-09 임상 검토"
   },
   "2def0b426833f9c0a394505fb788dc0b6f6d230c": {
    "src": "ADA 2026 Sec 9 text · S200",
@@ -202,7 +215,9 @@
   "0d3d4ff45c1e0da47ddfbaf3861235c99b5fe06b": {
    "src": "ADA 2026 Fig. 9.5 · S198",
    "en": "Choose evidence-based titration algorithm, e.g., increase 2 units every 3 days to reach fasting plasma glucose goal without hypoglycemia",
-   "ko": "근거 기반의 용량 적정 알고리즘을 선택한다(예: 저혈당 없이 공복 혈장 포도당 목표에 도달하도록 3일마다 2 units씩 증량)"
+   "ko": "근거 기반의 용량 적정 알고리즘을 선택한다(예: 저혈당 없이 공복 혈장 포도당 목표에 도달하도록 3일마다 2단위씩 증량)",
+   "ko_was": "근거 기반의 용량 적정 알고리즘을 선택한다(예: 저혈당 없이 공복 혈장 포도당 목표에 도달하도록 3일마다 2 units씩 증량)",
+   "rev": "2026-12-09 임상 검토"
   },
   "4b20abef679ff2dee539faab199906833c34152e": {
    "src": "ADA 2026 Fig. 9.5 · S198",
@@ -487,7 +502,9 @@
   "fe911f08eafd5af9b319152f40a512ca62812bc5": {
    "src": "ADA 2026 Rec 9.26 (E) · S202",
    "en": "Monitor for signs of overbasalization during insulin therapy, such as significant bedtime-to-morning or postprandial-to-preprandial glucose differential, occurrences of hypoglycemia (aware or unaware), and high glycemic variability. When overbasalization is suspected, a thorough reevaluation should occur promptly to further tailor therapy to the individual’s needs.",
-   "ko": "인슐린 치료 중에는 취침 시-아침 또는 식후-식전 혈당의 현저한 차이, 저혈당(인지 또는 무인지) 발생, 높은 혈당 변동성과 같은 기저인슐린 과다(overbasalization)의 징후를 모니터링한다. 기저인슐린 과다가 의심되면 개인의 요구에 맞추어 치료를 더 조정하기 위해 철저한 재평가를 신속히 시행해야 한다."
+   "ko": "인슐린 치료 중에는 취침 시-아침 또는 식후-식전 혈당의 현저한 차이, 저혈당(인지 또는 무인지) 발생, 높은 혈당 변동성과 같은 과기저화(overbasalization)의 징후를 모니터링한다. 과기저화가 의심되면 개인의 요구에 맞추어 치료를 더 조정하기 위해 철저한 재평가를 신속히 시행해야 한다.",
+   "ko_was": "인슐린 치료 중에는 취침 시-아침 또는 식후-식전 혈당의 현저한 차이, 저혈당(인지 또는 무인지) 발생, 높은 혈당 변동성과 같은 기저인슐린 과다(overbasalization)의 징후를 모니터링한다. 기저인슐린 과다가 의심되면 개인의 요구에 맞추어 치료를 더 조정하기 위해 철저한 재평가를 신속히 시행해야 한다.",
+   "rev": "2026-12-09 임상 검토"
   },
   "af391306ed77acdbc3faf9c299ce4ab56da37529": {
    "src": "ADA 2026 Sec 9 text · S201",
@@ -497,7 +514,9 @@
   "6defd83e408092cab817eccba98ef990d19b8a3c": {
    "src": "ADA 2026 Sec 9 text · S201",
    "en": "If basal insulin has been titrated to an acceptable fasting blood glucose level and A1C remains above goal, if there is evidence of significant postprandial hyperglycemia, or if signs of overbasalization are present, advancement to combination injectable therapy is necessary",
-   "ko": "기저인슐린을 허용 가능한 공복 혈당 수준까지 적정했음에도 A1C가 목표보다 높게 유지되는 경우, 현저한 식후 고혈당의 증거가 있는 경우, 또는 기저인슐린 과다(overbasalization)의 징후가 있는 경우에는 병합 주사 치료로의 강화가 필요하다"
+   "ko": "기저인슐린을 허용 가능한 공복 혈당 수준까지 적정했음에도 A1C가 목표보다 높게 유지되는 경우, 현저한 식후 고혈당의 증거가 있는 경우, 또는 과기저화(overbasalization)의 징후가 있는 경우에는 병합 주사 치료로의 강화가 필요하다",
+   "ko_was": "기저인슐린을 허용 가능한 공복 혈당 수준까지 적정했음에도 A1C가 목표보다 높게 유지되는 경우, 현저한 식후 고혈당의 증거가 있는 경우, 또는 기저인슐린 과다(overbasalization)의 징후가 있는 경우에는 병합 주사 치료로의 강화가 필요하다",
+   "rev": "2026-12-09 임상 검토"
   },
   "e5e7e1551ce927ff847a478b504553685b80ba6b": {
    "src": "ADA 2026 Table 4.1 · S65",
@@ -602,7 +621,9 @@
   "4faec1a90a0a804d5f2ec0c39fe65e5c7e9f8f12": {
    "src": "ADA 2026 Rec 5.37 (B) · S102",
    "en": "Counsel adults with type 1 diabetes C and type 2 diabetes B to engage in 2–3 sessions/week of resistance exercise on nonconsecutive days.",
-   "ko": "제1형 당뇨병 C 및 제2형 당뇨병 B 성인에게 연속되지 않은 날에 주 2–3회 저항운동을 하도록 상담한다."
+   "ko": "제1형(C)·제2형(B) 당뇨병 성인에게 연속되지 않은 날에 주 2–3회 저항운동을 하도록 상담한다.",
+   "ko_was": "제1형 당뇨병 C 및 제2형 당뇨병 B 성인에게 연속되지 않은 날에 주 2–3회 저항운동을 하도록 상담한다.",
+   "rev": "2026-12-09 임상 검토"
   },
   "3d6444d1b763af0a6941bd1826d367c4452107cf": {
    "src": "ADA 2026 Sec 5 text · S104",
@@ -902,7 +923,9 @@
   "0180fa92af7f3524dcfc52199f954b2e77ca14f5": {
    "src": "ADA 2026 Table 9.2 · S195",
    "en": "Sulfonylureas (2nd generation) (oral) High Yes Gain Neutral Neutral Neutral",
-   "ko": "설포닐우레아(2세대)(경구) 높음 있음 증가 중립 중립 중립"
+   "ko": "설포닐우레아(2세대)(경구) — 효능: 높음 · 저혈당: 있음 · 체중: 증가 · ASCVD/MACE: 중립 · 심부전: 중립 · 신장(DKD 진행): 중립",
+   "ko_was": "설포닐우레아(2세대)(경구) 높음 있음 증가 중립 중립 중립",
+   "rev": "2026-12-09 임상 검토"
   },
   "3f2950de484d8ebe349ab008c7bb5c0896a21ea4": {
    "src": "ADA/EASD 2026 text · p.12",
@@ -967,7 +990,9 @@
   "49edbab48031d02328252c07c1df3a13eeae3819": {
    "src": "ADA 2026 Table 9.2 · S196",
    "en": "Insulin (human) (SQ; regular insulin also available as inhaled formulation) High to very high Yes Gain",
-   "ko": "인슐린(사람)(피하; 레귤러 인슐린은 흡입 제형으로도 사용 가능) 높음~매우 높음 있음 증가"
+   "ko": "인슐린(사람)(피하; 레귤러 인슐린은 흡입 제형으로도 사용 가능) — 효능: 높음~매우 높음 · 저혈당: 있음 · 체중: 증가",
+   "ko_was": "인슐린(사람)(피하; 레귤러 인슐린은 흡입 제형으로도 사용 가능) 높음~매우 높음 있음 증가",
+   "rev": "2026-12-09 임상 검토"
   },
   "74b773541af2b12765cff6730004dcbf94469f39": {
    "src": "ADA/EASD 2026 text · p.27",
@@ -1027,7 +1052,9 @@
   "a68601ab62869b132905ca317e0573aff8f70073": {
    "src": "ADA 2026 Fig. 9.5 · S198",
    "en": "Consider clinical signals to evaluate for overbasalization and need to consider adjunctive therapies (e.g., elevated bedtime-to-morning and/or postprandial-to-preprandial differential, hypoglycemia [aware or unaware], high glucose variability)",
-   "ko": "과다 기저인슐린 투여(overbasalization) 여부와 보조 요법 고려 필요성을 평가하기 위해 임상적 신호를 고려한다(예: 취침 시–아침 및/또는 식후–식전 혈당 차이의 증가, 저혈당[자각 또는 무자각], 높은 혈당 변동성)"
+   "ko": "과기저화(overbasalization) 여부와 보조 요법 고려 필요성을 평가하기 위해 임상적 신호를 고려한다(예: 취침 시–아침 및/또는 식후–식전 혈당 차이의 증가, 저혈당[자각 또는 무자각], 높은 혈당 변동성)",
+   "ko_was": "과다 기저인슐린 투여(overbasalization) 여부와 보조 요법 고려 필요성을 평가하기 위해 임상적 신호를 고려한다(예: 취침 시–아침 및/또는 식후–식전 혈당 차이의 증가, 저혈당[자각 또는 무자각], 높은 혈당 변동성)",
+   "rev": "2026-12-09 임상 검토"
   },
   "a87dfc4809cf8bb935c5ad49bee14ba7eecae6cc": {
    "src": "ADA 2026 Sec 5 text · S97",
@@ -1127,7 +1154,9 @@
   "1eee5d29bdb19db1fb0e2a350d2be143ecd4fcd6": {
    "src": "ADA 2026 Table 9.2 · S194",
    "en": "Benefit: dulaglutide, liraglutide, semaglutide (SQ and oral) Benefit: semaglutide (SQ) Benefit for kidney end points in CVOTs, driven by albuminuria outcomes: dulaglutide, liraglutide, semaglutide (SQ)",
-   "ko": "이득: dulaglutide, liraglutide, semaglutide (SQ 및 경구) 이득: semaglutide (SQ) CVOT에서 알부민뇨 결과가 주도한 신장 평가변수 이득: dulaglutide, liraglutide, semaglutide (SQ)"
+   "ko": "ASCVD/MACE 이점: dulaglutide, liraglutide, semaglutide(피하·경구) · 심부전 이점: semaglutide(피하) · 신장(DKD 진행): CVOT의 신장 평가변수 이점(알부민뇨 결과에 따른): dulaglutide, liraglutide, semaglutide(피하)",
+   "ko_was": "이득: dulaglutide, liraglutide, semaglutide (SQ 및 경구) 이득: semaglutide (SQ) CVOT에서 알부민뇨 결과가 주도한 신장 평가변수 이득: dulaglutide, liraglutide, semaglutide (SQ)",
+   "rev": "2026-12-09 임상 검토"
   },
   "d85b376ac64d3e7f9101da92a7c8486d10a9e1a4": {
    "src": "ADA 2026 Sec 9 text · S196",
@@ -1147,7 +1176,9 @@
   "7b7c819e78f1f3eb13d6732beee6cb68919db3df": {
    "src": "ADA 2026 Table 9.2 · S194",
    "en": "Demonstrated benefit for progression of CKD for semaglutide (SQ)",
-   "ko": "semaglutide (SQ)에서 만성 신장병(CKD) 진행에 대한 이득이 입증됨"
+   "ko": "semaglutide(피하)는 CKD 진행에 대한 이점이 입증됨",
+   "ko_was": "semaglutide (SQ)에서 만성 신장병(CKD) 진행에 대한 이득이 입증됨",
+   "rev": "2026-12-09 임상 검토"
   },
   "868df243a32b1423037db2ccbf0e902f7f5929a6": {
    "src": "ADA 2026 Table 9.2 (GLP-1 RAs) · S194",
@@ -1272,7 +1303,9 @@
   "ea5bcce605ae8244a25e06c0ceba69da1e59c439": {
    "src": "ADA 2026 Table 9.2 · S194",
    "en": "GLP-1 RAs (SQ; semaglutide also available in oral formulation) High to very high No Loss (intermediate to very high)",
-   "ko": "GLP-1 RA (피하(SQ); semaglutide는 경구 제형으로도 사용 가능) 높음~매우 높음 없음 감소(중간~매우 높음)"
+   "ko": "GLP-1 RA(피하; semaglutide는 경구 제형으로도 사용 가능) — 효능: 높음~매우 높음 · 저혈당: 없음 · 체중: 감소(중간~매우 높음)",
+   "ko_was": "GLP-1 RA (피하(SQ); semaglutide는 경구 제형으로도 사용 가능) 높음~매우 높음 없음 감소(중간~매우 높음)",
+   "rev": "2026-12-09 임상 검토"
   },
   "8e98a34ed070bbfa52a98623cefb1624541d9dee": {
    "src": "ADA 2026 Rec 6.1 (B) · S132",

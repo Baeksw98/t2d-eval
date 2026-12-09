@@ -2,7 +2,7 @@
 window.T2D_DESIGN = {
  "set_id": "v9",
  "data_version": "v9.ca-8d766ea7",
- "gc_data_version": "v9.gc-374751f6",
+ "gc_data_version": "v9.gc-fff35cfe",
  "status": "draft",
  "title": {
   "ko": "가상 환자 P051 × CDSS 4종, 7문장 답안 (가이드라인 부합도 본평가: Part A·B 모델 2종씩, 조합마다 판정 8건)",

@@ -4601,7 +4601,7 @@ function r3_(v) { return sm_round_(v, 3); }
 // ============================================================
 var GC_ITEMS = {
   set_id: "v9",
-  data_version: "v9.gc-374751f6",
+  data_version: "v9.gc-fff35cfe",
   scope: "Main evaluation only: Part A = P051 × Claude and DeepSeek, Part B = P051 × GPT and GLM, kind audit_check; per CDSS answer the physician picks one of its three drug combinations (may change it later) and checks 8 judgments of that combination (every ✗ where the AI audit's final verdict differs from the AI Rater's, the rest agreements half 감점 / half 감점 없음, △ first), each with two questions (AI rater, then AI audit); Phases 2–5; one AI audit (cases/sets/v9.json)",
   tracks: true,
   judges: {"rater":"haiku","audits":["opus"]},

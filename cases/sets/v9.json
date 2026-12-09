@@ -80,7 +80,8 @@
       ]
     },
     "expert": {
-      "translations": "expert/gc_translations_v9.json"
+      "translations": "expert/gc_translations_v9.json",
+      "rubric": "expert/gc_rubric_v9.json"
     },
     "parts": [
       {

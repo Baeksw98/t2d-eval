@@ -218,9 +218,11 @@ def _report(problems, where, label, field, hit, counts):
     (problems.error if sev == 'error' else problems.warn)(where, line, hint)
 
 
-def check(models, problems, ca_outputs=None, ca_patients=None, ca_loc=None, gc_units=None):
+def check(models, problems, ca_outputs=None, ca_patients=None, ca_loc=None, gc_units=None, extra=None):
     """Scan one set's display texts. ca_outputs {key: raw output}, ca_patients {pid: record}, ca_loc {key | 'patient:PID': 'file:line'},
-    gc_units [parsed unit with 'items', 'lines', 'where', 'run']. Returns the number of hits reported as errors."""
+    gc_units [parsed unit with 'items', 'lines', 'where', 'run'], extra [(file, label, text)] (other shown texts, e.g. the set v9
+    rubric dialog, cases_lib/rubric.py; reported at the file's line that holds the text). Returns the number of hits reported as
+    errors."""
     runs = {}
     for u in gc_units or []:
         runs.setdefault(u['model'], []).append(u.get('run') or '')
@@ -266,6 +268,9 @@ def check(models, problems, ca_outputs=None, ca_patients=None, ca_loc=None, gc_u
                         where = '%s:%s' % (base, num) if num else u['where']
                         _report(problems, where, it['id'], 'GC %s (조합 %s · %s) › %s' % (PEER_LABEL, pr.get('combo'), pr.get('element'),
                                                                                        ' › '.join(path)), h, counts)
+    for f, label, s in extra or []:
+        for h in mt.hits(s):
+            _report(problems, L.find_text(f + ':1', s, re.compile(re.escape(h[2]))), label, '화면 글', h, counts)
     for (label, kind), n in sorted(counts.items()):
         if n > MAX_PER_UNIT:
             sev = _MSG[kind][0]

@@ -23,7 +23,7 @@
  * Preview mode (default; any mock): sessions run through /gc/?preview=v9 and the test fails on any request to the GC web app.
  * Runs: data (static) · a0-iphone · a1-se-dark · a2-ipad-dark · a3-desk (Part A sequence s mod 2, then 'Part B 이어서 검증하기' with
  * sequence s+1 mod 2; combination of each answer = ((s + its place in the Part's first sequence) mod 3) + 1 → the four runs check all
- * 96 judgments, 'coverage') · en · switch · nav · switchrun · alone · live-v8.
+ * 96 judgments, 'coverage') · en · switch · nav · switchrun · alone · race-done · live-v8.
  * Backend mode (a mock whose gc_set is v9): be-switch (first) · be-b · be-live-v8 · be-go-restart · be-go-done · be-go-draft ·
  * be-go-card · be-go-park · be-go-park-done — the go-live transitions from states the live v8 code leaves (unfinished → 「처음부터 다시 하기」 with RestartOf; finished Part → D1
  * 'Part A/B 시작하기' without a time; next-Part draft → D6; the landing GC card → a blank v9 start screen, restart_of).
@@ -474,7 +474,7 @@ async function useLive(ctx) {
 // ---------------------------------------------------------------------------------------------------------------------------
 const RESULTS = [];
 function makeRun(name) {
-  const R = { name, passed: 0, failed: 0, fails: [], notes: [], shotN: 0, refN: 0, posts: [], dialogs: [], lang: 'ko', g: 0 };
+  const R = { name, passed: 0, failed: 0, fails: [], notes: [], shotN: 0, refN: 0, rubN: 0, posts: [], dialogs: [], lang: 'ko', g: 0 };
   R.ok = () => { R.passed++; };
   R.fail = (m) => { R.failed++; R.fails.push(m); console.log(`  [${name}] ✗ ${m}`); };
   R.check = (cond, m) => { if (cond) R.ok(); else R.fail(m); return !!cond; };
@@ -813,19 +813,29 @@ const PNL_STEP = { crit: 'gcStep2', r: 'gcStep2', critA: 'gcStep3', a: 'gcStep3'
 const hasCond = (b) => !!((b && b.conds || []).length || (b && b.exempts || []).length);
 // a block's conditions as the screen shows them: [tag, text] (감점하지 않는 경우: [no, scope + ' ' + text])
 const condRows = (b) => ({ conds: (b.conds || []).map(c => [c.part, c.text]), ex: (b.exempts || []).map(x => [x.no, (x.scope ? x.scope + ' ' : '') + x.text]) });
+// a prescription-table quote written as a JSON fragment ('"drug": "insulin glargine"', review F4): shown as the column name + the value,
+//   found when this combination's table has that column with that value (case and spaces ignored)
+const RXF = { drug: 'gc.ak9.rxF.drug', class: 'gc.ak9.rxF.class', dose: 'gc.ak.rx.dose', frequency: 'gc.ak.rx.freq', decision: 'gc.ak.rx.decision',
+  titration: 'gc.ak.rx.titration', alternatives: 'gc.ak9.rxF.alt', reimbursement: 'gc.ak9.rxF.cover', monthly_cost_krw: 'gc.ak9.rxF.cost' };
+const rxField = (q) => { const m = /^\s*"([A-Za-z_]+)"\s*:\s*"([^"]*)"\s*$/.exec(String(q || '')); return m && Object.prototype.hasOwnProperty.call(RXF, m[1]) ? { f: m[1], v: m[2] } : null; };
+const nmRx = (v) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().toLowerCase();
 // was an answer quote found where it says (this combination's answer x.y / its prescription table) — the ① oracle's matching
 function ansFound(it, x) {
   const out = outOf(it.unit);
-  if (x.at === 'rx') return evInRx(out, it.combo, x.q);
+  if (x.at === 'rx') {
+    const fx = rxField(x.q), cb = out.combinations[it.combo - 1];
+    return fx ? nmRx(fx.v) !== '' && (cb.prescription || []).some(rx => nmRx(rx[fx.f]) === nmRx(fx.v)) : evInRx(out, it.combo, x.q);
+  }
   const ap = evAnswer(out, it.combo, x.at);
   return evSpans(ap.text, x.q).length > 0 || (!!ap.callout && evSpans(ap.callout, x.q).length > 0);
 }
 // the cited evidence of a block: entries in screen order + the count on the toggle (quotes, not entries)
 function citeRows(it, b, lang) {
   const TT = lang === 'en' ? TE : T, rows = [], byAt = {};
+  const qd = (x) => { const fx = x.at === 'rx' ? rxField(x.q) : null; return fx ? TT(RXF[fx.f]) + ' ' + fx.v : x.q; };
   (b.aq || []).forEach(x => {
-    if (byAt[x.at]) { byAt[x.at].qs.push(x.q); byAt[x.at].nf += ansFound(it, x) ? 0 : 1; return; }
-    rows.push(byAt[x.at] = { t: 'ans', src: x.at === 'rx' ? TT('gc.ak9.ansRx', { c: it.combo }) : TT('gc.ak9.ansQ', { q: x.at }), qs: [x.q], nf: ansFound(it, x) ? 0 : 1 });
+    if (byAt[x.at]) { byAt[x.at].qs.push(qd(x)); byAt[x.at].nf += ansFound(it, x) ? 0 : 1; return; }
+    rows.push(byAt[x.at] = { t: 'ans', src: x.at === 'rx' ? TT('gc.ak9.ansRx', { c: it.combo }) : TT('gc.ak9.ansQ', { q: x.at }), qs: [qd(x)], nf: ansFound(it, x) ? 0 : 1 });
   });
   (b.read || []).forEach(s => rows.push({ t: 'read', src: TT('gc.ak9.readK'), text: s }));
   if ((b.rq || []).length) rows.push({ t: 'rec', src: TT('gc.ak9.recK'), qs: b.rq.slice() });
@@ -904,6 +914,8 @@ async function itemInfo(page) {
       faults: faults ? { h: tx('#gcStep3 .gc-ak9-faults > h3'), cats: Array.from(faults.querySelectorAll(':scope > p.gc-ak9-cats > .gc-ak9-cat')).map(e => e.textContent),
         more: det(faults, 'fault'), segs: Array.from(faults.querySelectorAll('.gc-ak9-fault')).map(f => [(f.querySelector('.gc-ak9-cat') || {}).textContent || '', noMk(f.querySelector('p.gc-why'))]) } : null,
       akgo: document.querySelectorAll('#main [data-akgo]').length, srcBtn: document.querySelectorAll('#main .gc-ak-srcbtn').length,
+      rub: Object.fromEntries([['r', '#gcAkCrit'], ['a', '#gcAkCritA'], ['i', '#gcAkInd'], ['all', '#main']].map(([k, sel]) => [k, Array.from(document.querySelectorAll(sel + ' [data-act="rubric"]'))
+        .map(b => [b.textContent, b.getAttribute('aria-haspopup'), b.parentElement && b.parentElement.id])])),
       peers: document.querySelectorAll('#main .gc-peer, #main [data-peer]').length,
       kicker: tx('#dock .dock-kicker > span'), next: tx('#dock [data-act="next"]'), back: !!document.querySelector('#dock [data-act="back"]'),
       top: document.getElementById('topbarProgress').textContent, patientBtn: !document.getElementById('patientBtn').hidden
@@ -931,6 +943,7 @@ function checkCites(R, label, got, it, b, who) {
       : (g.t === e.text && g.ko === null));
     R.check(ok, `[${label}] cited evidence ${i + 1}: ${JSON.stringify(g).slice(0, 400)} (expected ${JSON.stringify(e).slice(0, 400)})`);
     if (e.t === 'ans' && e.nf) R.nf = (R.nf || 0) + e.nf;
+    if (e.t === 'ans' && ok) R.rxf = (R.rxf || 0) + g.qs.filter(q => Object.values(RXF).some(k => q.startsWith((R.lang === 'en' ? TE : T)(k) + ' '))).length;
     if (e.t === 'ev' && e.ko) R.koPsg = (R.koPsg || 0) + 1;
   });
   return w;
@@ -972,6 +985,10 @@ async function checkItem(R, sess, u, it, k, n, label, rev, revisit) {
   R.check(JSON.stringify(d.tglR.map(b => b.akt)) === JSON.stringify(wantRT), `[${label}] ② toggles ${JSON.stringify(d.tglR.map(b => b.akt))} (expected ${JSON.stringify(wantRT)})`);
   d.tglR.forEach(b => tglOk(b, b.akt === 'crit' ? 'gc.ak9.tglCond' : 'gc.ak9.tglCite', b.akt === 'r' ? LR.n : 0));
   if (hasCond(it.rater)) checkConds(R, label + ' ② 감점 근거', d.critR, it.rater);
+  const rubW = (on, pid) => (on && RUB_EL(it) ? [[TT('gc.ak9.rubBtn'), 'dialog', pid]] : []);
+  R.check(JSON.stringify(d.rub.r) === JSON.stringify(rubW(hasCond(it.rater), AK_PNL.crit)) && !d.rub.i.length,
+    `[${label}] ② 「채점 기준 전체」 ${JSON.stringify(d.rub)} (expected ${JSON.stringify(rubW(hasCond(it.rater), AK_PNL.crit))}; none in 「감사의 독립 채점」)`);
+  R.check(d.rub.all.length === d.rub.r.length + (rev ? d.rub.a.length : 0), `[${label}] 「채점 기준 전체」 outside the 「감점 근거」 panels ${JSON.stringify(d.rub.all)}`);
   if (LR.rows.length) checkCites(R, label + ' ② 인용 근거', d.citeR, it, it.rater, 'r');
   R.check(!['crit', 'r'].some(kk => P[AK_PNL[kk]] && P[AK_PNL[kk]].cq.some(c => / a$/.test(c))), `[${label}] an AI-audit quote inside ②`);
   R.check(!d.akgo && !d.srcBtn && !d.peers, `[${label}] pointers between the blocks / source buttons / peer markers (${d.akgo} ${d.srcBtn} ${d.peers})`);
@@ -999,6 +1016,7 @@ async function checkItem(R, sess, u, it, k, n, label, rev, revisit) {
     R.check(JSON.stringify(d.tglA.map(b => b.akt)) === JSON.stringify(wantA), `[${label}] ③ toggles ${JSON.stringify(d.tglA.map(b => b.akt))} (expected ${JSON.stringify(wantA)})`);
     d.tglA.forEach(b => tglOk(b, b.akt === 'critA' ? 'gc.ak9.tglCond' : b.akt === 'a' ? 'gc.ak9.tglCite' : 'gc.ak9.tglInd', b.akt === 'a' ? LA.n : 0));
     if (hasCond(a)) checkConds(R, label + ' ③ 감점 근거', d.critA, a);
+    R.check(JSON.stringify(d.rub.a) === JSON.stringify(rubW(hasCond(a), AK_PNL.critA)), `[${label}] ③ 「채점 기준 전체」 ${JSON.stringify(d.rub.a)}`);
     if (LA.rows.length) checkCites(R, label + ' ③ 인용 근거', d.citeA, it, a, 'a');
     R.check(!['critA', 'a', 'ind'].some(kk => P[AK_PNL[kk]] && P[AK_PNL[kk]].cq.some(c => / r$/.test(c))), `[${label}] an AI-rater quote inside ③`);
     if (a.indep) {
@@ -1159,15 +1177,80 @@ async function checkAnswerState(R, it, a, label) {
     `[${label}] question subs "${q.s1}" / "${q.s2}"`);
 }
 
+// 「채점 기준 전체」 (review 2026-12-09): the element's whole rubric (applies to · every deduction condition and no-deduction case with
+//   its examples · the definitions, folded) as a dialog from ② or ③ 「감점 근거」; the texts = GC_DATA.rubric (cases/expert/gc_rubric_v9.json)
+const RUB_EL = (it) => (G.rubric && G.rubric.elements && G.rubric.elements[it.element]) || null;
+async function checkRubric(R, sess, it, from, label, how) {
+  const page = R.page, rec = sess.opened[it.id], en = R.lang === 'en', TT = en ? TE : T, r = RUB_EL(it), L = `${label} rubric ${from}`;
+  const btn = `#${from === 'r' ? AK_PNL.crit : AK_PNL.critA} [data-act="rubric"]`;
+  await page.click(btn);
+  await page.waitForSelector('#refDlg:not([hidden])', { timeout: 4000 });
+  await sleep(100);
+  rec.rubric++;
+  const d = await page.evaluate(() => {
+    const dlg = document.getElementById('refDlg'), b = document.getElementById('refDlgBody');
+    const rows = (sel) => Array.from(b.querySelectorAll(sel + ' > li')).map(li => ({ tag: li.querySelector(':scope > .gc-ak9-tag').textContent,
+      scope: (li.querySelector(':scope > .gc-ak9-ct > .gc-ak9-scope') || {}).textContent || '', text: (li.querySelector(':scope > .gc-ak9-ct > span[lang="ko"]') || {}).textContent,
+      ex: Array.from(li.querySelectorAll(':scope .gc-rub-exs > li')).map(x => x.textContent), exk: (li.querySelector(':scope .gc-rub-exk') || {}).textContent || null }));
+    const det = b.querySelector('details.gc-rub-terms');
+    return { open: !dlg.hidden, role: dlg.getAttribute('role'), modal: dlg.getAttribute('aria-modal'), title: document.getElementById('refDlgTitle').textContent,
+      el: (b.querySelector('.gc-rub > .gc-rub-el') || {}).textContent, hs: Array.from(b.querySelectorAll('.gc-rub > h3.mini')).map(h => h.textContent),
+      app: (b.querySelector('.gc-rub > .gc-rub-app') || {}).textContent || null,
+      ded: rows('.gc-rub > ul.gc-rub-list:not(.ex)'), exm: rows('.gc-rub > ul.gc-rub-list.ex'),
+      tsum: det ? det.querySelector(':scope > summary').textContent : null, topen: det ? det.open : null,
+      dt: Array.from(b.querySelectorAll('.gc-rub-dl > dt')).map(x => x.textContent), dd: Array.from(b.querySelectorAll('.gc-rub-dl > dd')).map(x => x.textContent),
+      focus: document.activeElement && document.activeElement.id, sw: b.scrollWidth, cw: b.clientWidth, pw: document.documentElement.scrollWidth, iw: innerWidth,
+      inert: document.getElementById('layout').inert, text: dlg.textContent };
+  });
+  R.check(d.open && d.role === 'dialog' && d.modal === 'true' && d.inert, `[${L}] dialog ${JSON.stringify([d.open, d.role, d.modal, d.inert])}`);
+  R.check(d.title === TT('gc.ak9.rub.title') && d.el === `${it.element} · ${it.title}` && r.name === it.title, `[${L}] title "${d.title}" element "${d.el}" (rubric name "${r.name}")`);
+  const hs = (r.applies ? [TT('gc.ak9.rub.applies')] : []).concat([TT('gc.ak9.condK')]).concat((r.exempt || []).length ? [TT('gc.ak9.exK')] : []);
+  R.check(JSON.stringify(d.hs) === JSON.stringify(hs) && d.app === (r.applies || null), `[${L}] headings ${JSON.stringify(d.hs)} applies "${String(d.app).slice(0, 40)}" (expected ${JSON.stringify(hs)})`);
+  const want = (x, scope) => ({ tag: x.label, scope, text: x.text, ex: x.examples || [], exk: (x.examples || []).length ? TT('gc.ak9.rub.ex') : null });
+  const wD = (r.deduct || []).map(x => want(x, '')), wE = (r.exempt || []).map(x => want(x, (x.only_for || []).length ? x.only_for.join('·') + '에만' : ''));
+  R.check(JSON.stringify(d.ded) === JSON.stringify(wD), `[${L}] deduction conditions ${JSON.stringify(d.ded).slice(0, 300)} (expected ${JSON.stringify(wD).slice(0, 300)})`);
+  R.check(JSON.stringify(d.exm) === JSON.stringify(wE), `[${L}] no-deduction cases ${JSON.stringify(d.exm).slice(0, 300)} (expected ${JSON.stringify(wE).slice(0, 300)})`);
+  // the shown conditions of the block are the rubric's (the report's lists = the rubric, checked by the build as well)
+  const blk = from === 'r' ? it.rater : it.audits[0];
+  R.check((blk.conds || []).every(c => wD.some(w => w.tag === c.part && w.text === c.text)) && (blk.exempts || []).every(x => wE.some(w => w.tag === x.no && w.text === x.text && w.scope === (x.scope || ''))),
+    `[${L}] a condition of the block is not in the rubric dialog`);
+  const terms = (r.terms || []).filter(k => Object.prototype.hasOwnProperty.call(G.rubric.terms, k));
+  R.check(terms.length === (r.terms || []).length && (terms.length ? d.tsum === TT('gc.ak9.rub.terms', { n: terms.length }) && d.topen === false : d.tsum === null)
+    && JSON.stringify(d.dt) === JSON.stringify(terms) && JSON.stringify(d.dd) === JSON.stringify(terms.map(k => G.rubric.terms[k])),
+    `[${L}] definitions "${d.tsum}" open ${d.topen} ${d.dt.length}/${terms.length}`);
+  R.check(d.focus === 'refDlgClose' && d.sw <= d.cw + 1 && d.pw <= d.iw + 1, `[${L}] focus ${d.focus}, body ${d.sw}/${d.cw}, page ${d.pw}/${d.iw}`);
+  R.check(!MET_RE.test(d.text) && !BLIND.re.test(d.text) && !FIELD_RE.test(d.text), `[${L}] 'Met', a model name or a field name in the dialog`);
+  if (terms.length && !R.rubTerms) {   // the definitions open inside the dialog (once per run)
+    R.rubTerms = true;
+    await page.click('#refDlgBody details.gc-rub-terms > summary');
+    await sleep(80);
+    const o = await page.evaluate(() => { const b = document.getElementById('refDlgBody'); return { open: b.querySelector('details.gc-rub-terms').open, sw: b.scrollWidth, cw: b.clientWidth }; });
+    R.check(o.open && o.sw <= o.cw + 1, `[${L}] definitions opened ${JSON.stringify(o)}`);
+    if (!R.rubShot) { R.rubShot = true; await shot(R, 'rubric_dialog'); }
+  }
+  if (how === 'escape') await page.keyboard.press('Escape'); else await page.click('#refDlgClose');
+  await page.waitForSelector('#refDlg', { state: 'hidden', timeout: 3000 }).catch(() => {});
+  const c = await page.evaluate((sel) => ({ hidden: document.getElementById('refDlg').hidden, inert: document.getElementById('layout').inert,
+    back: document.activeElement === document.querySelector(sel) }), btn);
+  R.check(c.hidden && !c.inert && c.back, `[${L}] closed by ${how}: ${JSON.stringify(c)} (the focus back on 「채점 기준 전체」)`);
+  const o = ((await S(page)).j || {}).opened || {};
+  R.check((Number(o.rubric) || 0) === rec.rubric, `[${L}] opened.rubric ${o.rubric} (expected ${rec.rubric})`);
+  R.rub = (R.rub || 0) + 1;
+  if (/^a\d/.test(R.name)) COVER.rub.add(it.id);
+}
+
 // one judgment, the full treatment: every toggle of ② and ③ (one at a time per block), the folded explanations, the dialogs
-const newOpened = () => ({ criterion: false, full_answer: false, source: false, refs: 0, peers: 0, cites: 0, patient: false, indep: 0 });
+const newOpened = () => ({ criterion: false, full_answer: false, source: false, refs: 0, peers: 0, cites: 0, patient: false, indep: 0, rubric: 0 });
 async function runJudgment(R, sess, u, it, k, n, o = {}) {
   const label = `${sess.part}${sess.seq} ${sess.letters[u]}/${it.patient} C${it.combo} ${k}/${n} ${it.element}`;
   sess.opened[it.id] = sess.opened[it.id] || newOpened();
   await checkItem(R, sess, u, it, k, n, label, false);
   if (o.full) await checkFullDialog(R, sess, u, it, label, false, R.refN++ % 2 ? 'escape' : 'button');
-  // ② 「감점 근거」 then 「인용 근거」 (one at a time)
-  if (hasCond(it.rater)) await toggle(R, sess, it, 'crit', label);
+  // ② 「감점 근거」 (+ 「채점 기준 전체」) then 「인용 근거」 (one at a time)
+  if (hasCond(it.rater)) {
+    await toggle(R, sess, it, 'crit', label);
+    if (RUB_EL(it)) await checkRubric(R, sess, it, 'r', label, R.rubN++ % 2 ? 'escape' : 'button');
+  }
   if (citeRows(it, it.rater, R.lang).rows.length) {
     await toggle(R, sess, it, 'r', label);
     if (!R.openShot && (it.rater.ev || []).some(e => e.tr)) { R.openShot = true; await shot(R, 'cites_r_open'); }
@@ -1182,7 +1265,10 @@ async function runJudgment(R, sess, u, it, k, n, o = {}) {
     await openMore(R, '#gcStep3 .gc-ak9-faults details[data-akm="fault"]', label + ' fault');
     if (!R.faultShot && (A.faults || []).some(f => (f.cats || []).length > 1)) { R.faultShot = true; await shot(R, 'fault_open'); }
   }
-  if (hasCond(A)) await toggle(R, sess, it, 'critA', label + ' ③');
+  if (hasCond(A)) {
+    await toggle(R, sess, it, 'critA', label + ' ③');
+    if (RUB_EL(it) && R.rubN % 2) await checkRubric(R, sess, it, 'a', label, R.rubN++ % 2 ? 'escape' : 'button');
+  }
   if (citeRows(it, A, R.lang).rows.length) {
     await toggle(R, sess, it, 'a', label + ' ③');
     if (!R.aShot) { R.aShot = true; await shot(R, 'cites_a_open'); }
@@ -1315,11 +1401,12 @@ function checkFinish(R, sess, list, label) {
       rater_reasons: a.r_agree ? [] : pickedOf(rl, a.r_reasons), rater_reasons_ko: a.r_agree ? [] : labelsKo(rl, a.r_reasons), rater_other: a.r_agree ? '' : (a.r_other || ''),
       audit_agree: a.a_agree, audit_reasons: a.a_agree ? [] : pickedOf(al, a.a_reasons), audit_other: a.a_agree ? '' : (a.a_other || ''),
       phys_verdict: phys, agree: phys === it.final, ai_final: it.final, rater_verdict: it.rater.verdict, audit_kind: auditKind(it), ui_lang: R.lang,
-      opened_full: o ? o.full_answer : false, opened_crit: o ? o.criterion : false, opened_indep: o ? o.indep : 0 };
+      opened_full: o ? o.full_answer : false, opened_crit: o ? o.criterion : false, opened_indep: o ? o.indep : 0, opened_rubric: o ? o.rubric || 0 : 0 };
     const got = { kind: j.kind, unit: j.unit, combo: j.combo, cell: j.cell, rater_agree: j.rater_agree, rater_verdict_agree: j.rater_verdict_agree,
       rater_reasons: j.rater_reasons, rater_reasons_ko: j.rater_reasons_ko, rater_other: j.rater_other, audit_agree: j.audit_agree, audit_reasons: j.audit_reasons,
       audit_other: j.audit_other, phys_verdict: j.phys_verdict, agree: j.agree, ai_final: j.ai_final, rater_verdict: j.rater_verdict, audit_kind: j.audit_kind, ui_lang: j.ui_lang,
-      opened_full: !!(j.opened || {}).full_answer, opened_crit: !!(j.opened || {}).criterion, opened_indep: Number((j.opened || {}).indep) || 0 };
+      opened_full: !!(j.opened || {}).full_answer, opened_crit: !!(j.opened || {}).criterion, opened_indep: Number((j.opened || {}).indep) || 0,
+      opened_rubric: Object.prototype.hasOwnProperty.call(j.opened || {}, 'rubric') ? Number(j.opened.rubric) : 'missing' };
     if (JSON.stringify(got) !== JSON.stringify(want)) { if (++bad <= 3) R.fail(`[${label}] gc_finish ${j.item_id}: ${JSON.stringify(got)} (expected ${JSON.stringify(want)})`); }
   });
   R.check(!bad, `[${label}] ${bad} gc_finish judgments differ from the answers`);
@@ -1349,7 +1436,7 @@ const planFor = (s) => ({ combo: (key) => { const p = PARTS.find(x => x.sequence
 // ---------------------------------------------------------------------------------------------------------------------------
 // Runs
 // ---------------------------------------------------------------------------------------------------------------------------
-const COVER = { items: new Set(), orders: new Set() };
+const COVER = { items: new Set(), orders: new Set(), rub: new Set() };
 async function runChain(browser, name, dev, ctxOpts, s) {
   const R = makeRun(name);
   await newPage(browser, R, dev, ctxOpts);
@@ -1359,7 +1446,7 @@ async function runChain(browser, name, dev, ctxOpts, s) {
     const s2 = await continueTo(R, s1, 'B', { seq: (s + 1) % 2, plan: planFor(s) });
     await runPart(R, s2);
     [s1, s2].forEach(x => { x.items.forEach(it => COVER.items.add(it.id)); COVER.orders.add(`${x.part}${x.seq}`); });
-    R.log(`orders ${R.orders.join(' ')}; ${s1.items.length + s2.items.length} judgments; ① marked ${R.hl1 || 0}; KO/EN entries ${R.koPsg || 0}; quotes not found where cited ${R.nf || 0}; fault explanations ${R.fc || 0}; independent verdict ≠ AI rater ${R.indDiff || 0}`);
+    R.log(`orders ${R.orders.join(' ')}; ${s1.items.length + s2.items.length} judgments; ① marked ${R.hl1 || 0}; KO/EN entries ${R.koPsg || 0}; quotes not found where cited ${R.nf || 0}; fault explanations ${R.fc || 0}; independent verdict ≠ AI rater ${R.indDiff || 0}; rubric dialogs ${R.rub || 0}; JSON prescription quotes ${R.rxf || 0}`);
   } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
   await R.ctx.close();
   return R;
@@ -1635,8 +1722,15 @@ async function runNav(browser) {
     const p2 = watchPage(R, await R.ctx.newPage());
     await p2.goto(`${BASE}/gc/?preview=${SET}&src=e2e`);
     await p2.waitForSelector('#resumeAsk', { timeout: 10000 });
+    // SF-1 (set v9): the session was left on an answered step (model A's chosen choice screen) → the restart question and 「이어서 하기」
+    //   go to the first unfinished judgment (2), not back to the step that was being looked at again
+    const atJ2 = T('gc.ak8.resume.at.akItem', { p: G.units[k0].patient, m: 'A', k: 2 });
+    let sub = await p2.evaluate(() => (document.querySelector('#resumeBtn .gc-btn-sub') || {}).textContent);
+    R.check(sub === atJ2, `[nav SF-1] the restart question says "${sub}" (expected "${atJ2}")`);
     await p2.click('#resumeBtn');
     await p2.waitForFunction(() => window.__GC_APP__ && window.__GC_APP__.state() && !window.__GC_APP__.asking(), null, { timeout: 15000 });
+    s = await S(p2);
+    R.check(s.itemId === c1[1].id, `[nav SF-1] 「이어서 하기」 → ${s.itemId} (expected the first unfinished judgment ${c1[1].id})`);
     await page.waitForSelector('#staleCard', { timeout: 8000 });
     const st1 = await page.evaluate(() => ({ cfm: !!document.querySelector('#cfmDlg:not([hidden])'), bd: !!document.querySelector('#cfmBackdrop:not([hidden])'),
       inert: document.getElementById('layout').inert, top: document.getElementById('topbar').inert, ov: document.body.style.overflow }));
@@ -1646,29 +1740,28 @@ async function runNav(browser) {
     await page.waitForFunction(() => window.__GC_APP__ && window.__GC_APP__.state() && !window.__GC_APP__.asking() && !document.getElementById('staleCard'), null, { timeout: 15000 });
     await sleep(600);
     s = await S(page);
-    R.check(s.c && s.u === 0 && s.choices[k0].combo === 1 && s.choices[k0].switches === 0, `[nav B1] after the takeover: choice ${s.c} u ${s.u} ${JSON.stringify(s.choices[k0])} (nothing switched)`);
+    // the takeover (the app's own reload, not a return) keeps the step the other tab left: judgment 2, nothing switched
+    R.check(s.itemId === c1[1].id && s.choices[k0].combo === 1 && s.choices[k0].switches === 0, `[nav B1] after the takeover: ${s.itemId} ${JSON.stringify(s.choices[k0])} (expected ${c1[1].id}, nothing switched)`);
     await p2.close();
-    // A1: back on the first step with nothing open → the page is left (to the landing page)
+    // A1: back on the first step with nothing open → the page is left (to the landing page); the first step through 「이전」 twice
+    await clickBack(R, 'nav to j1');
+    await clickBack(R, 'nav to choice');
+    s = await S(page);
+    R.check(s.c && s.u === 0 && s.stepIdx === 0, `[nav A1] 「이전」 twice → model A's choice screen (${s.c} ${s.u} ${s.stepIdx})`);
     await phoneBack(R, 'nav back first step');
     await page.waitForURL(u => !/\/gc\//.test(new URL(u).pathname), { timeout: 8000 }).catch(() => {});
     R.check(!/\/gc\//.test(new URL(page.url()).pathname), `[nav A1] back on the first step did not leave the page (${page.url()})`);
-    // back to the session: the restart question → 「이어서 하기」 → the choice screen of model A (C1 kept)
+    // back to the session: the restart question → 「이어서 하기」 → (SF-1) judgment 2 of model A again, C1 kept
     await page.goto(`${BASE}/gc/?preview=${SET}&src=e2e`);
     await page.waitForSelector('#resumeAsk', { timeout: 10000 });
+    sub = await page.evaluate(() => (document.querySelector('#resumeBtn .gc-btn-sub') || {}).textContent);
+    R.check(sub === atJ2, `[nav SF-1] the restart question after leaving says "${sub}" (expected "${atJ2}")`);
     await page.click('#resumeBtn');
     await page.waitForFunction(() => window.__GC_APP__ && window.__GC_APP__.state() && !window.__GC_APP__.asking(), null, { timeout: 15000 });
     await sleep(520);
     s = await S(page);
-    R.check(s.c && s.u === 0 && s.choices[k0].combo === 1, `[nav] resumed on ${s.c} ${s.u} ${JSON.stringify(s.choices[k0])}`);
-    c = await cardsAt(page);
-    R.check(c && c.y > 200 && c.top >= c.bar && c.top <= c.bar + 40, `[nav A2] 「이어서 하기」 on a chosen choice screen opens at 「처방 조합 3개」 ${JSON.stringify(c)}`);
-    // the card picked before the takeover (2) is still selected on the reloaded screen (impl2: a pending pick survives a reload of
-    //   that screen) → card 1 again → 「계속」
-    await pickCombo(R, 1);
-    d = await dockOf(page);
-    R.check(d.next === T('gc.ak.continue'), `[nav] the chosen card again: dock "${d.next}"`);
-    await clickNext(R, 'nav continue C1');   // 「계속」 → judgment 1 (answered)
-    await clickNext(R, 'nav C1 j1');
+    R.check(s.itemId === c1[1].id && s.choices[k0].combo === 1 && s.choices[k0].switches === 0, `[nav SF-1] resumed on ${s.itemId} ${JSON.stringify(s.choices[k0])} (expected ${c1[1].id})`);
+    await checkScreen(R, 'nav SF-1 resumed');
     for (let k = 2; k <= NPER; k++) {
       if (k === NPER) {   // A5: the last judgment of an answer → 「다음 답변」
         d = await dockOf(page);
@@ -1944,9 +2037,68 @@ async function runAlone(browser) {
     await page.waitForFunction(() => !window.__GC_APP__.asking(), null, { timeout: 5000 });
     await sleep(520);
     s = await S(page);
-    R.check(s.itemId === c1[1].id || s.itemId === c1[2].id, `[alone] 「이어서 하기」 → judgment ${s.itemId}`);
+    R.check(s.itemId === c1[2].id, `[alone] 「이어서 하기」 → judgment ${s.itemId} (expected judgment 3 ${c1[2].id}: left on the answered judgment 2 → the first unfinished one, SF-1)`);
   } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
   await R.ctx.close();
+  return R;
+}
+
+// SF-2 (review 2026-12-09): a page showing the restart question while another tab of the same device finishes (submits) the session —
+//   its 「처음부터 다시 하기」 must not clear the finished session: it shows the done screen, the stored session stays 'done'.
+//   'ask': the other tab finished before the button (no confirm at all); 'confirm': it finished while the confirm was open (afterDialog)
+const storedGc = (page) => page.evaluate(() => { for (const k of ['gc:preview:state:v2', 'gc:state:v2']) { const v = localStorage.getItem(k); if (v) return { k, s: JSON.parse(v) }; } return null; });
+async function toFinal(R, sess) {
+  for (let u = 0; u < NU; u++) {
+    const key = sess.order[u], cb = sess.plan.combo(key);
+    await pickCombo(R, cb); await clickNext(R, `race u${u} start`);
+    sess.choice[key] = cb;
+    const list = akItems(key, cb);
+    for (let k = 1; k <= NPER; k++) await quickJudgment(R, sess, u, list[k - 1], k, NPER);
+  }
+  sess.items = sess.order.flatMap(k => akItems(k, sess.choice[k]));
+  const s = await S(R.page);
+  return s.screen === 'final';
+}
+async function runRaceDone(browser) {
+  const R = makeRun('race-done');
+  for (const how of ['ask', 'confirm']) {
+    const page = await newPage(browser, R, 'iPhone 13');
+    const L = `race-done ${how}`;
+    try {
+      const sess = await intro(R, { part: 'A', seq: how === 'ask' ? 0 : 1, plan: planFor(how === 'ask' ? 0 : 1) });
+      if (!R.check(await toFinal(R, sess), `[${L}] the first tab did not reach the final screen`)) throw new Error('no final');
+      // the second tab: its own handlers (the confirm is answered by the test, after the first tab has submitted)
+      const p2 = await R.ctx.newPage(), dlg = [];
+      p2.on('pageerror', e => R.fail(`[${L}] pageerror: ${e.message}`));
+      p2.on('console', m => { if (m.type() === 'error' && !/jsdelivr|fonts\.|pretendard/i.test(m.text())) R.fail(`[${L}] console error: ${m.text()}`); });
+      p2.on('request', r => { if (/\/gc-exec(\?|$)|script\.google(usercontent)?\.com/.test(r.url())) R.fail(`[${L}] preview session sent ${r.method()} ${r.url()}`); });
+      let answered = null;
+      p2.on('dialog', d => { dlg.push(d.message()); answered = (async () => { if (how === 'confirm') { R.page = page; await submit(R, sess); await sleep(300); } await d.accept(); })(); });
+      await p2.goto(`${BASE}/gc/?preview=${SET}&src=e2e`);
+      await p2.waitForSelector('#resumeAsk', { timeout: 10000 });
+      if (how === 'ask') { R.page = page; await submit(R, sess); await sleep(300); }
+      const before = await storedGc(page);   // 'confirm': the first tab submits only once the confirm is open
+      R.check(before && before.s.session_id === sess.sessionId && before.s.screen === (how === 'ask' ? 'done' : 'final'), `[${L}] the stored session before 「처음부터 다시 하기」: ${before && before.s.screen}`);
+      await p2.click('#restartBtn');
+      if (answered) await answered;
+      if (how === 'confirm') {
+        const mid = await storedGc(page);
+        R.check(mid && mid.s.screen === 'done', `[${L}] the first tab did not finish while the confirm was open (${mid && mid.s.screen})`);
+      }
+      await p2.waitForFunction(() => window.__GC_APP__ && window.__GC_APP__.state() && window.__GC_APP__.state().screen === 'done' && !window.__GC_APP__.asking(), null, { timeout: 10000 })
+        .catch(() => {});
+      await sleep(400);
+      const s2 = await S(p2), after = await storedGc(p2);
+      R.check(!!s2 && s2.screen === 'done' && s2.session_id === sess.sessionId, `[${L}] the second tab shows ${s2 && s2.screen} (expected the done screen of ${sess.sessionId})`);
+      R.check(after && after.s.session_id === sess.sessionId && after.s.screen === 'done', `[${L}] the finished session was cleared or replaced (${after && after.s.session_id} ${after && after.s.screen})`);
+      R.check(how === 'ask' ? dlg.length === 0 : dlg.length === 1, `[${L}] confirms ${JSON.stringify(dlg)} (expected ${how === 'ask' ? 'none' : 'one'})`);
+      const ui = await p2.evaluate(() => ({ status: (document.querySelector('#main .status-line') || {}).textContent, next: document.querySelectorAll('[data-next-part]').length,
+        start: !!document.querySelector('#startBtn, [data-act="start"]') }));
+      R.check(ui.status === T('gc.done.preview') && ui.next === PARTS.length - 1 && !ui.start, `[${L}] the done screen in the second tab ${JSON.stringify(ui)}`);
+      R.page = p2; await checkScreen(R, L + ' done'); R.page = page;
+    } catch (e) { R.fail(`[${L}] exception: ${e.stack || e.message}`); }
+    await R.ctx.close();
+  }
   return R;
 }
 
@@ -2610,6 +2762,7 @@ const PREVIEW_RUNS = {
   nav: (b) => runNav(b),
   switchrun: (b) => runSwitchRun(b),
   alone: (b) => runAlone(b),
+  'race-done': (b) => runRaceDone(b),
   'live-v8': (b) => runLiveV8(b)
 };
 const BACKEND_FIRST = { 'be-switch': (b) => runBeSwitch(b) };
@@ -2643,7 +2796,10 @@ const BACKEND_RUNS = { 'be-b': (b) => runBeB(b), 'be-live-v8': (b) => runBeLiveV
     R.check(!missing.length, `judgments never checked: ${missing.length} (${missing.slice(0, 4).join(', ')})`);
     const orders = PARTS.flatMap(p => p.sequences.map((_, s) => `${p.id}${s}`)).filter(o => !COVER.orders.has(o));
     R.check(!orders.length, `orders never taken: ${orders.join(', ')}`);
-    R.log(`${COVER.items.size} of ${Object.keys(ITEM).length} judgments checked, orders ${Array.from(COVER.orders).sort().join(' ')}`);
+    // 「채점 기준 전체」 opened from ② on every judgment whose AI rater has conditions (all of them in set v9)
+    const rubMiss = Object.keys(ITEM).filter(id => hasCond(ITEM[id].rater) && RUB_EL(ITEM[id]) && !COVER.rub.has(id));
+    R.check(!rubMiss.length, `judgments whose 「채점 기준 전체」 was never opened: ${rubMiss.length} (${rubMiss.slice(0, 4).join(', ')})`);
+    R.log(`${COVER.items.size} of ${Object.keys(ITEM).length} judgments checked, orders ${Array.from(COVER.orders).sort().join(' ')}, rubric dialogs on ${COVER.rub.size}`);
   }
   let P = 0, F = 0;
   console.log('\n== summary ==');

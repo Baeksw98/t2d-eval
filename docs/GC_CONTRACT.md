@@ -84,7 +84,7 @@ scoring 「토글로 숨김」; 「실제 사이트에 반영」.
   Verdict words: `deductTerms` / `screenTerms` as v8, plus the format-5 working words (`gc_parse5` screen_text). Labels
   `gc.ak9.*` (i18n/gc.js); English UI as v8.
 - **Payloads:** instrument `ak9` (`INSTRUMENT_VERSIONS.ak9`, 291 characters); fields = v8's + `opened.indep` (how often the stage-1
-  toggle was opened; GC_Raw only); `opened.criterion` = a 「감점 근거」 toggle opened (② or ③), `opened.cites` = how often a
+  toggle was opened; GC_Raw only) + `opened.rubric` (how often 「채점 기준 전체」 was opened, ② + ③; GC_Raw only; always present, 0 when never); `opened.criterion` = a 「감점 근거」 toggle opened (② or ③), `opened.cites` = how often a
   「인용 근거」 toggle was opened (② + ③; GC_Raw only), `opened.source` = an 「인용 근거」 with a guideline passage opened.
 - **Backend v9.5** (`2026-12-09.gc-backend-v9.5` = v9.4 + this; `gas/gc/gc_check.gs`): v9's cells `met-minor` ('△ 미세한 오류 · AI 채점
   감점') and `notmet-minor` ('△ 미세한 오류 · AI 채점 감점 없음') join `GC_AC_CELLS` / `GC_AC_OBJ`; [7-2]–[7-6] list only the cells present
@@ -93,10 +93,44 @@ scoring 「토글로 숨김」; 「실제 사이트에 반영」.
   `tools/test_gc_v9.js` against `cases/sets/v9.json`); the codebook's Stratum entry; embedded `GC_ITEMS` = v9.
   **Paste:** `gas/GcCode.gs` 전체 바꾸기 → 저장 → `setup()` → 배포 관리 → ✏️ on the current deployment → 새 버전 (same `/exec` URL)
   → `/exec` shows `"backend":"2026-12-09.gc-backend-v9.5"`. CA `gas/Code.gs` unchanged (no repaste).
-- **Tests:** `tools/e2e_gc_v9.js` (preview: `data`, four device chains covering all 96 judgments and all 4 orders, `en`, `switch`, `nav`,
-  `switchrun`, `alone`, `live-v8` — a v8 session made by the live code of `dfe0f1b` resumes on the v9 page; `--backend` on a mock with
+- **Review fixes (2026-12-09, before the clinical review; site `gc-v9.0`, no backend change):**
+  - **「채점 기준 전체」** (dialog; button 「채점 기준 전체」 at the end of the 「감점 근거」 panel of ② and of ③ — the same rubric for both, it
+    is neither AI's evidence; not in 「감사의 독립 채점」): element id · name, 적용 대상, every 감점 조건 with its examples, every 감점하지
+    않는 경우 with its scope ('(가)에만') and examples, the element's definitions (folded 「용어 정의 n」). Data `GC_DATA.rubric` =
+    `{elements: {el: {name, applies, deduct [{label, text, examples}], exempt [{label, only_for, text, examples}], terms}}, terms: {term:
+    text}}` for the shown elements only (57 elements, 66 definitions), from `cases/expert/gc_rubric_v9.json` (`gc.expert.rubric`;
+    `tools/cases_lib/rubric.py`): made from the confirmed rubric (`source` = file, commit, blob — the research repository is not named);
+    8 definitions reworded for the screen keep the original as `orig` (`edited`). Every text goes through `gc_parse5.screen_text`, is
+    blinding-checked and must equal what the AI blocks show (`[rubric-mismatch]`; also `[bad-rubric]`, `[stale-term]`,
+    `[missing-rubric]`, `[missing-term]`). The data version covers the rubric only for sets that have one (other sets' data versions
+    unchanged). Removing the manifest's `"rubric"` line removes the button. The dialog reuses the reference dialog (focus trap, Esc,
+    back button closes it, focus back on the button, re-filled on a language switch).
+  - **Record quotes:** a bare value of a lab series ('현재 96mg/dL') shows its series name ('LDL · 현재 96mg/dL', from the report's
+    patient record; `gc_parse5.record_series` / `record_quote`, `[bad-record-quote]` when no series or several hold it).
+  - **Prescription-table quotes written as JSON** ('"drug": "insulin glargine"', 3 quotes in P051 GPT C1): shown as column name + value
+    ('약물 insulin glargine'; `gc.ak9.rxF.*`, `gc.ak.rx.*`), found when this combination's table has that column with that value (case and
+    spaces ignored).
+  - **Screen words** (`screen_text`): the verdict noun 충족 → 감점 없음 also before 으로 본다 / 봅니다 / 보되 …; 'answer_quotes' → 답 인용,
+    'exception' → 예외 (particles fixed); 기준 충족 and the verb 충족하다 / 충족되다 stay. 16 Korean translations revised after a clinical
+    read (`ko_was` + `rev` in `gc_translations_v9.json`; Table 9.2 cells labelled 효능 / 저혈당 / 체중 / ASCVD / 심부전 / 신장, Rec 5.37,
+    Fig 9.5 doses, 과기저화).
+  - **SF-1 (resume after 「이전」):** a v9 session left on an already answered step (e.g. after going back to judgment 1) resumes with
+    「이어서 하기」 (the question, or the landing banner's `?resume=1`) at the first unfinished step, and the question names that step
+    (`resumeIdx`); the app's own reloads (another tab's takeover, load retry, unpark — `gc:resume_once`) keep the exact step.
+  - **SF-2 (all sets):** 「처음부터 다시 하기」 on a page whose session another tab of the device has meanwhile finished (stored `done`)
+    does not clear it — no confirm (or, if it finished while the confirm was open, nothing cleared after it) and the page shows the done
+    screen (next Part / new evaluation as usual).
+  - Part cards at 320 px: the 「완료」 badge never breaks inside a word; ③ ✗ category chips in light theme with 7:1 contrast
+    (`--red-soft-ink`); English labels of 「AI 채점의 잘못」 = the English labels of 질문 1's reasons (`gc.term.f*`).
+- **Tests:** `tools/e2e_gc_v9.js` (preview: `data`, four device chains covering all 96 judgments and all 4 orders — every judgment's
+  「채점 기준 전체」 opened from ② (closed by its button) and from ③ (closed by Esc), compared with `GC_DATA.rubric`, `opened.rubric` in the payload —, `en`,
+  `switch`, `nav` (SF-1), `switchrun`, `alone` (SF-1), `race-done` (SF-2: the other tab finishes before the button / while the confirm is
+  open), `live-v8` — a v8 session made by the live code of `dfe0f1b` resumes on the v9 page; `--backend` on a mock with
   `gc_set` v9: `be-switch`, `be-b`, `be-live-v8` and the go-live transitions `be-go-restart` / `be-go-done` / `be-go-draft` / `be-go-card`
-  / `be-go-park` / `be-go-park-done`); `tools/test_gc_v9.js` section v9.5; `tools/test_site.js` (no GC time on the landing and QR pages).
+  / `be-go-park` / `be-go-park-done`); `tools/test_gc_v9.js` section v9.5; `tools/test_site.js` (no GC time on the landing and QR pages);
+  `tools/test_cases.py` (v9: screen words, record quotes, the selection re-derived from the report independently of
+  `select_audit_check`, strata, the screen data free of 충족 as a verdict noun / Met / Rater / field names, the rubric = `rubric.attach` and
+  each build check refusing its kind of drift).
 
 ## Set v8 — two models × both patients, 4 judgments per combination (site `gc-v8.0`, backend `2026-12-07.gc-backend-v9.4`)
 **Status:** built 2026-12-07 at the PI's request of that day and made the active GC set the same day (`cases/sets/v8.json`

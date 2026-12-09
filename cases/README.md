@@ -228,7 +228,8 @@ AI 감사 확인 세트(`audit_check`, v7~): `[mixed-kinds]` audit_check 와 다
 고정 건수 규칙(v8~): `[wrong-count]` 답변 × 조합의 판정 수가 `total` 과 다름(그 조합의 표본틀이 더 작을 때만 적어도 됨) ·
 `[too-many-objections]` / `[too-many-ok]` 는 고정 건수의 상한으로 검사 · `[bad-audit-check-rule]` 는 `ok` 가 정수가 아니거나 `total` < 이의 + ✓,
 모르는 키. 국문 번역(`gc.expert.translations`): `[missing-translation]` 원문에 번역이 없음 · `[bad-translation]` 문장 위치(spans)가 원문을
-덮지 않거나 순서가 틀림, `en` 이 원문과 다름, 빈 국문 문장.
+덮지 않거나 순서가 틀림, `en` 이 원문과 다름, 빈 국문 문장. 채점 기준 전체(`gc.expert.rubric`, v9~): `[bad-rubric]` · `[stale-term]` ·
+`[missing-rubric]` · `[missing-term]` · `[rubric-mismatch]` (위 세트 v9). 형식 5 기록 인용: `[bad-record-quote]`.
 경고(△, 빌드는 됨): `[provisional-translation]` 국문 번역이 임시본(「[임시]」) · `[no-flagged-items]` 검증할 판정이 없는 답변(GC Part 에서 빠짐) · `[many-groups]` Type 이 너무 많음(per_session 을 단위 수의 약수로) ·
 `[unbalanced]` / `[unit-not-assigned]` 직접 쓴 Type/Part 의 균형이 맞지 않음 · `[no-report-title]` GC 파일에서 보고서 제목 줄을 찾지 못함 ·
 `[model-code-compound]` code 로 시작하는 일반 용어(예: alpha-glucosidase) · `[vendor-name-in-text]` AI 회사·제품 이름.
@@ -325,6 +326,14 @@ AI 감사 확인 세트(`audit_check`, v7~): `[mixed-kinds]` audit_check 와 다
     (자체 [감점 근거] [인용 근거 n] [감사의 독립 채점], 「AI 채점의 잘못」 칩 + 접힌 설명) → 질문 2. **AI 채점과 AI 감사의 근거는 한곳에
     섞지 않습니다**(PI: 「같은곳에 배치하지마세요」). 근거는 모두 토글 뒤(기본 닫힘), 가이드라인 인용은 국문(위) + 영어 원문(아래,
     `expert/gc_translations_v9.json`), 판정 이름은 언제나 감점 / 감점 없음.
+  - **「채점 기준 전체」 창**(2026-12-09 검토 후): ② · ③ 의 [감점 근거] 안 버튼 → 그 채점 항목의 기준 전체(적용 대상, 감점 조건 전부 +
+    예, 감점하지 않는 경우 전부 + 범위 · 예, 용어 정의(접힘)). 데이터 = `gc.expert.rubric`(`expert/gc_rubric_v9.json`: 확정된 채점 기준의
+    파일 · 커밋 · blob 을 기록, 화면 문구로 고친 정의 8개는 원문(`orig`)을 함께 보관). 빌드 검사: `[bad-rubric]` 파일 형식 ·
+    `[stale-term]` 정의가 원본(src_sha1)과 다름 · `[missing-rubric]` 화면에 나오는 항목이 없음 · `[missing-term]` 용어 정의가 없음 ·
+    `[rubric-mismatch]` 항목 이름이나 AI 블록의 감점 조건 / 감점하지 않는 경우가 기준 파일과 다름. 창을 없애려면 매니페스트의
+    `"rubric"` 줄을 지우고 다시 빌드하면 됩니다(이 창의 문구는 사이트 데이터로 공개됩니다).
+  - 기록 인용이 수치만 있으면(「현재 96mg/dL」) 검사 이름을 붙여 보여 줍니다(「LDL · 현재 96mg/dL」; 어느 검사인지 정할 수 없으면
+    `[bad-record-quote]`). 처방 표를 JSON 조각으로 인용한 답 인용(`"drug": "insulin glargine"`)은 「약물 insulin glargine」처럼 보입니다.
   - 화면 미리 보기: `/gc/?preview=v9`. 백엔드: **v9.5** 를 붙여 넣으면 됩니다(위 「Apps Script 를 다시 붙여넣어야 하는 경우」). v8 로 하던
     세션은 「이어서 하기」로 v8 에서 마치거나 「처음부터 다시 하기」로 v9 를 새로 시작합니다.
 - 분석: 응답 시트의 `SetId` 열로 세트를 구분합니다. CA 요약을 v4 만으로 보려면 스크립트 속성 `SUMMARY_SET` = `v4`.

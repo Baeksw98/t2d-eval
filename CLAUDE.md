@@ -198,7 +198,13 @@
   with its own [감점 근거] [인용 근거 n] → 질문 1 → ③ AI 감사 의견 (mark, line, 감사 사유, 「AI 채점의 잘못」 chips + folded 「잘못 설명」)
   with its own [감점 근거] [인용 근거 n] [감사의 독립 채점] → 질문 2 — the Rater's and the audit's evidence never in the same place (PI:
   「같은곳에 배치하지마세요」); guideline quotes Korean above English (`cases/expert/gc_translations_v9.json`), rule texts reviewed
-  (`cases/expert/gc_rules.json`); no peer pop-ups. Payload `opened.indep`. Backend **v9.5** (v9's cells in [7-2]–[7-6], design note);
+  (`cases/expert/gc_rules.json`); no peer pop-ups. Review fixes (2026-12-09): 「채점 기준 전체」 dialog from ② / ③ 「감점 근거」 (the
+  element's whole rubric: 적용 대상, every condition / exemption with examples, definitions folded; `GC_DATA.rubric` from
+  `cases/expert/gc_rubric_v9.json` = `gc.expert.rubric`, `tools/cases_lib/rubric.py`, build `[rubric-mismatch]` / `[stale-term]` /
+  `[missing-rubric]` / `[missing-term]` / `[bad-rubric]`; delete the manifest line to remove it), bare lab values in record quotes get
+  their series name, JSON prescription quotes shown as column + value, 「이어서 하기」 after 「이전」 continues at the first unfinished
+  step (SF-1, ak9; the app's own reloads keep the step), 「처음부터 다시 하기」 never clears a session another tab has just finished
+  (SF-2, all sets). Payload `opened.indep`, `opened.rubric`. Backend **v9.5** (v9's cells in [7-2]–[7-6], design note);
   paste `gas/GcCode.gs` → `setup()` → ✏️ 새 버전 → `/exec` shows `"backend":"2026-12-09.gc-backend-v9.5"`. A v8 session in progress
   finishes on v8 (「이어서 하기」) or starts v9 (「처음부터 다시 하기」); the landing GC card always starts over. Preview `/gc/?preview=v9`.
 - **GC set v8 (frozen, live 2026-12-07 – 2026-12-09, superseded by v9 — sessions started on v8 finish on v8 with the v8 screens; PI
@@ -453,7 +459,7 @@ Every evaluation screen must let the respondent take in the information quickly 
   RestartOf), `be-go-done` (finished v7 Part → D1 'Part A/B 시작하기 약 40분'), `be-go-draft` (v7 next-Part draft → D6), `be-go-card`
   (landing GC card → blank v8 start, restart_of); since v9 its `--backend` runs need a mock on a copy with `gc_set` v8) /
   `tools/e2e_gc_v9.js` (set v9, same structure: preview — `data`, `a0-iphone`, `a1-se-dark`, `a2-ipad-dark`, `a3-desk` (all 96 judgments,
-  all 4 orders, `coverage`), `en`, `switch`, `nav`, `switchrun`, `alone`, `live-v8` (a v8 session made by the live code of `dfe0f1b`
+  all 4 orders, `coverage` incl. every judgment's 「채점 기준 전체」), `en`, `switch`, `nav`, `switchrun`, `alone`, `race-done` (SF-2), `live-v8` (a v8 session made by the live code of `dfe0f1b`
   resumes on the v9 page); `--backend` on a mock whose `gc_set` is v9: `be-switch`, `be-b`, `be-live-v8`, `be-go-restart`, `be-go-done`
   (D1 'Part A/B 시작하기', no time), `be-go-draft`, `be-go-card`, `be-go-park`, `be-go-park-done`); real browser-UI back checks need an extension (`chrome.tabs.goBack`), not CDP `goBack`; landing redirects/resume banner: `node tools/test_site.js <mock url>`; CA resume/restart
   flow: `node tools/e2e_restart.js <mock url>`; CA set switch (a session started on the live set resumes on it):

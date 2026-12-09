@@ -137,12 +137,12 @@
 .part-card[aria-pressed="true"] .radio-dot { border-color: var(--orange); }
 .part-card[aria-pressed="true"] .radio-dot::after { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--orange); }
 .part-card[disabled] { opacity: .6; cursor: not-allowed; background: var(--surface-2); }
-.pc-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pc-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
 .pc-top b { font-size: 17px; color: var(--navy); }
 .pc-n { font-size: 14px; color: var(--muted); font-weight: 600; margin-top: 4px; }
 .pc-n b { font-size: 22px; color: var(--navy); font-variant-numeric: tabular-nums; }
 .pc-sub { font-size: 12.5px; color: var(--muted); line-height: 1.4; }
-.pc-done { font-size: 11.5px; font-weight: 800; color: #fff; background: var(--teal-fill); border-radius: 999px; padding: 1px 9px; }
+.pc-done { flex-shrink: 0; white-space: nowrap; font-size: 11.5px; font-weight: 800; color: #fff; background: var(--teal-fill); border-radius: 999px; padding: 1px 9px; }
 .gc-prof { margin-top: 6px; }
 .gc-blocked h1 { font-size: 22px; color: var(--navy); margin-top: 6px; }
 
@@ -811,10 +811,27 @@ details.gc-rx[open] { padding-bottom: 14px; }
   font-size: 12.5px; font-weight: 800; line-height: 1.6;
 }
 .gc-ak-audit.minor .gc-ak9-cat { background: var(--orange-soft); color: var(--orange-soft-ink); }
-.gc-ak-audit.major .gc-ak9-cat { background: var(--red-soft); color: var(--red-ink); }
+.gc-ak-audit.major .gc-ak9-cat { background: var(--red-soft); color: var(--red-soft-ink); }
 .gc-ak9-indv { margin: 0 0 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; font-weight: 800; color: var(--text-2); }
 .gc-ak-pnl .gc-why { margin-top: 0; }
 .gc-ak-pnl details.gc-ak-more > .gc-ak9-ents, .gc-ak-pnl details.gc-ak-more > .gc-ak9-conds { margin-top: 6px; }
+.gc-ak9-rubbtn { display: inline-flex; align-items: center; margin-top: 6px; }
+.gc-ak9-rxf {
+  display: inline-block; padding: 0 6px; margin-right: 2px; border-radius: 6px; background: var(--chip-bg); color: var(--text-2);
+  font-size: 12px; font-weight: 800; line-height: 1.6; vertical-align: 1px;
+}
+/* 채점 기준 전체 (팝업, ② · ③ 「감점 근거」 안의 버튼): 적용 대상 · 감점 조건 · 감점하지 않는 경우 (예시는 작게) · 용어 정의 (접힘) */
+.gc-rub .gc-rub-el { margin-bottom: 2px; }
+.gc-rub .mini { margin-top: 14px; }
+.gc-rub-app { margin: 0; font-size: 15px; line-height: 1.7; color: var(--text); }
+.gc-rub-list > li { font-size: 15px; }
+.gc-rub-exk { margin: 4px 0 0; font-size: 12px; font-weight: 800; color: var(--muted); }
+.gc-rub-exs { margin: 2px 0 0; padding-left: 18px; font-size: 13.5px; line-height: 1.6; color: var(--text-2); }
+.gc-rub-exs > li + li { margin-top: 2px; }
+.gc-rub-terms { margin-top: 14px; }
+.gc-rub-dl { margin: 8px 0 0; display: grid; gap: 8px; }
+.gc-rub-dl dt { font-size: 14px; font-weight: 800; color: var(--navy); }
+.gc-rub-dl dd { margin: 2px 0 0; font-size: 14px; line-height: 1.65; color: var(--text-2); overflow-wrap: anywhere; }
 
 /* ---------- 하던 검증이 있습니다 (모든 세트): 이어서 하기 / 처음부터 다시 하기 ---------- */
 .gc-resume .gc-h1 { margin-top: 6px; }
