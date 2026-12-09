@@ -201,9 +201,10 @@
   (`cases/expert/gc_rules.json`); no peer pop-ups. Review fixes (2026-12-09): 「채점 기준 전체」 dialog from ② / ③ 「감점 근거」 (the
   element's whole rubric: 적용 대상, every condition / exemption with examples, definitions folded; `GC_DATA.rubric` from
   `cases/expert/gc_rubric_v9.json` = `gc.expert.rubric`, `tools/cases_lib/rubric.py`, build `[rubric-mismatch]` / `[stale-term]` /
-  `[missing-rubric]` / `[missing-term]` / `[bad-rubric]`; delete the manifest line to remove it), bare lab values in record quotes get
+  `[missing-rubric]` / `[missing-term]` / `[bad-rubric]`; deleting the manifest line removed it only before the freeze), bare lab values in record quotes get
   their series name, JSON prescription quotes shown as column + value, 「이어서 하기」 after 「이전」 continues at the first unfinished
-  step (SF-1, ak9; the app's own reloads keep the step), 「처음부터 다시 하기」 never clears a session another tab has just finished
+  step (SF-1, ak9; only from a chosen combination or a confirmed judgment — an unconfirmed or edited one resumes on itself; the app's
+  own reloads keep the step), 「처음부터 다시 하기」 never clears a session another tab has just finished
   (SF-2, all sets). Payload `opened.indep`, `opened.rubric`. Backend **v9.5** (v9's cells in [7-2]–[7-6], design note);
   paste `gas/GcCode.gs` → `setup()` → ✏️ 새 버전 → `/exec` shows `"backend":"2026-12-09.gc-backend-v9.5"`. A v8 session in progress
   finishes on v8 (「이어서 하기」) or starts v9 (「처음부터 다시 하기」); the landing GC card always starts over. Preview `/gc/?preview=v9`.

@@ -100,11 +100,17 @@ scoring 「토글로 숨김」; 「실제 사이트에 반영」.
     `{elements: {el: {name, applies, deduct [{label, text, examples}], exempt [{label, only_for, text, examples}], terms}}, terms: {term:
     text}}` for the shown elements only (57 elements, 66 definitions), from `cases/expert/gc_rubric_v9.json` (`gc.expert.rubric`;
     `tools/cases_lib/rubric.py`): made from the confirmed rubric (`source` = file, commit, blob — the research repository is not named);
-    8 definitions reworded for the screen keep the original as `orig` (`edited`). Every text goes through `gc_parse5.screen_text`, is
-    blinding-checked and must equal what the AI blocks show (`[rubric-mismatch]`; also `[bad-rubric]`, `[stale-term]`,
-    `[missing-rubric]`, `[missing-term]`). The data version covers the rubric only for sets that have one (other sets' data versions
-    unchanged). Removing the manifest's `"rubric"` line removes the button. The dialog reuses the reference dialog (focus trap, Esc,
-    back button closes it, focus back on the button, re-filled on a language switch).
+    8 definitions reworded for the screen keep the original as `orig` (`edited`). Every text goes through `gc_parse5.screen_text` and
+    is blinding-checked. The build compares with the AI blocks what they show: the element name (= item title) and every 감점 조건 /
+    감점하지 않는 경우 (text, scope) a shown Rater / audit / stage-1 block cites (`[rubric-mismatch]`); a definition must match its
+    original's sha1 (`[stale-term]`); 적용 대상, examples and the conditions no shown block cites are checked for shape only
+    (`[bad-rubric]`: examples / scopes are lists of texts) — they were compared with the confirmed rubric by script when the file was
+    made (all 104 elements identical, re-checked in the 2026-12-09 review) and, once v9 is frozen, the archive guard keeps every shown
+    text from changing. Also `[missing-rubric]`, `[missing-term]`. The data version covers the rubric only for sets that have one
+    (other sets' data versions unchanged). Removing the manifest's `"rubric"` line removes the button — only before the set is frozen
+    (a frozen set's archive cannot change). The dialog reuses the reference dialog (focus trap, Esc, back button closes it, focus back
+    on the button — after a re-draw on the button of the panel it was opened from —, re-filled on a language switch). Examples are
+    small, muted bullets under 「예」.
   - **Record quotes:** a bare value of a lab series ('현재 96mg/dL') shows its series name ('LDL · 현재 96mg/dL', from the report's
     patient record; `gc_parse5.record_series` / `record_quote`, `[bad-record-quote]` when no series or several hold it).
   - **Prescription-table quotes written as JSON** ('"drug": "insulin glargine"', 3 quotes in P051 GPT C1): shown as column name + value
@@ -114,9 +120,12 @@ scoring 「토글로 숨김」; 「실제 사이트에 반영」.
     'exception' → 예외 (particles fixed); 기준 충족 and the verb 충족하다 / 충족되다 stay. 16 Korean translations revised after a clinical
     read (`ko_was` + `rev` in `gc_translations_v9.json`; Table 9.2 cells labelled 효능 / 저혈당 / 체중 / ASCVD / 심부전 / 신장, Rec 5.37,
     Fig 9.5 doses, 과기저화).
-  - **SF-1 (resume after 「이전」):** a v9 session left on an already answered step (e.g. after going back to judgment 1) resumes with
-    「이어서 하기」 (the question, or the landing banner's `?resume=1`) at the first unfinished step, and the question names that step
-    (`resumeIdx`); the app's own reloads (another tab's takeover, load retry, unpark — `gc:resume_once`) keep the exact step.
+  - **SF-1 (resume after 「이전」):** a v9 session left on an already finished step (a chosen combination, or a judgment answered **and
+    confirmed** — its answers equal the ones sent, `sent_sig`; e.g. after going back to judgment 1) resumes with 「이어서 하기」 (the
+    question, or the landing banner's `?resume=1`) at the first unfinished step, and the question names that step (`resumeIdx`). A
+    judgment answered but never confirmed with 「다음」 (page left before it), or changed after 「이전」 and left, is not finished: the
+    session resumes on it, so 「다음」 sends it (review R9-3). The app's own reloads (another tab's takeover, load retry, unpark —
+    `gc:resume_once`) keep the exact step.
   - **SF-2 (all sets):** 「처음부터 다시 하기」 on a page whose session another tab of the device has meanwhile finished (stored `done`)
     does not clear it — no confirm (or, if it finished while the confirm was open, nothing cleared after it) and the page shows the done
     screen (next Part / new evaluation as usual).
@@ -124,7 +133,7 @@ scoring 「토글로 숨김」; 「실제 사이트에 반영」.
     (`--red-soft-ink`); English labels of 「AI 채점의 잘못」 = the English labels of 질문 1's reasons (`gc.term.f*`).
 - **Tests:** `tools/e2e_gc_v9.js` (preview: `data`, four device chains covering all 96 judgments and all 4 orders — every judgment's
   「채점 기준 전체」 opened from ② (closed by its button) and from ③ (closed by Esc), compared with `GC_DATA.rubric`, `opened.rubric` in the payload —, `en`,
-  `switch`, `nav` (SF-1), `switchrun`, `alone` (SF-1), `race-done` (SF-2: the other tab finishes before the button / while the confirm is
+  `switch`, `nav` (SF-1: question, takeover keeps the step, `?resume=1`, unconfirmed and edited judgments), `switchrun`, `alone` (SF-1), `race-done` (SF-2: the other tab finishes before the button / while the confirm is
   open), `live-v8` — a v8 session made by the live code of `dfe0f1b` resumes on the v9 page; `--backend` on a mock with
   `gc_set` v9: `be-switch`, `be-b`, `be-live-v8` and the go-live transitions `be-go-restart` / `be-go-done` / `be-go-draft` / `be-go-card`
   / `be-go-park` / `be-go-park-done`); `tools/test_gc_v9.js` section v9.5; `tools/test_site.js` (no GC time on the landing and QR pages);

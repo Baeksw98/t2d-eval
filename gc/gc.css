@@ -790,7 +790,7 @@ details.gc-rx[open] { padding-bottom: 14px; }
 .gc-ak9-h { margin: 12px 0 6px; }
 .gc-ak-pnl > .gc-ak9-h:first-child, .gc-ak-more > .gc-ak9-h:first-of-type { margin-top: 0; }
 .gc-ak9-conds { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.gc-ak9-conds li { display: flex; gap: 8px; align-items: baseline; font-size: 15px; line-height: 1.7; color: var(--text); }
+.gc-ak9-conds > li { display: flex; gap: 8px; align-items: baseline; font-size: 15px; line-height: 1.7; color: var(--text); }
 .gc-ak9-ct { flex: 1; min-width: 0; }
 .gc-ak9-tag {
   flex: none; display: inline-block; min-width: 1.9em; padding: 0 6px; border-radius: 6px; background: var(--chip-bg);
@@ -826,7 +826,7 @@ details.gc-rx[open] { padding-bottom: 14px; }
 .gc-rub-app { margin: 0; font-size: 15px; line-height: 1.7; color: var(--text); }
 .gc-rub-list > li { font-size: 15px; }
 .gc-rub-exk { margin: 4px 0 0; font-size: 12px; font-weight: 800; color: var(--muted); }
-.gc-rub-exs { margin: 2px 0 0; padding-left: 18px; font-size: 13.5px; line-height: 1.6; color: var(--text-2); }
+.gc-rub-exs { margin: 2px 0 0; padding-left: 18px; list-style: disc outside; font-size: 13.5px; line-height: 1.6; color: var(--text-2); }
 .gc-rub-exs > li + li { margin-top: 2px; }
 .gc-rub-terms { margin-top: 14px; }
 .gc-rub-dl { margin: 8px 0 0; display: grid; gap: 8px; }

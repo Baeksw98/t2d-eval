@@ -2667,7 +2667,7 @@
     }
     // 연 버튼으로 돌아감 (그 사이 화면을 다시 그렸으면(언어 전환) 같은 reference 의 새 버튼으로)
     var f = refLastFocus && document.body.contains(refLastFocus) ? refLastFocus
-      : wasFull ? elMain.querySelector('[data-act="fullans"]') : wasRub ? elMain.querySelector('[data-act="rubric"]')
+      : wasFull ? elMain.querySelector('[data-act="fullans"]') : wasRub ? rubBtnBack()
         : (idx >= 0 ? elMain.querySelector('[data-ref="' + idx + '"]') : null);
     if (f && f.focus) { try { f.focus({ preventScroll: true }); } catch (_) {} }
     save();
@@ -2676,7 +2676,14 @@
   //   (예) → 감점하지 않는 경우 전체 (적용 범위 · 예) → 용어 정의 (접힘). GC_DATA.rubric (cases/expert/gc_rubric_v9.json, 빌드가 판정
   //   블록의 조건 문구와 같은지 확인 — cases_lib/rubric.py). ② · ③ 「감점 근거」의 단추로 열림: 어느 AI 의 근거도 아닌 같은 채점 기준이므로
   //   누가 어느 조건을 적용했는지는 표시하지 않음 (그것은 각 블록의 「감점 근거」). 기록 = opened.rubric (연 횟수, GC_Raw 만)
-  var rubOpen = false;
+  var rubOpen = false, rubFrom = '';   // rubFrom = 연 단추가 있던 패널 (② gcAkCrit / ③ gcAkCritA) — 다시 그린 뒤 닫으면 그 패널의 단추로 돌아감
+  function rubBtnBack() {
+    var b = rubFrom ? elMain.querySelector('#' + rubFrom + ' [data-act="rubric"]') : null;
+    if (b && b.offsetParent) return b;
+    var all = elMain.querySelectorAll('[data-act="rubric"]');
+    for (var k = 0; k < all.length; k++) if (all[k].offsetParent) return all[k];
+    return b;
+  }
   function rubricOf(item) { return (isAK9() && G && G.rubric && G.rubric.elements && item && G.rubric.elements[item.element]) || null; }
   function rubBtnHTML(item) {
     return rubricOf(item) ? '<button type="button" class="gc-more-btn gc-ak9-rubbtn" data-act="rubric" aria-haspopup="dialog">' + esc(t('gc.ak9.rubBtn')) + '</button>' : '';
@@ -2717,6 +2724,8 @@
     fillRub();
     if (first) {
       refLastFocus = document.activeElement;
+      var pn = refLastFocus && refLastFocus.closest ? refLastFocus.closest('.gc-ak-pnl[id]') : null;
+      rubFrom = pn ? pn.id : '';
       D.el.hidden = false; D.bd.hidden = false;
       document.body.style.overflow = 'hidden';
       elLayout.inert = true; $('topbar').inert = true;
@@ -5906,13 +5915,16 @@
       '</section>';
     elDock.innerHTML = '';
   }
-  // 세트 v9 (결과 SF-1): 이어서 할 단계 — 저장된 단계가 이미 마친 단계(고른 조합 · 다 답한 판정)이고 첫 미완료 단계보다 앞이면 (휴대폰의
-  //   뒤로 가기로 「이전」을 거듭하다 페이지를 떠남) 첫 미완료 단계. 그 밖 · 검토 중 · v1–v8 = 저장된 단계 그대로
+  // 세트 v9 (결과 SF-1): 이어서 할 단계 — 저장된 단계가 이미 마친 단계(고른 조합 · 다 답하고 확정한 판정)이고 첫 미완료 단계보다 앞이면
+  //   (휴대폰의 뒤로 가기로 「이전」을 거듭하다 페이지를 떠남) 첫 미완료 단계. 그 밖 · 검토 중 · v1–v8 = 저장된 단계 그대로.
+  //   확정 = 지금 답이 보낸 답과 같음(sent_sig — 「다음」 · 「이전」의 commitCurrent): 답만 고르고 넘기지 않았거나 「이전」으로 돌아가 고친 뒤
+  //   떠난 판정은 그 판정에서 이어서 한다 (건너뛰면 그 답이 보내지지 않음 — 검토 결과 R9-3)
   function resumeIdx() {
     if (!S || S.screen !== 'eval' || !isAK9() || S.review || !STEPS.length) return S ? S.stepIdx : 0;
     var st = curStep(), td = firstTodo(-1);
     if (!st || td < 0 || td <= S.stepIdx) return S.stepIdx;
-    var done = st.c ? !!chosenCombo(st.u) : (st.i >= 0 && jComplete(unitItems(S.order[st.u])[st.i]));
+    var it = !st.c && st.i >= 0 ? unitItems(S.order[st.u])[st.i] : null, j = it && S.judgments[it.id];
+    var done = st.c ? !!chosenCombo(st.u) : (!!it && jComplete(it, j) && j.sent_sig === jSig(it, j));
     return done ? td : S.stepIdx;
   }
   // 이어서 하면 어디부터인지: 마무리 화면 · (audit_check) 모델 B 조합 고르기 / 모델 B 판정 2 · 판정 7 · 조합 묶음 2 · 답변 2

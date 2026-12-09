@@ -2101,6 +2101,18 @@ rub_neg('a missing element', lambda d: d['elements'].pop(el9['element']), '[miss
 rub_neg('a missing definition', lambda d: d['terms'].pop(term9), '[missing-term]')
 rub_neg('a definition changed without its original', lambda d: d['terms'][plain9].update(text=d['terms'][plain9]['text'] + ' 수정'), '[stale-term]')
 rub_neg('a malformed file', lambda d: d.pop('terms'), '[bad-rubric]')
+# 검토 결과 R9-8 / R9-9: 감점하지 않는 경우의 문구 · 범위가 AI 블록과 다르면, 예 · 범위가 목록이 아니면 (글자마다 한 줄이 됨) 빌드가 거부
+ex9 = next((it, b, c) for u in G9['units'].values() for it in u['items'] for _w, b in rubric._blocks(it)
+           for c in (b.get('exempts') or []) if c.get('scope'))
+ex9_el, ex9_no = ex9[0]['element'], ex9[2]['no']
+def _ex9(d):
+    return next(x for x in d['elements'][ex9_el]['exempt'] if x['label'] == ex9_no)
+rub_neg('a changed 감점하지 않는 경우 text', lambda d: _ex9(d).update(text=_ex9(d)['text'] + ' (수정)'), '[rubric-mismatch]')
+rub_neg('a changed 감점하지 않는 경우 scope', lambda d: _ex9(d).update(only_for=_ex9(d)['only_for'][:1]), '[rubric-mismatch]')
+ex9_any = next((el, k) for el in shown9 for k, x in enumerate(rdoc9['elements'][el]['deduct']) if x.get('examples'))
+rub_neg('examples written as one string', lambda d: d['elements'][ex9_any[0]]['deduct'][ex9_any[1]].update(examples='저혈당 위험'), '[bad-rubric]')
+rub_neg('a scope written as one string', lambda d: _ex9(d).update(only_for='(나)'), '[bad-rubric]')
+rub_neg('적용 대상 written as a list', lambda d: d['elements'][ex9_el].update(applies=['대상']), '[bad-rubric]')
 
 shutil.rmtree(SCRATCH, ignore_errors=True)
 print('\n%d passed, %d failed' % (passed, failed))

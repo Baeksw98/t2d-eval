@@ -23,7 +23,7 @@
  * Preview mode (default; any mock): sessions run through /gc/?preview=v9 and the test fails on any request to the GC web app.
  * Runs: data (static) · a0-iphone · a1-se-dark · a2-ipad-dark · a3-desk (Part A sequence s mod 2, then 'Part B 이어서 검증하기' with
  * sequence s+1 mod 2; combination of each answer = ((s + its place in the Part's first sequence) mod 3) + 1 → the four runs check all
- * 96 judgments, 'coverage') · en · switch · nav · switchrun · alone · race-done · live-v8.
+ * 96 judgments, 'coverage') · en · switch · nav · switchrun · alone · race-done · resume (SF-1 rules) · live-v8.
  * Backend mode (a mock whose gc_set is v9): be-switch (first) · be-b · be-live-v8 · be-go-restart · be-go-done · be-go-draft ·
  * be-go-card · be-go-park · be-go-park-done — the go-live transitions from states the live v8 code leaves (unfinished → 「처음부터 다시 하기」 with RestartOf; finished Part → D1
  * 'Part A/B 시작하기' without a time; next-Part draft → D6; the landing GC card → a blank v9 start screen, restart_of).
@@ -943,7 +943,11 @@ function checkCites(R, label, got, it, b, who) {
       : (g.t === e.text && g.ko === null));
     R.check(ok, `[${label}] cited evidence ${i + 1}: ${JSON.stringify(g).slice(0, 400)} (expected ${JSON.stringify(e).slice(0, 400)})`);
     if (e.t === 'ans' && e.nf) R.nf = (R.nf || 0) + e.nf;
-    if (e.t === 'ans' && ok) R.rxf = (R.rxf || 0) + g.qs.filter(q => Object.values(RXF).some(k => q.startsWith((R.lang === 'en' ? TE : T)(k) + ' '))).length;
+    if (e.t === 'ans' && ok) {
+      const nx = g.qs.filter(q => Object.values(RXF).some(k => q.startsWith((R.lang === 'en' ? TE : T)(k) + ' '))).length;
+      R.rxf = (R.rxf || 0) + nx;
+      if (nx && /^a\d/.test(R.name)) COVER.rxf.add(`${it.id}|${who}|${nx}`);
+    }
     if (e.t === 'ev' && e.ko) R.koPsg = (R.koPsg || 0) + 1;
   });
   return w;
@@ -1200,8 +1204,12 @@ async function checkRubric(R, sess, it, from, label, how) {
       tsum: det ? det.querySelector(':scope > summary').textContent : null, topen: det ? det.open : null,
       dt: Array.from(b.querySelectorAll('.gc-rub-dl > dt')).map(x => x.textContent), dd: Array.from(b.querySelectorAll('.gc-rub-dl > dd')).map(x => x.textContent),
       focus: document.activeElement && document.activeElement.id, sw: b.scrollWidth, cw: b.clientWidth, pw: document.documentElement.scrollWidth, iw: innerWidth,
-      inert: document.getElementById('layout').inert, text: dlg.textContent };
+      inert: document.getElementById('layout').inert, text: dlg.textContent,
+      // the first example vs its condition (review R9-1: examples are small, muted bullets — not condition rows)
+      exSty: (() => { const x = b.querySelector('.gc-rub-exs > li'); if (!x) return null; const c = x.closest('.gc-ak9-ct').querySelector(':scope > span[lang="ko"]');
+        const sx = getComputedStyle(x), sc = getComputedStyle(c); return { disp: sx.display, ls: sx.listStyleType, fx: parseFloat(sx.fontSize), fc: parseFloat(sc.fontSize), cx: sx.color, cc: sc.color }; })() };
   });
+  if (d.exSty) R.check(d.exSty.disp === 'list-item' && d.exSty.ls === 'disc' && d.exSty.fx < d.exSty.fc && d.exSty.cx !== d.exSty.cc, `[${L}] examples look like condition rows ${JSON.stringify(d.exSty)}`);
   R.check(d.open && d.role === 'dialog' && d.modal === 'true' && d.inert, `[${L}] dialog ${JSON.stringify([d.open, d.role, d.modal, d.inert])}`);
   R.check(d.title === TT('gc.ak9.rub.title') && d.el === `${it.element} · ${it.title}` && r.name === it.title, `[${L}] title "${d.title}" element "${d.el}" (rubric name "${r.name}")`);
   const hs = (r.applies ? [TT('gc.ak9.rub.applies')] : []).concat([TT('gc.ak9.condK')]).concat((r.exempt || []).length ? [TT('gc.ak9.exK')] : []);
@@ -1436,7 +1444,7 @@ const planFor = (s) => ({ combo: (key) => { const p = PARTS.find(x => x.sequence
 // ---------------------------------------------------------------------------------------------------------------------------
 // Runs
 // ---------------------------------------------------------------------------------------------------------------------------
-const COVER = { items: new Set(), orders: new Set(), rub: new Set() };
+const COVER = { items: new Set(), orders: new Set(), rub: new Set(), rxf: new Set() };
 async function runChain(browser, name, dev, ctxOpts, s) {
   const R = makeRun(name);
   await newPage(browser, R, dev, ctxOpts);
@@ -2038,6 +2046,111 @@ async function runAlone(browser) {
     await sleep(520);
     s = await S(page);
     R.check(s.itemId === c1[2].id, `[alone] 「이어서 하기」 → judgment ${s.itemId} (expected judgment 3 ${c1[2].id}: left on the answered judgment 2 → the first unfinished one, SF-1)`);
+  } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
+  await R.ctx.close();
+  return R;
+}
+
+// 'resume' — SF-1 rules (review R9-3 / R9-5, 2026-12-09): 「이어서 하기」 moves past the stored step only when it is finished — a chosen
+//   combination or a judgment answered AND confirmed (its answers = the ones sent, sent_sig). (1) answered without 「다음」 → resumes on it,
+//   (2) changed after 「이전」 → resumes on it, 「다음」 sends the change, (3) another tab's takeover (gc:resume_once) keeps the stored step,
+//   (4) ?resume=1 = an explicit resume → the first unfinished step, (5) the question names model B when the first unfinished step is there
+const sentOf = (page, id) => page.evaluate((x) => { const j = window.__GC_APP__.state().judgments[x]; return j ? (j.sent_sig || null) : null; }, id);
+const askOf = (page) => page.evaluate(() => ({ line: (document.querySelector('#resumeAsk .gc-resume-line') || {}).textContent, sub: (document.querySelector('#resumeBtn .gc-btn-sub') || {}).textContent }));
+async function runResume(browser) {
+  const R = makeRun('resume');
+  const page = await newPage(browser, R, 'iPhone 13');
+  try {
+    const sess = await intro(R, { part: 'A', seq: 0, plan: planFor(0) });
+    const k0 = sess.order[0], k1 = sess.order[1], c1 = akItems(k0, 1), p0 = G.units[k0].patient, lab = PART(sess.part).label.ko;
+    const at = (u, k) => T('gc.ak8.resume.at.akItem', { p: G.units[sess.order[u]].patient, m: sess.letters[u], k });
+    const lineRe = (u, done) => new RegExp(`^\\d{1,2}월 \\d{1,2}일에 시작한 ${lab} · ${G.units[sess.order[u]].patient} · 모델 ${sess.letters[u]} · ${u + 1}/${NU} · 판정 ${done}건 완료$`);
+    const askThenResume = async (L, u, k, done) => {
+      await page.waitForSelector('#resumeAsk', { timeout: 15000 });
+      const a = await askOf(page);
+      R.check(lineRe(u, done).test(a.line || '') && a.sub === at(u, k), `[${L}] the question "${a.line}" / "${a.sub}" (expected model ${sess.letters[u]} · ${u + 1}/${NU} · ${done} done, "${at(u, k)}")`);
+      await checkScreen(R, `${L} question`);
+      await page.click('#resumeBtn');
+      await page.waitForFunction(() => window.__GC_APP__ && window.__GC_APP__.state() && !window.__GC_APP__.asking(), null, { timeout: 15000 });
+      await sleep(520);
+      return S(page);
+    };
+    await pickCombo(R, 1); await clickNext(R, 'resume start C1');
+    sess.choice[k0] = 1;
+    await quickJudgment(R, sess, 0, c1[0], 1, NPER);
+    // (1) judgment 2 answered, page left before 「다음」 → the question counts 1 and resumes on judgment 2 (its answers kept); 「다음」 sends it
+    const a2 = await quickJudgment(R, sess, 0, c1[1], 2, NPER, { next: false });
+    R.check((await sentOf(page, c1[1].id)) === null, '[resume 1] judgment 2 is not confirmed yet');
+    await sleep(400);
+    await page.reload();
+    let s = await askThenResume('resume 1', 0, 2, 1);
+    R.check(s.itemId === c1[1].id, `[resume 1] 「이어서 하기」 → ${s.itemId} (expected the unconfirmed judgment 2 ${c1[1].id}, not judgment 3)`);
+    await checkAnswerState(R, c1[1], a2, 'resume 1 judgment 2 kept');
+    await clickNext(R, 'resume 1 next');
+    const sig2 = await sentOf(page, c1[1].id);
+    s = await S(page);
+    R.check(!!sig2 && s.itemId === c1[2].id, `[resume 1] 「다음」 confirmed judgment 2 (sent ${!!sig2}) → ${s.itemId}`);
+    // (2) 「이전」 to judgment 2, question 2 changed, page left → resumes on judgment 2 (counted with its sent answer), 「다음」 sends the change
+    await clickBack(R, 'resume 2 back');
+    s = await S(page);
+    R.check(s.itemId === c1[1].id, `[resume 2] 「이전」 → ${s.itemId}`);
+    if (a2.a_agree) { await page.click('#gcQ2 [data-q2="0"]'); await page.click('#gcQ2 [data-q2r] >> nth=0'); }
+    else await page.click('#gcQ2 [data-q2="1"]');
+    s = await S(page);
+    R.check(s.j && s.j.a_agree === !a2.a_agree && (await sentOf(page, c1[1].id)) === sig2, `[resume 2] question 2 changed on the screen (a_agree ${s.j && s.j.a_agree}), not sent`);
+    await sleep(400);
+    await page.reload();
+    s = await askThenResume('resume 2', 0, 2, 2);
+    R.check(s.itemId === c1[1].id && s.j && s.j.a_agree === !a2.a_agree, `[resume 2] 「이어서 하기」 → ${s.itemId} a_agree ${s.j && s.j.a_agree} (expected the changed judgment 2 ${c1[1].id})`);
+    await clickNext(R, 'resume 2 next');
+    const sig2b = await sentOf(page, c1[1].id);
+    R.check(!!sig2b && sig2b !== sig2, '[resume 2] 「다음」 sent the changed answers of judgment 2');
+    // (3) back on the confirmed judgment 2 (first unfinished = 3); another tab resumes (→ 3), goes back to 2; this tab takes over →
+    //     the app's own reload keeps judgment 2 (with SF-1 applied it would jump to 3)
+    await clickBack(R, 'resume 3 back');
+    const p2 = watchPage(R, await R.ctx.newPage());
+    await p2.goto(`${BASE}/gc/?preview=${SET}&src=e2e`);
+    await p2.waitForSelector('#resumeAsk', { timeout: 10000 });
+    const a3 = await askOf(p2);
+    R.check(a3.sub === at(0, 3), `[resume 3] the other tab's question "${a3.sub}" (expected "${at(0, 3)}")`);
+    await p2.click('#resumeBtn');
+    await p2.waitForFunction(() => window.__GC_APP__ && window.__GC_APP__.state() && !window.__GC_APP__.asking(), null, { timeout: 15000 });
+    await page.waitForSelector('#staleCard', { timeout: 8000 });
+    R.page = p2;
+    await sleep(520);
+    await clickBack(R, 'resume 3 other tab back');
+    s = await S(p2);
+    R.page = page;
+    R.check(s.itemId === c1[1].id, `[resume 3] the other tab went back to judgment 2 (${s.itemId})`);
+    await page.click('[data-act="takeover"]');
+    await page.waitForFunction(() => window.__GC_APP__ && window.__GC_APP__.state() && !window.__GC_APP__.asking() && !document.getElementById('staleCard'), null, { timeout: 15000 });
+    await sleep(600);
+    s = await S(page);
+    R.check(s.itemId === c1[1].id, `[resume 3] after the takeover: ${s.itemId} (expected the stored judgment 2 ${c1[1].id}, kept)`);
+    await p2.close();
+    // (4) ?resume=1 (the landing banner): an explicit resume → the first unfinished judgment 3, no question
+    await sleep(300);
+    await page.goto(`${BASE}/gc/?preview=${SET}&resume=1&src=e2e`);
+    await page.waitForFunction(() => window.__GC_APP__ && window.__GC_APP__.state() && !window.__GC_APP__.asking(), null, { timeout: 15000 });
+    await sleep(700);
+    s = await S(page);
+    R.check(!(await page.$('#resumeAsk')) && s.itemId === c1[2].id, `[resume 4] ?resume=1 → ${s.itemId} (expected the first unfinished judgment 3 ${c1[2].id})`);
+    // (5) model B: its combination chosen, judgment 1 confirmed, 「이전」 twice to its choice screen, page left → the question names
+    //     model B · 2/2 and judgment 2
+    for (let k = 3; k <= NPER; k++) await quickJudgment(R, sess, 0, c1[k - 1], k, NPER);
+    const cb = sess.plan.combo(k1), lB = akItems(k1, cb);
+    await pickCombo(R, cb); await clickNext(R, 'resume B start');
+    sess.choice[k1] = cb;
+    await quickJudgment(R, sess, 1, lB[0], 1, NPER);
+    await clickBack(R, 'resume 5 back 1');
+    await clickBack(R, 'resume 5 back 2');
+    s = await S(page);
+    R.check(s.c && s.u === 1, `[resume 5] 「이전」 twice → model B's choice screen (${s.c} ${s.u})`);
+    await sleep(400);
+    await page.reload();
+    s = await askThenResume('resume 5', 1, 2, NPER + 1);
+    R.check(s.itemId === lB[1].id, `[resume 5] 「이어서 하기」 → ${s.itemId} (expected model B judgment 2 ${lB[1].id})`);
+    await checkScreen(R, 'resume 5 resumed');
   } catch (e) { R.fail(`exception: ${e.stack || e.message}`); await shot(R, 'EXCEPTION', true); }
   await R.ctx.close();
   return R;
@@ -2763,6 +2876,7 @@ const PREVIEW_RUNS = {
   switchrun: (b) => runSwitchRun(b),
   alone: (b) => runAlone(b),
   'race-done': (b) => runRaceDone(b),
+  resume: (b) => runResume(b),
   'live-v8': (b) => runLiveV8(b)
 };
 const BACKEND_FIRST = { 'be-switch': (b) => runBeSwitch(b) };
@@ -2799,7 +2913,20 @@ const BACKEND_RUNS = { 'be-b': (b) => runBeB(b), 'be-live-v8': (b) => runBeLiveV
     // 「채점 기준 전체」 opened from ② on every judgment whose AI rater has conditions (all of them in set v9)
     const rubMiss = Object.keys(ITEM).filter(id => hasCond(ITEM[id].rater) && RUB_EL(ITEM[id]) && !COVER.rub.has(id));
     R.check(!rubMiss.length, `judgments whose 「채점 기준 전체」 was never opened: ${rubMiss.length} (${rubMiss.slice(0, 4).join(', ')})`);
-    R.log(`${COVER.items.size} of ${Object.keys(ITEM).length} judgments checked, orders ${Array.from(COVER.orders).sort().join(' ')}, rubric dialogs on ${COVER.rub.size}`);
+    // every prescription-table quote written as JSON (any '"key": …' form, also one the strict pattern would miss) was shown as
+    //   column + value on its judgment (review R9-10: the counter alone was only logged)
+    const looseRx = (q) => /^\s*["\u201c\u201d]\s*[A-Za-z_]+\s*["\u201c\u201d]\s*:/.test(String(q || ''));
+    const wantRx = new Set();
+    Object.keys(ITEM).forEach(id => { const it = ITEM[id];
+      [['r', it.rater]].concat((it.audits || []).flatMap(a => [['a', a]].concat(a.indep ? [['a', a.indep]] : []))).forEach(([who, b]) => {
+        const n = (b.aq || []).filter(x => x.at === 'rx' && looseRx(x.q)).length;
+        if (n) wantRx.add(`${id}|${who}`);
+        (b.aq || []).filter(x => x.at === 'rx' && looseRx(x.q)).forEach(x => R.check(!!rxField(x.q), `[coverage] ${id}: the JSON quote ${x.q} does not fit the column + value pattern`));
+      }); });
+    const gotRx = new Set(Array.from(COVER.rxf).map(k => k.split('|').slice(0, 2).join('|')));
+    const rxMiss = Array.from(wantRx).filter(k => !gotRx.has(k));
+    R.check(wantRx.size > 0 && !rxMiss.length, `JSON prescription quotes never shown as column + value: ${rxMiss.join(', ') || 'none'} (of ${wantRx.size} blocks)`);
+    R.log(`${COVER.items.size} of ${Object.keys(ITEM).length} judgments checked, orders ${Array.from(COVER.orders).sort().join(' ')}, rubric dialogs on ${COVER.rub.size}, JSON prescription quotes on ${wantRx.size} blocks`);
   }
   let P = 0, F = 0;
   console.log('\n== summary ==');

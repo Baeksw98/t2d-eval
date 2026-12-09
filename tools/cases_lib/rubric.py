@@ -51,9 +51,15 @@ def _shape_ok(doc):
         if not isinstance(e, dict) or not isinstance(e.get('name'), str) or not isinstance(e.get('deduct'), list) \
                 or not isinstance(e.get('exempt'), list) or not isinstance(e.get('terms', []), list):
             return False
+        if not isinstance(e.get('applies', ''), str) or not all(isinstance(k, str) for k in e.get('terms', [])):
+            return False
         for x in e['deduct'] + e['exempt']:
             if not isinstance(x, dict) or not isinstance(x.get('label'), str) or not isinstance(x.get('text'), str):
                 return False
+            for f in ('examples', 'only_for'):   # 문자열이면 글자마다 한 줄(예) · 한 범위가 되므로 목록만 (검토 결과 R9-9)
+                v = x.get(f, [])
+                if not isinstance(v, list) or not all(isinstance(y, str) for y in v):
+                    return False
     return all(isinstance(t, dict) and isinstance(t.get('text'), str) and isinstance(t.get('src_sha1'), str)
                for t in doc['terms'].values())
 
