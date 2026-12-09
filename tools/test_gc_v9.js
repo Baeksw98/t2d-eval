@@ -53,7 +53,7 @@ const V7 = setJson('v7');
 const PART7 = {};
 V7.parts.forEach(p => { PART7[p.id] = p; });
 const INDEX_URL = 'https://eval.asclep.org/gc/data/sets/index.json';
-const BACKEND = '2026-12-09.gc-backend-v9.5';   // v9.5 = v9.4 + set v9's cells (met-minor / notmet-minor) in [7-2]–[7-6]; v9.2 = v9 + summary rules (restart replacement, [0] devices, [1] 참여율) + GC_Raw dedupe by MsgId;
+const BACKEND = '2026-12-09.gc-backend-v9.6';   // v9.5 = v9.4 + set v9's cells (met-minor / notmet-minor) in [7-2]–[7-6]; v9.2 = v9 + summary rules (restart replacement, [0] devices, [1] 참여율) + GC_Raw dedupe by MsgId;
                                                 //   v9.3 = v9.2 + the two-question audit_check rows of site v7.1 (section 7)
 const BACKEND_V8 = '2026-12-04.gc-backend-v8';
 const APP7 = '2026-12-05.gc-v7.0';
@@ -61,7 +61,7 @@ const INSTR7 = 'GC physician validation v7 (per CDSS model: physician picks one 
   'then the conflict point; one question — agree with the AI audit?; single structured reason, derived verdict)';
 const H_CHOICES = ['ServerUpdatedAt', 'SessionId', 'IsTest', 'EvaluatorName', 'EvaluatorCode', 'EvaluatorId', 'Part', 'SequenceIndex',
   'SessionOrdinal', 'UnitOrder', 'UnitKey', 'PatientId', 'Model', 'ChosenCombo', 'CdssFirst', 'ChosenAt', 'ChoiceSec', 'DetailsOpened',
-  'PickChanges', 'ItemsInCombo', 'AppVersion', 'DataVersion', 'BackendVersion', 'UiLang', 'SetId'];   // SPEC §4 (GC_Choices)
+  'PickChanges', 'ItemsInCombo', 'AppVersion', 'DataVersion', 'BackendVersion', 'UiLang', 'SetId', 'Flow'];   // SPEC §4 (GC_Choices; Flow = backend v9.6)
 const NEW_SESS = ['Choices', 'ChoicesN', 'RestartOf', 'ItemsSwitched'], NEW_JUDG = ['Kind', 'VerdictSource'];
 const VERDICTS = ['met', 'deducted', 'not_applicable'];
 
@@ -2433,8 +2433,117 @@ function wantRow(C, ph, m, a, itemOrder) {
   ok('10e: ak8 (set v8) differs from ak7 (set v7) and names v8', !!IV.ak8 && IV.ak8 !== IV.ak7 && /validation v8 /.test(IV.ak8) && /v7\.1 /.test(IV.ak7), IV.ak8);
   const gcjs = fs.readFileSync(path.join(ROOT, 'gc', 'gc.js'), 'utf8');
   ok('10e: gc.js picks ak9 for the v9 screen (isAK9), ak8 for the v8 screen (isAK8), else ak7',
-    /sk === 'audit_check' \? \(isAK9\(\) && V\.ak9 \? 'ak9' : isAK8\(\) && V\.ak8 \? 'ak8' : 'ak7'\)/.test(gcjs), '');
+    /sk === 'audit_check' \? \(isMod\(\) && V\.ak11 \? 'ak11' : isAK9\(\) && V\.ak9 \? 'ak9' : isAK8\(\) && V\.ak8 \? 'ak8' : 'ak7'\)/.test(gcjs), '');
+  ok('10e: ak11 (set v11, modular) differs from ak9 and names v11', !!IV.ak11 && IV.ak11 !== IV.ak9 && /validation v11 /.test(IV.ak11), IV.ak11);
   ok('10e: ak9 (set v9) differs from ak8 and names v9', !!IV.ak9 && IV.ak9 !== IV.ak8 && /validation v9 /.test(IV.ak9), IV.ak9);
+})();
+
+
+// =====================================================================
+// 11) backend v9.6 (set v11, PI 2026-12-09, modular flow): the physician evaluates one combination of an answer and may evaluate more —
+//     GC_Choices has one row per evaluated combination (Flow = mod), GC_Sessions counts every evaluated combination, [7-1] counts the
+//     first-chosen combination, [7-2]–[7-6] include every evaluated combination's judgments
+// =====================================================================
+(function v96mod() {
+  const V = setJson('v11');
+  const PART = {};
+  V.parts.forEach(p => { PART[p.id] = p; });
+  const APP = '2026-12-09.gc-v11.0';
+  let tick = 0;
+  const T = () => iso(70000000 + 1000 * (++tick));
+  const e = makeEnv({ active: 'v11' });
+  const ph = physician('모듈형', 'A', { set: 'v11' });
+  const bm = (action, extra) => Object.assign(base7(ph, action, extra), { app_version: APP, data_version: V.data_version, flow: 'mod' });
+  const st = e.post(bm('gc_start', { device: DEVICE }));
+  ph.seq = st.seq_index; ph.order = PART.A.sequences[st.seq_index].slice();
+  ok('v9.6: a v11 Part A session starts on the v11 data', st.ok && st.backend === BACKEND && PART.A.sequences.some(q => JSON.stringify(q) === JSON.stringify(ph.order)), JSON.stringify(st));
+  const eqj = (name, got, want) => eq(name, JSON.stringify(got), JSON.stringify(want));
+  const items = (u, c) => V.units[u].items.filter(m => m.combo === c);
+  const jm = (m, k) => ({
+    item_id: m.id, unit: m.unit, unit_order: ph.order.indexOf(m.unit) + 1, item_order: k + 1, patient: m.patient, combo: m.combo,
+    question: m.question, element: m.element, target_key: m.target_key, audit_mark: m.audit_mark, audit_category: m.audit_category || '',
+    rater_verdict: m.rater_verdict, audit_corrected: m.audit_corrected || '', ai_final: m.final,
+    rater_agree: true, rater_verdict_agree: true, rater_reasons: [], rater_reasons_ko: [], rater_other: '',
+    audit_agree: true, audit_kind: kindOf(m), audit_reasons: [], audit_reasons_ko: [], audit_other: '',
+    agree: m.rater_verdict === m.final, phys_verdict: m.rater_verdict, comment: '',
+    pre_audit_rater_agree: true, pre_audit_phys_verdict: m.rater_verdict, consistency_note: '', answered_at: T(),
+    item_ms: 30000, active_ms: 20000, ttfd_ms: 8000, reveal_ms: 9000, audit_ttfd_ms: 3000, changes: 0, visits: 1,
+    ui_lang: 'ko', ui_langs: ['ko'], ui_lang_mixed: false, opened: { criterion: true, full_answer: false, basis: false, patient: false },
+    n_audits: 1, stratum: m.stratum, stratum_N: m.stratum_N, stratum_n: m.stratum_n, kind: 'audit_check', base_id: m.base_id, cell: m.cell });
+  const answer = (m, k) => e.post(bm('gc_judgment', { judgment: jm(m, k) }));
+  const sess = () => objs(e.SS, 'GC_Sessions').find(x => x.SessionId === ph.sid) || {};
+  const rows = u => objs(e.SS, 'GC_Choices').filter(x => x.SessionId === ph.sid && (!u || x.UnitKey === u));
+  const counts = () => { const s = sess(); return [s.ItemsTotal, s.ItemsDone, s.ItemsSwitched, s.ChoicesN]; };
+  /** the site's record (gc/gc.js modStart): evaluated combinations in order; `combo` = the latest started */
+  const start = (u, combo) => {
+    const at = T();
+    let c = ph.choices.find(x => x.unit === u);
+    if (!c) { c = { unit: u, unit_order: ph.order.indexOf(u) + 1, combo, chosen_at: at, choice_ms: 40000, details_opened: [], changes: 0, combos: [] }; ph.choices.push(c); }
+    c.combos.push({ combo, chosen_at: at, choice_ms: 40000 + 1000 * c.combos.length }); c.combo = combo;
+    return e.post(bm('gc_progress', { progress: { furthest_unit: u, furthest_item: '', last_activity_at: at } }));
+  };
+  const u0 = ph.order[0], u1 = ph.order[1];
+  eqj('v9.6: set v11 has exactly 5 judgments in every combination of both answers', [1, 2, 3].map(c => [items(u0, c).length, items(u1, c).length]), [[5, 5], [5, 5], [5, 5]]);
+  const r0 = start(u0, 2);
+  ok('v9.6: the first combination (gc_progress with choices[].combos) is answered ok', r0.ok && r0.backend === BACKEND, JSON.stringify(r0));
+  eqj('v9.6: after starting C2 → one GC_Choices row (Flow = mod, ChosenCombo 2), ItemsTotal 5, ItemsDone 0', [rows(u0).map(x => [x.ChosenCombo, x.Flow, x.ItemsInCombo]), ...counts()], [[[2, 'mod', 5]], 5, 0, 0, 1]);
+  items(u0, 2).forEach((m, k) => answer(m, k));
+  eqj('v9.6: five judgments of C2 → ItemsDone 5', counts(), [5, 5, 0, 1]);
+  start(u0, 1);
+  eqj('v9.6: C1 added → two rows for the answer (C2, C1), ItemsTotal 10, ItemsDone 5, ItemsSwitched 0 (a second combination is not a switch)',
+    [rows(u0).map(x => x.ChosenCombo), ...counts()], [[2, 1], 10, 5, 0, 1]);
+  items(u0, 1).slice(0, 2).forEach((m, k) => answer(m, k));
+  eqj('v9.6: two judgments of C1 → ItemsDone 7', counts(), [10, 7, 0, 1]);
+  start(u0, 1);   // the same request again (a re-sent copy / a revisit): no new row
+  eqj('v9.6: the same combination again → still two rows', rows(u0).length, 2);
+  eq('v9.6: GC_Sessions.Choices lists every evaluated combination', sess().Choices, '1:' + u0 + '=C2+C1');
+  // an unevaluated combination's judgment (not in the session's list) counts as switched, not done
+  answer(items(u0, 3)[0], 0);
+  eqj('v9.6: a judgment of a combination nobody started → ItemsSwitched 1, ItemsDone unchanged', counts(), [10, 7, 1, 1]);
+  // second answer: one combination only (modular: evaluating more is optional)
+  start(u1, 3);
+  items(u1, 3).forEach((m, k) => answer(m, k));
+  eqj('v9.6: second answer, C3 only → ItemsTotal 15, ItemsDone 12, ChoicesN 2', counts(), [15, 12, 1, 2]);
+  eq('v9.6: Choices text', sess().Choices, '1:' + u0 + '=C2+C1 > 2:' + u1 + '=C3');
+  // finish the rest of C1 and the session
+  const done = [];
+  items(u0, 2).forEach((m, k) => done.push(jm(m, k)));
+  items(u0, 1).forEach((m, k) => { if (k >= 2) answer(m, k); done.push(jm(m, k)); });
+  items(u1, 3).forEach((m, k) => done.push(jm(m, k)));
+  const fin = e.post(bm('gc_finish', { judgments: done, end_items: {}, overall_comment: '', session: { started_at: iso(0), finished_at: T(),
+    total_active_ms: 1800000, total_wall_ms: 2400000, resumes: 0, send_failures: 0 } }));
+  const S1 = sess();
+  ok('v9.6: finished → completed, ItemsTotal 15, ItemsDone 15, ItemsSwitched 1', fin.ok && S1.Status === 'completed' && S1.ItemsTotal === 15 && S1.ItemsDone === 15 && S1.ItemsSwitched === 1, JSON.stringify([fin, S1.Status, counts()]));
+  // the summary: [7-1] = the first-chosen combination per answer (C2 and C3: n 2), [7-2]–[7-6] keep all 15 evaluated judgments
+  e.ctx.buildGcSummary(false);
+  const SS = read(e.SS, 'GC_Summary') || [];
+  const sec1 = sec7(SS, '[7-1]', '[7-2]');
+  const rowOf = (arr, u) => arr.find(r => String(r[1]) === u) || [];
+  const r1 = rowOf(sec1, u0), r2 = rowOf(sec1, u1);
+  // columns: Part, UnitKey, model, n(선택), 조합 1 n, %, 조합 2 n, %, 조합 3 n, %, …, 선택 행 n (세션 모두) at 13
+  eqj('v9.6: [7-1] first answer = the first-chosen combination (C2) once, not the added C1; all rows of the session = 2',
+    [r1[3], r1[4], r1[6], r1[8], r1[13]], [1, 0, 1, 0, 2]);
+  eqj('v9.6: [7-1] second answer = C3, one row', [r2[3], r2[4], r2[6], r2[8], r2[13]], [1, 0, 0, 1, 1]);
+  const t72 = sec7(SS, '[7-2]', '[7-3]'), t73 = sec7(SS, '[7-3]', '[7-4]');
+  const sumN = (tbl, label) => tbl.filter(r => String(r[0]) === label && String(r[1]) !== '전체').reduce((x, r) => x + Number(r[2] || 0), 0);
+  const objN = done.filter(j => !/-ok$/.test(j.cell)).length;
+  const okN = done.filter(j => /-ok$/.test(j.cell)).length;
+  eqj('v9.6: [7-2] holds the objection judgments of every evaluated combination (all 15 answered judgments are in)',
+    [sumN(t72, '이의 전체 (✗ + △)'), objN + okN === 15], [objN, true]);
+  ok('v9.6: [7-3] holds the ✓ judgments of every evaluated combination', t73.some(r => /^✓/.test(String(r[0]))) && okN >= 0, JSON.stringify(t73.slice(0, 4)).slice(0, 300));
+  // a v10-style row (no Flow) still counts by its latest choice only: a second physician on the old protocol
+  const e2 = makeEnv({ active: 'v11' });
+  const q = physician('옛흐름', 'A', { set: 'v11' });
+  const bq = (action, extra) => Object.assign(base7(q, action, extra), { app_version: APP, data_version: V.data_version });
+  const st2 = e2.post(bq('gc_start', { device: DEVICE }));
+  q.seq = st2.seq_index; q.order = PART.A.sequences[st2.seq_index].slice();
+  q.choices.push({ unit: q.order[0], unit_order: 1, combo: 1, chosen_at: iso(80000000), choice_ms: 1000, details_opened: [], changes: 0 });
+  e2.post(bq('gc_progress', { progress: {} }));
+  q.choices[0] = Object.assign({}, q.choices[0], { combo: 2, chosen_at: iso(80001000), changes: 1 });
+  e2.post(bq('gc_progress', { progress: {} }));
+  const qs = objs(e2.SS, 'GC_Sessions').find(x => x.SessionId === q.sid) || {};
+  const qrows = objs(e2.SS, 'GC_Choices').filter(x => x.SessionId === q.sid);
+  eqj('v9.6: without flow the old protocol is unchanged (one row per answer = latest choice, Flow blank, Choices "=C2")', [qrows.length, qrows[0].ChosenCombo, qrows[0].Flow, qs.Choices], [1, 2, '', '1:' + q.order[0] + '=C2']);
 })();
 
 console.log(`\n${passes} passed, ${failures} failed`);

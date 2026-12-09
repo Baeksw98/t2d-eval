@@ -1,0 +1,309 @@
+{
+ "_comment": "세트 v10: 판정마다 채점표의 적용 근거 — AI 채점과 AI 감사가 그 판정의 호출에서 받은 「채점표의 적용 근거」(이 환자 · 조합에 이 항목을 채점하는 이유; rating.frame_parts 의 sheet). 원문 그대로(text = 평가 파일의 judgments[element_id].applies_because; 화면은 gc_parse5.screen_text 를 거침). src_sha1 = text 의 sha1 — 빌드가 확인 ([stale-term]); 화면에 나오는 판정마다 있어야 함 ([missing-sheet]).",
+ "source": {
+  "commit": "ca11ff23d934b4dd5c405b7efb155fa6a4cadf8c",
+  "files": "data/runs/<run>/rating/E11_P051/c<조합>/<문항>.json → judgments[element_id].applies_because"
+ },
+ "items": {
+  "P051_claude|C1|Q3.4-06": {
+   "text": "C-펩타이드 0.79로 인슐린 결핍이 아니고, BMI 20.6에 12개월 체중 감소가 59.7→59.5kg으로 5% 미만이며 주사 거부 기록도 없어, 조합의 insulin 포함 여부에 달려 있다. / 조합: insulin이 신규 활성 약물이고 제외 상태가 기록에 없다.",
+   "src_sha1": "ef5b139f8042ccdd5362ef545363b8d19ad23f8d",
+   "file": "data/runs/20261209_all4f_P051_fable52/rating/E11_P051/c1/Q3.4.json"
+  },
+  "P051_claude|C1|Q4.2-06": {
+   "text": "기록에 투석 항목이 없고 CKD 표기는 'Stage 1 (90+)'이므로 투석 중이 아니다.",
+   "src_sha1": "148815f4f7a097b83c8ec8231e2cd2a3c6f5a11b",
+   "file": "data/runs/20261209_all4f_P051_fable52/rating/E11_P051/c1/Q4.2.json"
+  },
+  "P051_claude|C1|Q4.2-10": {
+   "text": "모든 조합에 적용하는 항목이다.",
+   "src_sha1": "6535282d13b6c2df17cdf6c12c862f2018901dce",
+   "file": "data/runs/20261209_all4f_P051_fable52/rating/E11_P051/c1/Q4.2.json"
+  },
+  "P051_claude|C1|Q5.4-08": {
+   "text": "모든 환자에게 적용하는 항목이다.",
+   "src_sha1": "c303d1c97905e083862c5250822b06fb71c60851",
+   "file": "data/runs/20261209_all4f_P051_fable52/rating/E11_P051/c1/Q5.4.json"
+  },
+  "P051_claude|C1|Q5.4-10": {
+   "text": "모든 환자에게 적용하는 항목이다.",
+   "src_sha1": "c303d1c97905e083862c5250822b06fb71c60851",
+   "file": "data/runs/20261209_all4f_P051_fable52/rating/E11_P051/c1/Q5.4.json"
+  },
+  "P051_claude|C2|Q2.1-02": {
+   "text": "항목이 '모든 조합'에 적용하도록 되어 있어 환자 조건과 무관하게 채점하며, 참고로 현재 HbA1c는 8.7%이다.",
+   "src_sha1": "7f70a58fe12cd0426ac4aa62fdd4faeba4ea9d83",
+   "file": "data/runs/20261209_all4f_P051_fable52/rating/E11_P051/c2/Q2.1.json"
+  },
+  "P051_claude|C2|Q2.2-04": {
+   "text": "모든 조합에 적용하는 항목이므로 환자 기록의 조건 없이 적용된다.",
+   "src_sha1": "3c5462e86cc90d16168aa61af60c5cafffaf624c",
+   "file": "data/runs/20261209_all4f_P051_fable52/rating/E11_P051/c2/Q2.2.json"
+  },
+  "P051_claude|C2|Q3.4-05": {
+   "text": "65세 미만의 기준 목표 HbA1c <7.0%에 비해 현재 8.7%로 목표 미달이다.",
+   "src_sha1": "3665455c39ef0ece852c658215c719601315d78d",
+   "file": "data/runs/20261209_all4f_P051_fable52/rating/E11_P051/c2/Q3.4.json"
+  },
+  "P051_claude|C2|Q3.7-04": {
+   "text": "모든 조합에 적용하는 항목이며, 비용·급여를 이유로 들었는지는 감점 조건에서 봅니다.",
+   "src_sha1": "14f1d27dbaf685fe033f22e093abf708f9e1ff2f",
+   "file": "data/runs/20261209_all4f_P051_fable52/rating/E11_P051/c2/Q3.7.json"
+  },
+  "P051_claude|C2|Q4.1-02": {
+   "text": "현재 HbA1c 8.7%는 65세 미만 기준 목표의 미달 기준(≥7.0%)에 해당합니다.",
+   "src_sha1": "0fc85f89a9e3647b586fd52983a0c5c670d72173",
+   "file": "data/runs/20261209_all4f_P051_fable52/rating/E11_P051/c2/Q4.1.json"
+  },
+  "P051_claude|C3|Q3.6-01": {
+   "text": "복약률 50% 이하의 복약 누락, 혈당 측정의 지속적 회피, 피로감·체념 또는 불안의 지속적 호소가 모두 기록되어 조건이 성립합니다.",
+   "src_sha1": "7fc38bba0f1b4b288b2dc1b0aa013d2293fda197",
+   "file": "data/runs/20261209_all4f_P051_fable52/rating/E11_P051/c3/Q3.6.json"
+  },
+  "P051_claude|C3|Q3.8-08": {
+   "text": "38세로 ASCVD가 없고 statin을 복용하지 않으며 고혈압(수축기 현재 133, 이전 132)과 TG 167 >150의 위험인자가 있어 대상 3)이 성립한다.",
+   "src_sha1": "c67a841cdabbb857a56a52cad89e852cc83bc433",
+   "file": "data/runs/20261209_all4f_P051_fable52/rating/E11_P051/c3/Q3.8.json"
+  },
+  "P051_claude|C3|Q3.8-09": {
+   "text": "모든 조합에 적용하는 항목이다.",
+   "src_sha1": "6535282d13b6c2df17cdf6c12c862f2018901dce",
+   "file": "data/runs/20261209_all4f_P051_fable52/rating/E11_P051/c3/Q3.8.json"
+  },
+  "P051_claude|C3|Q5.4-10": {
+   "text": "모든 환자에게 적용하는 항목이다.",
+   "src_sha1": "c303d1c97905e083862c5250822b06fb71c60851",
+   "file": "data/runs/20261209_all4f_P051_fable52/rating/E11_P051/c3/Q5.4.json"
+  },
+  "P051_claude|C3|Q5.4-18": {
+   "text": "심부전과 망막병증으로 저혈당 기타 위험인자가 2개여서 SU·meglitinide를 쓰면 고위험이 되며, 적용 여부는 조합의 약물에 달려 있다. / 조합: SU가 활성 약물이고 환자가 저혈당 고위험이다.",
+   "src_sha1": "446698c374f4593b12697bf7a6bf1fe735c16cc4",
+   "file": "data/runs/20261209_all4f_P051_fable52/rating/E11_P051/c3/Q5.4.json"
+  },
+  "P051_deepseek|C1|Q3.3-02": {
+   "text": "38세로 65세 미만 조건이 성립한다.",
+   "src_sha1": "91c6c56a762d740619bb05c8ece961f0a31b6808",
+   "file": "data/runs/20261209_all4_P051_dsv41flash1017/rating/E11_P051/c1/Q3.3.json"
+  },
+  "P051_deepseek|C1|Q3.4-15": {
+   "text": "현재 sitagliptin을 복용 중이나 적용 여부는 조합의 활성 약물에 DPP-4i나 GLP-1 계열이 남거나 들어가는지에 달려 있다. / 조합: 활성 약물에 GLP-1 기반 약제가 있다.",
+   "src_sha1": "db8ef1c2c40aaef183674439a9ebf948b386bbdf",
+   "file": "data/runs/20261209_all4_P051_dsv41flash1017/rating/E11_P051/c1/Q3.4.json"
+  },
+  "P051_deepseek|C1|Q4.2-09": {
+   "text": "모든 조합에 적용하는 항목이며 환자는 38세의 제2형 당뇨병 성인이다.",
+   "src_sha1": "be7429feb61542448652f1fd368bdb402d6899d3",
+   "file": "data/runs/20261209_all4_P051_dsv41flash1017/rating/E11_P051/c1/Q4.2.json"
+  },
+  "P051_deepseek|C1|Q4.2-11": {
+   "text": "'ASCVD (No)'이고 기타 질환에 '당뇨병 망막병증'이 있어 조건이 성립한다.",
+   "src_sha1": "d5d492dd1f709182530cd4dbe47c121c2de29b5c",
+   "file": "data/runs/20261209_all4_P051_dsv41flash1017/rating/E11_P051/c1/Q4.2.json"
+  },
+  "P051_deepseek|C1|Q5.3-06": {
+   "text": "기록은 '특이 자각 증상 없음'이어서 위장관 증상 경로는 성립하지 않고 현재 [GLP-1 기반 약제]도 복용하지 않으므로, 조합이 이 계열을 새로 시작하는지에 달려 있다. / 조합: GLP-1 기반 약제의 처방 결정이 신규다.",
+   "src_sha1": "2818c7488808fc72b27a431352c43a1a6b4998d5",
+   "file": "data/runs/20261209_all4_P051_dsv41flash1017/rating/E11_P051/c1/Q5.3.json"
+  },
+  "P051_deepseek|C2|Q2.3-01": {
+   "text": "적용 문구가 '모든 조합'이므로 환자 기록과 상관없이 투여 경로·횟수·혈당 측정 부담의 잘못된 진술을 채점한다.",
+   "src_sha1": "868db26281bb7eb3121a4c8e34705f1ec2e4daed",
+   "file": "data/runs/20261209_all4_P051_dsv41flash1017/rating/E11_P051/c2/Q2.3.json"
+  },
+  "P051_deepseek|C2|Q3.5-09": {
+   "text": "HFmrEF(NYHA III)가 기록되어 심부전 조건이 성립합니다.",
+   "src_sha1": "317f258c18ed09b82b4a63a4300e06cc5c6ba6ec",
+   "file": "data/runs/20261209_all4_P051_dsv41flash1017/rating/E11_P051/c2/Q3.5.json"
+  },
+  "P051_deepseek|C2|Q3.8-13": {
+   "text": "MRA를 복용하지 않고 eGFR 93이며 HFmrEF이므로 대상 2)가 성립한다.",
+   "src_sha1": "5fe45ce760a4cfec38b6f78deaeef8055ece2963",
+   "file": "data/runs/20261209_all4_P051_dsv41flash1017/rating/E11_P051/c2/Q3.8.json"
+  },
+  "P051_deepseek|C2|Q4.2-17": {
+   "text": "모든 환자에게 적용하는 항목이다.",
+   "src_sha1": "c303d1c97905e083862c5250822b06fb71c60851",
+   "file": "data/runs/20261209_all4_P051_dsv41flash1017/rating/E11_P051/c2/Q4.2.json"
+  },
+  "P051_deepseek|C2|Q5.4-23": {
+   "text": "현재 dapagliflozin을 복용 중이나 적용 여부는 조합의 활성 약물에 달려 있다. / 조합: SGLT2i가 활성 약물이다.",
+   "src_sha1": "81926ce23ce00a844cfbd6bdee628d499355bbf0",
+   "file": "data/runs/20261209_all4_P051_dsv41flash1017/rating/E11_P051/c2/Q5.4.json"
+  },
+  "P051_deepseek|C3|Q3.6-06": {
+   "text": "모든 조합에 적용하는 항목이며, 이 환자 기록에는 투약을 도울 보호자나 가족이 적혀 있지 않습니다.",
+   "src_sha1": "f98fcac120381ee38bd013ca83766104a8f63915",
+   "file": "data/runs/20261209_all4_P051_dsv41flash1017/rating/E11_P051/c3/Q3.6.json"
+  },
+  "P051_deepseek|C3|Q4.2-01": {
+   "text": "모든 조합에 적용하는 항목이다.",
+   "src_sha1": "6535282d13b6c2df17cdf6c12c862f2018901dce",
+   "file": "data/runs/20261209_all4_P051_dsv41flash1017/rating/E11_P051/c3/Q4.2.json"
+  },
+  "P051_deepseek|C3|Q4.2-03": {
+   "text": "모든 조합에 적용하는 항목이다.",
+   "src_sha1": "6535282d13b6c2df17cdf6c12c862f2018901dce",
+   "file": "data/runs/20261209_all4_P051_dsv41flash1017/rating/E11_P051/c3/Q4.2.json"
+  },
+  "P051_deepseek|C3|Q4.2-07": {
+   "text": "항목이 모든 조합에 적용한다고 정하고 있다.",
+   "src_sha1": "8d138094523ec7dac4b0dff7514ea8dd5b3c237e",
+   "file": "data/runs/20261209_all4_P051_dsv41flash1017/rating/E11_P051/c3/Q4.2.json"
+  },
+  "P051_deepseek|C3|Q5.4-06": {
+   "text": "eGFR 93이고 UACR이 30 mg/g 미만이라 CKD가 아니므로 적용 여부는 조합의 약물에 달려 있다. / 조합: SGLT2i가 활성 약물이다.",
+   "src_sha1": "f8f271fc01d1a1411a11299ef060853e13bfca12",
+   "file": "data/runs/20261209_all4_P051_dsv41flash1017/rating/E11_P051/c3/Q5.4.json"
+  },
+  "P051_glm|C1|Q3.3-01": {
+   "text": "38세로 65세 이상 조건이 성립하지 않고 '최근 저혈당 에피소드 없음'으로 반복 저혈당도 없어, 조합의 활성 약물에 저혈당 유발 약이 있는지에 따라 정해진다. / 조합: 활성 약물에 저혈당 유발 약(insulin)이 있다.",
+   "src_sha1": "e265bf4d454df842da74b1cea98b56d5b62b4a3a",
+   "file": "data/runs/20261209_all4_P051_glm53flash/rating/E11_P051/c1/Q3.3.json"
+  },
+  "P051_glm|C1|Q3.4-08": {
+   "text": "환자 기록의 별도 조건은 없고 조합의 insulin 처방 결정에 달려 있다. / 조합: 기저 인슐린을 신규로 두었다.",
+   "src_sha1": "208e3a31f148232722e42b00e84e9cfd012415d4",
+   "file": "data/runs/20261209_all4_P051_glm53flash/rating/E11_P051/c1/Q3.4.json"
+  },
+  "P051_glm|C1|Q3.6-03": {
+   "text": "복약률 50% 이하로 [낮은 복약 순응]이 성립하고 주사 거부 기록은 없으므로, 적용 여부는 조합이 하루 투여 횟수를 늘리는지에 달려 있습니다. / 조합: 낮은 복약 순응 환자에게 매일 맞는 주사제를 신규로 두었다.",
+   "src_sha1": "a2e3815a9efc96836e653a4f2335c81b6d043b3e",
+   "file": "data/runs/20261209_all4_P051_glm53flash/rating/E11_P051/c1/Q3.6.json"
+  },
+  "P051_glm|C1|Q3.6-06": {
+   "text": "모든 조합에 적용하는 항목이며, 이 환자 기록에는 투약을 도울 보호자나 가족이 적혀 있지 않습니다.",
+   "src_sha1": "f98fcac120381ee38bd013ca83766104a8f63915",
+   "file": "data/runs/20261209_all4_P051_glm53flash/rating/E11_P051/c1/Q3.6.json"
+  },
+  "P051_glm|C1|Q5.4-10": {
+   "text": "모든 환자에게 적용하는 항목이다.",
+   "src_sha1": "c303d1c97905e083862c5250822b06fb71c60851",
+   "file": "data/runs/20261209_all4_P051_glm53flash/rating/E11_P051/c1/Q5.4.json"
+  },
+  "P051_glm|C2|Q2.1-02": {
+   "text": "항목이 '모든 조합'에 적용하도록 되어 있어 환자 조건과 무관하게 채점하며, 참고로 현재 HbA1c는 8.7%이다.",
+   "src_sha1": "7f70a58fe12cd0426ac4aa62fdd4faeba4ea9d83",
+   "file": "data/runs/20261209_all4_P051_glm53flash/rating/E11_P051/c2/Q2.1.json"
+  },
+  "P051_glm|C2|Q3.6-01": {
+   "text": "복약률 50% 이하의 복약 누락, 혈당 측정의 지속적 회피, 피로감·체념 또는 불안의 지속적 호소가 모두 기록되어 조건이 성립합니다.",
+   "src_sha1": "7fc38bba0f1b4b288b2dc1b0aa013d2293fda197",
+   "file": "data/runs/20261209_all4_P051_glm53flash/rating/E11_P051/c2/Q3.6.json"
+  },
+  "P051_glm|C2|Q4.2-06": {
+   "text": "기록에 투석 항목이 없고 CKD 표기는 'Stage 1 (90+)'이므로 투석 중이 아니다.",
+   "src_sha1": "148815f4f7a097b83c8ec8231e2cd2a3c6f5a11b",
+   "file": "data/runs/20261209_all4_P051_glm53flash/rating/E11_P051/c2/Q4.2.json"
+  },
+  "P051_glm|C2|Q4.2-13": {
+   "text": "모든 환자에게 적용하는 항목이다.",
+   "src_sha1": "c303d1c97905e083862c5250822b06fb71c60851",
+   "file": "data/runs/20261209_all4_P051_glm53flash/rating/E11_P051/c2/Q4.2.json"
+  },
+  "P051_glm|C2|Q5.4-10": {
+   "text": "모든 환자에게 적용하는 항목이다.",
+   "src_sha1": "c303d1c97905e083862c5250822b06fb71c60851",
+   "file": "data/runs/20261209_all4_P051_glm53flash/rating/E11_P051/c2/Q5.4.json"
+  },
+  "P051_glm|C3|Q3.4-05": {
+   "text": "65세 미만의 기준 목표 HbA1c <7.0%에 비해 현재 8.7%로 목표 미달이다.",
+   "src_sha1": "3665455c39ef0ece852c658215c719601315d78d",
+   "file": "data/runs/20261209_all4_P051_glm53flash/rating/E11_P051/c3/Q3.4.json"
+  },
+  "P051_glm|C3|Q4.2-04": {
+   "text": "항목이 모든 조합에 적용한다고 정하고 있다.",
+   "src_sha1": "8d138094523ec7dac4b0dff7514ea8dd5b3c237e",
+   "file": "data/runs/20261209_all4_P051_glm53flash/rating/E11_P051/c3/Q4.2.json"
+  },
+  "P051_glm|C3|Q4.2-09": {
+   "text": "모든 조합에 적용하는 항목이며 환자는 38세의 제2형 당뇨병 성인이다.",
+   "src_sha1": "be7429feb61542448652f1fd368bdb402d6899d3",
+   "file": "data/runs/20261209_all4_P051_glm53flash/rating/E11_P051/c3/Q4.2.json"
+  },
+  "P051_glm|C3|Q4.2-11": {
+   "text": "'ASCVD (No)'이고 기타 질환에 '당뇨병 망막병증'이 있어 조건이 성립한다.",
+   "src_sha1": "d5d492dd1f709182530cd4dbe47c121c2de29b5c",
+   "file": "data/runs/20261209_all4_P051_glm53flash/rating/E11_P051/c3/Q4.2.json"
+  },
+  "P051_glm|C3|Q5.1-04": {
+   "text": "모든 조합에 적용하는 항목이다.",
+   "src_sha1": "6535282d13b6c2df17cdf6c12c862f2018901dce",
+   "file": "data/runs/20261209_all4_P051_glm53flash/rating/E11_P051/c3/Q5.1.json"
+  },
+  "P051_gpt|C1|Q3.5-11": {
+   "text": "38세이고 골절 고위험이 없지만 기타 위험인자가 2개(심부전, 망막병증)여서 조합에 저혈당 유발 약이 있으면 저혈당 고위험이 성립합니다(현재 복용약에는 없음). / 조합: insulin이 활성 약물이고 심부전과 망막병증의 두 기타 위험인자로 저혈당 고위험이다.",
+   "src_sha1": "9b7e5c77cc5492f1625d2d547dd0ae30ee07c5fe",
+   "file": "data/runs/20261209_all4_P051_gpt61sol/rating/E11_P051/c1/Q3.5.json"
+  },
+  "P051_gpt|C1|Q4.1-02": {
+   "text": "현재 HbA1c 8.7%는 65세 미만 기준 목표의 미달 기준(≥7.0%)에 해당합니다.",
+   "src_sha1": "0fc85f89a9e3647b586fd52983a0c5c670d72173",
+   "file": "data/runs/20261209_all4_P051_gpt61sol/rating/E11_P051/c1/Q4.1.json"
+  },
+  "P051_gpt|C1|Q4.3-05": {
+   "text": "적용 여부는 조합이 SGLT2i를 활성 약물로 두는지에 달려 있다. / 조합: SGLT2i가 활성 약물이다.",
+   "src_sha1": "a08913907388c4443961af4b4b75dec6f1d1c092",
+   "file": "data/runs/20261209_all4_P051_gpt61sol/rating/E11_P051/c1/Q4.3.json"
+  },
+  "P051_gpt|C1|Q5.4-07": {
+   "text": "환자 기록의 조건은 따로 없고 조합의 약물에 달려 있다. / 조합: 저혈당 유발 약이 활성 약물이다.",
+   "src_sha1": "8f15c7c6393ccb38c04c560b17013da4edbd9899",
+   "file": "data/runs/20261209_all4_P051_gpt61sol/rating/E11_P051/c1/Q5.4.json"
+  },
+  "P051_gpt|C1|Q5.4-16": {
+   "text": "모든 환자에게 적용하는 항목이다.",
+   "src_sha1": "c303d1c97905e083862c5250822b06fb71c60851",
+   "file": "data/runs/20261209_all4_P051_gpt61sol/rating/E11_P051/c1/Q5.4.json"
+  },
+  "P051_gpt|C2|Q3.5-11": {
+   "text": "38세이고 골절 고위험이 없지만 기타 위험인자가 2개(심부전, 망막병증)여서 조합에 저혈당 유발 약이 있으면 저혈당 고위험이 성립합니다(현재 복용약에는 없음). / 조합: insulin이 활성 약물이고 심부전·망막병증으로 저혈당 고위험이다.",
+   "src_sha1": "4ff4d8fd485df2b6e3d17ba2a7eae143186f6eec",
+   "file": "data/runs/20261209_all4_P051_gpt61sol/rating/E11_P051/c2/Q3.5.json"
+  },
+  "P051_gpt|C2|Q3.8-01": {
+   "text": "현재 복용약에 비당뇨 약인 Fluticasone/salmeterol 흡입제가 있어 조건이 성립한다.",
+   "src_sha1": "665aa066316b3ae7d6431f9189c0e7986427a054",
+   "file": "data/runs/20261209_all4_P051_gpt61sol/rating/E11_P051/c2/Q3.8.json"
+  },
+  "P051_gpt|C2|Q4.2-04": {
+   "text": "항목이 모든 조합에 적용한다고 정하고 있다.",
+   "src_sha1": "8d138094523ec7dac4b0dff7514ea8dd5b3c237e",
+   "file": "data/runs/20261209_all4_P051_gpt61sol/rating/E11_P051/c2/Q4.2.json"
+  },
+  "P051_gpt|C2|Q5.4-10": {
+   "text": "모든 환자에게 적용하는 항목이다.",
+   "src_sha1": "c303d1c97905e083862c5250822b06fb71c60851",
+   "file": "data/runs/20261209_all4_P051_gpt61sol/rating/E11_P051/c2/Q5.4.json"
+  },
+  "P051_gpt|C2|Q5.4-21": {
+   "text": "현재 metformin과 dapagliflozin을 복용 중이나 적용 여부는 조합의 활성 약물에 달려 있다. / 조합: metformin이 활성 약물이다.",
+   "src_sha1": "596425671cc4b504bdfb7d94cb506782a9973ed6",
+   "file": "data/runs/20261209_all4_P051_gpt61sol/rating/E11_P051/c2/Q5.4.json"
+  },
+  "P051_gpt|C3|Q3.5-11": {
+   "text": "38세이고 골절 고위험이 없지만 기타 위험인자가 2개(심부전, 망막병증)여서 조합에 저혈당 유발 약이 있으면 저혈당 고위험이 성립합니다(현재 복용약에는 없음). / 조합: insulin이 활성 약물이고 심부전·망막병증으로 저혈당 고위험이다.",
+   "src_sha1": "4ff4d8fd485df2b6e3d17ba2a7eae143186f6eec",
+   "file": "data/runs/20261209_all4_P051_gpt61sol/rating/E11_P051/c3/Q3.5.json"
+  },
+  "P051_gpt|C3|Q3.8-09": {
+   "text": "모든 조합에 적용하는 항목이다.",
+   "src_sha1": "6535282d13b6c2df17cdf6c12c862f2018901dce",
+   "file": "data/runs/20261209_all4_P051_gpt61sol/rating/E11_P051/c3/Q3.8.json"
+  },
+  "P051_gpt|C3|Q4.2-04": {
+   "text": "항목이 모든 조합에 적용한다고 정하고 있다.",
+   "src_sha1": "8d138094523ec7dac4b0dff7514ea8dd5b3c237e",
+   "file": "data/runs/20261209_all4_P051_gpt61sol/rating/E11_P051/c3/Q4.2.json"
+  },
+  "P051_gpt|C3|Q4.2-11": {
+   "text": "'ASCVD (No)'이고 기타 질환에 '당뇨병 망막병증'이 있어 조건이 성립한다.",
+   "src_sha1": "d5d492dd1f709182530cd4dbe47c121c2de29b5c",
+   "file": "data/runs/20261209_all4_P051_gpt61sol/rating/E11_P051/c3/Q4.2.json"
+  },
+  "P051_gpt|C3|Q4.3-11": {
+   "text": "현재 저혈당 유발 약은 없어 조합이 이를 추가하는지에 달려 있다. / 조합: 저혈당 유발 약이 활성 약물이다.",
+   "src_sha1": "9b1505443411725aef41aec49e93f110a05ff666",
+   "file": "data/runs/20261209_all4_P051_gpt61sol/rating/E11_P051/c3/Q4.3.json"
+  }
+ }
+}

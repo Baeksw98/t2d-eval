@@ -274,7 +274,7 @@
   function instrumentVersion() {   // 감사 수 ('1' · '2'), 감사가 둘이고 제시 순서를 바꾸는 세트(v5~)는 '2o', 트랙 세트(v6~)는 Part 의 kind
     var V = CFG.INSTRUMENT_VERSIONS || {}, k = String(nAud());
     if (isTracks()) {
-      var sk = sessKind(), tk = sk === 'rater_compare' ? 'rc6' : sk === 'audit_compare' ? 'ac6' : sk === 'audit_check' ? (isAK9() && V.ak9 ? 'ak9' : isAK8() && V.ak8 ? 'ak8' : 'ak7') : 'main6';
+      var sk = sessKind(), tk = sk === 'rater_compare' ? 'rc6' : sk === 'audit_compare' ? 'ac6' : sk === 'audit_check' ? (isMod() && V.ak11 ? 'ak11' : isAK9() && V.ak9 ? 'ak9' : isAK8() && V.ak8 ? 'ak8' : 'ak7') : 'main6';
       return V[tk] || CFG.INSTRUMENT_VERSION || '';
     }
     var v = (k === '2' && usesAuditOrder() && V['2o']) || V[k];
@@ -786,7 +786,9 @@
     if (isAKSess()) {
       // audit_check (세트 v7~): 모델마다 조합 고르기 → 고른 조합의 판정들. 아직 고르지 않은 모델은 판정 단계가 없다.
       S.order.forEach(function (k, u) {
+        if (isMod() && firstOfPatient(u)) STEPS.push({ u: u, i: -1, r: true });   // 세트 v11: 그 환자의 첫 답변 = 환자 기록을 먼저 (r)
         STEPS.push({ u: u, i: -1, c: true });
+        if (isMod()) { combosOf(u).forEach(function (cc) { akIdx(k, cc).forEach(function (i) { STEPS.push({ u: u, i: i }); }); }); return; }
         var c = chosenCombo(u);
         if (c) akIdx(k, c).forEach(function (i) { STEPS.push({ u: u, i: i }); });
       });
@@ -855,6 +857,23 @@
   }
   function choiceOf(u) { var k = S && S.order && S.order[u]; return (k && S.choices && S.choices[k]) || null; }
   function chosenCombo(u) { var c = choiceOf(u); return c ? (Number(c.combo) || 0) : 0; }
+  // 세트 v11~ 모듈형 흐름 (GC_DATA.flow 'mod', PI 2026-12-09): 답변마다 환자 기록(그 환자의 첫 답변) → 조합 3개 중 하나를 눌러 바로 평가 →
+  //   그 조합의 판정(5개)을 마치면 아래 시트에서 「조합 k 평가하기」(더 해 보고 싶은 분) 또는 「다음 모델로」. 평가한 조합은 S.choices[답변].list
+  //   [{combo, at, ms, details_opened}] 에 차례로 쌓이고 (S.choices[…].combo = 가장 나중에 고른 조합), 단계 · 셈 · 응답은 평가한 조합 모두를 따른다.
+  function isMod() { return isAK9() && !!G && G.flow === 'mod'; }
+  function combosOf(u) {
+    var c = choiceOf(u);
+    if (!c) return [];
+    if (isMod()) return (c.list || []).map(function (x) { return Number(x.combo); }).filter(function (x) { return x > 0; });
+    return c.combo ? [Number(c.combo)] : [];
+  }
+  function remainingCombos(u) {
+    var n = outOf(S.order[u]).combinations.length, have = combosOf(u), out = [];
+    for (var k = 1; k <= n; k++) if (have.indexOf(k) < 0) out.push(k);
+    return out;
+  }
+  // 이 단계 다음에 같은 답변의 단계가 더 없음 (= 평가한 조합 중 마지막 판정)
+  function lastOfUnit(idx) { var a = STEPS[idx], b = STEPS[idx + 1]; return !!a && (!b || b.u !== a.u); }
   function pickOf(u) { var k = S && S.order && S.order[u]; return (k && S.picks && S.picks[k]) || null; }
   // 'Q3.4-06' < 'Q3.10-2' 처럼 숫자는 수로 비교
   function natCmp(a, b) {
@@ -873,14 +892,20 @@
     return list.sort(function (a, b) { return natCmp(its[a].question, its[b].question) || natCmp(its[a].element, its[b].element) || (a - b); });
   }
   // 모델 u 안에서 판정 i 의 자리: { k: 몇 번째 (1부터), n: 그 모델의 판정 수 } — n 은 조합을 고른 뒤에야 정해진다
-  function akPos(u, i) { var c = chosenCombo(u), list = c ? akIdx(S.order[u], c) : []; return { k: list.indexOf(i) + 1, n: list.length }; }
+  function akPos(u, i) {
+    var c = chosenCombo(u);
+    if (isMod()) { var it = unitItems(S.order[u])[i]; c = it ? Number(it.combo) : 0; }   // 세트 v11: 판정이 속한 조합 안의 자리
+    var list = c ? akIdx(S.order[u], c) : [];
+    return { k: list.indexOf(i) + 1, n: list.length };
+  }
   // 이 세션에서 셀 판정들 [[u, i, item], …] (화면 순서): audit_check = 고른 조합의 판정만, 그 밖의 세트 = 모든 판정 (이전과 같음)
   function sessItems() {
     var out = [];
     if (!S || !S.order) return out;
     var ak = isAKSess();
     S.order.forEach(function (k, u) {
-      if (ak) { var c = chosenCombo(u); if (c) akIdx(k, c).forEach(function (i) { out.push([u, i, unitItems(k)[i]]); }); }
+      if (ak && isMod()) combosOf(u).forEach(function (cc) { akIdx(k, cc).forEach(function (i) { out.push([u, i, unitItems(k)[i]]); }); });
+      else if (ak) { var c = chosenCombo(u); if (c) akIdx(k, c).forEach(function (i) { out.push([u, i, unitItems(k)[i]]); }); }
       else unitItems(k).forEach(function (it, i) { out.push([u, i, it]); });
     });
     return out;
@@ -895,6 +920,8 @@
         choice_ms: c.choice_ms == null ? null : c.choice_ms, details_opened: (c.details_opened || []).slice(), changes: c.changes || 0 };
       // 세트 v8 (ak8): 조합을 바꾼 횟수 · 고른 조합의 이력 [{combo, at}] (GC_Raw 에만 — 백엔드는 모르는 필드를 쓰지 않음)
       if (c.switches != null) o.switches = c.switches;
+      // 세트 v11 (모듈형): 평가한 조합 전체 [{combo, chosen_at, choice_ms}] (백엔드 v9.6 은 이것으로 답변마다 평가한 조합을 모두 센다)
+      if (Array.isArray(c.list)) o.combos = c.list.map(function (x) { return { combo: Number(x.combo), chosen_at: x.at || null, choice_ms: x.ms == null ? null : x.ms }; });
       if (Array.isArray(c.history)) o.history = c.history.map(function (h) { return { combo: Number(h.combo), at: h.at || null }; });
       out.push(o);
     });
@@ -1135,11 +1162,12 @@
   //   이전 백엔드(v8 = backend 필드 없음, v9–v9.2 = 질문 하나 문항)는 audit_check 의 두 질문(ak7.1, 2026-12-07)을 제대로 저장하지
   //   못하므로 보낸 것으로 치지 않는다 → 보관함에 남아 새 백엔드가 올라온 뒤 다시 보냄 (gc_start 는 시간 초과와 같이 이 기기에서
   //   순서 배정). 다른 세트·kind 의 응답은 그대로.
-  function backendOk(v) {
+  //   세트 v11 (모듈형 — payload.flow 'mod'): 답변마다 평가한 조합 여러 개를 세는 v9.6 이상이어야 보낸 것으로 친다
+  function backendOk(v, need) {
     var m = /gc-backend-v(\d+)(?:\.(\d+))?/.exec(String(v || ''));
     if (!m) return false;
     var major = Number(m[1]), minor = m[2] === undefined ? 0 : Number(m[2]);
-    return major > 9 || (major === 9 && minor >= 3);
+    return major > 9 || (major === 9 && minor >= (need || 3));
   }
   function postJSON(payload, timeoutMs) {
     var ctrl = new AbortController();
@@ -1151,7 +1179,7 @@
         var j;
         try { j = JSON.parse(txt); } catch (_) { throw new Error(t('gc.net.badResponse')); }
         if (!j || !j.ok) throw new Error((j && j.error) || t('gc.net.serverError'));
-        if (payload && payload.kind === 'audit_check' && !backendOk(j.backend)) throw new Error(t('gc.net.oldBackend'));
+        if (payload && payload.kind === 'audit_check' && !backendOk(j.backend, payload.flow === 'mod' ? 6 : 3)) throw new Error(t('gc.net.oldBackend'));
         return j;
       })
       .finally(function () { clearTimeout(timer); });
@@ -1176,7 +1204,7 @@
     // 트랙 세트(v6~)의 사전 검증 Part: 같은 필드가 화면 자리 A·B 패턴
     if (S.audit_pattern === 0 || S.audit_pattern === 1) { p.audit_pattern = S.audit_pattern; p.audit_pattern_source = S.audit_pattern_source || ''; }
     if (isTracks()) p.kind = sessKind();   // 트랙 세트: Part 의 종류 (main / rater_compare / audit_compare / audit_check)
-    if (p.kind === 'audit_check') p.choices = choicesList();   // 세트 v7~: 지금까지 고른 조합 전체 (요청마다)
+    if (p.kind === 'audit_check') { p.choices = choicesList(); if (isMod()) p.flow = 'mod'; }   // 세트 v7~: 지금까지 고른 조합 전체 (요청마다) · v11: 모듈형
     return p;
   }
 
@@ -1646,7 +1674,7 @@
     elToast.hidden = true;
     closeRef();
     closeDrawer();
-    ui.critOpen = false; ui.ak = {}; ui.akMore = {};
+    ui.critOpen = false; ui.ak = {}; ui.akMore = {}; ui.sheet = null; ui.modBusy = false;
     closeConfirm();
     navLockUntil = performance.now() + NAV_LOCK_MS;
     var st = curStep();
@@ -1656,7 +1684,7 @@
     if (S.switchRun != null) S.switchRunMax = Math.max(S.switchRunMax == null ? -1 : S.switchRunMax, S.stepIdx);
     else if (S.switchRunMax != null) S.switchRunMax = null;
     // 세트 v8: 다시 본 조합 고르기 화면은 지금 고른 조합이 선택된 채로 시작 (지난번에 고르다 만 다른 카드는 남기지 않음)
-    if (st && st.c && isAK8() && chosenCombo(st.u)) pickRec(st.u).combo = chosenCombo(st.u);
+    if (st && st.c && isAK8() && !isMod() && chosenCombo(st.u)) pickRec(st.u).combo = chosenCombo(st.u);
     if (st.i < 0 && st.g) {
       // 조합 묶음 안내 화면 (트랙 세트): 답변·판정 번호는 그 앞에서 마지막으로 본 판정의 것 (묶음 안내는 답변에 속하지 않음)
       var pv = null;
@@ -1678,7 +1706,7 @@
     focusTop();
     // 세트 v8: 다시 본 조합 고르기 화면(조합을 바꾸려고 돌아옴)은 조합 카드에서 시작 — 환자의 첫 답변은 환자 기록 전체가 위에 있어
     //   카드가 몇 화면 아래에 있다 (리뷰 A2). 처음 보는 화면은 그대로 맨 위 (환자 기록부터)
-    if (st.c && isAK8() && chosenCombo(st.u)) scrollToPicks();
+    if (st.c && isAK8() && !isMod() && chosenCombo(st.u)) scrollToPicks();
   }
   function scrollToPicks() {
     var h = $('gcPickH'), bar = $('topbar');
@@ -1875,6 +1903,12 @@
     if (S.screen === 'eval') {
       // audit_check: 조합 고르기 화면 — 고른 조합으로 잠그고(바꿀 수 없음) 그 조합의 첫 판정으로. 잠긴 화면(이전으로 돌아옴)은 그대로 다음으로
       var cst = curStep();
+      if (isMod() && cst && cst.c) {
+        // 세트 v11: 카드를 누르면 바로 시작한다 (modPick). 여기는 다시 본 화면의 「계속」 / 검토의 「요약으로」 — 평가한 조합이 없으면 고르라는 안내
+        if (!combosOf(cst.u).length) { toast(t('gc.err.pick')); return; }
+        if (S.review) { var tdm = reviewTodo(cst.u, -1); if (tdm >= 0) { S.stepIdx = tdm; enterStep(); } else goFinal(); return; }
+        S.stepIdx += 1; enterStep(); return;
+      }
       if (cst && cst.c && !chosenCombo(cst.u)) {
         var pk = pickOf(cst.u);
         if (!pk || !pk.combo) {
@@ -1908,6 +1942,8 @@
           if (td >= 0) { S.stepIdx = td; enterStep(); return; }
           goFinal(); return;
         }
+        // 세트 v11: 평가한 조합 중 마지막 판정을 마침 — 아직 평가하지 않은 조합이 있으면 아래 시트 (조합 k 평가하기 / 다음 모델로)
+        if (isMod() && lastOfUnit(S.stepIdx) && remainingCombos(curStep().u).length) { openSheet(); return; }
         // 세트 v8: 조합을 바꾼 답변의 판정 — 그 답변을 마쳤으면 하던 곳으로 (runNext)
         var rn = runNext();
         if (rn === -2) { goFinal(); return; }
@@ -2049,6 +2085,113 @@
     choiceProgress(u);
     enterStep();
   }
+  // ---- 세트 v11 (모듈형, PI 2026-12-09): 조합 카드를 누르면 → 선택 표시(약 0.4초) → 바로 그 조합의 판정 · 마치면 아래 시트에서 다른 조합 평가 / 다음 모델 ----
+  //   modPick = 카드 누름 (이미 평가한 조합이면 그 조합의 마치지 않은 판정으로, 처음이면 평가한 조합에 더함) · modStart = 실제 시작 ·
+  //   openSheet / closeSheet / sheetNext = 판정을 마친 뒤의 아래 시트 (ui.sheet = 답변 u; 저장하지 않는 화면 상태 — 다시 열면 마지막 판정의 「다음」)
+  var MOD_GO_MS = 400;
+  function modPick(k) {
+    var st = S && S.screen === 'eval' && !staleTab && !askResume && isMod() ? curStep() : null;
+    if (!st || !st.c || ui.modBusy || performance.now() < navLockUntil || !(k >= 1 && k <= outOf(S.order[st.u]).combinations.length)) return;
+    tick();
+    var u = st.u, idx = S.stepIdx;
+    ui.modBusy = true;
+    var btn = elMain.querySelector('[data-pick="' + k + '"]'), card = btn && btn.closest('.gc-pick');
+    Array.prototype.forEach.call(elMain.querySelectorAll('.gc-pick'), function (x) { x.classList.toggle('go', x === card); x.classList.toggle('dim', x !== card); });
+    var run = function () {
+      ui.modBusy = false;
+      var cs = S && S.screen === 'eval' && !staleTab && !askResume ? curStep() : null;
+      if (!cs || !cs.c || cs.u !== u || S.stepIdx !== idx) return;   // 그동안 화면이 바뀜 (이전 · 다른 탭)
+      modStart(u, k);
+    };
+    if (reduceMotion()) run(); else setTimeout(run, MOD_GO_MS);
+  }
+  function modStart(u, k) {
+    var key = S.order[u], b = S.metrics.units[u] || emptyBucket(), at = nowIso(), pk = pickRec(u);
+    if (!S.choices) S.choices = {};
+    var c = S.choices[key] || (S.choices[key] = { combo: k, chosen_at: at, choice_ms: Math.round(b.active_ms), details_opened: [], changes: 0, list: [] });
+    if (!Array.isArray(c.list)) c.list = [];
+    var added = combosOf(u).indexOf(k) < 0;
+    if (added) {
+      c.list.push({ combo: k, at: at, ms: Math.round(b.active_ms), details_opened: (pk.details_opened || []).slice() });
+      c.combo = k;   // 가장 나중에 평가를 시작한 조합 (예전 소비자가 읽는 값)
+      pk.details_opened = [];
+    }
+    buildSteps();
+    var its = unitItems(key), list = akIdx(key, k), to = -1;
+    for (var x = 0; x < list.length && to < 0; x++) if (!jComplete(its[list[x]])) to = list[x];
+    if (to < 0 && list.length) to = list[0];
+    var idx = -1;
+    STEPS.forEach(function (st, n) { if (idx < 0 && st.u === u && st.i === to) idx = n; });
+    if (idx < 0) return;
+    S.stepIdx = idx;
+    if (added) choiceProgress(u);
+    enterStep();
+  }
+  function openSheet() {
+    var st = curStep();
+    ui.sheet = st.u; ui.sheetAt = performance.now() + 350;
+    renderDock();
+    var f = elDock.querySelector('button[data-act="mod-eval"], button[data-act="mod-next"]');
+    if (f) try { f.focus({ preventScroll: true }); } catch (_) {}
+  }
+  function closeSheet() {
+    if (ui.sheet == null) return;
+    ui.sheet = null;
+    renderDock();
+  }
+  function sheetNext() {
+    ui.sheet = null;
+    if (S.stepIdx < STEPS.length - 1) { S.stepIdx += 1; enterStep(); } else goFinal();
+  }
+  function sheetHTML() {
+    var st = curStep(), u = st.u, it = curItem(), rest = remainingCombos(u), out = outOf(S.order[u]), last = u >= nUnits() - 1;
+    var rows = rest.map(function (k) {
+      return '<div class="gc-sheet-row"><div class="gc-sheet-combo"><b>' + esc(comboName(k)) + '</b>' + drugChipsHTML(out.combinations[k - 1]) + '</div>' +
+        '<button type="button" class="btn btn-ghost" data-act="mod-eval" data-k="' + k + '">' + esc(t('gc.mod.evalK', { k: k })) + '</button></div>';
+    }).join('');
+    return '<div class="dock-inner gc-sheet" role="group" aria-label="' + esc(t('gc.mod.sheetAria')) + '">' +
+      '<div class="gc-sheet-head"><span class="gc-sheet-t">' + esc(t('gc.mod.sheetTitle', { p: it.patient, m: modelLetter(u), c: it.combo })) + '</span>' +
+        '<button type="button" class="link-btn gc-sheet-x" data-act="mod-close" aria-label="' + esc(t('gc.mod.sheetClose')) + '">✕</button></div>' +
+      rows +
+      '<button type="button" class="btn btn-primary gc-sheet-next" data-act="mod-next">' + esc(t(last ? 'gc.mod.finish' : 'gc.mod.nextModel')) + '</button></div>';
+  }
+  // 모듈형 조합 고르기 · 환자 기록 화면
+  function modCardsHTML(u, out) {
+    var key = S.order[u], have = combosOf(u);
+    return out.combinations.map(function (cb, i) {
+      var k = i + 1, ev = have.indexOf(k) >= 0, list = akIdx(key, k), its = unitItems(key);
+      var dn = list.filter(function (x) { return jComplete(its[x]); }).length;
+      var tag = !ev ? '' : ' <span class="gc-pick-tag">' + esc(dn >= list.length ? t('gc.mod.tagDone') : t('gc.mod.tagPart', { a: dn, n: list.length })) + '</span>';
+      return '<article class="gc-pick' + (ev ? ' cur' : '') + '">' +
+        '<button type="button" class="gc-pick-btn" data-pick="' + k + '">' +
+          '<span class="cc-head"><span class="cc-no">' + esc(comboName(k)) + tag + '</span><span class="radio-dot" aria-hidden="true"></span></span>' +
+          drugChipsHTML(cb, 'span') +
+        '</button>' +
+        '<details class="gc-rx" data-rx="' + k + '"><summary>' + esc(t('gc.ak.rxMore')) + '</summary>' + rxTableHTML(cb) + '</details>' +
+      '</article>';
+    }).join('');
+  }
+  function renderRecordMain() {
+    var st = curStep(), key = S.order[st.u], out = outOf(key), p = DATA.patients[out.patient];
+    elMain.innerHTML =
+      '<div class="case-head"><span class="pill navy">' + esc(t('gc.mod.pillRec', { p: out.patient, m: modelLetter(st.u), u: st.u + 1, n: nUnits() })) + '</span></div>' +
+      '<h1 class="gc-h1">' + esc(t('gc.mod.recH1', { p: out.patient })) + '</h1>' +
+      seenNote(out.patient, st.u, [key]) + srcNoteHTML() +
+      '<div class="gc-ak-pt">' + patientHTML(p) + '</div>';
+  }
+  function renderChoiceMod() {
+    var st = curStep(), key = S.order[st.u], out = outOf(key), p = DATA.patients[out.patient], m = modelLetter(st.u);
+    var pt = firstOfPatient(st.u) ? '' : srcNoteHTML() + '<div class="gc-ak-pt">' + patientSummaryHTML(p) +
+      '<details class="pt-more"><summary>' + esc(t('ca.vig.fullRecord')) + '</summary>' + patientHTML(p) + '</details></div>';
+    elMain.innerHTML =
+      '<div class="case-head"><span class="pill navy">' + esc(t('gc.ak8.pill', { p: out.patient, m: m, u: st.u + 1, n: nUnits() })) + '</span></div>' +
+      '<h1 class="gc-h1">' + esc(t('gc.mod.h1', { m: m })) + '</h1>' +
+      '<p class="lead">' + t('gc.mod.leadHtml') + '</p>' +
+      pt +
+      '<h2 class="section-title gc-ak-cards-h" id="gcPickH">' + esc(t('gc.ak.cardsTitle', { n: out.combinations.length })) + '</h2>' +
+      '<div class="gc-picks" role="group" aria-labelledby="gcPickH">' + modCardsHTML(st.u, out) + '</div>';
+  }
+
   // 확인 창 (세트 v8: 조합 바꾸기) — 한 줄 + 단추 2개. 페이지 안의 대화상자: 단추 이름을 정할 수 있고 페이지(시간 측정 · 다른 탭의
   //   저장 알림)를 멈추지 않는다. Esc · 바깥 누름 = 취소. 연 직후 350 ms 동안 누름은 무시 (연속 탭이 바로 「바꾸기」를 누르지 않게)
   var cfm = null;
@@ -2104,6 +2247,13 @@
     if (performance.now() < navLockUntil) return;
     tick();
     commitCurrent();   // 고친 판정은 [이전]으로 나가도 저장
+    // 세트 v11: 조합의 첫 판정에서 「이전」 = 그 답변의 조합 카드 화면 (고른 곳 — 앞 조합의 마지막 판정이 아님)
+    var gbs = curStep();
+    if (isMod() && gbs && gbs.i >= 0 && akPos(gbs.u, gbs.i).k === 1) {
+      var gbi = -1;
+      STEPS.forEach(function (x, n) { if (gbi < 0 && x.u === gbs.u && x.c) gbi = n; });
+      if (gbi >= 0) { S.stepIdx = gbi; enterStep(); return; }
+    }
     S.stepIdx -= 1;
     enterStep();
   }
@@ -2199,6 +2349,7 @@
     histNoPush = true;       // 다음 누름까지 쌓지 않음 (위 설명)
     if (histOn()) {
       if (cfmOpen()) closeConfirm();
+      else if (ui.sheet != null) closeSheet();
       else if (refDlgOpen()) closeRef();
       else if (!elDrawer.hidden) closeDrawer();
       else if (S.review) { tick(); commitCurrent(); goFinal(); return; }
@@ -2482,6 +2633,7 @@
   $('drawerClose').addEventListener('click', closeDrawer);
   elBackdrop.addEventListener('click', closeDrawer);
   document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && ui.sheet != null && !cfmOpen() && !refDlgOpen() && elDrawer.hidden) { e.preventDefault(); closeSheet(); return; }
     if (cfmOpen()) {   // 확인 창 (세트 v8 조합 바꾸기): Esc = 취소, Tab = 두 단추 사이에서만
       if (e.key === 'Escape') { e.preventDefault(); closeConfirm(); return; }
       if (e.key === 'Tab') {
@@ -2737,8 +2889,9 @@
         var qv = Q[o.k] || {};
         return '<li class="gc-ak-ent"><p class="gc-ak-ent-src"><span class="gc-ak9-tag">' + esc(o.id) + '</span><span lang="en">' + esc(o.doc + ' ' + o.loc) + '</span>' +
           (o.page ? '<span class="gc-ak9-page"> · ' + esc(o.page) + '</span>' : '') + '</p>' +
+          (qv.ko && qv.ko === qv.en ? '<div class="gc-psg2"><p class="gc-psg-t gc-psg-ko" lang="ko">' + esc(qv.ko) + '</p></div></li>' :   // 한국어 원문 (HIRA): 한 번만
           '<div class="gc-psg2"><p class="gc-psg-h">' + esc(t('gc.ak.psgKo')) + '</p><p class="gc-psg-t gc-psg-ko" lang="ko">' + esc(qv.ko || '') + '</p>' +
-          '<p class="gc-psg-h">' + esc(t('gc.ak.psgEn')) + '</p><p class="gc-psg-t gc-psg-en" lang="en">' + esc(qv.en || '') + '</p></div></li>';
+          '<p class="gc-psg-h">' + esc(t('gc.ak.psgEn')) + '</p><p class="gc-psg-t gc-psg-en" lang="en">' + esc(qv.en || '') + '</p></div></li>');
       }).join('') + '</ul></details>';
   }
   function rub10HTML(item) {
@@ -4721,8 +4874,9 @@
   function akHowListHTML() {
     // 세트 v8 (ak8): 모델 2개 × 환자 2명 = 답변 4개 → 답변마다 고르기 · 네 답변 · '모델 A·B' (세션 전의 시작 화면에서도: 자료의 screen)
     var a8 = ak8Data(), a9 = ak9Data();   // 세트 v9 (ak9): 환자 1명 × 모델 2개 = 답변 2개 → '두 답변을 마치면'
+    var md = a9 && G.flow === 'mod';   // 세트 v11: 환자 기록 → 조합 하나 눌러 평가 → 더 평가하고 싶으면 다른 조합
     return '<ol class="gc-ak-how">' + [1, 2, 3].map(function (n) {
-      return '<li>' + t((a9 && n === 3 ? 'gc.ak9.how.' : a8 && n !== 2 ? 'gc.ak8.how.' : 'gc.ak.how.') + n + 'Html') + '</li>';
+      return '<li>' + t(md ? 'gc.mod.how.' + n + 'Html' : (a9 && n === 3 ? 'gc.ak9.how.' : a8 && n !== 2 ? 'gc.ak8.how.' : 'gc.ak.how.') + n + 'Html') + '</li>';
     }).join('') + '</ol>' +
       // 모델 A–D 는 이 Part 의 제시 순서로 붙인 이름 (Part 마다 새로 — 다른 Part 의 '모델 A' 와 같은 CDSS 라는 뜻이 아님)
       '<p class="small muted gc-ak-letters">' + esc(t(a8 ? 'gc.ak8.lettersNote' : 'gc.ak.lettersNote')) + '</p>';
@@ -4762,6 +4916,7 @@
   // 조합 고르기 (모델마다 한 번): 첫 모델 = 진행 방법 + 환자 기록 전체 · 다음 모델 = 핵심 요약 + 「전체 환자 기록 펼치기」 → 조합 카드 3개
   //   (약물 칩 + 「처방 자세히」 표; 조합 이름·판정 수·AI 판정은 보이지 않음). 고른 뒤에는 잠김: 고른 카드에 '고른 조합', 나머지는 흐리게
   function renderChoiceMain() {
+    if (isMod()) { renderChoiceMod(); return; }
     if (isAK8()) { renderChoiceMain8(); return; }
     var st = curStep(), key = S.order[st.u], out = outOf(key), p = DATA.patients[out.patient];
     var m = modelLetter(st.u), locked = chosenCombo(st.u), pk = pickOf(st.u), cur = locked || (pk && pk.combo) || 0;
@@ -5486,8 +5641,18 @@
       return '<div class="dock-nav' + (back ? '' : ' single') + '">' + back +
         '<button type="button" class="btn btn-primary" data-act="next"' + (enabled ? '' : ' aria-disabled="true"') + '>' + esc(label) + '</button></div>';
     };
+    if (isMod() && ui.sheet != null && ui.sheet === st.u && st.i >= 0 && !S.review) { elDock.innerHTML = sheetHTML(); updateDockSize(); return; }
     var html = '<div class="dock-inner">';
-    if (st.c && isAK8()) {
+    if (st.r) {
+      // 세트 v11 환자 기록: 다음 = 조합 보기
+      html += '<div class="dock-kicker"><span>' + esc(t('gc.mod.kickerRec', { p: unitPatient(st.u), m: modelLetter(st.u) })) + '</span></div>' + nav(t('gc.mod.toCombos'), true);
+    } else if (st.c && isMod()) {
+      // 세트 v11 조합 고르기: 카드를 누르면 바로 시작 — 아래 막대는 이전 (+ 평가한 조합이 있으면 계속 · 검토면 요약으로)
+      var hv = combosOf(st.u).length;
+      html += '<div class="dock-kicker"><span>' + esc(t('gc.mod.kickerChoice', { p: unitPatient(st.u), m: modelLetter(st.u) })) + '</span></div>' +
+        (hv || back ? '<div class="dock-nav' + (hv && back ? '' : ' single') + '">' + back +
+          (hv ? '<button type="button" class="btn btn-primary" data-act="next">' + esc(S.review ? t('gc.dock.saveBack') : t('gc.ak.continue')) + '</button>' : '') + '</div>' : '');
+    } else if (st.c && isAK8()) {
       // 세트 v8 조합 고르기: 고르기 전 = '조합을 골라 주세요' / 「조합 k로 시작」 · 다시 본 화면 = 지금 조합이면 「계속」, 다른 카드면
       //   「조합 k로 바꾸기」 (잠그지 않으므로 '바꿀 수 없습니다' 줄 없음)
       var ch8 = chosenCombo(st.u), pk8 = pickOf(st.u), sel8 = (pk8 && pk8.combo) || ch8 || 0, pt8 = unitPatient(st.u), ml8 = modelLetter(st.u);
@@ -5527,7 +5692,11 @@
       var rn8 = a8 && !S.review ? runNext() : -1;
       if (rn8 === -2) lab = t('gc.ak.toFinal');
       else if (rn8 >= 0 && rn8 !== S.stepIdx + 1) lab = t(STEPS[rn8] && STEPS[rn8].u === st.u ? 'gc.dock.next' : 'gc.ak8.toTodo');
-      html += '<div class="dock-kicker"><span>' + esc(isAK8() ? t('gc.ak8.kickerItem', { p: ai.patient, m: modelLetter(st.u), k: ps.k, n: ps.n })
+      // 세트 v11: 평가한 조합 중 마지막 판정이면 「이 조합 마치기」(→ 아래 시트), 아직 평가한 조합이 더 남았으면 「다음」
+      if (isMod() && !S.review) lab = !lastOfUnit(S.stepIdx) ? t('gc.dock.next') : remainingCombos(st.u).length ? t('gc.mod.finishCombo')
+        : t(st.u < nUnits() - 1 ? 'gc.mod.nextModel' : 'gc.ak.toFinal');
+      html += '<div class="dock-kicker"><span>' + esc(isMod() ? t('gc.mod.kickerItem', { p: ai.patient, m: modelLetter(st.u), c: ai.combo, k: ps.k, n: ps.n })
+          : isAK8() ? t('gc.ak8.kickerItem', { p: ai.patient, m: modelLetter(st.u), k: ps.k, n: ps.n })
           : t('gc.ak.kickerItem', { m: modelLetter(st.u), k: ps.k, n: ps.n })) + '</span>' +
         (apq ? '<button type="button" class="req-hint gc-to-q" data-act="to-q" title="' + esc(t('gc.dock.toQ')) + '">' +
           esc(t(apq === 1 ? 'gc.dock.hintQ1' : 'gc.dock.hintQ2')) + ' ↑</button>' : '') + '</div>' +
@@ -5552,6 +5721,9 @@
     var act = b.getAttribute('data-act');
     if (act === 'next') goNext();
     else if (act === 'back') goBack();
+    else if (act === 'mod-eval') { if (isMod() && ui.sheet != null && performance.now() >= (ui.sheetAt || 0)) { var mk = Number(b.getAttribute('data-k')), mu = ui.sheet; ui.sheet = null; if (remainingCombos(mu).indexOf(mk) >= 0) modStart(mu, mk); else renderDock(); } }
+    else if (act === 'mod-next') { if (isMod() && ui.sheet != null && performance.now() >= (ui.sheetAt || 0)) sheetNext(); }
+    else if (act === 'mod-close') closeSheet();
     else if (act === 'to-q' && onItem()) { var it = curItem(), jj = jm(it); focusGap(gapInfo(it, jj)); }
   });
 
@@ -5579,9 +5751,18 @@
       (multi ? '<div class="stat"><b>' + c.a2A + ' · ' + c.a2D + '</b><span>' + esc(t('gc.stat.aN', { n: 2 })) + '</span></div>' : '');
   }
   function recapHTML() {
-    var rows = [];
+    var rows = [], lastC = 0;
     STEPS.forEach(function (st, idx) {
+      if (st.r) return;   // 세트 v11: 환자 기록 단계는 요약에 없음
       if (st.c) {   // audit_check: 모델마다 '모델 A · 조합 2' (그 아래 이 모델의 판정들, 번호 = 모델 안의 순번)
+        if (isMod()) {
+          // 세트 v11: 평가한 조합 전체 (조합마다 아래에 소제목) + 「조합 더 평가하기」(그 답변의 조합 고르기)
+          var mp = unitPatient(st.u), mm = modelLetter(st.u); lastC = 0;
+          rows.push('<li class="gc-recap-unit ak8"><span class="gc-recap-ut">' + esc(t('gc.mod.recapModel', { p: mp, m: mm })) + '</span>' +
+            (remainingCombos(st.u).length ? '<button type="button" class="link-btn" data-edit="' + idx + '" aria-label="' + esc(t('gc.mod.recapMoreAria', { p: mp, m: mm })) + '">' +
+              esc(t('gc.mod.recapMore')) + '</button>' : '') + '</li>');
+          return;
+        }
         if (isAK8()) {
           // 세트 v8: 제목 옆 「조합 바꾸기」 → 그 답변의 조합 고르기 (리뷰 A3: 모델 D 를 마친 뒤에도 조합을 바꿀 수 있게)
           var rp = unitPatient(st.u), rm = modelLetter(st.u);
@@ -5602,6 +5783,7 @@
       var it = unitItems(S.order[st.u])[st.i], j = S.judgments[it.id];
       if (isAKItem(it)) {   // audit_check: 질문 1 (AI 채점) · 질문 2 (AI 감사) 동의/비동의 + 선생님 판정 (질문 1); 번호 = 모델 안의 순번
         var dn = jComplete(it, j), ps = akPos(st.u, st.i);
+        if (isMod() && Number(it.combo) !== lastC) { lastC = Number(it.combo); rows.push('<li class="gc-recap-sub">' + esc(comboName(lastC)) + '</li>'); }
         rows.push('<li class="gc-recap-row"><span class="gc-r-no">' + ps.k + '</span>' +
           '<span class="gc-r-t"><b>' + esc(it.element) + '</b> · <span lang="ko">' + esc(it.title) + '</span></span>' +
           '<span class="gc-r-res">' + (dn ? resHTML('gc.recap.r', j.r_agree) + resHTML('gc.recap.a', aAgree(j, 1)) +
@@ -5666,7 +5848,7 @@
       judgments: allJudgments()
     };
     if (S.audit_pattern === 0 || S.audit_pattern === 1) payload.audit_pattern = S.audit_pattern;
-    if (isAKSess()) { payload.kind = 'audit_check'; payload.choices = choicesList(); }   // 세트 v7~: 모델마다 고른 조합
+    if (isAKSess()) { payload.kind = 'audit_check'; payload.choices = choicesList(); if (isMod()) payload.flow = 'mod'; }   // 세트 v7~: 모델마다 고른 조합
     payload.units_blinded = true;   // 답변 식별자는 '환자_답변N'(N = 이 Part 의 제시 순서). 원래 답변은 Part·환자 번호로 연결됨
     var text = JSON.stringify(payload, null, 2);
     (S.order || []).forEach(function (k, u) {
@@ -6038,7 +6220,7 @@
     if (S.screen === 'final') return t('gc.resume.at.final');
     var st = STEPS[resumeIdx()] || curStep();
     if (!st) return '';
-    if (isAK8()) return st.c ? t('gc.ak8.resume.at.choice', { p: unitPatient(st.u), m: modelLetter(st.u) })
+    if (isAK8()) return (st.c || st.r) ? t('gc.ak8.resume.at.choice', { p: unitPatient(st.u), m: modelLetter(st.u) })
       : t('gc.ak8.resume.at.akItem', { p: unitPatient(st.u), m: modelLetter(st.u), k: akPos(st.u, st.i).k });
     if (isAKSess()) return st.c ? t('gc.resume.at.choice', { m: modelLetter(st.u) }) : t('gc.resume.at.akItem', { m: modelLetter(st.u), k: akPos(st.u, st.i).k });
     if (st.i >= 0) return t('gc.resume.at.item', { n: itemOrder(st.u, st.i) });
@@ -6143,12 +6325,12 @@
     else if (S && S.screen === 'eval' && S.order && isAKSess()) {
       // audit_check: '모델 B · 2/4 · 조합 고르기' · '모델 B · 2/4 · 판정 3/5' — 모델은 화면(알약 · 버튼)과 같은 글자로 (결정 D3).
       //   판정 수는 조합을 고른 뒤에야 정해지므로 진행 막대 = 모델 단위. 아주 좁은 영어 화면은 '2/4 · '만 숨긴다 (styles.css .tp-unit)
-      var sa = curStep(), pa = sa.c ? null : akPos(sa.u, sa.i);
+      var sa = curStep(), pa = (sa.c || sa.r) ? null : akPos(sa.u, sa.i);
       //   세트 v8: '모델 A · P051 · 1/4 · …' (두 환자의 같은 모델 = 같은 글자; 좁은 영어 화면은 환자도 숨김 — gc.css .tp-pt)
       html = '<span class="tp-model">' + esc(t('gc.ak.topModel', { l: modelLetter(sa.u) })) + ' · </span>' +
-        (isAK8() ? '<span class="tp-pt">' + esc(unitPatient(sa.u)) + ' · </span>' : '') +
+        (isAK8() && !isMod() ? '<span class="tp-pt">' + esc(unitPatient(sa.u)) + ' · </span>' : '') +   // 세트 v11: 환자는 알약 · 아래 막대에 있어 생략
         '<span class="tp-unit">' + esc((sa.u + 1) + '/' + nUnits()) + ' · </span>' +
-        esc(sa.c ? t('gc.ak.topChoice') : t('gc.ak.topItem', { k: pa.k, n: pa.n }));
+        esc((sa.c || sa.r) ? t(sa.r ? 'gc.mod.topRec' : 'gc.ak.topChoice') : isMod() ? t('gc.mod.topItem', { c: curItem().combo, k: pa.k, n: pa.n }) : t('gc.ak.topItem', { k: pa.k, n: pa.n }));
       pct = (sa.u + (pa ? pa.k / (pa.n + 1) : 0)) / nUnits() * 100;
       showPatient = true;
     }
@@ -6203,6 +6385,7 @@
     else if (S.screen === 'eval') {
       var cs = curStep(), ci = curItem();
       if (cs && cs.c) renderChoiceMain();   // audit_check: 모델의 조합 고르기
+      else if (cs && cs.r) renderRecordMain();   // 세트 v11: 환자 기록 (그 환자의 첫 답변)
       else if (ci) { if (isAKItem(ci)) renderAkItemMain(); else renderItemMain(); }
       else if (cs.g) renderGroupMain(); else renderUnitMain();
       renderDock();
@@ -6317,7 +6500,7 @@
     if (b.hasAttribute('data-pref')) { setPref(b.getAttribute('data-pref')); return; }
     if (b.hasAttribute('data-prefr')) { togglePrefReason(b.getAttribute('data-prefr')); return; }
     // audit_check(세트 v7~): 조합 카드 (판정 화면의 질문 1 · 2 는 위의 두 질문 문항 처리)
-    if (b.hasAttribute('data-pick')) { setPick(Number(b.getAttribute('data-pick'))); return; }
+    if (b.hasAttribute('data-pick')) { if (isMod()) modPick(Number(b.getAttribute('data-pick'))); else setPick(Number(b.getAttribute('data-pick'))); return; }
     var act = b.getAttribute('data-act');
     if (act === 'start') startSession();
     else if (act === 'elig-back') { draft.eligible = ''; render(); window.scrollTo(0, 0); var eb = elMain.querySelector('[data-elig="yes"]'); if (eb) eb.focus(); }

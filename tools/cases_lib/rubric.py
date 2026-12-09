@@ -310,6 +310,8 @@ def _attach_full(doc, E, shown, problems, path, where, n0, translations, sheet, 
             return {'id': r['id'], 'doc': _DOC_NOTE.get(r['doc'], r['doc']), 'note': st(r['note']['text'])}
         k = _sha1(r['en'])
         t = (translations or {}).get(k)
+        if not t and re.search('[가-힣]', r['en']):   # a Korean source (HIRA 요양급여 기준): shown once, as it is (set v11~)
+            t = {'en': r['en'], 'ko': r['en']}
         if not t or t.get('en') != r['en'] or not str(t.get('ko', '')).strip():
             missing += 1
             problems.error(path, '%s 근거 %s (%s %s) 의 국문 번역이 없습니다 (sha1 %s) [missing-translation]' % (el, r['id'], r['doc'], r['loc'], k),

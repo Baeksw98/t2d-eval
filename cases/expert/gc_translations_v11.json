@@ -1,0 +1,2376 @@
+{
+ "_comment": "세트 v10: 판정의 가이드라인 근거 인용(세트 v9 의 것 그대로)과 「채점 기준 전체」 창의 조건별 가이드라인 근거(새로 201개)의 국문 번역. 키 = 인용 원문의 sha1 (tools/cases_lib/gc_parse5.sha1) — 원문이 바뀌면 빌드가 [missing-translation] 으로 멈춤. 화면: 국문 번역(위) + 원문(아래). 연구팀 확인 대상. | 세트 v11: 새 판정의 조건 근거 가이드라인 영어 문장 7개를 더함(독립 번역 2 + 조정 1); 한국어 원문(HIRA)은 번역 없이 원문 그대로 보임.",
+ "method": {
+  "translators": 2,
+  "adjudicator": 1,
+  "date": "2026-12-09",
+  "reused_from_v8": 75,
+  "translated": 182,
+  "how": "v8 의 같은 문장 번역(cases/expert/gc_translations.json, 두 번역 + 판정)을 그대로 쓰고, 나머지는 독립 AI 번역 2개를 AI 판정자가 비교해 하나를 고르거나 합침 (선택 A 92 · B 44 · 합침 45 · 새로 1)",
+  "revised": "2026-12-09 임상 검토 반영 16건: ADA Table 9.2 행 인용에 열 이름(효능 · 저혈당 · 체중 · ASCVD/MACE · 심부전 · 신장(DKD 진행)), Benefit = 이점, Rec 5.37 의 근거 등급 표기 '제1형(C)·제2형(B)', Fig. 9.5 units → 단위, overbasalization = 과기저화. 고치기 전 번역은 ko_was",
+  "v10": {
+   "date": "2026-12-09",
+   "translated": 201,
+   "how": "「채점 기준 전체」 창의 조건별 가이드라인 근거 가운데 v9 에 없던 원문: 서로 독립인 AI 번역 2개(A · B)를 AI 판정자가 원문에 대조해 하나를 고르거나 합침 (v9 의 번역 용어를 따름)"
+  }
+ },
+ "quotes": {
+  "001cd79e0849bc6959becaa2d2e1b474a4f8253e": {
+   "src": "ADA 2026 Sec 13 text · S286",
+   "en": "Intensive glycemic management in older adults, particularly those with complex health status, with medication plans that increase the risk of hypoglycemia through use of insulin and/or sulfonylureas has been identified as overtreatment",
+   "ko": "고령자, 특히 건강 상태가 복합적인 사람에서 insulin 및/또는 sulfonylureas 사용으로 저혈당 위험을 높이는 약물 치료 계획을 통한 집중적인 혈당 관리는 과잉 치료로 확인되어 왔다"
+  },
+  "006d3f3803158af3027e71913c05b4ee97093a50": {
+   "src": "ADA 2026 Sec 10 text · S238",
+   "en": "participants randomized to saxagliptin were more likely to be hospitalized for heart failure than those given placebo",
+   "ko": "saxagliptin에 무작위 배정된 참가자는 위약을 투여받은 참가자보다 심부전으로 입원할 가능성이 더 높았다"
+  },
+  "014c059cee0b6eaa5bcc59a4dd78f125ceb1b0c9": {
+   "src": "ADA 2026 Sec 5 text · S95",
+   "en": "Very-low-carbohydrate eating plans should be avoided in those taking sodium–glucose cotransporter 2 (SGLT2) inhibitors because of the potential risk of ketoacidosis",
+   "ko": "케톤산증의 잠재적 위험 때문에 나트륨–포도당 공동수송체 2(SGLT2) 억제제를 복용하는 사람에서는 초저탄수화물 식사 계획을 피해야 한다"
+  },
+  "0180fa92af7f3524dcfc52199f954b2e77ca14f5": {
+   "src": "ADA 2026 Table 9.2 · S195",
+   "en": "Sulfonylureas (2nd generation) (oral) High Yes Gain Neutral Neutral Neutral",
+   "ko": "설포닐우레아(2세대)(경구) — 효능: 높음 · 저혈당: 있음 · 체중: 증가 · ASCVD/MACE: 중립 · 심부전: 중립 · 신장(DKD 진행): 중립",
+   "ko_was": "설포닐우레아(2세대)(경구) 높음 있음 증가 중립 중립 중립",
+   "rev": "2026-12-09 임상 검토"
+  },
+  "01e70072738b03673ed1f3d751cc53fbf8425967": {
+   "src": "ADA 2026 Rec 4.1 (B) · S61",
+   "en": "elicits individual preferences and beliefs; and assesses literacy, numeracy, and potential barriers to care should be used to optimize health outcomes and health-related quality of life",
+   "ko": "개인의 선호와 신념을 이끌어 내며; 문해력, 수리 능력 및 진료의 잠재적 장벽을 평가하는 방식이 건강 결과와 건강 관련 삶의 질을 최적화하기 위해 사용되어야 한다"
+  },
+  "03408fb76fd88cbc07f80269d5d82f02e372f2a4": {
+   "src": "ADA 2026 Rec 4.14 (B) · S72",
+   "en": "In the presence of cognitive impairment, diabetes treatment plans should be simplified as much as possible and tailored to minimize the risk of hypoglycemia.",
+   "ko": "인지 장애가 있는 경우, 당뇨병 치료 계획은 가능한 한 단순화하고 저혈당 위험을 최소화하도록 맞춤화해야 한다."
+  },
+  "036c1ea24f0baa5d9c3eb883115804a7a04a07f8": {
+   "src": "ADA 2026 Fig. 2.1 · S31",
+   "en": "C-peptide values 200–600 pmol/L (0.6–1.8 ng/mL) are usually consistent with type 1 diabetes or maturity-onset diabetes of the young but may occur in insulin-treated type 2 diabetes, particularly in people with normal or low BMI or after long duration.",
+   "ko": "C-펩타이드 수치 200–600 pmol/L (0.6–1.8 ng/mL)는 대개 제1형 당뇨병 또는 청년기 발병 성인형 당뇨병에 부합하지만, insulin으로 치료받는 제2형 당뇨병에서도, 특히 BMI가 정상이거나 낮은 사람에서 또는 유병 기간이 긴 경우에 나타날 수 있다."
+  },
+  "042314695bbff3af027574fe515086db615e4a9e": {
+   "src": "ADA 2026 Sec 13 text · S285",
+   "en": "For nonfrail older adults with type 2 diabetes and overweight or obesity, an intensive lifestyle intervention designed to reduce weight is beneficial across multiple outcomes.",
+   "ko": "제2형 당뇨병과 과체중 또는 비만이 있는 허약하지 않은 고령자에게는 체중 감량을 목적으로 고안된 집중 생활습관 중재가 여러 결과에 걸쳐 이점이 있다."
+  },
+  "0568176c4ac6c2b39b1b7ccbaf4ae17ee6253767": {
+   "src": "ADA 2026 Rec 5.20 (B) · S93",
+   "en": "Counsel people with diabetes to limit sodium consumption to <2,300 mg/day, as clinically appropriate, and the best way to achieve this is through limiting consumption of processed foods.",
+   "ko": "당뇨병 환자에게 임상적으로 적절한 경우 나트륨 섭취를 <2,300 mg/day로 제한하도록 상담하며, 이를 달성하는 가장 좋은 방법은 가공식품 섭취를 제한하는 것이다."
+  },
+  "05e62722c7525584167e8ca61d40bde08f60e2bc": {
+   "src": "ADA 2026 Rec 10.27 (B) · S223",
+   "en": "For people with diabetes and ASCVD, treatment with high-intensity statin therapy is recommended to obtain an LDL cholesterol reduction of ≥50% from baseline and an LDL cholesterol goal of <55 mg/dL (<1.4 mmol/L).",
+   "ko": "당뇨병과 ASCVD가 있는 사람에서는 기저치 대비 ≥50%의 LDL 콜레스테롤 감소와 <55 mg/dL (<1.4 mmol/L)의 LDL 콜레스테롤 목표를 달성하기 위해 고강도 statin 치료가 권고된다."
+  },
+  "068b33829bde991d7bca6b02c5b7958b1f06bb7d": {
+   "src": "ADA 2026 Sec 6 text · S141",
+   "en": "Added fat may slow and then prolong the acute glycemic response.",
+   "ko": "첨가된 지방은 급성 혈당 반응을 늦춘 다음 연장시킬 수 있다."
+  },
+  "069ef3adfe79dcdb275c066ad98afb38f74abad1": {
+   "src": "ADA 2026 Rec 4.3 (A) · S63",
+   "en": "Assess glycemic status and previous and current treatment.",
+   "ko": "혈당 상태와 이전 및 현재 치료를 평가한다."
+  },
+  "06cef945d2207befd04b7d68f05ae3a17b679b96": {
+   "src": "ADA 2026 Table 9.2 · S193",
+   "en": "Contraindicated with eGFR <30 mL/min/1.73 m2",
+   "ko": "eGFR <30 mL/min/1.73 m2에서 금기"
+  },
+  "0757b32423e1f8de94603533e49ba8fe13670de0": {
+   "src": "ADA 2026 Rec 13.10 (A) · S282",
+   "en": "Lipid-lowering therapy and antiplatelet agents may benefit those with life expectancies at least equal to the time frame of primary prevention or secondary intervention trials.",
+   "ko": "지질 강하 치료와 항혈소판제는 기대여명이 최소한 일차 예방 또는 이차 중재 임상시험의 기간과 같은 사람에게 이점이 있을 수 있다."
+  },
+  "0768f8be898de5052f9438dd6c3c88b5df43469b": {
+   "src": "ADA 2026 Rec 10.18 (A) · S223",
+   "en": "For people with diabetes aged 40–75 years without ASCVD, use moderate-intensity statin therapy in addition to lifestyle therapy.",
+   "ko": "ASCVD가 없는 40–75세의 당뇨병이 있는 사람에게는 생활습관 치료에 더해 중등도 강도 statin 치료를 사용한다."
+  },
+  "07d85ace6d8c9759b465badfb18b4928442dea9d": {
+   "src": "ADA 2026 Rec 9.20 (E) · S192",
+   "en": "initiation of insulin should be considered regardless of background glucose- lowering therapy or disease duration if symptoms of hyperglycemia are present or when A1C or blood glucose levels are very high (i.e., A1C >10% [>86 mmol/mol] or blood glucose ≥300 mg/dL [≥16.7 mmol/L]).",
+   "ko": "고혈당 증상이 있거나 A1C 또는 혈당 수치가 매우 높은 경우(즉, A1C >10% [>86 mmol/mol] 또는 혈당 ≥300 mg/dL [≥16.7 mmol/L])에는 기존 혈당 강하 치료나 유병 기간과 관계없이 insulin 시작을 고려해야 한다."
+  },
+  "07fcb7b9194bb0512264b2095aa99d1e35de87bf": {
+   "src": "ADA 2026 Rec 10.26 (A) · S223",
+   "en": "For people of all ages with diabetes and ASCVD, high-intensity statin therapy should be added to lifestyle therapy.",
+   "ko": "당뇨병과 ASCVD가 있는 모든 연령의 사람에서는 생활습관 치료에 고강도 statin 치료를 추가해야 한다."
+  },
+  "081ba9c8ec8391fff2da317a6899475957816e73": {
+   "src": "ADA/EASD 2026 text · p.15",
+   "en": "An increased risk of HHF was found with saxagliptin versus placebo",
+   "ko": "saxagliptin에서 위약 대비 HHF 위험 증가가 관찰되었다"
+  },
+  "09a07417de91232101899a1eaad2438c8e98a86a": {
+   "src": "ADA 2026 Table 9.2 · S195",
+   "en": "Neutral (potential risk: saxagliptin)",
+   "ko": "중립(잠재적 위험: saxagliptin)"
+  },
+  "0a48d18926aba4b81b33579baa7c41d032b4acc9": {
+   "src": "ADA 2026 Rec 8.2b (E) · S167",
+   "en": "During active weight management treatment, increase monitoring to at least every 3 months.",
+   "ko": "적극적인 체중 관리 치료 중에는 모니터링을 최소 3개월마다로 늘린다."
+  },
+  "0aa93a519092ce6a28e5eba9d09b6e3d6210126c": {
+   "src": "ADA 2026 Sec 6 text · S144",
+   "en": "individuals should seek immediate medical attention if they are unable to tolerate oral hydration, they experience ongoing emesis, blood glucose levels and/or ketone levels do not improve with insulin administration, altered mental status is present, or any signs of worsening illness occur.",
+   "ko": "경구 수분 섭취를 견디지 못하거나, 구토가 지속되거나, 인슐린 투여에도 혈당 및/또는 케톤 수치가 개선되지 않거나, 의식 상태 변화가 있거나, 질병 악화의 징후가 하나라도 나타나면 즉시 진료를 받아야 한다."
+  },
+  "0ac923937db5b3a39a01d3c57d39332974b789aa": {
+   "src": "ADA 2026 Sec 5 text · S100",
+   "en": "People with diabetes who are taking insulin and/or secretagogues should be medically monitored during the fasting period",
+   "ko": "insulin 및/또는 분비촉진제를 사용하는 당뇨병이 있는 사람은 금식 기간 동안 의학적 모니터링을 받아야 한다"
+  },
+  "0aff6537dd8b600bd9e09c8f724a81f052bfc027": {
+   "src": "ADA 2026 Rec 10.17 (A) · S223",
+   "en": "Obtain a lipid profile at initiation of statins or other lipid-lowering therapy, 4–12 weeks after initiation or a change in dose, and annually thereafter",
+   "ko": "스타틴 또는 다른 지질강하 치료를 시작할 때, 시작 또는 용량 변경 4–12주 후, 그리고 이후 매년 지질 검사를 시행한다"
+  },
+  "0b532ab495f83b1555b018afa5a988bf38dd50f7": {
+   "src": "ADA 2026 Table 13.2 · S284",
+   "en": "Consider likelihood of benefit with statin",
+   "ko": "statin으로 이점을 얻을 가능성을 고려한다"
+  },
+  "0b8f1ccc11a8eb4c27a368812b0480406db5d7d0": {
+   "src": "ADA 2026 Fig. 2.1 · S31",
+   "en": "C-peptide values 200–600 pmol/L (0.6–1.8 ng/mL) are usually consistent with type 1 diabetes or maturity-onset diabetes of the young but may occur in insulin- treated type 2 diabetes, particularly in people with normal or low BMI or after long duration.",
+   "ko": "C-펩타이드 수치 200–600 pmol/L (0.6–1.8 ng/mL)는 대개 제1형 당뇨병 또는 청년기 발병 성인형 당뇨병과 부합하지만, 인슐린으로 치료 중인 제2형 당뇨병에서도, 특히 BMI가 정상이거나 낮은 사람 또는 유병 기간이 긴 경우에 나타날 수 있다."
+  },
+  "0d3d4ff45c1e0da47ddfbaf3861235c99b5fe06b": {
+   "src": "ADA 2026 Fig. 9.5 · S198",
+   "en": "Choose evidence-based titration algorithm, e.g., increase 2 units every 3 days to reach fasting plasma glucose goal without hypoglycemia",
+   "ko": "근거 기반의 용량 적정 알고리즘을 선택한다(예: 저혈당 없이 공복 혈장 포도당 목표에 도달하도록 3일마다 2단위씩 증량)",
+   "ko_was": "근거 기반의 용량 적정 알고리즘을 선택한다(예: 저혈당 없이 공복 혈장 포도당 목표에 도달하도록 3일마다 2 units씩 증량)",
+   "rev": "2026-12-09 임상 검토"
+  },
+  "0dc10e92e93718df4f7311c494d16eb94d5c23c7": {
+   "src": "ADA/EASD 2026 text · p.5",
+   "en": "A target of 48 mmol/mol (6.5%) or lower may be more appropriate for adults with type 2 diabetes who are managed with lifestyle/diet alone or in combination with medication that is not associated with hypoglycemia and for people with early-onset type 2 diabetes (diagnosis aged <40 years)",
+   "ko": "48 mmol/mol (6.5%) 이하의 목표는 생활습관/식이 단독으로, 또는 저혈당과 연관되지 않은 약물과의 병용으로 관리되는 제2형 당뇨병 성인과 조기 발병 제2형 당뇨병(진단 시 나이 <40세)이 있는 사람에게 더 적절할 수 있다"
+  },
+  "0e7dd96d94790be2b45f1830ca48a5d2b3bc400d": {
+   "src": "ADA 2026 Fig. 11.1 · S247",
+   "en": "For monitoring of prevalent CKD, suggested monitoring varies from once per year (yellow) to four times or more per year (i.e., every 1–3 months [deep red]) according to risks of CKD progression and CKD complications",
+   "ko": "기존 CKD의 모니터링에서, 제안되는 모니터링은 CKD 진행 및 CKD 합병증의 위험에 따라 연 1회(노란색)부터 연 4회 이상(즉, 1–3개월마다 [진한 빨간색])까지 다양하다"
+  },
+  "0e9f9e03cdc721fb429fa0da49badf39b7079e9c": {
+   "src": "ADA 2026 Table 13.2 · S284",
+   "en": "Avoid reliance on A1C; glucose management decisions should be based on avoiding hypoglycemia and symptomatic hyperglycemia",
+   "ko": "A1C에 의존하는 것을 피한다; 혈당 관리 결정은 저혈당과 증상성 고혈당을 피하는 것에 근거해야 한다"
+  },
+  "0ed7dbf8ca4cf78f23f3237bbfe2a63182471738": {
+   "src": "ADA 2026 Rec 6.2 (E) · S132",
+   "en": "Assess glycemic status at least two times a year",
+   "ko": "최소 연 2회 혈당 상태를 평가한다"
+  },
+  "0f8b39a2b3d793b93a376ec4d635166a0d473e7a": {
+   "src": "ADA 2026 Sec 10 text · S229",
+   "en": "For people >70 years of age (with or without diabetes), the balance appears to have greater risk than benefit",
+   "ko": "나이 >70세인 사람(당뇨병 유무와 관계없이)에서는 득실 균형상 위험이 이득보다 더 큰 것으로 보인다"
+  },
+  "12727eac983f0ef826f53eedd61ee74f7c616956": {
+   "src": "ADA 2026 Rec 10.33 (A) · S229",
+   "en": "Use aspirin therapy (75–162 mg/day) as a secondary prevention strategy in those with diabetes and a history of ASCVD.",
+   "ko": "당뇨병이 있고 ASCVD 병력이 있는 사람에서 이차 예방 전략으로 aspirin 치료(75–162 mg/day)를 사용한다."
+  },
+  "12b24de480feae80bffdbe7bd5beed8c341b5884": {
+   "src": "ADA 2026 Rec 6.1 (A) · S132",
+   "en": "Assess glycemic status by A1C",
+   "ko": "A1C로 혈당 상태를 평가한다"
+  },
+  "12da0d725f724208db6de9cb38c96b93b546d9f8": {
+   "src": "ADA/EASD 2026 text · p.15",
+   "en": "they are suitable for specific populations, such as in older adults with mild hyperglycemia or in individuals with high risk of hypoglycemia",
+   "ko": "이들은 경도 고혈당이 있는 고령자나 저혈당 위험이 높은 사람과 같은 특정 집단에 적합하다"
+  },
+  "131398eae24e8cd29f6b7b21cc6ac7e899ee5469": {
+   "src": "ADA 2026 Table 13.2 · S284",
+   "en": "The characteristic categories are general concepts. Not every individual will clearly fall into a particular category.",
+   "ko": "특성 범주는 일반적인 개념이다. 모든 사람이 특정 범주에 명확히 해당하는 것은 아니다."
+  },
+  "1357be172f31181e49c965a86454db7d3a3ef927": {
+   "src": "ADA 2026 Sec 6 text · S143",
+   "en": "Individuals treated with intensive insulin therapy should not stop or hold their basal insulin even if not eating",
+   "ko": "집중 인슐린 요법으로 치료받는 사람은 식사를 하지 않더라도 기저 인슐린을 중단하거나 보류해서는 안 된다"
+  },
+  "13c967442afa723329ee597465db141e1ee1ef60": {
+   "src": "ADA 2026 Table 13.2 · S284",
+   "en": "Individualize goals, considering: • Severity of comorbidities • Cognitive and functional limitations • Frailty • Risk-to-benefit ratio of diabetes medications • Individual preference <8.0% (<64 mmol/mol) TIR 70–180 mg/dL (3.9–10.0 mmol) of ≥50% and TBR <70 mg/dL (<3.9 mmol/L) of <1% 90–150 mg/dL (5.0–8.3 mmol/L)",
+   "ko": "다음을 고려하여 목표를 개별화한다: • 동반 질환의 중증도 • 인지 및 기능 제한 • 허약 • 당뇨병 약제의 위험 대비 이점 비율 • 개인의 선호 <8.0% (<64 mmol/mol) TIR 70–180 mg/dL (3.9–10.0 mmol) ≥50% 및 TBR <70 mg/dL (<3.9 mmol/L) <1% 90–150 mg/dL (5.0–8.3 mmol/L)"
+  },
+  "13e36fdddba56585a09ce478c62ae806805fe35f": {
+   "src": "ADA 2026 Sec 9 text · S189",
+   "en": "Injection or infusion site rotation is necessary to avoid lipohypertrophy",
+   "ko": "지방비대증을 피하기 위해 주사 또는 주입 부위를 교대하는 것이 필요하다"
+  },
+  "13f19a8f0d7615a493e22f74b389f7e7ebf9187b": {
+   "src": "ADA 2026 Rec 6.3a (A) · S135",
+   "en": "An A1C goal of <7% (<53 mmol/mol) is appropriate for many nonpregnant adults without severe hypoglycemia or hypoglycemia affecting health or quality of life.",
+   "ko": "중증 저혈당이나 건강 또는 삶의 질에 영향을 미치는 저혈당이 없는 많은 비임신 성인에게는 <7% (<53 mmol/mol)의 A1C 목표가 적절하다."
+  },
+  "1569937673d115fbbe429ba553ab55bc13cd6959": {
+   "src": "ADA 2026 Table 6.2 · S134",
+   "en": ">70% (most adults); >50% (older adults with complex/intermediate health)",
+   "ko": ">70% (대부분의 성인); >50% (복합/중간 건강 상태의 노인)"
+  },
+  "15d16ded480e15cce738b5f667ae267de5144562": {
+   "src": "ADA 2026 Sec 5 text · S97",
+   "en": "The World Health Organization declared there is no safe amount of alcohol intake",
+   "ko": "세계보건기구는 안전한 알코올 섭취량은 없다고 선언했다"
+  },
+  "160eb5bef2a84bc09d80866523ad544e13ee2952": {
+   "src": "ADA 2026 Rec 6.5 (B) · S135",
+   "en": "Less stringent glycemic goals may be appropriate for individuals with significant cognitive and/or functional limitations, frailty, or severe comorbidities or where the harms of treatment, including hypoglycemia, are greater than the benefits.",
+   "ko": "상당한 인지 및/또는 기능 제한, 노쇠 또는 중증 동반 질환이 있는 사람이나, 저혈당을 포함한 치료의 위해가 이점보다 큰 경우에는 덜 엄격한 혈당 목표가 적절할 수 있다."
+  },
+  "1671dd2810bd81a665ae367ad1c7e66d6a0c1e74": {
+   "src": "ADA 2026 Sec 10 text · S235",
+   "en": "In general, current guideline-directed medical therapy for a history of MI and symptomatic stage C and D heart failure in people with diabetes is similar to that for people without diabetes. At these symptomatic stages of heart failure, a collaborative approach with a cardiovascular specialist is recommended.",
+   "ko": "일반적으로 당뇨병이 있는 사람에서 MI 병력과 증상성 C단계 및 D단계 심부전에 대한 현재의 지침 기반 약물 치료는 당뇨병이 없는 사람에 대한 치료와 유사하다. 이러한 증상성 심부전 단계에서는 심혈관 전문의와의 협력적 접근이 권고된다."
+  },
+  "1734c7fb6f122054e6a8e527f2514230dc38dbf0": {
+   "src": "ADA 2026 Table 4.1 · S65",
+   "en": "Height, weight, and BMI",
+   "ko": "키, 체중 및 BMI"
+  },
+  "17b9c2d22352d669fd8f64f169c6c18505346064": {
+   "src": "ADA 2026 Rec 10.34a (B) · S229",
+   "en": "For individuals with ASCVD and documented aspirin allergy, clopidogrel (75 mg/day) should be used.",
+   "ko": "ASCVD가 있고 aspirin 알레르기가 기록된 사람에게는 clopidogrel(75 mg/day)을 사용해야 한다."
+  },
+  "180ed050547e4908f72c37cdac45ffbbabb51025": {
+   "src": "ADA 2026 Rec 12.5 (B) · S262",
+   "en": "If any level of diabetic retinopathy is present, subsequent dilated retinal examinations should be repeated at least annually by an ophthalmologist or optometrist.",
+   "ko": "어떤 단계든 당뇨망막병증이 있으면, 이후의 산동 망막 검사는 안과의사 또는 검안사가 최소 매년 반복해야 한다."
+  },
+  "181d481ae356a89190b07c183742584a4f41061b": {
+   "src": "ADA 2026 Rec 10.42 (A) · S231",
+   "en": "For individuals with type 2 diabetes and CKD with albuminuria treated with maximum tolerated doses of ACE inhibitor or ARB, recommend treatment with a nonsteroidal MRA with demonstrated benefit to improve cardiovascular outcomes and reduce the risk of CKD progression.",
+   "ko": "제2형 당뇨병과 알부민뇨를 동반한 CKD가 있고 최대 내약 용량의 ACE 억제제 또는 ARB로 치료받는 사람에게는, 심혈관 결과를 개선하고 CKD 진행 위험을 줄이는 데 이점이 입증된 비스테로이드성 MRA로 치료할 것을 권고한다."
+  },
+  "183292f94c88dc392a045e7381e799234d60f4dc": {
+   "src": "ADA 2026 Table 4.1 · S65",
+   "en": "Check pedal pulses and screen for PAD with ABI testing if a PAD diagnosis would change management",
+   "ko": "족부 맥박을 확인하고, 말초동맥질환(PAD) 진단으로 관리가 달라질 경우 발목위팔지수(ABI) 검사로 PAD를 선별검사한다"
+  },
+  "184c974f55dd2c7cac59eed786e0f46f0f86da63": {
+   "src": "ADA 2026 Sec 10 text · S235",
+   "en": "At these symptomatic stages of heart failure, a collaborative approach with a cardiovascular specialist is recommended.",
+   "ko": "이러한 증상성 심부전 단계에서는 심혈관 전문의와의 협력적 접근이 권고된다."
+  },
+  "187ddd7969b65e46d93e5fb0fe3269e44cf2998b": {
+   "src": "ADA 2026 Sec 6 text · S143",
+   "en": "Hyperglycemic crisis should be considered in all individuals presenting with polyuria, polydipsia, weight loss, vomiting, dehydration, and change in cognitive state.",
+   "ko": "다뇨, 다음, 체중 감소, 구토, 탈수 및 인지 상태 변화를 보이는 모든 사람에서 고혈당 위기를 고려해야 한다."
+  },
+  "193bc04db553a4561dbbd635df9a16dc039a885c": {
+   "src": "ADA 2026 Table 4.1 · S65",
+   "en": "Liver function tests (i.e., FIB-4)",
+   "ko": "간기능 검사(즉, FIB-4)"
+  },
+  "19612fd434942451a8ba5a34939cb1e1d3b5f449": {
+   "src": "ADA 2026 Rec 6.15 (B) · S138",
+   "en": "Fifteen minutes after initial treatment, repeat the treatment if hypoglycemia persists.",
+   "ko": "초기 치료 15분 후에도 저혈당이 지속되면 치료를 반복한다."
+  },
+  "19ac0226ef05d396839c0536dccd65518c273605": {
+   "src": "ADA 2026 Rec 6.14 (A) · S138",
+   "en": "Use of CGM is beneficial and recommended for individuals at high risk for hypoglycemia.",
+   "ko": "저혈당 위험이 높은 사람에게 CGM 사용은 유익하며 권고된다."
+  },
+  "1a05881c6e65c4b9facbf6f9bb0432d4ef30c7bc": {
+   "src": "ADA 2026 Sec 9 text · S200",
+   "en": "Clinicians should also be aware of the potential for overbasalization with insulin therapy (i.e., use of higher than clinically necessary and appropriate dose of basal insulin, typically masking insufficient",
+   "ko": "임상의는 또한 인슐린 치료 시 과기저화의 가능성을 인지해야 한다(즉, 임상적으로 필요하고 적절한 용량보다 높은 기저 인슐린 용량을 사용하는 것으로, 대개 불충분한 …을 가리는"
+  },
+  "1cb4b7100a4a5beb0c964e69a7794ad1043870b6": {
+   "src": "ADA 2026 Rec 5.45 (B) · S110",
+   "en": "Screen for diabetes distress at least annually in people with diabetes, caregivers, and family members, and repeat screening when treatment goals are not met, at transitional times, and/or in the presence of diabetes complications.",
+   "ko": "당뇨병 환자, 돌봄 제공자 및 가족 구성원에서 당뇨병 고통(diabetes distress)을 최소 매년 선별검사하고, 치료 목표가 달성되지 않을 때, 전환기에, 그리고/또는 당뇨병 합병증이 있는 경우 선별검사를 반복한다."
+  },
+  "1d3170aba571386be0b16a6c480a3d11387b3042": {
+   "src": "ADA 2026 Sec 5 text · S97",
+   "en": "curcumin (e.g., turmeric), aloe vera, or chromium, to improve glycemia",
+   "ko": "혈당을 개선하기 위한 커큐민(예: 강황), 알로에 베라 또는 크롬"
+  },
+  "1e7aca47b37d48d0d3828ec3b01534fe5a4a29bc": {
+   "src": "ADA 2026 Table 9.2 (SGLT2 inhibitors) · S193",
+   "en": "DKA risk in individuals with insulin deficiency (rare in T2D): discontinue, evaluate, and treat promptly if suspected",
+   "ko": "인슐린 결핍이 있는 사람에서의 DKA 위험(T2D에서는 드묾): 의심되면 중단하고, 평가하며, 신속히 치료한다"
+  },
+  "1eee5d29bdb19db1fb0e2a350d2be143ecd4fcd6": {
+   "src": "ADA 2026 Table 9.2 · S194",
+   "en": "Benefit: dulaglutide, liraglutide, semaglutide (SQ and oral) Benefit: semaglutide (SQ) Benefit for kidney end points in CVOTs, driven by albuminuria outcomes: dulaglutide, liraglutide, semaglutide (SQ)",
+   "ko": "ASCVD/MACE 이점: dulaglutide, liraglutide, semaglutide(피하·경구) · 심부전 이점: semaglutide(피하) · 신장(DKD 진행): CVOT의 신장 평가변수 이점(알부민뇨 결과에 따른): dulaglutide, liraglutide, semaglutide(피하)",
+   "ko_was": "이득: dulaglutide, liraglutide, semaglutide (SQ 및 경구) 이득: semaglutide (SQ) CVOT에서 알부민뇨 결과가 주도한 신장 평가변수 이득: dulaglutide, liraglutide, semaglutide (SQ)",
+   "rev": "2026-12-09 임상 검토"
+  },
+  "1f17c0c4e419be4f2e6e6c8dbb5cf509b20de751": {
+   "src": "ADA 2026 Rec 4.4 (B) · S63",
+   "en": "Ongoing management should be guided by the assessment of overall health and functional status, diabetes complications, cardiovascular risk, hypoglycemia risk, and shared decision making to set therapeutic goals.",
+   "ko": "지속적인 관리는 전반적인 건강 및 기능 상태, 당뇨병 합병증, 심혈관 위험, 저혈당 위험에 대한 평가와 치료 목표 설정을 위한 공동 의사결정에 따라 이루어져야 한다."
+  },
+  "1f3303f436cf456a13bf4ddc4f83c7781420136b": {
+   "src": "ADA 2026 Table 9.2 · S195",
+   "en": "Pioglitazone (oral)",
+   "ko": "Pioglitazone(경구)"
+  },
+  "1f3313bab247c6e6925948f1aa9ccd6413eba307": {
+   "src": "ADA 2026 Sec 9 text · S197",
+   "en": "When A1C is ≥1.5% above the individualized glycemic goal (see section 6, “Glycemic Goals, Hypoglycemia, and Hyperglycemic Crises,” for appropriate goals), many individuals will require dual-combination therapy or a more potent glucose-lowering agent to achieve and maintain their goal A1C level",
+   "ko": "A1C가 개별화된 혈당 목표보다 ≥1.5% 높을 때(적절한 목표는 섹션 6 “혈당 목표, 저혈당 및 고혈당 위기” 참조), 많은 사람은 목표 A1C 수치를 달성하고 유지하기 위해 2제 병용요법 또는 더 강력한 혈당강하제가 필요할 것이다"
+  },
+  "20a34d18f78a5fad29b842e47323d715203977bd": {
+   "src": "ADA 2026 Rec 9.8 (A) · S190",
+   "en": "In adults with type 2 diabetes who have heart failure (HF) (with either reduced or preserved ejection fraction), an SGLT2 inhibitor is recommended for both glycemic management and prevention of HF hospitalizations (irrespective of A1C)",
+   "ko": "심부전(HF)(박출률 감소 또는 박출률 보존)이 있는 제2형 당뇨병 성인에서는 혈당 관리와 HF 입원 예방 모두를 위해 SGLT2 억제제가 권고된다(A1C와 관계없이)"
+  },
+  "20c59c3f0e1f47a9c60478e41ffbb63418f0eff5": {
+   "src": "ADA 2026 Rec 10.19 (C) · S223",
+   "en": "For people with diabetes aged 20–39 years with additional ASCVD risk factors, it may be reasonable to initiate statin therapy in addition to lifestyle therapy.",
+   "ko": "추가적인 ASCVD 위험 인자가 있는 20–39세 당뇨병 환자에서는 생활습관 치료에 더하여 스타틴 치료를 시작하는 것이 합리적일 수 있다."
+  },
+  "21c5b2fda8a892866ac3751cdea464253eb8aeb6": {
+   "src": "ADA 2026 Sec 5 text · S104",
+   "en": "individuals with complications may warrant a more thorough evaluation prior to engaging in a physical activity or exercise plan to ensure the plan is safe and appropriate",
+   "ko": "합병증이 있는 사람은 신체활동 또는 운동 계획을 시작하기 전에 그 계획이 안전하고 적절한지 확인하기 위해 보다 철저한 평가가 필요할 수 있다"
+  },
+  "22a5e7ecd15b941be5273f53316b568149f49889": {
+   "src": "ADA 2026 Sec 8 text · S170",
+   "en": "In contrast, insulin secretagogues (sulfonylureas and meglitinides), thiazolidinediones, and insulin are often associated with weight gain",
+   "ko": "반면, 인슐린 분비촉진제(설포닐우레아와 메글리티나이드), 티아졸리딘다이온, 인슐린은 흔히 체중 증가와 관련이 있다"
+  },
+  "22fa9a1420af591389f034c68142f1ded69f7d87": {
+   "src": "ADA/EASD 2026 text · p.16",
+   "en": "The primary advantage of insulin therapy is that it lowers glucose in a dose-dependent manner and thus can address almost any level of blood glucose",
+   "ko": "인슐린 치료의 주된 장점은 용량 의존적으로 혈당을 낮추며, 따라서 거의 모든 수준의 혈당에 대응할 수 있다는 것이다"
+  },
+  "230706b30680fb6fee4bdddc37fe037c59b718d5": {
+   "src": "ADA 2026 Rec 13.11b (B) · S285",
+   "en": "Recommend regular physical activity, including aerobic activity, weight-bearing exercise, and resistance training as tolerated in those who can safely engage in such activities",
+   "ko": "이러한 활동에 안전하게 참여할 수 있는 사람에게는 견딜 수 있는 범위에서 유산소 활동, 체중 부하 운동 및 저항 운동을 포함한 규칙적인 신체 활동을 권고한다"
+  },
+  "23e0afcdc2e02f72c2ae8c8fc277a29cee21e4ad": {
+   "src": "ADA 2026 Sec 9 text · S199",
+   "en": "GLP-1 RAs and dual GIP and GLP-1 RA in these trials also had a lower risk of hypoglycemia and beneficial effects on body weight compared with insulin",
+   "ko": "이들 임상시험에서 GLP-1 RA와 GIP 및 GLP-1 이중 수용체 작용제는 또한 인슐린에 비해 저혈당 위험이 더 낮았고 체중에 유익한 효과를 보였다"
+  },
+  "23e48113c31b5cbbc1680dc05a311451ad1b9772": {
+   "src": "ADA/EASD 2026 Table 1 · p.6",
+   "en": "Increased risk of genital mycotic infections: mitigate risk with genital hygiene and avoid use in high-risk individuals",
+   "ko": "생식기 진균 감염 위험 증가: 생식기 위생으로 위험을 줄이고, 고위험인 사람에서는 사용을 피한다"
+  },
+  "24f7d7c5019a9c213c0f4dbc7dbf56d41bf6301d": {
+   "src": "ADA 2026 Sec 9 text · S201",
+   "en": "Titration of prandial insulin can be based on home self-monitored blood glucose or CGM",
+   "ko": "식사 인슐린의 용량 조정은 가정 자가혈당측정 또는 CGM에 근거할 수 있다"
+  },
+  "268ce6fcb707e6245d7393ce192cd9a9c10d99f0": {
+   "src": "ADA 2026 Sec 13 text · S286",
+   "en": "DPP-4 inhibitors are relatively weak glucose-lowering agents and do not reduce cardiovascular or kidney disease risks like GLP-1 RAs and SGLT2 inhibitors",
+   "ko": "DPP-4 억제제는 비교적 약한 혈당 강하제이며, GLP-1 수용체 작용제(GLP-1 RA) 및 SGLT2 억제제와 달리 심혈관 또는 신장병 위험을 줄이지 않는다"
+  },
+  "2713a904a2e3711991e617bd05a4558a46f2cdc0": {
+   "src": "ADA 2026 Sec 6 text · S141",
+   "en": "Those in close contact with, or having custodial care of, individuals with diabetes prescribed glucagon (e.g., family members, roommates, school personnel, coaches, childcare professionals, correctional institution staff, or coworkers) should be instructed on the use of glucagon, including where the glucagon product is kept and when and how to administer it.",
+   "ko": "글루카곤을 처방받은 당뇨병이 있는 사람과 가까이 접촉하거나 그 사람의 보호 관리를 맡고 있는 사람(예: 가족, 룸메이트, 학교 직원, 코치, 보육 전문가, 교정 시설 직원 또는 직장 동료)은 글루카곤 제품의 보관 장소와 투여 시기 및 방법을 포함하여 글루카곤 사용법을 교육받아야 한다."
+  },
+  "275e723e81df9a9c8caceb01e978a4144fbb121c": {
+   "src": "ADA 2026 Sec 9 text · S192",
+   "en": "In addition, treatment decisions must consider the tolerability and side effect profiles of medications, complexity of the medication plan and the individual’s capacity to implement it given their specific situation and context",
+   "ko": "또한 치료 결정 시에는 약제의 내약성과 부작용 프로파일, 약물 치료 계획의 복잡성, 그리고 개인의 구체적인 상황과 맥락을 감안할 때 이를 실행할 수 있는 개인의 역량을 반드시 고려해야 한다"
+  },
+  "2786e4ba5d3433155b78ad34d17d72aed2c9ca2a": {
+   "src": "ADA 2026 Table 4.1 · S65",
+   "en": "Serum potassium levels in people treated with ACE inhibitors, ARBs, or diuretics",
+   "ko": "ACE 억제제, ARB 또는 이뇨제로 치료받는 사람의 혈청 칼륨 수치"
+  },
+  "29258e4ce48a1404ec8605fef84d610accaf451e": {
+   "src": "ADA 2026 Table 9.2 · S194",
+   "en": "Dual GIP and GLP-1 RA (SQ)",
+   "ko": "GIP 및 GLP-1 이중 수용체 작용제(피하주사)"
+  },
+  "294cb6350d69c605c900141fc6e928aea938b155": {
+   "src": "ADA 2026 Sec 13 text · S288",
+   "en": "The use of insulin therapy requires that individuals or their caregivers have good visual and motor skills and cognitive ability to manage insulin dosing and administration and to recognize and treat hypoglycemia",
+   "ko": "인슐린 치료를 사용하려면 환자 또는 보호자가 인슐린 용량 조절과 투여를 관리하고 저혈당을 인지하고 치료할 수 있도록 양호한 시각 및 운동 능력과 인지 능력을 갖추어야 한다"
+  },
+  "299810e301f334b1d0567da778b37262e1f2a0cc": {
+   "src": "ADA 2026 Table 9.3 · S203",
+   "en": "‡Administered once weekly.",
+   "ko": "‡주 1회 투여."
+  },
+  "2a9fb1383e3acf91b39c7e75fc8a0ce3126ea923": {
+   "src": "ADA 2026 Rec 9.22 (A) · S192",
+   "en": "If insulin is used, combination therapy with a GLP-1 RA, including a dual GIP and GLP-1 RA, is recommended for greater glycemic effectiveness as well as beneficial effects on weight and hypoglycemia risk for adults with type 2 diabetes.",
+   "ko": "제2형 당뇨병이 있는 성인에서 인슐린을 사용하는 경우, 더 큰 혈당강하 효과와 함께 체중 및 저혈당 위험에 대한 유익한 효과를 위해 GLP-1 RA(GIP 및 GLP-1 이중 수용체 작용제 포함)와의 병용 요법이 권고된다."
+  },
+  "2b9b2b12abb72dfa5425d291a255776237e4d495": {
+   "src": "ADA 2026 Sec 9 text (CKD 환자에 대한 문장) · S199",
+   "en": "Individuals with CKD, particularly advanced CKD and kidney failure, are at high risk for hypoglycemia (136). If treated with insulin and/or sulfonylureas, treatment needs",
+   "ko": "CKD가 있는 사람, 특히 진행된 CKD와 신부전이 있는 사람은 저혈당 위험이 높다(136). 인슐린 및/또는 설포닐우레아로 치료받는 경우, 치료는 …되어야"
+  },
+  "2bc541ac2e0d3fe4cc2009d1c19c7c5830ca08cb": {
+   "src": "ADA 2026 Sec 9 text · S199",
+   "en": "However, cost, accessibility, and tolerability are important considerations for GLP-1 RA and dual GIP and GLP-1 RA use.",
+   "ko": "그러나 비용, 접근성 및 내약성은 GLP-1 RA와 GIP 및 GLP-1 이중 수용체 작용제 사용 시 중요한 고려 사항이다."
+  },
+  "2c12c9c91ec924441a02ffd0b465c9859c125853": {
+   "src": "ADA 2026 Fig. 10.5 · S234",
+   "en": "HFrEF GDMT • Refer to cardiology",
+   "ko": "HFrEF GDMT • 심장내과에 의뢰한다"
+  },
+  "2c23804ce14f2c1a362c6443cabb01228123635b": {
+   "src": "ADA 2026 Sec 10 text · S225",
+   "en": "consider the use of moderate-intensity statin therapy",
+   "ko": "중강도 스타틴 치료의 사용을 고려한다"
+  },
+  "2ca93e547f4ce9d7e008f1b946a7d42ccf921842": {
+   "src": "ADA 2026 Table 9.2 · S193",
+   "en": "Contraindicated with eGFR <30",
+   "ko": "eGFR <30에서 금기"
+  },
+  "2d7dfd8836092a9966e1ba2ad940fce6d69b0291": {
+   "src": "ADA 2026 Sec 10 text · S229",
+   "en": "Therefore, a concern that statins or other lipid-lowering agents might cause cognitive dysfunction or dementia is not currently supported by evidence and should not deter their use in individuals with diabetes at high risk for ASCVD",
+   "ko": "따라서 스타틴 또는 다른 지질강하제가 인지 기능 장애나 치매를 유발할 수 있다는 우려는 현재 근거로 뒷받침되지 않으며, ASCVD 위험이 높은 당뇨병이 있는 사람에서 이들 약제의 사용을 막아서는 안 된다"
+  },
+  "2def0b426833f9c0a394505fb788dc0b6f6d230c": {
+   "src": "ADA 2026 Sec 9 text · S200",
+   "en": "For individuals with type 2 diabetes, starting doses can be estimated based on body weight (0.1–0.2 units/kg/day) and the degree of hyperglycemia",
+   "ko": "제2형 당뇨병이 있는 사람에서 시작 용량은 체중(0.1–0.2단위/kg/일)과 고혈당의 정도에 근거하여 추정할 수 있다"
+  },
+  "2e2f0128f56f2fe2ed1451359fa98d181a09ab3b": {
+   "src": "ADA 2026 Table 6.5 footnote * · S140",
+   "en": "Combining treatment with insulin and sulfonylureas further increases hypoglycemia risk.",
+   "ko": "인슐린과 설포닐우레아를 병용하는 치료는 저혈당 위험을 더욱 증가시킨다."
+  },
+  "2e81c5b8dafa4c30d882044ef9a8c9bd66c4fc04": {
+   "src": "ADA 2026 Rec 5.6 (B) · S90",
+   "en": "Offer DSMES via telehealth and/or digital interventions to meet individual preferences, reduce access barriers, and improve satisfaction.",
+   "ko": "개인의 선호를 충족하고, 접근 장벽을 줄이며, 만족도를 높이기 위해 원격의료 및/또는 디지털 중재를 통해 DSMES를 제공한다."
+  },
+  "2ea2aca3523aa4fef49caee32c86eaba96806e0b": {
+   "src": "ADA 2026 Rec 12.23 (A) · S268",
+   "en": "Perform a comprehensive foot evaluation at least annually to identify risk factors for ulcers and amputations.",
+   "ko": "궤양과 절단의 위험인자를 확인하기 위해 최소 매년 포괄적인 발 평가를 시행한다."
+  },
+  "2ec5fd75fab8505d79dfa035b6884cbe8536aec3": {
+   "src": "ADA 2026 Sec 5 text · S115",
+   "en": "Changes in glycemia, body weight, and lipids should be monitored every 12–16 weeks, unless clinically indicated to be monitored sooner",
+   "ko": "임상적으로 더 일찍 모니터링해야 할 필요가 없다면, 혈당, 체중 및 지질의 변화는 12–16주마다 모니터링해야 한다"
+  },
+  "2f29bc2157b6bc11d194ef0f6621ac675eba1718": {
+   "src": "ADA 2026 Sec 11 text · S254",
+   "en": "Of note, while the glucose-lowering effects of SGLT2 inhibitors are blunted with eGFR <45 mL/min/1.73 m2, the kidney and cardiovascular benefits were still seen at eGFR levels as low as 20 mL/min/1.73 m2 even with no significant change in glucose",
+   "ko": "참고로, SGLT2 억제제의 혈당 강하 효과는 eGFR <45 mL/min/1.73 m2에서 약화되지만, 신장 및 심혈관 이점은 혈당에 유의한 변화가 없더라도 eGFR이 20 mL/min/1.73 m2까지 낮은 수준에서 여전히 관찰되었다"
+  },
+  "2fa5427ae51017694d0985f309b089b1d27fff86": {
+   "src": "ADA 2026 Sec 6 text · S141",
+   "en": "Emergency medical services should be called for people who are unalert or unable to administer carbohydrates.",
+   "ko": "의식이 명료하지 않거나 탄수화물을 섭취할 수 없는 사람에게는 응급의료서비스를 호출해야 한다."
+  },
+  "304ab1c689a8df794371e476c6a3bb62d5af6932": {
+   "src": "ADA 2026 Rec 6.9 (A) · S135",
+   "en": "Set a glycemic goal during consultations to improve outcomes.",
+   "ko": "결과를 개선하기 위해 진료 상담 중에 혈당 목표를 설정한다."
+  },
+  "3184067fd14a2aa9cdc2d8ee94d0b770b016ad7f": {
+   "src": "ADA 2026 Sec 8 text · S170",
+   "en": "Agents associated with clinically meaningful weight loss include glucagon-like peptide 1 (GLP-1) receptor agonists (RAs) and a dual glucose-dependent insulinotropic polypeptide (GIP) and GLP-1 RA (tirzepatide)",
+   "ko": "임상적으로 의미 있는 체중 감소와 관련된 약제에는 glucagon-like peptide 1(GLP-1) 수용체 작용제(RA)와 이중 glucose-dependent insulinotropic polypeptide(GIP) 및 GLP-1 RA(tirzepatide)가 포함된다"
+  },
+  "31ba6b2fdf3eea631034ca908d5eeb466c8887b8": {
+   "src": "ADA/EASD 2026 Fig. 4 · p.19",
+   "en": "Intermediate: DPP-4i, Ü-glucosidase inhibitors",
+   "ko": "중간: DPP-4i, α-glucosidase 억제제"
+  },
+  "3213f32497a254b6405dad8cade4ba16183498d5": {
+   "src": "ADA 2026 Rec 9.14 (E) · S192",
+   "en": "Medication plan and medication-taking behavior should be reevaluated at regular intervals (e.g., every 3–6 months) and adjusted as needed to incorporate specific factors that affect choice of treatment and ensure achievement of individualized glycemic goals",
+   "ko": "약물 계획과 복약 행동은 정기적인 간격(예: 3–6개월마다)으로 재평가하고, 치료 선택에 영향을 미치는 특정 요인을 반영하며 개별화된 혈당 목표의 달성을 보장하도록 필요에 따라 조정해야 한다"
+  },
+  "321dbb86230dbaea77d304cc75ba4b2601a28e12": {
+   "src": "ADA 2026 Table 9.2 · S193",
+   "en": "Metformin (oral) High No Neutral (potential for modest loss) Potential benefit Neutral Neutral",
+   "ko": "metformin(경구) — 효능: 높음 · 저혈당: 없음 · 체중: 중립(약간의 감소 가능성) · ASCVD/MACE: 잠재적 이점 · 심부전: 중립 · 신장(DKD 진행): 중립"
+  },
+  "32973f09e93c8ac01b5888c6741ed9a8866a5738": {
+   "src": "ADA 2026 Fig. 9.5 · S198",
+   "en": "Initiate appropriate starting dose for agent selected (varies within class)",
+   "ko": "선택한 약제에 적절한 시작 용량으로 개시한다(계열 내에서 다름)"
+  },
+  "32e27ab57f32d729b7a100cee11fe89c4c9628d7": {
+   "src": "ADA 2026 Sec 12 text · S262",
+   "en": "Subsequent examinations for individuals with type 1 or type 2 diabetes are generally repeated annually for individuals without or with mild retinopathy.",
+   "ko": "제1형 또는 제2형 당뇨병 환자의 후속 검사는 망막병증이 없거나 경미한 경우 일반적으로 매년 반복한다."
+  },
+  "33e907ee65a75188dec0ce1c17b76c4aa4c1f024": {
+   "src": "ADA/EASD 2026 text · p.11",
+   "en": "these diets should be balanced by the need to consider safety concerns and consider medication adjustment to mitigate both risk of hypoglycemia and ketoacidosis risk, particularly with concomitant SGLT2 inhibitor use",
+   "ko": "이러한 식이는 안전성 우려를 고려하고, 특히 SGLT2 억제제를 병용하는 경우 저혈당 위험과 케톤산증 위험을 모두 완화하기 위한 약물 조정을 고려해야 할 필요성과 균형을 이루어야 한다"
+  },
+  "3461d841c8f482e80c0e494de5ec6be0a9fb71c5": {
+   "src": "ADA 2026 Rec 10.39 (B) · S231",
+   "en": "In asymptomatic individuals with diabetes and age ≥65 years, microvascular disease in any location, or foot complications or any end-organ damage from diabetes, screening for PAD with ankle-brachial index testing is recommended if a PAD diagnosis would change management.",
+   "ko": "증상이 없는 당뇨병 환자로서 연령 ≥65세이거나, 부위와 관계없이 미세혈관 질환이 있거나, 족부 합병증 또는 당뇨병으로 인한 표적장기 손상이 하나라도 있는 경우, PAD 진단이 관리를 바꾸게 된다면 발목-상완 지수 검사로 PAD 선별검사를 시행하는 것이 권고된다."
+  },
+  "351e730262a688c3a50b5d99c0bd79195157031a": {
+   "src": "ADA 2026 Table 9.2 · S195",
+   "en": "Sulfonylureas (2nd generation) (oral) High Yes Gain",
+   "ko": "sulfonylurea(2세대)(경구) — 효능: 높음 · 저혈당: 있음 · 체중: 증가"
+  },
+  "352d796e3a3742f9a6f6bc5f255ad586780b336a": {
+   "src": "ADA 2026 Rec 5.26 (E) · S93",
+   "en": "Educate individuals with diabetes who are at risk for developing diabetic ketoacidosis and who are treated with sodium–glucose cotransporter inhibition on the risks and signs of ketoacidosis and methods of risk mitigation management, provide them with appropriate tools for ketone measurement (i.e., serum β-hydroxybutyrate), and discourage a ketogenic eating pattern.",
+   "ko": "당뇨병케톤산증 발생 위험이 있으면서 나트륨-포도당 공동수송체 억제 치료를 받는 당뇨병 환자에게 케톤산증의 위험과 징후 및 위험 완화 관리 방법을 교육하고, 케톤 측정을 위한 적절한 도구(즉, 혈청 β-hydroxybutyrate)를 제공하며, 케톤생성 식사 패턴은 권장하지 않는다."
+  },
+  "36fe0a825662ff6bcafb24b9719ad109a4452c51": {
+   "src": "ADA 2026 Rec 11.8 (A) · S255",
+   "en": "To reduce CKD progression and cardiovascular events in people with CKD and albuminuria, a nonsteroidal MRA that has been shown to be effective in clinical trials is recommended (if eGFR is ≥25",
+   "ko": "CKD와 알부민뇨가 있는 사람에서 CKD 진행과 심혈관 사건을 줄이기 위해 임상시험에서 효과가 입증된 비스테로이드성 MRA가 권고된다(eGFR이 ≥25인 경우"
+  },
+  "37bb07272940a0be3b41982f2f12c2ca1fc5d950": {
+   "src": "ADA 2026 Sec 5 text · S110",
+   "en": "Among adults, diabetes distress negatively affects medication-taking behaviors and is linked to elevated A1C",
+   "ko": "성인에서 당뇨병 고통은 약물 복용 행동에 부정적인 영향을 미치며 A1C 상승과 연관된다"
+  },
+  "37f5a4964475ca4da1006218982b20d8e7e13b9f": {
+   "src": "ADA 2026 Sec 6 text · S141",
+   "en": "The use of glucagon is indicated for the treatment of hypoglycemia in people unable or unwilling to consume carbohydrates by mouth.",
+   "ko": "glucagon의 사용은 입으로 탄수화물을 섭취할 수 없거나 섭취하려 하지 않는 사람의 저혈당 치료에 적응증이 있다."
+  },
+  "3897eee25ded5412c317e81bf4b47d93c55458b2": {
+   "src": "ADA 2026 Table 9.2 · S195",
+   "en": "DPP-4 inhibitors (oral)",
+   "ko": "DPP-4 억제제(경구)"
+  },
+  "39091965357b35c0ae68ce5792af7a6dc9c2f236": {
+   "src": "ADA 2026 Sec 5 text · S110",
+   "en": "Addressing diabetes distress in routine diabetes care involves initiating a conversation about feelings and beliefs in a respectful, sensitive, and direct manner",
+   "ko": "일상적인 당뇨병 진료에서 당뇨병 고통을 다루는 것은 감정과 신념에 관한 대화를 존중하고 세심하며 직접적인 방식으로 시작하는 것을 포함한다"
+  },
+  "392a6ae12b11bd268d138d57fe258fd98a8f31f3": {
+   "src": "ADA 2026 Sec 5 text · S104",
+   "en": "Additionally, individuals with complications may warrant a more thorough evaluation prior to engaging in a physical activity or exercise plan to ensure the plan is safe and appropriate.",
+   "ko": "또한 합병증이 있는 사람은 신체활동 또는 운동 계획을 시작하기 전에 그 계획이 안전하고 적절한지 확인하기 위해 더 철저한 평가가 필요할 수 있다."
+  },
+  "3994f961b4d41f6966606a6eca736c56d771918f": {
+   "src": "ADA 2026 Sec 5 text · S98",
+   "en": "which does not promote alcohol consumption in people who do not already drink",
+   "ko": "이는 원래 술을 마시지 않는 사람에게 음주를 장려하지 않는다"
+  },
+  "3aa847a5f128b743953b2979aeef0dceff777dea": {
+   "src": "ADA 2026 Rec 5.4 (A) · S90",
+   "en": "Use behavioral strategies (e.g., motivational interviewing, goal setting, problem-solving) to support DSMES and engagement in behaviors known to optimize health-related quality of life and outcomes.",
+   "ko": "당뇨병 자가관리 교육 및 지원(DSMES), 그리고 건강 관련 삶의 질과 결과를 최적화하는 것으로 알려진 행동에의 참여를 지원하기 위해 행동 전략(예: 동기강화 면담, 목표 설정, 문제 해결)을 사용한다."
+  },
+  "3cd7747c033309b7d59f8a4c74d9f46cf8203413": {
+   "src": "ADA 2026 Sec 5 text · S95",
+   "en": "very-low-carbohydrate eating plans are not currently recommended for individuals who are pregnant or lactating, children, people who have kidney disease, or people with or at risk for disordered eating",
+   "ko": "초저탄수화물 식사 계획은 임신 중이거나 수유 중인 사람, 소아, 신장질환이 있는 사람, 또는 이상 섭식이 있거나 그 위험이 있는 사람에게는 현재 권고되지 않는다"
+  },
+  "3d2ed29bf1e38b352ae049c08f91e4d7c8c439f9": {
+   "src": "ADA 2026 Table 9.2 · S193",
+   "en": "GI side effects: mitigate with slow dose titration, extended-release formulations, and administration with food",
+   "ko": "위장관(GI) 부작용: 느린 용량 적정, 서방형 제제, 음식과 함께 투여하는 방법으로 완화한다"
+  },
+  "3d6444d1b763af0a6941bd1826d367c4452107cf": {
+   "src": "ADA 2026 Sec 5 text · S104",
+   "en": "Certainly, those with high risk should be encouraged to start with short periods of low-intensity exercise and slowly increase the duration and intensity as tolerated.",
+   "ko": "물론 위험이 높은 사람에게는 짧은 시간의 저강도 운동으로 시작하여 견딜 수 있는 범위에서 시간과 강도를 천천히 늘리도록 장려해야 한다."
+  },
+  "3ec3526c1f6481afebcda847b5fec0c6bf794575": {
+   "src": "ADA 2026 Sec 6 text · S143",
+   "en": "Individuals concerned about or experiencing DKA should be encouraged to contact their diabetes care team immediately.",
+   "ko": "당뇨병케톤산증(DKA)이 우려되거나 DKA를 겪고 있는 사람에게는 즉시 자신의 당뇨병 진료팀에 연락하도록 권장해야 한다."
+  },
+  "3f2950de484d8ebe349ab008c7bb5c0896a21ea4": {
+   "src": "ADA/EASD 2026 text · p.12",
+   "en": "Lean mass preservation is important across the type 2 diabetes spectrum, particularly with accelerated aging, weight loss, and pharmacotherapy",
+   "ko": "제지방량 보존은 제2형 당뇨병 스펙트럼 전반에 걸쳐 중요하며, 특히 가속화된 노화, 체중 감소 및 약물치료 시에 그러하다"
+  },
+  "3f3ce5602f16ebd36c2379f19be95a35d8d89179": {
+   "src": "ADA 2026 Rec 12.24 (B) · S268",
+   "en": "The examination should include inspection of the skin, assessment of foot deformities, neurological assessment (10-g monofilament testing or Ipswich touch test with at least one additional assessment: pinprick, temperature, or vibration), and vascular assessment, including pulses in the legs and feet.",
+   "ko": "검사에는 피부 시진, 발 변형 평가, 신경학적 평가(10-g 모노필라멘트 검사 또는 Ipswich 촉각 검사와 함께 최소 1가지 추가 평가: 핀찌름, 온도 또는 진동), 그리고 다리와 발의 맥박을 포함한 혈관 평가가 포함되어야 한다."
+  },
+  "3fe0cce251727b4bfeee742fca964450cdb967bf": {
+   "src": "ADA 2026 Rec 13.10 (A) · S282",
+   "en": "Treatment of other cardiovascular risk factors should be individualized in older adults with diabetes, considering the time frame of benefit. Lipid-lowering therapy and antiplatelet agents may benefit those with life expectancies at least equal to the time frame of primary prevention or secondary intervention trials.",
+   "ko": "당뇨병이 있는 고령자에서 다른 심혈관 위험인자의 치료는 이점이 나타나기까지의 기간을 고려하여 개별화해야 한다. 지질강하 치료와 항혈소판제는 기대여명이 최소한 일차 예방 또는 이차 중재 임상시험의 기간과 같은 사람에게 이점이 있을 수 있다."
+  },
+  "3fe9cfd5a4f6860bbd24723e45fa0298a2fe45ac": {
+   "src": "ADA 2026 Sec 6 text · S138",
+   "en": "More aggressive goals may be recommended if they can be achieved safely, with an acceptable burden of therapy (including hypoglycemic risk), and if life expectancy is sufficient to derive benefits of greater glucose lowering.",
+   "ko": "더 적극적인 목표는 수용 가능한 치료 부담(저혈당 위험 포함)으로 안전하게 달성할 수 있고, 기대여명이 더 큰 혈당 강하의 이점을 얻기에 충분한 경우 권고될 수 있다."
+  },
+  "408ec00023dfc7f5843a81d5a987c051a7ecbf62": {
+   "src": "ADA 2026 Rec 5.36 (B) · S102",
+   "en": "Shorter durations (minimum 75 min/week) of vigorous-intensity or interval training may be sufficient for more physically fit individuals.",
+   "ko": "신체적으로 더 건강한 사람에게는 더 짧은 시간(최소 75 min/week)의 고강도 운동 또는 인터벌 훈련으로 충분할 수 있다."
+  },
+  "40b11347caa3ffbb763e0b4ce1abd0ea42d45553": {
+   "src": "ADA 2026 Sec 6 text · S143",
+   "en": "Individuals at risk for DKA should measure ketones in the presence of symptoms and potential precipitating factors (e.g., illness, missed insulin doses, eating disorders)",
+   "ko": "DKA 위험이 있는 사람은 증상과 잠재적 유발 요인(예: 질병, insulin 투여 누락, 섭식장애)이 있을 때 케톤을 측정해야 한다"
+  },
+  "42006a8fa0d80cb0d09e13c92250c518038a648e": {
+   "src": "ADA 2026 Rec 5.56 (B) · S116",
+   "en": "Screen for sleep health in people with prediabetes or diabetes and in those at risk for diabetes, including screening for sleep disorders and diabetes-related sleep disruptions.",
+   "ko": "당뇨병전단계 또는 당뇨병이 있는 사람과 당뇨병 위험이 있는 사람에서 수면장애와 당뇨병 관련 수면 방해에 대한 선별검사를 포함하여 수면 건강을 선별검사한다."
+  },
+  "4246abc484157d878f8051f189876b69a29dadad": {
+   "src": "ADA 2026 Table 9.2 · S194",
+   "en": "Dual GIP and GLP-1 RA (SQ) Very high No Loss (very high)",
+   "ko": "이중 GIP 및 GLP-1 RA(피하) — 효능: 매우 높음 · 저혈당: 없음 · 체중: 감소(매우 높음)"
+  },
+  "42cbb6a95978965299067f337fd7a864b618e03d": {
+   "src": "ADA 2026 Rec 10.45 (B) · S231",
+   "en": "In people with type 2 diabetes with stable heart failure, metformin may be continued for glucose lowering if eGFR remains >30 mL/min/1.73 m2 but should be avoided in unstable or hospitalized individuals with heart failure.",
+   "ko": "안정적인 심부전이 있는 제2형 당뇨병 환자에서는 eGFR이 >30 mL/min/1.73 m2로 유지되면 혈당 강하를 위해 metformin을 지속할 수 있으나, 불안정하거나 입원한 심부전 환자에서는 피해야 한다."
+  },
+  "4373fa1540513597a37cbc632319e63339c8e99b": {
+   "src": "ADA 2026 Rec 5.27 (A/B) · S93",
+   "en": "Provide education on the glycemic impact of carbohydrate, A fat, and protein B tailored to an individual’s needs, insulin plan, and preferences for care to optimize mealtime insulin dosing.",
+   "ko": "식사 insulin 용량을 최적화하기 위해, 개인의 필요, insulin 계획 및 진료 선호에 맞추어 탄수화물 A, 지방 및 단백질 B의 혈당 영향에 관한 교육을 제공한다."
+  },
+  "43f6d454a5d83b6fa36c09fa4d8db648aed3cd77": {
+   "src": "ADA 2026 Rec 5.24 (B) · S93",
+   "en": "Emphasize minimally processed, nutrient-dense, high-fiber sources of carbohydrate (at least 14 g fiber per 1,000 kcal).",
+   "ko": "가공이 최소화되고 영양밀도가 높으며 식이섬유가 풍부한 탄수화물 급원(1,000 kcal당 식이섬유 최소 14 g)을 강조한다."
+  },
+  "44497136c0cb3fe6a2b0fa83f7c478ec02352585": {
+   "src": "ADA 2026 Table 9.2 · S193",
+   "en": "DKA risk in individuals with insulin deficiency (rare in T2D)",
+   "ko": "insulin 결핍이 있는 사람에서의 DKA 위험(T2D에서는 드묾)"
+  },
+  "44990867f62e89b2ba23f3a37371d24186165862": {
+   "src": "ADA 2026 Rec 13.9 (A, E) · S282",
+   "en": "The on-treatment blood pressure goal for most older adults with diabetes is <130/80 mmHg when it can be achieved safely, A and more a relaxed blood pressure goal (e.g., <140/90 mmHg) may be used for people with poor health, limited life expectancy, or high risk for adverse effects of hypertensive therapy.",
+   "ko": "당뇨병이 있는 대부분의 고령자에서 치료 중 혈압 목표는 안전하게 달성할 수 있는 경우 <130/80 mmHg이며, A 건강 상태가 불량하거나 기대여명이 제한적이거나 고혈압 치료의 이상반응 위험이 높은 사람에게는 더 완화된 혈압 목표(예: <140/90 mmHg)를 사용할 수 있다."
+  },
+  "44a330e36c93e65328ca4bc1e628408152db35ab": {
+   "src": "ADA/EASD 2026 Table 1 · p.8",
+   "en": "Pancreatitis has been reported in clinical trials but causality has not been established. Discontinue if pancreatitis is suspected",
+   "ko": "임상시험에서 췌장염이 보고되었으나 인과관계는 확립되지 않았다. 췌장염이 의심되면 중단한다"
+  },
+  "44ae1f40de77d72b14dee92de3a7312e20a371d0": {
+   "src": "ADA 2026 Rec 12.27 (B) · S268",
+   "en": "Initial screening for peripheral artery disease (PAD) should include assessment of lower-extremity pulses, capillary refill time, rubor on dependency, pallor on elevation, and venous filling time.",
+   "ko": "말초동맥질환(PAD)에 대한 초기 선별검사에는 하지 맥박, 모세혈관 재충혈 시간, 하지 하수 시 발적, 거상 시 창백 및 정맥 충만 시간의 평가가 포함되어야 한다."
+  },
+  "452fd9ca0b86b64fb0be6344c0a5f593388cc3ff": {
+   "src": "ADA 2026 Table 4.1 · S64",
+   "en": "Current medication plan",
+   "ko": "현재 약물 치료 계획"
+  },
+  "46632c575339353c57ceddad781bef30041500c5": {
+   "src": "ADA 2026 Sec 11 text · S252",
+   "en": "For example, SGLT2 inhibitors reduce kidney tubular glucose reabsorption, weight, systemic blood pressure",
+   "ko": "예를 들어, SGLT2 억제제는 신장 세뇨관의 포도당 재흡수, 체중, 전신 혈압을 감소시킨다"
+  },
+  "46a0cf095670daacf7dd902673c8e0a8802493b5": {
+   "src": "ADA 2026 Rec 8.13 (A) · S168",
+   "en": "Nutritional supplements are not recommended, as they have not been shown to be effective for weight loss.",
+   "ko": "영양 보충제는 체중 감량에 효과적인 것으로 입증되지 않았으므로 권고되지 않는다."
+  },
+  "4810d71af7e418abf0dd42e6a7e81db53152e8ea": {
+   "src": "ADA 2026 Sec 13 text · S288",
+   "en": "Once-daily basal insulin injection therapy may be a reasonable option in many older adults, although noninsulin therapies are preferred due to lower risk of hypoglycemia and other potential benefits as discussed above.",
+   "ko": "1일 1회 기저 인슐린 주사요법은 많은 고령자에게 합리적인 선택일 수 있으나, 위에서 논의한 바와 같이 저혈당 위험이 더 낮고 기타 잠재적 이점이 있으므로 비인슐린 치료가 선호된다."
+  },
+  "491afc626d30047f255a17842739615b6a8fadb2": {
+   "src": "ADA 2026 Sec 9 text · S199",
+   "en": "Thus, trial results support high-potency GLP-1 RAs and dual GIP and GLP-1 RA as the preferred options for individuals requiring more intensive glucose management",
+   "ko": "따라서 임상시험 결과는 더 집중적인 혈당 관리가 필요한 사람에게 고효능 GLP-1 RA와 GIP 및 GLP-1 이중 수용체 작용제를 선호되는 선택지로 뒷받침한다"
+  },
+  "49cf4d39f32fb8c3d997f3f22b412b71369e84d5": {
+   "src": "ADA 2026 Sec 9 text · S197",
+   "en": "Results from comparative effectiveness meta-analyses suggest that each new class of oral noninsulin agents when added to metformin generally lowers A1C by approximately 0.7–1.0% (8–11 mmol/mol).",
+   "ko": "비교효과 메타분석 결과는 경구 비인슐린 약제의 새로운 계열 각각이 metformin에 추가될 때 일반적으로 A1C를 약 0.7–1.0%(8–11 mmol/mol) 낮춘다는 것을 시사한다."
+  },
+  "49edbab48031d02328252c07c1df3a13eeae3819": {
+   "src": "ADA 2026 Table 9.2 · S196",
+   "en": "Insulin (human) (SQ; regular insulin also available as inhaled formulation) High to very high Yes Gain",
+   "ko": "인슐린(사람)(피하; 레귤러 인슐린은 흡입 제형으로도 사용 가능) — 효능: 높음~매우 높음 · 저혈당: 있음 · 체중: 증가",
+   "ko_was": "인슐린(사람)(피하; 레귤러 인슐린은 흡입 제형으로도 사용 가능) 높음~매우 높음 있음 증가",
+   "rev": "2026-12-09 임상 검토"
+  },
+  "4ab8b3eb80953537c082acf61708aed33eb75734": {
+   "src": "ADA 2026 Rec 4.23 (B) · S76",
+   "en": "should have additional risk stratification by liver stiffness measurement with transient elastography, or, if unavailable, the enhanced liver fibrosis (ELF) test",
+   "ko": "순간 탄성측정법(transient elastography)을 이용한 간 경직도 측정으로, 또는 이를 이용할 수 없는 경우 enhanced liver fibrosis(ELF) 검사로 추가 위험 층화를 받아야 한다"
+  },
+  "4b1aee5ae6e5e86729d42efc7308c9381125e559": {
+   "src": "ADA 2026 Fig. 11.1 · S247",
+   "en": "The numbers in the boxes are a guide to the frequency of screening or monitoring (number of times per year).",
+   "ko": "상자 안의 숫자는 선별검사 또는 모니터링 빈도(연간 횟수)에 대한 안내이다."
+  },
+  "4b20abef679ff2dee539faab199906833c34152e": {
+   "src": "ADA 2026 Fig. 9.5 · S198",
+   "en": "Set FPG goal",
+   "ko": "공복 혈장 포도당(FPG) 목표를 설정한다"
+  },
+  "4b2c080d3afe2a1b2ed8b0bdae7d3451799b4128": {
+   "src": "ADA/EASD 2026 Table 1 · p.7",
+   "en": "Counsel individuals on potential for GI side effects and their typically temporary nature; provide guidance on dietary modifications to mitigate GI side effects (reduction in meal size, mindful eating practices [e.g., stop eating once full], decreasing intake of high-fat or spicy food)",
+   "ko": "위장관 부작용의 가능성과 그 부작용이 대개 일시적이라는 점에 대해 상담한다; 위장관 부작용을 완화하기 위한 식이 조절에 대해 안내한다(식사량 감소, 마음챙김 식사 실천[예: 배가 부르면 식사를 멈춘다], 고지방 또는 매운 음식 섭취 감소)"
+  },
+  "4b54da06e827986823c6e79a1d1699a330394bd0": {
+   "src": "ADA 2026 Sec 6 text · S138",
+   "en": "Severe or frequent hypoglycemia is an absolute indication for the modification of treatment plans, including setting higher glycemic goals, if the treatment plan requires use of medications associated with high risk for hypoglycemia (i.e., insulin and insulin secretagogues).",
+   "ko": "치료 계획에 저혈당 위험이 높은 약제(즉, 인슐린 및 인슐린 분비촉진제)의 사용이 필요한 경우, 중증 또는 빈번한 저혈당은 더 높은 혈당 목표 설정을 포함한 치료 계획 수정의 절대적 적응증이다."
+  },
+  "4c3478222838d731e93569964651735945c727dc": {
+   "src": "ADA 2026 Sec 6 text · S142",
+   "en": "Specifically, clinicians should consider holding metformin and SGLT2 inhibitors when oral intake cannot be maintained or if there is concern for acute kidney injury",
+   "ko": "구체적으로, 경구 섭취를 유지할 수 없거나 급성 신손상이 우려되는 경우 임상의는 metformin과 SGLT2 억제제의 투여 보류를 고려해야 한다"
+  },
+  "4cae65458bd31852822d91d0a11735d779fa9442": {
+   "src": "ADA 2026 Rec 6.6 (B) · S135",
+   "en": "Deintensify hypoglycemia-causing medications (insulin, sulfonylureas, or meglitinides), or switch to a medication class with lower hypoglycemia risk, for individuals who are at high risk for hypoglycemia, within individualized glycemic goals.",
+   "ko": "저혈당 고위험군인 사람에서는 개별화된 혈당 목표 범위 내에서 저혈당을 유발하는 약제(인슐린, 설포닐우레아 또는 메글리티나이드)의 강도를 낮추거나, 저혈당 위험이 더 낮은 약제 계열로 변경한다."
+  },
+  "4cdf054d6cfcf5aee1f459f69d8475a550b70651": {
+   "src": "ADA 2026 Sec 9 text · S205",
+   "en": "Medications that affect gastrointestinal emptying time (e.g., GLP-1 RAs or dual GIP and GLP-1 RA) may affect the absorption of orally administered medications, including oral contraception.",
+   "ko": "위장관 배출 시간에 영향을 미치는 약물(예: GLP-1 수용체 작용제(GLP-1 RA) 또는 GIP 및 GLP-1 이중 수용체 작용제)은 경구 피임제를 포함한 경구 투여 약물의 흡수에 영향을 미칠 수 있다."
+  },
+  "4e366cd6ddc0872f82b3898a9b63a92bd1f1346d": {
+   "src": "ADA 2026 Rec 11.1a (B) · S246",
+   "en": "Assess kidney function with random urine albumin-to-creatinine ratio (UACR) and estimated glomerular filtration rate (eGFR) at least annually in people with type 1 diabetes with duration of ≥5 years and in all people with type 2 diabetes regardless of treatment.",
+   "ko": "유병기간이 ≥5년인 제1형 당뇨병 환자와 치료와 관계없이 모든 제2형 당뇨병 환자에서 임의 소변 알부민-크레아티닌 비(UACR)와 추정 사구체여과율(eGFR)로 최소 1년에 1회 신장 기능을 평가한다."
+  },
+  "4f689ac4fe3c9e1ddb84bc2e1184f7a12f2f70b0": {
+   "src": "ADA 2026 Table 9.2 (GLP-1 RAs) · S194",
+   "en": "Pancreatitis: acute pancreatitis has been reported, but causality has not been established; do not initiate if at high risk for pancreatitis, and discontinue if pancreatitis is suspected",
+   "ko": "췌장염: 급성 췌장염이 보고되었으나 인과관계는 확립되지 않았다; 췌장염 고위험이면 시작하지 않고, 췌장염이 의심되면 중단한다"
+  },
+  "4fa930b4198b4ab1803f442619e57b7b29d0922b": {
+   "src": "ADA/EASD 2026 text · p.29",
+   "en": "When clinically indicated, insulin should be initiated as basal insulin only, usually after GLP-1–based therapy",
+   "ko": "임상적으로 필요한 경우, 인슐린은 대개 GLP-1 기반 치료 이후에 기저 인슐린 단독으로 시작해야 한다"
+  },
+  "4faec1a90a0a804d5f2ec0c39fe65e5c7e9f8f12": {
+   "src": "ADA 2026 Rec 5.37 (B) · S102",
+   "en": "Counsel adults with type 1 diabetes C and type 2 diabetes B to engage in 2–3 sessions/week of resistance exercise on nonconsecutive days.",
+   "ko": "제1형(C)·제2형(B) 당뇨병 성인에게 연속되지 않은 날에 주 2–3회 저항운동을 하도록 상담한다.",
+   "ko_was": "제1형 당뇨병 C 및 제2형 당뇨병 B 성인에게 연속되지 않은 날에 주 2–3회 저항운동을 하도록 상담한다.",
+   "rev": "2026-12-09 임상 검토"
+  },
+  "5013e16c29da5433139e530fbb0ca018c17f4375": {
+   "src": "ADA 2026 Rec 6.2 (E) · S132",
+   "en": "Assess glycemic status at least two times a year, and more frequently (e.g., every 3 months) for individuals not meeting glycemic goals or with recent treatment changes",
+   "ko": "혈당 상태를 최소 1년에 2회 평가하고, 혈당 목표에 도달하지 못했거나 최근 치료 변경이 있는 사람에서는 더 자주(예: 3개월마다) 평가한다"
+  },
+  "50cc962f302ecd0d2c3c1f0a03c9f4464ed23ee0": {
+   "src": "ADA 2026 Fig. 9.5 · S198",
+   "en": "Consider insulin as the first injectable if symptoms of hyperglycemia are present, when A1C or blood glucose levels are very high (i.e., A1C >10% [>86 mmol/mol] or blood glucose ≥300 mg/dL [≥16.7 mmol/L]), or when a diagnosis of type 1 diabetes is a possibility.",
+   "ko": "고혈당 증상이 있는 경우, A1C 또는 혈당 수치가 매우 높은 경우(즉, A1C >10% [>86 mmol/mol] 또는 혈당 ≥300 mg/dL [≥16.7 mmol/L]), 또는 제1형 당뇨병 진단의 가능성이 있는 경우에는 첫 주사제로 인슐린을 고려한다."
+  },
+  "50edb848189af6ccf6c982dd37d0fea1df75284b": {
+   "src": "ADA 2026 Sec 8 text · S170",
+   "en": "Agents associated with clinically meaningful weight loss include glucagon-like peptide 1 (GLP-1) receptor agonists (RAs) and a dual glucose-dependent insulinotropic polypeptide (GIP) and GLP-1 RA (tirzepatide), and they are the preferred agents in individuals with stable insurance coverage.",
+   "ko": "임상적으로 의미 있는 체중 감량과 관련된 약제로는 글루카곤 유사 펩타이드-1(GLP-1) 수용체 작용제(RA)와 포도당 의존성 인슐린분비자극 폴리펩타이드(GIP) 및 GLP-1 이중 수용체 작용제(tirzepatide)가 있으며, 이 약제들은 보험 급여가 안정적인 사람에게 우선 선택되는 약제이다."
+  },
+  "50ee7945c0c61b62938429676387ff17eea3f89f": {
+   "src": "ADA 2026 Table 9.2 · S194",
+   "en": "GI side effects: counsel on potential for GI side effects; provide guidance on dietary modifications to mitigate GI side effects (reduction in meal size, mindful eating practices",
+   "ko": "위장관(GI) 부작용: 위장관 부작용의 가능성에 대해 상담한다; 위장관 부작용을 완화하기 위한 식이 조절에 대해 안내한다(식사량 감소, 마음챙김 식사 실천"
+  },
+  "5130a748c5e6d23fe1314c5221d55a280497688f": {
+   "src": "ADA/EASD 2026 Fig. 4 · p.19",
+   "en": "Intermediate: DPP-4i",
+   "ko": "중간: DPP-4i"
+  },
+  "51611c256e91c21240e06eb327d6401d93063df3": {
+   "src": "ADA 2026 Rec 10.1 (A) · S217",
+   "en": "Blood pressure should be measured at every routine clinical visit, or at least every 6 months.",
+   "ko": "혈압은 매 정기 진료 방문 시, 또는 최소 6개월마다 측정해야 한다."
+  },
+  "51886a765b12e681ac0a45308b7d68509106df93": {
+   "src": "ADA 2026 Rec 11.6b (B) · S250",
+   "en": "Monitor for drop in eGFR and increase in serum potassium levels at initiation and periodically as clinically appropriate when ACE inhibitors, ARBs, and mineralocorticoid receptor antagonists (MRAs) are used.",
+   "ko": "ACE 억제제, ARB, 무기질코르티코이드 수용체 길항제(MRA)를 사용할 때에는 시작 시점과 이후 임상적으로 적절한 주기로 eGFR 감소와 혈청 칼륨 수치 증가를 모니터링한다."
+  },
+  "52abe1fb76eb2ac1d9f5f58594e1fd4e181373f5": {
+   "src": "ADA 2026 Rec 8.2a (E) · S167",
+   "en": "Screen for overweight and obesity using BMI annually.",
+   "ko": "매년 BMI를 이용하여 과체중 및 비만을 선별검사한다."
+  },
+  "53c6f480e312916027e23dd66b1ecc901e9e85aa": {
+   "src": "ADA/EASD 2026 Consensus Recommendation (cognitive impairment) · p.25",
+   "en": "selection of glucose-lowering therapy for individuals with cognitive impairment should prioritize safety and simplicity",
+   "ko": "인지장애가 있는 사람에서 혈당강하 치료의 선택은 안전성과 단순성을 우선시해야 한다"
+  },
+  "5407e3c508779d771d178ed7f070c7f1e5726e64": {
+   "src": "ADA 2026 Rec 10.32 (A) · S228",
+   "en": "In individuals receiving statin therapy, the addition of fibrate, niacin, or dietary supplements containing n-3 fatty acids is not recommended as they do not provide additional cardiovascular risk reduction.",
+   "ko": "스타틴 치료를 받고 있는 사람에서 피브레이트, niacin 또는 n-3 지방산을 함유한 식이보충제를 추가하는 것은 추가적인 심혈관 위험 감소를 제공하지 않으므로 권고되지 않는다."
+  },
+  "544583a8f455cebbf5fe689fb730986405e80d70": {
+   "src": "ADA 2026 Sec 10 text · S223",
+   "en": "Once an individual is taking a statin, LDL cholesterol levels should be assessed 4–12 weeks after initiation of statin therapy, after any change in dose, and annually",
+   "ko": "스타틴을 복용하게 되면 스타틴 치료 시작 4–12주 후, 모든 용량 변경 후, 그리고 매년 LDL 콜레스테롤 수치를 평가해야 한다"
+  },
+  "5598a70354cdad3b7e119cca2a8eb2163a2f31be": {
+   "src": "ADA 2026 Rec 10.31 (B) · S227",
+   "en": "In individuals with ASCVD or other cardiovascular risk factors on a statin with managed LDL cholesterol but elevated triglycerides (150–499 mg/dL [1.7–5.6 mmol/L]), the addition of icosapent ethyl can be considered to reduce cardiovascular risk.",
+   "ko": "statin을 복용 중이며 LDL 콜레스테롤은 관리되고 있으나 중성지방이 상승한(150–499 mg/dL [1.7–5.6 mmol/L]) ASCVD 또는 기타 심혈관 위험인자가 있는 사람에서는, 심혈관 위험을 줄이기 위해 icosapent ethyl 추가를 고려할 수 있다."
+  },
+  "5605b5fbf39020852b22d5f39b8b7e4054372247": {
+   "src": "ADA 2026 Fig. 2.1 · S31",
+   "en": "Where a person is insulin treated, C-peptide must be measured prior to insulin discontinuation to exclude severe insulin deficiency.",
+   "ko": "인슐린으로 치료 중인 경우, 중증 인슐린 결핍을 배제하기 위해 인슐린 중단 전에 반드시 C-peptide를 측정해야 한다."
+  },
+  "56559288ff44f8bf3705412ad57496ef25a93d7f": {
+   "src": "ADA 2026 Rec 6.19 (B) · S139",
+   "en": "One or more episodes of level 2 or 3 hypoglycemia should prompt reevaluation of the treatment plan, including deintensifying or switching diabetes medications if appropriate.",
+   "ko": "2단계 또는 3단계 저혈당이 1회 이상 발생하면, 적절한 경우 당뇨병 약제의 강도를 낮추거나 약제를 변경하는 것을 포함하여 치료 계획을 재평가해야 한다."
+  },
+  "587cc2dd5acbb957d78bf8d73700ee62f0bb2531": {
+   "src": "ADA 2026 Sec 6 text · S141",
+   "en": "Dietary protein intake may increase insulin secretion and should not be used to treat hypoglycemia",
+   "ko": "식이 단백질 섭취는 인슐린 분비를 증가시킬 수 있으며, 저혈당 치료에 사용해서는 안 된다"
+  },
+  "58b099789046d562d7eaef5cdd0f2cd889db8733": {
+   "src": "ADA 2026 Sec 9 text · S197",
+   "en": "Use of GLP-1 RAs (or the dual GIP and GLP-1 RA) together with a DPP-4 inhibitor is not recommended, as there is no added glucose-lowering benefit beyond that of the GLP-1 RA alone",
+   "ko": "GLP-1 수용체 작용제(GLP-1 RA)(또는 GIP 및 GLP-1 이중 수용체 작용제)를 DPP-4 억제제와 함께 사용하는 것은 권고되지 않는데, GLP-1 RA 단독의 효과를 넘어서는 추가적인 혈당 강하 이득이 없기 때문이다"
+  },
+  "58ff886f4c80cea3127d0de202e0094fbf408aa3": {
+   "src": "ADA 2026 Sec 9 text (CKD 환자에 대한 앞 문장이 다음 쪽으로 이어짐) · S200",
+   "en": "to be closely monitored and adjusted as eGFR declines and individuals need to be educated about and closely monitored for hypoglycemia occurrence",
+   "ko": "eGFR이 감소함에 따라 면밀히 모니터링하고 조정해야 하며, 환자는 저혈당 발생에 대해 교육받고 면밀히 모니터링되어야 한다"
+  },
+  "5978747d727e668cb128a5269473ddec8d824214": {
+   "src": "ADA 2026 Sec 9 text · S197",
+   "en": "However, if the individual is not already receiving GLP-1 RA or dual GIP and GLP-1 RA therapy, an agent from these classes should be started first, as it may be sufficient for achieving individualized A1C goals but with lower risk of hypoglycemia",
+   "ko": "그러나 GLP-1 수용체 작용제(GLP-1 RA) 또는 GIP 및 GLP-1 이중 수용체 작용제 치료를 아직 받고 있지 않다면 이들 계열의 약제를 먼저 시작해야 하는데, 이는 저혈당 위험은 더 낮으면서도 개별화된 A1C 목표 달성에 충분할 수 있기 때문이다"
+  },
+  "597879f50a440da7091cef9d8c40f34f7b33f2e2": {
+   "src": "ADA 2026 Sec 6 text · S141",
+   "en": "All individuals treated with insulin or who are at high risk of hypoglycemia as discussed above should be prescribed glucagon.",
+   "ko": "인슐린으로 치료받거나 위에서 논의한 바와 같이 저혈당 위험이 높은 모든 사람에게 글루카곤을 처방해야 한다."
+  },
+  "598ffdcfcdaf78bbf32fba20b20e2f6ae7787738": {
+   "src": "ADA 2026 Rec 5.2 (E) · S89",
+   "en": "Provide DSMES at diagnosis, annually and/or when not meeting treatment goals, when complicating factors develop (e.g., medical, functional, and psychosocial), and when transitions in life and care occur.",
+   "ko": "DSMES는 진단 시, 매년 및/또는 치료 목표에 도달하지 못할 때, 복합 요인(예: 의학적, 기능적, 심리사회적 요인)이 발생할 때, 그리고 생애 및 진료의 전환이 일어날 때 제공한다."
+  },
+  "5b6eaa99be40880a815954666bb6c9c10c14f5e3": {
+   "src": "ADA 2026 Rec 9.15 (A) · S192",
+   "en": "Treatment modification (including intensification or deintensification) for adults not meeting individualized treatment goals should not be delayed.",
+   "ko": "개별화된 치료 목표에 도달하지 못한 성인에서 치료 변경(강화 또는 강도 감소 포함)을 지연해서는 안 된다."
+  },
+  "5bfb5de40bd056d3f6d43ea628a90ac278d8e72b": {
+   "src": "ADA 2026 Sec 9 text · S192",
+   "en": "treatment decisions must consider the tolerability and side effect profiles of medications, complexity of the medication plan and the individual’s capacity to implement it given their specific situation and context",
+   "ko": "치료 결정 시에는 약물의 내약성과 부작용 프로필, 약물 치료 계획의 복잡성, 그리고 개인의 구체적인 상황과 맥락에 비추어 이를 실행할 수 있는 개인의 역량을 반드시 고려해야 한다"
+  },
+  "5d568e78bea17333837973058568ee6631978e7b": {
+   "src": "ADA 2026 Sec 10 text · S222",
+   "en": "Titration of and/or addition of further blood pressure medications should be made in a timely fashion to overcome therapeutic inertia in achieving blood pressure goals.",
+   "ko": "혈압 목표 달성에서 치료 관성을 극복하기 위해 혈압약의 용량 적정 및/또는 혈압약 추가를 적시에 시행해야 한다."
+  },
+  "5dbefd8dde4ff14405107754bf083dc109348e86": {
+   "src": "ADA 2026 Rec 10.21 (B) · S223",
+   "en": "it may be reasonable to add ezetimibe or a proprotein convertase subtilisin/kexin type 9 (PCSK9) inhibitor to maximum tolerated statin therapy",
+   "ko": "최대 내약 용량의 statin 치료에 ezetimibe 또는 proprotein convertase subtilisin/kexin type 9(PCSK9) 억제제를 추가하는 것이 합리적일 수 있다"
+  },
+  "5f2c7d7fe783845f7aec431651d5d4fe75dfa280": {
+   "src": "ADA 2026 Rec 11.7a (A) · S252",
+   "en": "SGLT2 inhibitors should be initiated in individuals with eGFR ≥20 mL/min/1.73 m2 but can safely continue until kidney failure.",
+   "ko": "SGLT2 억제제는 eGFR ≥20 mL/min/1.73 m2인 환자에서 시작해야 하나, 신부전에 이를 때까지 안전하게 지속할 수 있다."
+  },
+  "5f46f0a0b71c50fee770951c046a58e4b53decba": {
+   "src": "ADA 2026 Sec 6 text · S136",
+   "en": "the absolute risk reductions become much smaller and may be outweighed by the increasing risk in hypoglycemia when using medications that cause hypoglycemia (e.g., insulin and insulin secretagogues) or requiring glucose-lowering polypharmacy.",
+   "ko": "절대 위험 감소는 훨씬 작아지며, 저혈당을 유발하는 약제(예: 인슐린 및 인슐린 분비촉진제)를 사용하거나 혈당강하를 위한 다약제 요법이 필요한 경우에는 증가하는 저혈당 위험이 이를 상회할 수 있다."
+  },
+  "60189d1cfd4028d45dcfa6e3da1a686d593d96e3": {
+   "src": "ADA 2026 Sec 10 text · S222",
+   "en": "the use of both ACE inhibitors and ARBs in combination, or the combination of an ACE inhibitor or ARB and a direct renin inhibitor, is contraindicated given the lack of added ASCVD benefit and increased rate of adverse events",
+   "ko": "추가적인 ASCVD 이득이 없고 이상반응 발생률이 증가하므로, ACE 억제제와 ARB의 병용 사용, 또는 ACE 억제제나 ARB와 직접 레닌 억제제의 병용은 금기이다"
+  },
+  "607622cba9b408e54db66512402ca61e8e8bdcd7": {
+   "src": "ADA 2026 Table 9.2 · S195",
+   "en": "Pioglitazone (oral) High No Gain",
+   "ko": "Pioglitazone(경구) — 효능: 높음 · 저혈당: 없음 · 체중: 증가"
+  },
+  "6093222e8bfbf3d4d9e921aa0cc18266c81bbe64": {
+   "src": "ADA 2026 Sec 6 text · S143",
+   "en": "It is important to provide specific, individualized guidance to people with diabetes and their caregivers on steps to prevent, detect, and treat significant hypoglycemia, hyperglycemia, and other adverse events during illness and other stressful events as well as to provide guidance on who to call with questions (including during nonclinical hours) and where to seek help for different levels of clinical acuity",
+   "ko": "당뇨병이 있는 사람과 그 보호자에게 질병 및 기타 스트레스 상황에서 의미 있는 저혈당, 고혈당 및 기타 이상 사례를 예방, 발견, 치료하기 위한 조치에 대해 구체적이고 개별화된 지침을 제공하고, 궁금한 점이 있을 때 누구에게 연락해야 하는지(진료 시간 외 포함)와 임상적 긴급도 수준에 따라 어디에서 도움을 구해야 하는지에 대한 지침도 제공하는 것이 중요하다"
+  },
+  "60ebedbd2a4afbeacf8b4150d19c71872b866691": {
+   "src": "ADA 2026 Table 6.7 · S142",
+   "en": "Components of hypoglycemia prevention for individuals at risk for hypoglycemia at initial, follow-up, and annual visits",
+   "ko": "초진, 추적 및 연례 방문 시 저혈당 위험이 있는 사람을 위한 저혈당 예방의 구성 요소"
+  },
+  "616611092f8bb597a1b3c4f0bb03107e1d51d4f0": {
+   "src": "ADA 2026 Sec 6 text · S143",
+   "en": "Individuals at risk for DKA should be counseled on the early signs and symptoms of DKA, provided with appropriate tools for ketone measurement (urine and/or blood ketone tests), and educated on timely self-management of hyperglycemia and hyperketonemia (“sick day advice”)",
+   "ko": "DKA 위험이 있는 사람에게는 DKA의 초기 징후와 증상에 대해 상담하고, 케톤 측정을 위한 적절한 도구(소변 및/또는 혈액 케톤 검사)를 제공하며, 고혈당과 고케톤혈증의 시기적절한 자가관리(“아픈 날 관리 지침”)에 대해 교육해야 한다"
+  },
+  "61672c121d51133ac712ea7ea4a71cc06390f3c8": {
+   "src": "ADA 2026 Fig. 10.5 · S234",
+   "en": "ACEi or ARB if hypertension, prior MI or CKD",
+   "ko": "고혈압, 심근경색(MI) 병력 또는 만성 신장병(CKD)이 있으면 ACE 억제제(ACEi) 또는 ARB"
+  },
+  "6236c4aa8b30bc7b219b6dbb833ca0be6b7c135b": {
+   "src": "ADA 2026 Rec 13.10 (A) · S282",
+   "en": "Treatment of other cardiovascular risk factors should be individualized in older adults with diabetes, considering the time frame of benefit.",
+   "ko": "당뇨병이 있는 고령자에서 다른 심혈관 위험인자의 치료는 이점이 나타나기까지의 기간을 고려하여 개별화해야 한다."
+  },
+  "62a726e9933535f65b88e59886864ba5df558c21": {
+   "src": "ADA 2026 Sec 6 text · S133",
+   "en": "Individuals with less stable glucose levels, those with intensive care plans, or those not meeting their treatment goals may require more frequent testing, typically every 3 months",
+   "ko": "혈당 수치가 덜 안정적인 사람, 강화 치료 계획을 따르는 사람 또는 치료 목표에 도달하지 못한 사람은 더 잦은 검사, 일반적으로 3개월마다의 검사가 필요할 수 있다"
+  },
+  "62ba90d8b4bb83958b64e245f694225358a052de": {
+   "src": "ADA/EASD 2026 text · p.15",
+   "en": "The most common side effects of GLP-1–based therapies are gastrointestinal in nature (nausea, vomiting, diarrhea, and constipation), tending to occur during initiation and dose escalation and diminish over time.",
+   "ko": "GLP-1 기반 치료의 가장 흔한 부작용은 위장관계 부작용(오심, 구토, 설사 및 변비)으로, 치료 시작 및 용량 증량 시기에 발생하는 경향이 있으며 시간이 지나면서 감소한다."
+  },
+  "635ae48b08501825cfef278dabc82557f3c8645f": {
+   "src": "ADA 2026 Sec 9 text · S189",
+   "en": "People treated with insulin and/or caregivers should receive education about proper injection or infusion site rotation and how to recognize and avoid injecting in areas of lipohypertrophy",
+   "ko": "인슐린으로 치료받는 사람 및/또는 돌봄 제공자는 주사 또는 주입 부위를 올바르게 교대하는 방법과 지방비대 부위를 알아보고 그 부위에 주사하지 않는 방법에 대해 교육받아야 한다"
+  },
+  "65ef06b2522d98b96e5355156c224135a5daf385": {
+   "src": "ADA 2026 Sec 9 text · S201",
+   "en": "sulfonylureas and meglitinides increase risk of hypoglycemia and weight gain",
+   "ko": "sulfonylurea와 meglitinide는 저혈당 및 체중 증가 위험을 높인다"
+  },
+  "65fc1df7fe78beeccae77c360148c4acd8b104fa": {
+   "src": "ADA/EASD 2026 text · p.5",
+   "en": "Aiming for a lower target HbA1c or more stringent CGM metrics, such as time in tight range (TITR) 3.9–7.8 mmol/L (70–140 mg/dL), may have value if these aims can be achieved safely.",
+   "ko": "이러한 목표를 안전하게 달성할 수 있다면, 더 낮은 HbA1c 목표 또는 엄격 목표범위 내 시간(TITR) 3.9–7.8 mmol/L(70–140 mg/dL)과 같은 더 엄격한 CGM 지표를 목표로 하는 것이 가치가 있을 수 있다."
+  },
+  "67cd1389f775478452f07cd81a98c5f50df3c064": {
+   "src": "ADA 2026 Rec 5.26 (E) · S93",
+   "en": "Educate individuals with diabetes who are at risk for developing diabetic ketoacidosis and who are treated with sodium–glucose cotransporter inhibition on the risks and signs of ketoacidosis and methods of risk mitigation management",
+   "ko": "당뇨병케톤산증 발생 위험이 있으면서 나트륨–포도당 공동수송체 억제 치료를 받는 당뇨병 환자에게 케톤산증의 위험과 징후, 그리고 위험 완화 관리 방법에 대해 교육한다"
+  },
+  "689708e363c0ea73f8106bdea26f52469cedb312": {
+   "src": "ADA 2026 Rec 4.31b (B) · S78",
+   "en": "In people with decompensated cirrhosis, statin therapy should be used with caution, and close monitoring is needed, given limited safety and efficacy data.",
+   "ko": "비대상성 간경변증이 있는 사람에서는 안전성 및 효능 자료가 제한적이므로 statin 치료를 신중하게 사용해야 하며, 면밀한 모니터링이 필요하다."
+  },
+  "68bb28354896f8c740ba7e6627f4f71eb1db9498": {
+   "src": "ADA 2026 Sec 6 text · S138",
+   "en": "Less stringent goals (e.g., A1C up to 8% [64 mmol/mol]) may be recommended for individuals with complex health status and/or limited life expectancy",
+   "ko": "복합적인 건강 상태 및/또는 제한된 기대여명을 가진 사람에게는 덜 엄격한 목표(예: A1C 최대 8% [64 mmol/mol])가 권고될 수 있다"
+  },
+  "68cd31e21f7ce5ce3abab4d99ece5830fc1420c6": {
+   "src": "ADA/EASD 2026 text · p.5",
+   "en": "Less stringent targets can be appropriate in individuals with limited life expectancy or advanced complications or if other factors such as frailty are present",
+   "ko": "기대여명이 제한적이거나 진행된 합병증이 있는 사람, 또는 노쇠와 같은 다른 요인이 있는 경우에는 덜 엄격한 목표가 적절할 수 있다"
+  },
+  "6aceb4d78baabf550fc9c326770ef62f5a24c1f9": {
+   "src": "ADA 2026 Rec 5.48 (B) · S112",
+   "en": "Screen for depressive symptoms in all people with diabetes at least annually and more frequently among those with a history of depression.",
+   "ko": "모든 당뇨병 환자에서 최소 매년, 그리고 우울증 병력이 있는 사람에서는 더 자주 우울 증상을 선별검사한다."
+  },
+  "6ad0977a35a250be7f9fa86b746074dafdbb7061": {
+   "src": "ADA 2026 Table 9.2 · S194",
+   "en": "orally administered drug absorption may be impaired during dose titration",
+   "ko": "용량 적정 중에는 경구 투여 약물의 흡수가 저해될 수 있다"
+  },
+  "6b5c3db0f94adc815af9041877360b8c6704b96a": {
+   "src": "ADA 2026 Fig. 2.1 · S31",
+   "en": "If the result is <600 pmol/L (<1.8 ng/mL) and the concurrent glucose is <4 mmol/L (<70 mg/dL) or the person may have been fasting, consider repeating the test.",
+   "ko": "결과가 <600 pmol/L (<1.8 ng/mL)이고, 동시에 측정한 혈당이 <4 mmol/L (<70 mg/dL)이거나 그 사람이 공복 상태였을 수 있다면, 검사를 반복하는 것을 고려한다."
+  },
+  "6b6110eb9fdcf4897e8404b488c7cb1b45b353cd": {
+   "src": "ADA 2026 Table 6.7 · S142",
+   "en": "Hypoglycemia history assessment",
+   "ko": "저혈당 병력 평가"
+  },
+  "6be9b7cb1fd6c66f6977cac7911c7b90cd83943a": {
+   "src": "ADA/EASD 2026 Table 1 · p.8",
+   "en": "Counsel people on potential for GI side effects and their typically temporary nature; provide guidance on dietary modifications to mitigate GI side effects (reduction in meal size, mindful eating practices [e.g., stop eating once full], decreasing intake of high-fat or spicy food)",
+   "ko": "GI 부작용의 가능성과 그것이 대개 일시적이라는 점에 대해 사람들에게 상담한다; GI 부작용을 완화하기 위한 식이 조정(식사량 줄이기, 마음챙김 식사 실천[예: 배가 부르면 먹기를 멈춘다], 고지방 또는 매운 음식 섭취 줄이기)에 대한 지침을 제공한다"
+  },
+  "6c11a57aba4f56490061720bee804fa80c1d0e0e": {
+   "src": "ADA 2026 Rec 5.18 (B) · S93",
+   "en": "Advise abstainers to not start drinking alcohol, even in moderation.",
+   "ko": "음주하지 않는 사람에게는 적당량이라도 음주를 시작하지 않도록 조언한다."
+  },
+  "6d0a60f90ae584f3feea1f6b4884d8ecbf907107": {
+   "src": "ADA 2026 Sec 9 text · S200",
+   "en": "instruction of individuals with type 2 diabetes initiating insulin on self-titration of insulin doses based on glucose monitoring improves glycemic management",
+   "ko": "인슐린을 시작하는 제2형 당뇨병 환자에게 혈당 측정에 근거한 인슐린 용량 자가 적정을 교육하면 혈당 관리가 개선된다"
+  },
+  "6d266ab6ade20eac552d00b3b2e5c8de9773a393": {
+   "src": "ADA 2026 Table 9.2 · S195",
+   "en": "Use with caution in individuals at risk for hypoglycemia, particularly if in combination with insulin",
+   "ko": "저혈당 위험이 있는 사람에서는, 특히 인슐린과 병용하는 경우, 주의하여 사용한다"
+  },
+  "6db9f99e4f420ffc46f40d542a1584ee35f6c5ce": {
+   "src": "ADA 2026 Sec 13 text · S290",
+   "en": "Treatment plan simplification refers to changing strategy to decrease the complexity of a medication plan (e.g., fewer administration times and fewer blood glucose checks)",
+   "ko": "치료 계획 단순화란 약물 치료 계획의 복잡성을 줄이기 위해 전략을 변경하는 것을 말한다(예: 투여 횟수 감소 및 혈당 측정 횟수 감소)"
+  },
+  "6defd83e408092cab817eccba98ef990d19b8a3c": {
+   "src": "ADA 2026 Sec 9 text · S201",
+   "en": "If basal insulin has been titrated to an acceptable fasting blood glucose level and A1C remains above goal, if there is evidence of significant postprandial hyperglycemia, or if signs of overbasalization are present, advancement to combination injectable therapy is necessary",
+   "ko": "기저인슐린을 허용 가능한 공복 혈당 수준까지 적정했음에도 A1C가 목표보다 높게 유지되는 경우, 현저한 식후 고혈당의 증거가 있는 경우, 또는 과기저화(overbasalization)의 징후가 있는 경우에는 병합 주사 치료로의 강화가 필요하다",
+   "ko_was": "기저인슐린을 허용 가능한 공복 혈당 수준까지 적정했음에도 A1C가 목표보다 높게 유지되는 경우, 현저한 식후 고혈당의 증거가 있는 경우, 또는 기저인슐린 과다(overbasalization)의 징후가 있는 경우에는 병합 주사 치료로의 강화가 필요하다",
+   "rev": "2026-12-09 임상 검토"
+  },
+  "6f67fed59960f8ca1bab25594e5eb4e339630870": {
+   "src": "ADA 2026 Sec 8 text · S170",
+   "en": "Sodium–glucose cotransporter 2 inhibitors, metformin, and amylin mimetics are also associated with weight loss, although the magnitude of weight loss is much smaller (<5% body weight loss).",
+   "ko": "나트륨-포도당 공동수송체 2 억제제, metformin, 아밀린 유사체도 체중 감량과 관련이 있으나, 체중 감량의 크기는 훨씬 작다(체중 감소 <5%)."
+  },
+  "6f6c6610c27dc4c134910744551c41b15fa4936d": {
+   "src": "ADA 2026 Table 9.2 · S195",
+   "en": "Glipizide and glimepiride: initiate conservatively to avoid hypoglycemia",
+   "ko": "Glipizide 및 glimepiride: 저혈당을 피하기 위해 보수적으로 시작한다"
+  },
+  "7010db39aab65ae5d99fb4ece9acd12d737b7cfe": {
+   "src": "ADA 2026 Rec 10.29 (C) · S227",
+   "en": "For individuals with fasting triglyceride levels ≥500 mg/dL (≥5.7 mmol/L), evaluate for secondary causes of hypertriglyceridemia and consider medical therapy to reduce the risk of pancreatitis.",
+   "ko": "공복 중성지방 수치가 ≥500 mg/dL (≥5.7 mmol/L)인 사람에서는 고중성지방혈증의 이차적 원인을 평가하고, 췌장염 위험을 줄이기 위한 약물 치료를 고려한다."
+  },
+  "71ae48c15f1e52eaaa8bd8f582d728c9893562b9": {
+   "src": "ADA 2026 Sec 5 text · S96",
+   "en": "For individuals on a fixed daily insulin schedule, meal planning should emphasize a relatively fixed carbohydrate consumption pattern with respect to both time and amount while considering insulin action.",
+   "ko": "매일 고정된 인슐린 일정을 따르는 사람의 경우, 식사 계획은 인슐린 작용을 고려하면서 시간과 양 모두에서 비교적 일정한 탄수화물 섭취 패턴을 강조해야 한다."
+  },
+  "7211458ff15552fb044127393d8c96d477847cc5": {
+   "src": "ADA 2026 Rec 9.24 (A) · S202",
+   "en": "Include healthy behaviors, diabetes self-management education and support, avoidance of therapeutic inertia, and social determinants of health as essential components of the glucose- lowering management of diabetes.",
+   "ko": "건강한 행동, 당뇨병 자가관리 교육 및 지원, 치료 관성의 회피, 건강의 사회적 결정요인을 당뇨병의 혈당 강하 관리의 필수 구성요소로 포함한다."
+  },
+  "73dc449b6434ed687351d3453eebfafc81cd7246": {
+   "src": "ADA 2026 Rec 9.25 (A/B) · S202",
+   "en": "Use of continuous glucose monitoring (CGM) is recommended at diabetes onset and anytime thereafter for adults with diabetes who are on insulin therapy, A on noninsulin therapies that can cause hypoglycemia, B",
+   "ko": "연속혈당측정(CGM)의 사용은 당뇨병 발병 시점 및 그 이후 언제든지 다음에 해당하는 성인 당뇨병 환자에게 권고된다: 인슐린 치료 중인 경우, A 저혈당을 유발할 수 있는 비인슐린 치료 중인 경우, B"
+  },
+  "74216842881859907e691fa1a8465f3cd82e86ff": {
+   "src": "ADA 2026 Fig. 2.1 · S31",
+   "en": "Features of type 2 diabetes include increased BMI (≥25 kg/m2), absence of weight loss, absence of ketoacidosis, and less marked hyperglycemia.",
+   "ko": "제2형 당뇨병의 특징에는 증가된 BMI(≥25 kg/m2), 체중 감소의 부재, 케톤산증의 부재, 덜 현저한 고혈당이 포함된다."
+  },
+  "7465487bff2410f926831f9b5b2d43c1dcf5903b": {
+   "src": "ADA 2026 Sec 6 text · S140",
+   "en": "Combining treatment with insulin and sulfonylureas further increases hypoglycemia risk",
+   "ko": "인슐린과 설포닐우레아를 병용하여 치료하면 저혈당 위험이 더욱 증가한다"
+  },
+  "74a196d949e2d0491978dc6b1fea09827d7570a9": {
+   "src": "ADA/EASD 2026 text · p.29",
+   "en": "The choice of glucose-lowering agents should be individualized based on the clinical profile of the person living with type 2 diabetes, including the presence of overweight, obesity, or sarcopenia",
+   "ko": "혈당 강하제의 선택은 과체중, 비만 또는 근감소증의 유무를 포함하여, 제2형 당뇨병이 있는 사람의 임상적 특성에 근거하여 개별화되어야 한다"
+  },
+  "74b773541af2b12765cff6730004dcbf94469f39": {
+   "src": "ADA/EASD 2026 text · p.27",
+   "en": "Focusing on facilitators of optimal medication-taking behavior, such as social/family/provider support, motivation, education, access to medications/foods, and personal preference, can provide benefits",
+   "ko": "사회/가족/의료진의 지지, 동기, 교육, 약제/식품에 대한 접근성, 개인 선호와 같은 최적의 복약 행동을 촉진하는 요인에 초점을 맞추는 것이 이득을 줄 수 있다"
+  },
+  "74d44f7820be99d7cbfb0d8427f939b2fd50a7a4": {
+   "src": "ADA 2026 Table 9.2 · S196",
+   "en": "Insulin (human) (SQ; regular insulin also available as inhaled formulation) High to very high Yes Gain Neutral Neutral Neutral",
+   "ko": "인슐린(사람)(피하; 레귤러 인슐린은 흡입 제형으로도 사용 가능) — 효능: 높음~매우 높음 · 저혈당: 있음 · 체중: 증가 · ASCVD/MACE: 중립 · 심부전: 중립 · 신장(DKD 진행): 중립",
+   "ko_was": "인슐린(사람)(SQ; 레귤러 인슐린은 흡입 제형으로도 이용 가능) 높음~매우 높음 있음 증가 중립 중립 중립",
+   "rev": "2026-12-09 임상 검토"
+  },
+  "7507f574055415db9883ce1bf4f7049049cea099": {
+   "src": "ADA 2026 Table 9.2 (Insulin) · S196",
+   "en": "Risk of hypoglycemia and duration of activity increases with severity of impaired kidney function",
+   "ko": "신기능 장애의 중증도가 높아질수록 저혈당 위험과 작용 지속시간이 증가한다"
+  },
+  "76692b2e880b31253a946268c2a7e851c7064a6d": {
+   "src": "ADA 2026 Sec 10 text · S229",
+   "en": "Thus, for primary prevention, the use of aspirin needs to be carefully considered and generally may not be recommended.",
+   "ko": "따라서 일차 예방을 위한 aspirin 사용은 신중하게 고려할 필요가 있으며, 일반적으로 권고되지 않을 수 있다."
+  },
+  "766c3706f62e440e1909dc078b31036b4951149a": {
+   "src": "ADA 2026 Rec 5.17 (B) · S93",
+   "en": "Counsel against β-carotene supplementation, as there is evidence of harm for certain individuals and it confers no benefit.",
+   "ko": "β-carotene 보충은 특정 개인에게 해롭다는 근거가 있고 이점이 없으므로, 하지 않도록 상담한다."
+  },
+  "77555211433a7911508ddd7f8ff4aae11270d557": {
+   "src": "ADA 2026 Fig. 9.5 · S198",
+   "en": "appropriate, or if insulin is preferred",
+   "ko": "적절하지 않은 경우, 또는 인슐린이 선호되는 경우"
+  },
+  "77df3dd7ad1c29e0ac839b4aaad533153813f26c": {
+   "src": "ADA 2026 Table 13.2 · S284",
+   "en": "Avoid reliance on A1C; glucose management decisions should be based on avoiding hypoglycemia and symptomatic hyperglycemia - 100–180 mg/dL (5.6–10.0 mmol/L)",
+   "ko": "A1C에 의존하는 것을 피한다; 혈당 관리 결정은 저혈당과 증상성 고혈당을 피하는 것에 근거해야 한다 - 100–180 mg/dL (5.6–10.0 mmol/L)"
+  },
+  "7a5b7fe1ec048da6510ac2eaccf7116bef15031e": {
+   "src": "ADA 2026 Fig. 9.5 · S198",
+   "en": "4 units per day or 10% of basal insulin dose",
+   "ko": "하루 4단위 또는 기저 인슐린 용량의 10%"
+  },
+  "7b646bc3f85850c99625649f6c88ed048353d27c": {
+   "src": "ADA 2026 Rec 11.9 (B) · S255",
+   "en": "Simultaneous initiation of an SGLT2 inhibitor and a nonsteroidal MRA (finerenone) can be considered in adults with type 2 diabetes and UACR ≥100 mg/g with eGFR 30–90",
+   "ko": "제2형 당뇨병이 있고 UACR ≥100 mg/g이며 eGFR 30–90인 성인에서는 SGLT2 억제제와 비스테로이드성 MRA(finerenone)를 동시에 시작하는 것을 고려할 수 있다"
+  },
+  "7b7c819e78f1f3eb13d6732beee6cb68919db3df": {
+   "src": "ADA 2026 Table 9.2 · S194",
+   "en": "Demonstrated benefit for progression of CKD for semaglutide (SQ)",
+   "ko": "semaglutide(피하)는 CKD 진행에 대한 이점이 입증됨",
+   "ko_was": "semaglutide (SQ)에서 만성 신장병(CKD) 진행에 대한 이득이 입증됨",
+   "rev": "2026-12-09 임상 검토"
+  },
+  "7d014eda46901d400eabb01152f45b8c277a54ff": {
+   "src": "ADA 2026 Rec 11.1b (B) · S246",
+   "en": "In people with chronic kidney disease (CKD), monitor urinary albumin (e.g., spot UACR) and eGFR 1–4 times per year depending on the stage of kidney disease",
+   "ko": "만성 신장질환(CKD)이 있는 사람에서는 신장질환의 병기에 따라 연 1–4회 소변 알부민(예: 임의뇨 UACR)과 eGFR을 모니터링한다"
+  },
+  "7d20cbfa7f730855b6fcd3f29e5031d21ae7d849": {
+   "src": "ADA 2026 Sec 9 text · S197",
+   "en": "Addition of GLP-1 RAs or the dual GIP and GLP-1 RA to metformin usually results in 1% to ≥2% lowering of A1C",
+   "ko": "metformin에 GLP-1 RA 또는 GIP 및 GLP-1 이중 RA를 추가하면 대개 A1C가 1%에서 ≥2%까지 감소한다"
+  },
+  "7d567ad83fafc3d59acb3f86a2550db4fd493e70": {
+   "src": "ADA 2026 Table 9.2 · S196",
+   "en": "For agent-specific dosing recommendations, please refer to manufacturers’ prescribing information.",
+   "ko": "약제별 용량 권고는 제조사의 처방 정보를 참조한다."
+  },
+  "7dcde9e8a6b0cb9c06feb1d7885d775136b034c2": {
+   "src": "ADA 2026 Rec 4.3 (A) · S63",
+   "en": "Evaluate for diabetes complications, potential comorbid conditions, and overall health status.",
+   "ko": "당뇨병 합병증, 잠재적 동반 질환 및 전반적인 건강 상태를 평가한다."
+  },
+  "7ef79f5d429268a7137dd167df73f32635ba8941": {
+   "src": "ADA 2026 Sec 9 text · S197",
+   "en": "In trials analyzing the addition of an injectable GLP-1 RA, dual GIP and GLP-1 RA, or insulin in people needing further glucose lowering, glycemic efficacies of GLP-1 RAs and the dual GIP and GLP-1 RA were similar to or greater than",
+   "ko": "추가적인 혈당 강하가 필요한 사람에서 주사용 GLP-1 RA, GIP 및 GLP-1 이중 수용체 작용제, 또는 인슐린의 추가를 분석한 임상시험에서, GLP-1 RA와 GIP 및 GLP-1 이중 수용체 작용제의 혈당강하 효능은 …와 비슷하거나 더 컸다"
+  },
+  "7f487ee607b5d01801296dc4e7b72315d037228c": {
+   "src": "ADA 2026 Rec 9.21 (A) · S192",
+   "en": "In adults with type 2 diabetes without severe hyperglycemia or hyperglycemic crisis, GLP-1–based therapy is preferred to insulin for initial or add-on glucose-lowering therapy",
+   "ko": "중증 고혈당 또는 고혈당 위기가 없는 제2형 당뇨병 성인에서는 초기 또는 추가 혈당강하 치료로 인슐린보다 GLP-1 기반 치료가 선호된다"
+  },
+  "8006cf266155c9f3006a56d7dc44a44bed4c9966": {
+   "src": "ADA 2026 Rec 4.3 (E) · S63",
+   "en": "Identify care partners, support systems, and available resources.",
+   "ko": "돌봄 동반자, 지원 체계 및 이용 가능한 자원을 확인한다."
+  },
+  "804142b45f7ef4a5b9820cb8609bece20bd925de": {
+   "src": "ADA 2026 Sec 6 text · S134",
+   "en": "BGM is thus an integral component of effective therapy for individuals taking insulin.",
+   "ko": "따라서 혈당 측정(BGM)은 인슐린을 사용하는 사람에서 효과적인 치료의 필수 구성요소이다."
+  },
+  "81861ec4a7dbc59e93844d8539c790d2f88ecb20": {
+   "src": "ADA 2026 Fig. 9.5 · S198",
+   "en": "Usually one dose with the largest meal or meal with greatest PPG excursion",
+   "ko": "보통 가장 많이 먹는 식사 또는 PPG 상승폭이 가장 큰 식사와 함께 1회 투여"
+  },
+  "81b38ce80b6a936941afe82478c0f90b44048879": {
+   "src": "ADA 2026 Sec 9 text · S199",
+   "en": "In individuals who are intensified to insulin therapy, combination therapy with a GLP-1 RA or a dual GIP and GLP-1 RA has been shown to have greater efficacy and durability of glycemic treatment effects, as well as weight and hypoglycemia benefits, than treatment intensification with insulin alone",
+   "ko": "인슐린 요법으로 치료가 강화되는 사람에서, GLP-1 RA 또는 GIP 및 GLP-1 이중 수용체 작용제와의 병용 요법은 인슐린 단독으로 치료를 강화하는 것보다 혈당 치료 효과의 효능과 지속성이 더 크고, 체중 및 저혈당 측면의 이점도 더 큰 것으로 나타났다"
+  },
+  "8282f340a97a85d0cc9497f6c85ee6bf5571aa38": {
+   "src": "ADA 2026 Table 9.2 · S193",
+   "en": "Glucose-lowering effect is minimal at eGFR <45 mL/min/1.73 m2 and lower; continue or start for cardiovascular and kidney benefit if eGFR >20 mL/min/1.73 m2. May continue until dialysis or transplantation",
+   "ko": "eGFR <45 mL/min/1.73 m2 및 그 이하에서는 혈당 강하 효과가 미미하다; eGFR >20 mL/min/1.73 m2이면 심혈관 및 신장 이점을 위해 지속하거나 시작한다. 투석 또는 이식 때까지 지속할 수 있다"
+  },
+  "832b3f8d652fb9e66b56e22e35030c1077f0530b": {
+   "src": "ADA 2026 Sec 10 text · S221",
+   "en": "Those with blood pressure between 130/80 mmHg and 150/90 mmHg may begin with a single drug.",
+   "ko": "혈압이 130/80 mmHg에서 150/90 mmHg 사이인 사람은 단일 약제로 시작할 수 있다."
+  },
+  "83362e5c7926808029cd6e3c215d8c8a99efe831": {
+   "src": "ADA 2026 Table 4.1 · S64",
+   "en": "Screen for OSA",
+   "ko": "폐쇄수면무호흡(OSA)을 선별검사한다"
+  },
+  "8386a8cace83f52d074a78e7528a6312c79df623": {
+   "src": "ADA 2026 Table 6.5 footnote ‡ · S140",
+   "en": "Tight glycemic management in randomized trials increases hypoglycemia rates.",
+   "ko": "무작위 배정 시험에서 엄격한 혈당 관리는 저혈당 발생률을 증가시킨다."
+  },
+  "84fc9f557224e48e34dd2d72d17e1ff778c2586c": {
+   "src": "ADA 2026 Table 9.2 · S193",
+   "en": "SGLT2 inhibitors (oral) Intermediate to high No Loss (intermediate) Benefit: canagliflozin, empagliflozin Benefit: canagliflozin, dapagliflozin, empagliflozin, ertugliflozin Benefit: canagliflozin, empagliflozin, dapagliflozin",
+   "ko": "SGLT2 억제제(경구) — 효능: 중간~높음 · 저혈당: 없음 · 체중: 감소(중간) · ASCVD/MACE 이점: canagliflozin, empagliflozin · 심부전 이점: canagliflozin, dapagliflozin, empagliflozin, ertugliflozin · 신장(DKD 진행) 이점: canagliflozin, empagliflozin, dapagliflozin",
+   "ko_was": "SGLT2 억제제(경구) 중간~높음 없음 감소(중간) 이점: canagliflozin, empagliflozin 이점: canagliflozin, dapagliflozin, empagliflozin, ertugliflozin 이점: canagliflozin, empagliflozin, dapagliflozin",
+   "rev": "2026-12-09 임상 검토"
+  },
+  "85bda5768450b20cc26d3908a9a02ac11f78b7e7": {
+   "src": "ADA 2026 Table 4.1 · S65",
+   "en": "Fundoscopic examination (refer to eye specialist)",
+   "ko": "안저검사(안과 전문의에게 의뢰)"
+  },
+  "868df243a32b1423037db2ccbf0e902f7f5929a6": {
+   "src": "ADA 2026 Table 9.2 (GLP-1 RAs) · S194",
+   "en": "GI side effects: counsel on potential for GI side effects; provide guidance on dietary modifications to mitigate GI side effects",
+   "ko": "GI 부작용: GI 부작용 가능성에 대해 상담한다; GI 부작용을 완화하기 위한 식이 조절에 대해 안내한다"
+  },
+  "86a42b9db516e244c91db8beaf370593bacd066a": {
+   "src": "ADA/EASD 2026 Fig. 4 · p.19",
+   "en": "Very high: tirzepatide, semaglutide (s.c. and oral), dulaglutide (high dose), insulin, combination therapy High: GLP-1 RA (not listed above), metformin, pioglitazone, SGLT2i,# sulfonylurea Intermediate: DPP-4i, α-glucosidase inhibitors",
+   "ko": "매우 높음: tirzepatide, semaglutide(피하주사 및 경구), dulaglutide(고용량), 인슐린, 병용요법 높음: GLP-1 RA(위에 열거되지 않은 것), metformin, pioglitazone, SGLT2i,# 설포닐우레아 중간: DPP-4i, α-글루코시다제 억제제"
+  },
+  "86e8a259f7c670c1dc20f47abdc3f7d3bdb07eff": {
+   "src": "ADA 2026 Rec 13.7a (C) · S282",
+   "en": "Older adults with diabetes with few and stable coexisting chronic illnesses, and intact cognitive and functional status, should have lower glycemic goals (such as A1C <7.0–7.5% [<53–58 mmol/mol])",
+   "ko": "동반된 만성 질환이 적고 안정적이며 인지 및 기능 상태가 온전한, 당뇨병이 있는 고령자는 더 낮은 혈당 목표(예: A1C <7.0–7.5% [<53–58 mmol/mol])를 가져야 한다"
+  },
+  "8742e69e7723301b11258fa41a262465ed5ba1a7": {
+   "src": "ADA 2026 Rec 9.5 (E) · S190",
+   "en": "Use medications that provide sufficient effectiveness to achieve and maintain intended treatment goals",
+   "ko": "의도한 치료 목표를 달성하고 유지하기에 충분한 효과를 제공하는 약제를 사용한다"
+  },
+  "8779e1991d929ce13d8361f42a5aff79f51aabdd": {
+   "src": "ADA 2026 Fig. 9.5 · S198",
+   "en": "For hypoglycemia: determine cause; if no clear reason, lower dose by 10–20%",
+   "ko": "저혈당 시: 원인을 확인한다; 명확한 이유가 없으면 용량을 10–20% 줄인다"
+  },
+  "87d7de7c7c6cc95ee023f2f7046aac4e3b708d90": {
+   "src": "ADA 2026 Fig. 6.1 · S136",
+   "en": "No cardiovascular complications Established cardiovascular complications Few or minor comorbidities Severe, life-limiting comorbidities",
+   "ko": "심혈관 합병증 없음 · 확립된 심혈관 합병증 · 동반질환이 적거나 경미함 · 기대여명을 제한하는 중증 동반질환"
+  },
+  "884d0d9ed3403f07ac7c8fef17b62dd5710b340d": {
+   "src": "ADA 2026 Rec 6.3b (B) · S135",
+   "en": "A goal time in range of >70% in people using CGM is appropriate for many nonpregnant adults.",
+   "ko": "CGM을 사용하는 사람에서 목표범위 내 시간 >70%를 목표로 하는 것은 많은 비임신 성인에게 적절하다."
+  },
+  "886da040db1fa3f033ebcef00eacbe52afb26769": {
+   "src": "ADA 2026 Sec 10 text · S237",
+   "en": "Metformin may be used for the management of hyperglycemia in people with stable heart failure as long as kidney function remains within the recommended range for use",
+   "ko": "신기능이 사용 권고 범위 내로 유지되는 한, 안정적인 심부전 환자에서 고혈당 관리를 위해 metformin을 사용할 수 있다"
+  },
+  "89010b72393a08dd21cfc790f163ff0346a0d22d": {
+   "src": "ADA 2026 Rec 5.38 (C) · S102",
+   "en": "Counsel most older adults with diabetes to engage in flexibility training and balance training 2–3 times/week.",
+   "ko": "당뇨병이 있는 대부분의 고령자에게 유연성 운동과 균형 운동을 주 2–3회 하도록 상담한다."
+  },
+  "8b3f372c0f91f866b59ccbbdc9352b8f11d006e1": {
+   "src": "ADA 2026 Rec 13.7b (C) · S282",
+   "en": "Older adults with diabetes and intermediate or complex health are clinically heterogeneous with variable life expectancy. Selection of glycemic goals should be individualized and should prioritize avoidance of hypoglycemia, with less stringent goals (such as A1C <8.0% [<64 mmol/mol]",
+   "ko": "건강 상태가 중간이거나 복합적인, 당뇨병이 있는 고령자는 임상적으로 이질적이며 기대여명이 다양하다. 혈당 목표의 선택은 개별화되어야 하고 저혈당 회피를 우선해야 하며, 덜 엄격한 목표(예: A1C <8.0% [<64 mmol/mol]"
+  },
+  "8bde00cf1a4e22e2be44cd667546babfa8341582": {
+   "src": "ADA 2026 Sec 9 text · S200",
+   "en": "Comprehensive education regarding glucose monitoring, nutrition, physical activity, contingency planning (for illness, fasting, or medication unavailability), and the prevention and appropriate treatment of hypoglycemia are critically important for all individuals using insulin.",
+   "ko": "혈당 모니터링, 영양, 신체활동, 비상 계획(질병, 금식 또는 약을 구할 수 없는 상황에 대비), 저혈당의 예방과 적절한 치료에 관한 포괄적 교육은 인슐린을 사용하는 모든 사람에게 매우 중요하다."
+  },
+  "8c2193bf459bbfe2e75955aa5efc2ea488b7e525": {
+   "src": "ADA 2026 Sec 10 text · S228",
+   "en": "combination therapy with statin and fibrate is not recommended for cardiovascular risk reduction",
+   "ko": "심혈관 위험 감소를 위한 statin과 fibrate의 병용 요법은 권고되지 않는다"
+  },
+  "8d18d8e0436b1b30a7116598c0ea73750a5b6835": {
+   "src": "ADA 2026 Rec 9.5 (E) · S190",
+   "en": "hypoglycemia risk; cost and access; risk for adverse reactions and tolerability; and individual preferences",
+   "ko": "저혈당 위험; 비용 및 접근성; 이상반응 위험 및 내약성; 그리고 개인의 선호"
+  },
+  "8d806c0de84429a098c4c736a64e880b9ced469a": {
+   "src": "ADA 2026 Sec 6 text · S136",
+   "en": "are unlikely to cause hypoglycemia, making it possible for many individuals to achieve lower glycemic goals with a low risk for hypoglycemia",
+   "ko": "저혈당을 일으킬 가능성이 낮아, 많은 사람이 낮은 저혈당 위험으로 더 낮은 혈당 목표를 달성할 수 있게 한다"
+  },
+  "8dc2d08f9d74be5c28c10db1c40c607cba05a736": {
+   "src": "ADA 2026 Table 6.8 · S144",
+   "en": "Type 1 diabetes/absolute insulin deficiency",
+   "ko": "제1형 당뇨병/절대적 인슐린 결핍"
+  },
+  "8e7c78c7ae1e5d660495a0ffdf76dfcaeeb9159c": {
+   "src": "ADA 2026 Rec 5.34 (B) · S102",
+   "en": "For people who do not meet activity guidelines, encourage an increase in physical activities above baseline with the goal of meeting activity guidelines.",
+   "ko": "활동 지침을 충족하지 못하는 사람에게는 활동 지침 충족을 목표로 기저 수준 이상으로 신체활동을 늘리도록 장려한다."
+  },
+  "8e98a34ed070bbfa52a98623cefb1624541d9dee": {
+   "src": "ADA 2026 Rec 6.1 (B) · S132",
+   "en": "Fructosamine or CGM can be used for glycemic monitoring when an alternative to A1C is required.",
+   "ko": "A1C의 대안이 필요한 경우 혈당 모니터링에 프럭토사민 또는 CGM을 사용할 수 있다."
+  },
+  "8f61a441246cb781d615c283d4f186b40e699deb": {
+   "src": "ADA 2026 Table 9.2 (Insulin) · S196",
+   "en": "Injection site reactions",
+   "ko": "주사 부위 반응"
+  },
+  "8f8251e89500664c165445526c47de1bf17ece60": {
+   "src": "ADA 2026 Table 9.2 · S193",
+   "en": "DKA risk in individuals with insulin deficiency (rare in T2D): discontinue, evaluate, and treat promptly if suspected; be aware of predisposing risk factors and clinical presentations (including euglycemic DKA)",
+   "ko": "인슐린 결핍이 있는 사람에서의 당뇨병케톤산증(DKA) 위험(T2D에서는 드묾): 의심되면 중단하고, 평가하며, 신속히 치료한다; 소인이 되는 위험인자와 임상 양상(정상혈당 DKA 포함)을 숙지한다"
+  },
+  "91afbce2d50f10d159b2299487a1aa521dbcc06e": {
+   "src": "ADA 2026 Sec 9 text · S192",
+   "en": "Medication plans should have adequate efficacy to achieve and maintain individualized treatment goals with respect to glucose lowering",
+   "ko": "약물 치료 계획은 혈당 강하에 관한 개별화된 치료 목표를 달성하고 유지할 수 있을 만큼 충분한 효능을 가져야 한다"
+  },
+  "9226fd11a6caaae6c771710b6dd86e3ac0e1de9d": {
+   "src": "ADA 2026 Fig. 10.5 · S234",
+   "en": "HFmrEF/HFpEF GDMT • Refer to cardiology",
+   "ko": "HFmrEF/HFpEF GDMT • 심장내과에 의뢰한다"
+  },
+  "9263a01ad61868f373ededab78e09cd429b77cb0": {
+   "src": "ADA 2026 Rec 10.5 (A) · S221",
+   "en": "For people with diabetes and blood pressure >120/80 mmHg, advise lifestyle behaviors including weight loss when indicated, a Dietary Approaches to Stop Hypertension (DASH)–style eating pattern including reducing sodium",
+   "ko": "당뇨병이 있고 혈압이 >120/80 mmHg인 사람에게는 필요한 경우의 체중 감량, 나트륨 섭취 감소를 포함하는 DASH(Dietary Approaches to Stop Hypertension) 방식의 식사 패턴을 포함한 생활습관 행동을 권고한다"
+  },
+  "92cb239563fe2f6a66e1ec03c21b163750802fd6": {
+   "src": "ADA 2026 Fig. 9.5 · S198",
+   "en": "Consider GLP-1 RA or dual GIP and GLP-1 RA in most individuals prior to insulin",
+   "ko": "대부분의 사람에서 인슐린 이전에 GLP-1 RA 또는 GIP 및 GLP-1 이중 수용체 작용제를 고려한다"
+  },
+  "935658fc1227f00c030f9ef98882c0f97d2ad903": {
+   "src": "ADA 2026 Table 9.2 · S195",
+   "en": "DPP-4 inhibitors (oral) Intermediate No Neutral Neutral Neutral (potential risk: saxagliptin) Neutral",
+   "ko": "DPP-4 억제제(경구) — 효능: 중간 · 저혈당: 없음 · 체중: 중립 · ASCVD/MACE: 중립 · 심부전: 중립(잠재적 위험: saxagliptin) · 신장(DKD 진행): 중립",
+   "ko_was": "DPP-4 억제제(경구) 중간 없음 중립 중립 중립(잠재적 위험: saxagliptin) 중립",
+   "rev": "2026-12-09 임상 검토"
+  },
+  "9391b6aaa44482fa7d2c66d043f12fb7f813dc04": {
+   "src": "ADA 2026 Fig. 9.5 · S198",
+   "en": "If already on GLP-1 RA or dual GIP and GLP-1 RA, or if these are not",
+   "ko": "이미 GLP-1 RA 또는 GIP 및 GLP-1 이중 수용체 작용제를 사용 중이거나, 이들이 … 않은 경우"
+  },
+  "94339c57bf1b7cd278c2b53be0394c56b718ffef": {
+   "src": "ADA 2026 Sec 6 text · S141",
+   "en": "Pure glucose is the preferred initial treatment, but any form of carbohydrate that contains glucose will raise blood glucose.",
+   "ko": "순수 포도당이 선호되는 초기 치료이지만, 포도당을 함유한 어떤 형태의 탄수화물이든 혈당을 올린다."
+  },
+  "9477ad87967c3e0b51730b5837a368b56e421d3f": {
+   "src": "ADA 2026 Table 4.1 · S65",
+   "en": "Lipid profile, including total, LDL, and HDL cholesterol and triglycerides",
+   "ko": "총, LDL 및 HDL 콜레스테롤과 중성지방을 포함한 지질 검사"
+  },
+  "950b7a8c5260df352640b2602966ff4f2b198012": {
+   "src": "ADA 2026 Rec 4.22a (B) · S76",
+   "en": "using a calculated fibrosis-4 index (FIB-4)",
+   "ko": "계산된 fibrosis-4 지수(FIB-4)를 이용하여"
+  },
+  "95af864df3a0e33188f015142efa799500b96015": {
+   "src": "ADA 2026 Table 4.1 · S65",
+   "en": "Spot urinary albumin-to-creatinine ratio",
+   "ko": "임의 소변 알부민-크레아티닌 비"
+  },
+  "95d9c31297228262d7fee9de3a224a01779357ad": {
+   "src": "ADA 2026 Table 9.2 · S196",
+   "en": "Higher risk of hypoglycemia with human insulin (NPH or premixed formulations) vs. analogs",
+   "ko": "유사체 대비 사람 인슐린(NPH 또는 혼합형 제제)에서 저혈당 위험이 더 높음"
+  },
+  "96dea8430574232cd7f1740574ee664c2ca16397": {
+   "src": "ADA 2026 Sec 9 text · S201",
+   "en": "We suggest starting with a prandial insulin dose of 4 units or 10% of the amount of basal insulin at the largest meal or the meal with the greatest postprandial excursion.",
+   "ko": "가장 많이 먹는 식사 또는 식후 혈당 상승폭이 가장 큰 식사 때 식사 인슐린 4단위 또는 기저 인슐린 양의 10% 용량으로 시작할 것을 제안한다."
+  },
+  "971d68b8b4c88e60e72e75db7c5d0a087d268350": {
+   "src": "ADA 2026 Sec 10 text · S230",
+   "en": "Aspirin is not recommended for those at low risk of ASCVD (such as men and women aged <50 years with diabetes with no other major ASCVD risk factors), as the low benefit is likely to be outweighed by the risk of bleeding.",
+   "ko": "ASCVD 위험이 낮은 사람(예: 다른 주요 ASCVD 위험인자가 없는 <50세의 당뇨병이 있는 남성 및 여성)에게는 낮은 이득보다 출혈 위험이 더 클 가능성이 높으므로 아스피린이 권고되지 않는다."
+  },
+  "97c80d9f7e0486fb5fa7555c9aad4f0abf7d9638": {
+   "src": "ADA 2026 Sec 9 text · S201",
+   "en": "Insulin is primarily administered via subcutaneous injection or infusion",
+   "ko": "인슐린은 주로 피하 주사 또는 주입으로 투여된다"
+  },
+  "986d0618e3f733c7632d9f07e526b5de7e625b1f": {
+   "src": "ADA/EASD 2026 text · p.27",
+   "en": "Suboptimal medication-taking behavior and low rates of continued medication use, or what is termed “persistence to therapy plans,” affects almost half of people with type 2 diabetes, leading to suboptimal management",
+   "ko": "최적에 미치지 못하는 약물 복용 행동과 낮은 약물 지속 사용률, 즉 이른바 “치료 계획 지속성”의 저하는 제2형 당뇨병이 있는 사람의 거의 절반에 영향을 미치며, 최적에 미치지 못하는 관리로 이어진다"
+  },
+  "9912fc981ac74f6ceab74a2fa282f7acb33b9a31": {
+   "src": "ADA 2026 Sec 10 text · S224",
+   "en": "For people who are <40 years of age and/or have type 1 diabetes with other ASCVD risk factors",
+   "ko": "40세 미만 및/또는 제1형 당뇨병이 있으면서 다른 ASCVD 위험인자가 있는 사람의 경우"
+  },
+  "9a50b2471dadc974c96633ec5ada3d0557949c74": {
+   "src": "ADA 2026 Table 9.2 · S195",
+   "en": "Sulfonylureas (2nd generation) (oral)",
+   "ko": "설포닐우레아(2세대)(경구)"
+  },
+  "9a72ecf42178fa01ee93164ba9da6d449bc453bd": {
+   "src": "ADA/EASD 2026 Fig. 4 · p.19",
+   "en": "Very high: tirzepatide, semaglutide (s.c. and oral), dulaglutide (high dose), insulin, combination therapy",
+   "ko": "매우 높음: tirzepatide, semaglutide(s.c. 및 경구), dulaglutide(고용량), insulin, 병용 요법"
+  },
+  "9a97235dd75d4d9e72b7d55b1a811e395b3b5d29": {
+   "src": "ADA 2026 Sec 9 text · S208",
+   "en": "Up to a third of people treated with SGLT2 inhibitors who developed DKA present with glucose levels <200 mg/dL (<11.1 mmol/L)",
+   "ko": "SGLT2 억제제로 치료받던 중 당뇨병케톤산증(DKA)이 발생한 사람의 최대 3분의 1은 내원 시 혈당이 <200 mg/dL (<11.1 mmol/L)이다"
+  },
+  "9ba77382dcb22b0cc60b112c761698da956f66d1": {
+   "src": "ADA 2026 Sec 10 text · S228",
+   "en": "the cardiovascular event rate reduction with statins far outweighed the risk of incident diabetes",
+   "ko": "statin에 의한 심혈관 사건 발생률 감소가 당뇨병 신규 발생 위험보다 훨씬 컸다"
+  },
+  "9bfcf46bd569ecc547b0cae53a64d7a3af59b50d": {
+   "src": "ADA/EASD 2026 Fig. 4 · p.19",
+   "en": "Glucose-lowering efficacy is intermediate to high, dependent on eGFR.",
+   "ko": "혈당 강하 효능은 eGFR에 따라 중간~높음이다."
+  },
+  "9c560e8b490919c9ebc7ab3315b89fcfe7f0e9f5": {
+   "src": "ADA/EASD 2026 text · p.29",
+   "en": "When initiating insulin, health behaviors should be revisited and rereferral to DSMES is warranted",
+   "ko": "인슐린을 시작할 때에는 건강 행동을 다시 점검해야 하며, DSMES에 다시 의뢰하는 것이 타당하다"
+  },
+  "9ce05365f183a64920799e5644f1732f382d7728": {
+   "src": "ADA 2026 Sec 4 text · S81",
+   "en": "Overall, its use appears to be safe in adults with type 2 diabetes and MASH, including in the presence of compensated cirrhosis (Child-Pugh class A or B cirrhosis) from MASLD.",
+   "ko": "전반적으로, 그 사용은 MASLD로 인한 대상성 간경변증(Child-Pugh 등급 A 또는 B 간경변증)이 있는 경우를 포함하여 제2형 당뇨병과 MASH가 있는 성인에서 안전한 것으로 보인다."
+  },
+  "9d1931d27bd6ec452f06a3129f5088b6e4b0ba04": {
+   "src": "ADA 2026 Rec 9.20 (E) · S192",
+   "en": "In adults with type 2 diabetes, initiation of insulin should be considered regardless of background glucose-lowering therapy or disease duration if symptoms of hyperglycemia are present or when A1C or blood glucose levels are very high",
+   "ko": "제2형 당뇨병이 있는 성인에서 고혈당 증상이 있거나 A1C 또는 혈당 수치가 매우 높을 때에는 기존 혈당 강하 치료나 유병 기간과 관계없이 insulin 시작을 고려해야 한다"
+  },
+  "9d3272c2ae5ed3de8d41127217d9b706c498af32": {
+   "src": "ADA/EASD 2026 text · p.14",
+   "en": "temporary discontinuation of the medication in clinical situations that predispose to DKA (e.g., prolonged fasting or carbohydrate restriction, surgery, acute illness, infection, insulin omission, or dose reduction)",
+   "ko": "DKA의 소인이 되는 임상 상황(예: 장기간의 금식 또는 탄수화물 제한, 수술, 급성 질환, 감염, insulin 투여 누락 또는 용량 감량)에서의 약물 일시 중단"
+  },
+  "9e94ae66b4c5f3680a8e126ab50df828ca72123a": {
+   "src": "ADA 2026 Table 9.2 · S193",
+   "en": "Glucose-lowering effect is minimal at eGFR <45 mL/min/ 1.73 m2 and lower; continue or start for cardiovascular and kidney benefit if eGFR >20 mL/min/1.73 m2.",
+   "ko": "eGFR <45 mL/min/1.73 m2 및 그 이하에서는 혈당 강하 효과가 미미하다; eGFR >20 mL/min/1.73 m2이면 심혈관 및 신장 이점을 위해 지속하거나 시작한다."
+  },
+  "9e9a00b85b2048664d9b73718a80016d892e1844": {
+   "src": "ADA 2026 Table 13.2 · S284",
+   "en": "Risk-to-benefit ratio of diabetes medications • Individual preference <8.0% (<64 mmol/mol)",
+   "ko": "당뇨병 약제의 위험 대비 이점 비율 • 개인의 선호 <8.0% (<64 mmol/mol)"
+  },
+  "9f752f72b28cfa350dffab8cb14cbf452a260e05": {
+   "src": "ADA 2026 Sec 9 text · S196",
+   "en": "Metformin is available in an immediate-release form for twice-daily dosing or as an extended-release form that can be given once daily",
+   "ko": "metformin은 1일 2회 투여하는 속방형 제형 또는 1일 1회 투여할 수 있는 서방형 제형으로 이용 가능하다"
+  },
+  "9fd68c68f7631a7f683f5fe9fc5306414ebb2464": {
+   "src": "ADA 2026 Sec 5 text · S107",
+   "en": "If proliferative diabetic retinopathy or severe nonproliferative diabetic retinopathy is present, then vigorous-intensity aerobic or resistance exercise may be contraindicated because of the risk of triggering vitreous hemorrhage or retinal detachment",
+   "ko": "증식성 당뇨망막병증 또는 중증 비증식성 당뇨망막병증이 있으면 유리체출혈 또는 망막박리를 유발할 위험 때문에 고강도 유산소 운동 또는 저항 운동이 금기일 수 있다"
+  },
+  "a0647b3d3fc816de5b027369c1ab7eecc6e8745a": {
+   "src": "ADA 2026 Table 4.1 · S65",
+   "en": "Screen for depression, anxiety, diabetes distress, fear of hypoglycemia, and disordered eating",
+   "ko": "우울증, 불안, 당뇨병 고통(diabetes distress), 저혈당에 대한 두려움, 섭식 이상을 선별검사한다"
+  },
+  "a202e9505b8551889f89a31fb3f0a65bdf65e873": {
+   "src": "ADA 2026 Rec 10.20 (A) · S223",
+   "en": "For people with diabetes aged 40–75 years at higher cardiovascular risk, including those with one or more additional ASCVD risk factors, high-intensity statin therapy is recommended to reduce LDL cholesterol by ≥50% of baseline and to obtain an LDL cholesterol goal of <70 mg/dL (<1.8 mmol/L).",
+   "ko": "하나 이상의 추가 ASCVD 위험인자가 있는 사람을 포함하여 심혈관 위험이 더 높은 40–75세 당뇨병 환자에게는 LDL 콜레스테롤을 기저치 대비 ≥50% 감소시키고 LDL 콜레스테롤 목표 <70 mg/dL (<1.8 mmol/L)에 도달하기 위해 고강도 스타틴 치료가 권고된다."
+  },
+  "a26ea4afa77123dd80b3b8415da887f37ec77397": {
+   "src": "ADA/EASD 2026 text · p.11",
+   "en": "Intermittent fasting is relatively safe and effective in people with type 2 diabetes, although caution in the setting of specific glucose-lowering medications, such as insulin, is required.",
+   "ko": "간헐적 단식은 제2형 당뇨병이 있는 사람에서 비교적 안전하고 효과적이지만, insulin과 같은 특정 혈당강하제를 사용하는 상황에서는 주의가 필요하다."
+  },
+  "a2b002888eaa1286cb8bd4195b9ef1f3a4396f22": {
+   "src": "ADA 2026 Rec 5.46 (B) · S111",
+   "en": "Screen for anxiety symptoms at least annually in people with diabetes.",
+   "ko": "당뇨병 환자에서 불안 증상을 최소 연 1회 선별검사한다."
+  },
+  "a2cb04f030278aa34a74849893445ba61491e58b": {
+   "src": "ADA 2026 Rec 13.8 (C) · S282",
+   "en": "Screening for diabetes complications should be individualized in older adults with diabetes. Prioritize screening for complications that would lead to impairment of functional status or quality of life.",
+   "ko": "당뇨병이 있는 고령자에서 당뇨병 합병증 선별검사는 개별화해야 한다. 기능 상태나 삶의 질의 저하로 이어질 합병증에 대한 선별검사를 우선한다."
+  },
+  "a3191b07e8803af3c2df325ecb6c85540d206b4a": {
+   "src": "ADA 2026 Sec 9 text · S197",
+   "en": "Treatment intensification, deintensification, or modification, as appropriate, for people not meeting individualized treatment goals should not be delayed (therapeutic inertia)",
+   "ko": "개별화된 치료 목표를 달성하지 못한 사람에서 상황에 맞는 치료 강화, 치료 강도 완화 또는 치료 변경이 지연되어서는 안 된다(치료 관성)"
+  },
+  "a5dd886b56e3ebbe0fbfea4761a8bd12924b5ab4": {
+   "src": "ADA/EASD 2026 text · p.15",
+   "en": "GLP-1–based therapies (except lixisenatide and twice-daily exenatide) are contraindicated in people at risk for the rare medullary thyroid cancer (i.e., those with a history or family history of medullary thyroid cancer or multiple endocrine neoplasia type 2)",
+   "ko": "GLP-1 기반 요법(lixisenatide와 1일 2회 exenatide 제외)은 드문 갑상선 수질암의 위험이 있는 사람(즉, 갑상선 수질암 또는 다발성 내분비 종양 2형의 병력이나 가족력이 있는 사람)에게 금기이다"
+  },
+  "a5ff953e1b7f3d5a8ed59c7615a235dd4c33041b": {
+   "src": "ADA 2026 Sec 13 text (고령자에 대한 문장) · S286",
+   "en": "Therapeutic choices should also take into consideration whether older adults with diabetes live independently, have an engaged and available caregiver, or live in a skilled nursing facility, assisted living facility, or group home (and what level of assistance for medication taking and glucose monitoring is available in these facilities).",
+   "ko": "치료 선택 시에는 당뇨병이 있는 고령자가 독립적으로 생활하는지, 적극적으로 관여하며 도움을 줄 수 있는 돌봄 제공자가 있는지, 또는 전문 요양 시설, 생활 보조 시설 또는 그룹홈에 거주하는지(그리고 이러한 시설에서 약물 복용 및 혈당 모니터링에 대해 어느 수준의 도움을 받을 수 있는지)도 고려해야 한다."
+  },
+  "a631dd7d68241f47586efc76f4a098ce205e316a": {
+   "src": "ADA 2026 Rec 5.19 (B) · S93",
+   "en": "Counsel people with diabetes about the signs, symptoms, and self-management of delayed hypoglycemia and the importance of monitoring glucose after drinking alcohol to reduce hypoglycemia risk, especially when using insulin or insulin secretagogues.",
+   "ko": "특히 인슐린 또는 인슐린 분비촉진제를 사용하는 경우, 당뇨병 환자에게 지연성 저혈당의 징후, 증상 및 자가관리, 그리고 저혈당 위험을 줄이기 위해 음주 후 혈당을 모니터링하는 것의 중요성에 대해 상담한다."
+  },
+  "a68601ab62869b132905ca317e0573aff8f70073": {
+   "src": "ADA 2026 Fig. 9.5 · S198",
+   "en": "Consider clinical signals to evaluate for overbasalization and need to consider adjunctive therapies (e.g., elevated bedtime-to-morning and/or postprandial-to-preprandial differential, hypoglycemia [aware or unaware], high glucose variability)",
+   "ko": "과기저화(overbasalization) 여부와 보조 요법 고려 필요성을 평가하기 위해 임상적 신호를 고려한다(예: 취침 시–아침 및/또는 식후–식전 혈당 차이의 증가, 저혈당[자각 또는 무자각], 높은 혈당 변동성)",
+   "ko_was": "과다 기저인슐린 투여(overbasalization) 여부와 보조 요법 고려 필요성을 평가하기 위해 임상적 신호를 고려한다(예: 취침 시–아침 및/또는 식후–식전 혈당 차이의 증가, 저혈당[자각 또는 무자각], 높은 혈당 변동성)",
+   "rev": "2026-12-09 임상 검토"
+  },
+  "a6e115fbc87841b927bd23ac51c5dc5b73f060a4": {
+   "src": "ADA/EASD 2026 text · p.15",
+   "en": "GLP-1–based therapies may increase the risk of progression of diabetic retinopathy, perhaps related to rapid improvement in glucose levels, so baseline and ongoing retinal monitoring is recommended",
+   "ko": "GLP-1 기반 치료는 아마도 혈당 수치의 급격한 개선과 관련하여 당뇨병성 망막병증의 진행 위험을 증가시킬 수 있으므로, 기저 시점 및 지속적인 망막 모니터링이 권고된다"
+  },
+  "a6ed5c2c264e373204cbb000c3257d72d7eb5a0b": {
+   "src": "ADA 2026 Sec 9 text · S189",
+   "en": "As noted in Table 4.1, examination of insulin administration sites for the presence of lipohypertrophy, as well as assessment of administration device use and injection technique, are key components of a comprehensive diabetes evaluation and treatment plan",
+   "ko": "표 4.1에 언급된 바와 같이, 지방비대 여부에 대한 인슐린 투여 부위 진찰과 투여 기구 사용 및 주사 기법의 평가는 포괄적인 당뇨병 평가와 치료 계획의 핵심 구성요소이다"
+  },
+  "a72ee4436f895caae0ec190139284d321591f6c5": {
+   "src": "ADA 2026 Table 4.1 · S64",
+   "en": "Medication-taking behavior, including rationing of medications and/or medical equipment",
+   "ko": "약물 및/또는 의료 기기를 아껴 쓰는 것을 포함한 약물 복용 행동"
+  },
+  "a75584219d603df34437dd8b4eb8a874ade80ad4": {
+   "src": "ADA 2026 Fig. 9.5 · S198",
+   "en": "Start 10 units per day or",
+   "ko": "하루 10단위로 시작하거나",
+   "ko_was": "하루 10 units로 시작하거나",
+   "rev": "2026-12-09 임상 검토"
+  },
+  "a770b865ab94bb99cfa6dfdb8cba1ad0828aa45c": {
+   "src": "ADA/EASD 2026 text · p.32",
+   "en": "Currently, in people with type 2 diabetes where GLP-1–based therapy is desired for glycemic or cardiovascular benefit but weight loss is not desired, dulaglutide may be preferred.",
+   "ko": "현재로서는, 혈당 또는 심혈관 이득을 위해 GLP-1 기반 치료는 원하지만 체중 감소는 원하지 않는 제2형 당뇨병 환자에서 dulaglutide가 선호될 수 있다."
+  },
+  "a826b4a56e66c9dee3055b43fbadd2ba362d9f1b": {
+   "src": "ADA 2026 Table 9.2 · S193",
+   "en": "mitigate risk with sick-day planning; discontinue before scheduled surgery (e.g., 3–4 days), during critical illness, or during prolonged fasting",
+   "ko": "아픈 날(sick-day) 관리 계획으로 위험을 완화한다; 예정된 수술 전(예: 3–4일), 중증 질환 시 또는 장기간 금식 시에는 중단한다"
+  },
+  "a82ab6b63c8b3184f906adfea6c6d0589178fb88": {
+   "src": "ADA 2026 Rec 12.14 (A) · S263",
+   "en": "The presence of retinopathy is not a contraindication to aspirin therapy for cardioprotection, as aspirin does not increase the risk of retinal hemorrhage.",
+   "ko": "aspirin은 망막 출혈 위험을 증가시키지 않으므로, 망막병증이 있는 것은 심장 보호를 위한 aspirin 요법의 금기가 아니다."
+  },
+  "a85f6c433d5c092bc9bd712de7000cef40886833": {
+   "src": "ADA 2026 Fig. 9.4 · S188",
+   "en": "To avoid therapeutic inertia, reassess and modify treatment regularly",
+   "ko": "치료 관성을 피하기 위해 정기적으로 치료를 재평가하고 조정한다"
+  },
+  "a87dfc4809cf8bb935c5ad49bee14ba7eecae6cc": {
+   "src": "ADA 2026 Sec 5 text · S97",
+   "en": "Associated risks of alcohol consumption include hypoglycemia and/or delayed hypoglycemia",
+   "ko": "알코올 섭취와 관련된 위험에는 저혈당 및/또는 지연성 저혈당이 포함된다"
+  },
+  "a8b49b33171c660e05c93566f031a0c07d4a2e1e": {
+   "src": "ADA 2026 Rec 10.2 (A) · S217",
+   "en": "Counsel all people with hypertension and diabetes to monitor their blood pressure at home after appropriate education.",
+   "ko": "고혈압과 당뇨병이 있는 모든 사람에게 적절한 교육 후 가정에서 혈압을 모니터링하도록 상담한다."
+  },
+  "a93364b94425871d94ba9fc38cbadae02dd9d2e9": {
+   "src": "ADA 2026 Sec 5 text · S95",
+   "en": "a well-formulated ketogenic eating pattern (20–50 g total carbohydrate/day",
+   "ko": "잘 구성된 케톤생성 식사 패턴(총 탄수화물 20–50 g/일"
+  },
+  "a96596f18417621e3b7d47f3627ebd803aef4801": {
+   "src": "ADA 2026 Sec 10 text · S228",
+   "en": "Current evidence from randomized trials does not support cardiovascular risk reduction for other n-3 fatty acids, and results of the REDUCE-IT trial should not be extrapolated to other products",
+   "ko": "무작위 배정 시험의 현재 근거는 다른 n-3 지방산의 심혈관 위험 감소를 뒷받침하지 않으며, REDUCE-IT 시험의 결과를 다른 제품에 외삽해서는 안 된다"
+  },
+  "ab46cfdd336ececbed163e77c40476acdba63d8f": {
+   "src": "ADA 2026 Sec 6 text · S139",
+   "en": "Individuals at risk for hypoglycemia are those treated with insulin, sulfonylureas, or meglitinides; clinically significant hypoglycemia is rare among individuals taking other diabetes medication classes",
+   "ko": "저혈당 위험이 있는 사람은 인슐린, 설포닐우레아 또는 메글리티나이드로 치료받는 사람이며, 다른 계열의 당뇨병 약제를 복용하는 사람에서는 임상적으로 유의한 저혈당이 드물다"
+  },
+  "aba71633bbcee2440b9810e7d0217590f1301921": {
+   "src": "ADA 2026 Rec 5.36 (B) · S102",
+   "en": "Counsel most adults with type 1 diabetes C and type 2 diabetes B to engage in 150 min or more of moderate- to vigorous-intensity aerobic activity per week, spread over at least 3 days/week, with no more than 2 consecutive days without activity.",
+   "ko": "제1형 당뇨병 C 및 제2형 당뇨병 B가 있는 대부분의 성인에게 주당 150분 이상의 중등도~고강도 유산소 활동을 주당 최소 3일에 걸쳐 나누어 하고, 활동하지 않는 날이 연속 2일을 넘지 않도록 상담한다."
+  },
+  "abd630a01c3e4cf5657521b9f4d70a52bf3ef0c1": {
+   "src": "ADA/EASD 2026 text · p.5",
+   "en": "A target of 48 mmol/mol (6.5%) or lower may be more appropriate for adults with type 2 diabetes who are managed with lifestyle/diet alone or in combination with medication that is not associated with hypoglycemia",
+   "ko": "생활습관/식사 요법만으로 또는 저혈당과 관련되지 않은 약제와 병용하여 관리되는 제2형 당뇨병이 있는 성인에게는 48 mmol/mol(6.5%) 이하의 목표가 더 적절할 수 있다"
+  },
+  "ac42fbf9f1883ec349bf0359ac50be3f567e8dba": {
+   "src": "ADA 2026 Table 13.2 · S284",
+   "en": "Limited remaining life expectancy makes benefit minimal",
+   "ko": "제한된 잔여 기대여명으로 인해 이점이 미미하다"
+  },
+  "aeaa6e071e393acd9c20d37c5d63be24fe29f9a1": {
+   "src": "ADA 2026 Rec 10.4 (A) · S218",
+   "en": "If it can be safely attained, the on-treatment blood pressure goal is <130/80 mmHg; a systolic blood pressure goal <120 mmHg should be encouraged in individuals with high cardiovascular or kidney risk.",
+   "ko": "안전하게 달성할 수 있다면 치료 중 혈압 목표는 <130/80 mmHg이며, 심혈관 또는 신장 위험이 높은 사람에서는 수축기 혈압 목표 <120 mmHg가 장려되어야 한다."
+  },
+  "aefca2d32baa5677a06902172fa5a6f48904fa5d": {
+   "src": "ADA 2026 Rec 13.14c (B) · S285",
+   "en": "Simplify complex treatment plans (especially insulin) to reduce the risk of hypoglycemia and polypharmacy and to decrease treatment burden.",
+   "ko": "저혈당 및 다약제 복용의 위험을 줄이고 치료 부담을 감소시키기 위해 복잡한 치료 계획(특히 인슐린)을 단순화한다."
+  },
+  "af391306ed77acdbc3faf9c299ce4ab56da37529": {
+   "src": "ADA 2026 Sec 9 text · S201",
+   "en": "Clinical signals that should prompt evaluation for overbasalization include high bedtime-to-morning or postprandial-to-preprandial glucose differential (e.g., bedtime-to-morning glucose differential ≥50 mg/dL [≥2.8 mmol/L]), hypoglycemia (aware or unaware), and high glucose variability.",
+   "ko": "과기저화(overbasalization) 평가의 계기가 되어야 하는 임상 신호에는 큰 취침 전–아침 또는 식후–식전 혈당 차이(예: 취침 전–아침 혈당 차이 ≥50 mg/dL [≥2.8 mmol/L]), 저혈당(자각 또는 무자각), 높은 혈당 변동성이 포함된다."
+  },
+  "b045323e603304cda849cddbeda5ab306e6be951": {
+   "src": "ADA 2026 Sec 6 text · S135",
+   "en": "These trials found lower rates of microvascular complications in the intervention arms",
+   "ko": "이 임상시험들은 중재군에서 미세혈관 합병증 발생률이 더 낮음을 확인하였다"
+  },
+  "b0719c94dcf18b4ca553d171afd5b7dea139d92a": {
+   "src": "ADA 2026 Rec 4.24 (B) · S76",
+   "en": "Refer adults with type 2 diabetes or prediabetes at higher risk for significant liver fibrosis (i.e., as indicated by FIB-4, liver stiffness measurement, or ELF) to a gastroenterologist or hepatologist for further evaluation and management.",
+   "ko": "유의한 간섬유화의 위험이 더 높은(즉, FIB-4, 간 경직도 측정 또는 ELF로 시사되는) 제2형 당뇨병 또는 당뇨병전단계 성인은 추가 평가 및 관리를 위해 소화기내과 전문의 또는 간 전문의에게 의뢰한다."
+  },
+  "b198f41989779745e91443afd401d830cddcc84b": {
+   "src": "ADA 2026 Sec 10 text · S233",
+   "en": "screening is recommended for asymptomatic PAD using ankle-brachial index in people with diabetes in whom a diagnosis of PAD may help further intensify pharmacologic therapies and improve cardiovascular and limb outcomes",
+   "ko": "PAD 진단이 약물 치료를 더 강화하고 심혈관 및 사지 결과를 개선하는 데 도움이 될 수 있는 당뇨병 환자에게는 발목-상완 지수를 이용한 무증상 PAD 선별검사가 권고된다"
+  },
+  "b1dbedeba17ad9bfcff70cdf32bfa12592c77981": {
+   "src": "ADA 2026 Rec 10.17 (A) · S223",
+   "en": "Obtain a lipid profile at initiation of statins or other lipid-lowering therapy, 4–12 weeks after initiation or a change in dose, and annually thereafter, as it facilitates monitoring the response to therapy and informs medication-taking behavior.",
+   "ko": "스타틴 또는 다른 지질강하 치료를 시작할 때, 시작 또는 용량 변경 4–12주 후, 그리고 이후 매년 지질 검사를 시행하는데, 이는 치료 반응의 모니터링을 용이하게 하고 복약 행동에 대한 정보를 제공하기 때문이다."
+  },
+  "b21cf7bb7164ca51718bb42e7cce7b98f9975862": {
+   "src": "ADA 2026 Sec 6 text · S141",
+   "en": "Health care professionals should counsel individuals with diabetes to treat hypoglycemia with fast-acting carbohydrates at the hypoglycemia alert value of 70 mg/dL (3.9 mmol/L) or less",
+   "ko": "의료진은 당뇨병이 있는 사람에게 저혈당 경고 수치인 70 mg/dL (3.9 mmol/L) 이하에서 속효성 탄수화물로 저혈당을 치료하도록 상담해야 한다"
+  },
+  "b2fc12b4b0ab9273a6bfba76d19ecaf7fcfdd3a3": {
+   "src": "ADA/EASD 2026 text · p.22",
+   "en": "SGLT2 inhibitors should form the foundation for heart failure/CKD protection",
+   "ko": "SGLT2 억제제는 심부전/CKD 보호의 기반이 되어야 한다"
+  },
+  "b3c312c59ed2d61e714761d2ed3c12f5b3020ec9": {
+   "src": "ADA 2026 Sec 10 text · S236",
+   "en": "To decrease the risk of ketoacidosis when using SGLT inhibition in people with diabetes, it is recommended that clinicians assess the underlying susceptibility; provide education regarding the risks, symptoms, and prevention strategies",
+   "ko": "당뇨병 환자에서 SGLT 억제 치료를 사용할 때 케톤산증 위험을 줄이기 위해, 임상의가 기저 취약성을 평가하고, 위험, 증상 및 예방 전략에 관한 교육을 제공하는 것이 권고된다"
+  },
+  "b458a74a6ef747538d11d541e33c728b14d1808f": {
+   "src": "ADA 2026 Rec 6.2 (E) · S132",
+   "en": "Assess glycemic status at least two times a year, and more frequently (e.g., every 3 months) for individuals not meeting glycemic goals or with recent treatment changes, frequent or severe hypoglycemia or hyperglycemia, or changes in health status",
+   "ko": "혈당 상태를 최소 1년에 2회 평가하고, 혈당 목표에 도달하지 못했거나 최근 치료 변경, 잦거나 심한 저혈당 또는 고혈당, 또는 건강 상태 변화가 있는 사람에서는 더 자주(예: 3개월마다) 평가한다"
+  },
+  "b50de1b5f855938ad03f4185ce27ffb6b952d365": {
+   "src": "ADA 2026 Sec 6 text · S140",
+   "en": "Rates of hypoglycemia are highest for individuals treated with intensive insulin therapy (including multiple daily injections of insulin, continuous subcutaneous insulin infusion, or automated insulin delivery systems), followed by basal insulin, followed by sulfonylureas or meglitinides.",
+   "ko": "저혈당 발생률은 집중 인슐린 치료(1일 다회 인슐린 주사, 지속 피하 인슐린 주입 또는 자동 인슐린 전달 시스템 포함)를 받는 환자에서 가장 높고, 그다음은 기저 인슐린, 그다음은 설포닐우레아 또는 메글리티나이드 순이다."
+  },
+  "b5c791f72c2422f45e354ac883e566ea2887486f": {
+   "src": "ADA 2026 Rec 5.28 (B) · S93",
+   "en": "Counsel people using fixed insulin doses about consistent patterns of carbohydrate intake with respect to time and amount while considering the insulin action time, as it can result in improved glycemia and reduce the risk for hypoglycemia.",
+   "ko": "혈당 개선과 저혈당 위험 감소를 가져올 수 있으므로, 고정 용량의 인슐린을 사용하는 사람에게는 인슐린 작용 시간을 고려하면서 시간과 양 측면에서 일관된 탄수화물 섭취 패턴에 대해 상담한다."
+  },
+  "b6434c28b8097b3cf0614737a71d3c76008d8a06": {
+   "src": "ADA 2026 Sec 5 text · S107",
+   "en": "In some people with diabetes, hypoglycemia after exercise may occur and last for several hours due to increased insulin sensitivity.",
+   "ko": "일부 당뇨병 환자에서는 인슐린 감수성 증가로 인해 운동 후 저혈당이 발생하여 수 시간 동안 지속될 수 있다."
+  },
+  "b6c63e8a38870599f4d52551a49a712884e3e824": {
+   "src": "ADA 2026 Rec 4.22a (B) · S75",
+   "en": "Screen adults with type 2 diabetes or with prediabetes, particularly those with obesity or other cardiometabolic risk factors or established cardiovascular disease, for their risk of having or developing cirrhosis",
+   "ko": "제2형 당뇨병 또는 당뇨병전단계가 있는 성인, 특히 비만 또는 기타 심장대사 위험인자가 있거나 확립된 심혈관질환이 있는 성인에서 간경변증이 있거나 발생할 위험을 선별검사한다"
+  },
+  "b7e9214e0d6351938362b4f3bc24c322a74fadbf": {
+   "src": "ADA 2026 Sec 13 text · S287",
+   "en": "GLP-1 RAs are therefore not preferred in older adults experiencing unexplained weight loss or undernutrition",
+   "ko": "따라서 설명되지 않는 체중 감소 또는 영양부족을 겪고 있는 고령자에서는 GLP-1 RA가 선호되지 않는다"
+  },
+  "b922c6fb6140862503a65f4911fd73275820452f": {
+   "src": "ADA 2026 Fig. 9.5 · S198",
+   "en": "Increase dose by 1–2 units insulin dose or 10–15% twice weekly",
+   "ko": "주 2회 인슐린 용량을 1–2단위 또는 10–15%씩 증량한다"
+  },
+  "b954b623b19a5c6426a252a6d5d2a21f5acc0413": {
+   "src": "ADA 2026 Rec 8.12 (A) · S168",
+   "en": "Short-term nutrition intervention using structured, very-low-calorie meals (800–1,000 kcal/day) should be prescribed only to carefully selected individuals by trained practitioners in medical settings with close monitoring.",
+   "ko": "구조화된 초저열량 식사(800–1,000 kcal/day)를 이용한 단기 영양 중재는 신중하게 선택된 사람에게만, 면밀한 모니터링이 이루어지는 의료 환경에서 훈련된 전문가가 처방해야 한다."
+  },
+  "b9fd152078bf9bbae2edbc5fb746435f517b6c40": {
+   "src": "ADA 2026 Sec 6 text · S135",
+   "en": "Goals should be individualized based on duration of diabetes, age and life expectancy, comorbid conditions, known cardiovascular disease or advanced microvascular complications, impaired awareness of hypoglycemia, and individual considerations",
+   "ko": "목표는 당뇨병 유병 기간, 연령 및 기대여명, 동반 질환, 알려진 심혈관 질환 또는 진행된 미세혈관 합병증, 저혈당 인지 저하, 그리고 개인적 고려사항에 근거하여 개별화되어야 한다"
+  },
+  "ba2f1fcaf663fb79656c8966d855c8a7eee67dfc": {
+   "src": "ADA 2026 Rec 10.44g (A) · S231",
+   "en": "In individuals with diabetes, guideline-directed medical therapy for myocardial infarction and symptomatic stage C heart failure is recommended with ACE inhibitors or ARBs (including ARBs and neprilysin inhibitors), MRAs, β-blockers, and SGLT2 inhibitors.",
+   "ko": "당뇨병 환자에서 심근경색 및 증상성 C단계 심부전에는 ACE 억제제 또는 ARB(ARB와 네프릴리신 억제제 포함), 무기질코르티코이드 수용체 길항제(MRA), 베타차단제(β-blocker), SGLT2 억제제를 이용한 가이드라인 지향 약물치료가 권고된다."
+  },
+  "ba3730e6779ed13f4d6248a3b23d756797232015": {
+   "src": "ADA 2026 Sec 6 text · S141",
+   "en": "If structured education is not available, clinicians should educate individuals at risk for hypoglycemia on hypoglycemia definitions, situations that may precipitate hypoglycemia (e.g., fasting, delayed meals, physical activity, and illness)",
+   "ko": "구조화된 교육을 이용할 수 없는 경우, 임상의는 저혈당 위험이 있는 사람에게 저혈당의 정의, 저혈당을 유발할 수 있는 상황(예: 금식, 식사 지연, 신체활동, 질병)을 교육해야 한다"
+  },
+  "ba53da716c7152a7ecbac021facda1f4501110c9": {
+   "src": "ADA 2026 Sec 6 text · S141",
+   "en": "People taking acarbose should treat hypoglycemia with only pure glucose, as acarbose inhibits sucrose breakdown, potentially delaying correction of hypoglycemia if sucrose-containing carbohydrates are used",
+   "ko": "acarbose를 복용하는 사람은 순수 포도당으로만 저혈당을 치료해야 하는데, acarbose는 자당 분해를 억제하므로 자당이 함유된 탄수화물을 사용하면 저혈당 교정이 지연될 수 있기 때문이다"
+  },
+  "bad297b8340f982e5ddd7d1dd71bd66fe67bae91": {
+   "src": "ADA 2026 Table 9.2 · S194",
+   "en": "GLP-1 RAs (SQ; semaglutide also available in oral formulation)",
+   "ko": "GLP-1 RA(피하주사; semaglutide는 경구 제형으로도 사용 가능)"
+  },
+  "baf24953250ee26a81438fee439f884c43208d0e": {
+   "src": "ADA 2026 Table 9.2 · S193",
+   "en": "Glucose-lowering effect is minimal at eGFR <45 mL/min/1.73 m^2",
+   "ko": "eGFR <45 mL/min/1.73 m^2에서는 혈당 강하 효과가 미미하다"
+  },
+  "bb3145031a47963eb96cc28d7b5b64b3a5449258": {
+   "src": "ADA 2026 Rec 8.9 (A) · S168",
+   "en": "Use nutritional plans that create an energy deficit, while still following general nutritional guidance, to achieve weight loss.",
+   "ko": "체중 감량을 달성하기 위해, 일반적인 영양 지침을 따르면서도 에너지 결핍을 만드는 영양 계획을 사용한다."
+  },
+  "bb9c1926dde270dbf9ccaa85f3f102f1f5679fb0": {
+   "src": "ADA 2026 Table 9.2 · S193",
+   "en": "Benefit: canagliflozin, dapagliflozin, empagliflozin, ertugliflozin",
+   "ko": "심부전 이점: canagliflozin, dapagliflozin, empagliflozin, ertugliflozin",
+   "ko_was": "이득: canagliflozin, dapagliflozin, empagliflozin, ertugliflozin",
+   "rev": "2026-12-09 임상 검토"
+  },
+  "bc0149c43fd71ceec9511ae251327fe2eb261a6f": {
+   "src": "ADA 2026 Sec 6 text · S143",
+   "en": "clinicians should provide detailed instructions on insulin dose adjustments in the setting of illness or fasting to prevent DKA occurrence and worsening",
+   "ko": "임상의는 DKA의 발생 및 악화를 예방하기 위해 질병 또는 금식 상황에서의 인슐린 용량 조정에 관한 상세한 지침을 제공해야 한다"
+  },
+  "bc22a9b8e0e28b76ffe7ab68abc6d5ab63f61026": {
+   "src": "ADA 2026 Sec 12 text · S262",
+   "en": "Retinopathy status should be assessed when glucose-lowering therapies are intensified, such as those using GLP-1 RAs, since rapid reductions in A1C have been shown to be associated with a risk of initial worsening of retinopathy",
+   "ko": "GLP-1 수용체 작용제(GLP-1 RA)를 사용하는 치료와 같이 혈당강하 치료를 강화할 때에는 망막병증 상태를 평가해야 하는데, A1C의 급격한 감소가 망막병증의 초기 악화 위험과 관련된 것으로 나타났기 때문이다"
+  },
+  "bc3efe6461b414b9448382b56198a90c9a7bffc6": {
+   "src": "ADA 2026 Sec 9 text · S208",
+   "en": "Risk factors for DKA in individuals with either type 1 or type 2 diabetes treated with SGLT inhibitors include very-low-carbohydrate eating patterns, prolonged fasting",
+   "ko": "SGLT 억제제로 치료받는 제1형 또는 제2형 당뇨병이 있는 사람에서 DKA의 위험인자에는 초저탄수화물 식사 패턴, 장기간의 금식이 포함된다"
+  },
+  "bc6c132ed4395a35f6c662d997e74e707f758f72": {
+   "src": "ADA 2026 Sec 5 text · S105",
+   "en": "Flexibility and balance activities serve to improve the range of motion around joints and reduce the risk of falls, respectively",
+   "ko": "유연성 활동과 균형 활동은 각각 관절 주위의 가동 범위를 개선하고 낙상 위험을 줄이는 역할을 한다"
+  },
+  "bc7d3058a8d8a5aefc620d1ba9cbdaeac6872524": {
+   "src": "ADA/EASD 2026 text (p.29) · p.29",
+   "en": "agents that promote weight loss, reduce insulin needs, and limit hypoglycemia (such as metformin, SGLT2 inhibitors, or GLP-1–based therapy) should be maintained or introduced simultaneously",
+   "ko": "체중 감소를 촉진하고 인슐린 요구량을 줄이며 저혈당을 제한하는 약제(metformin, SGLT2 억제제 또는 GLP-1 기반 치료 등)는 유지하거나 동시에 시작해야 한다"
+  },
+  "c0bcbe4a4e7a40fbc883f6637a5e9c6ce979dae4": {
+   "src": "ADA 2026 Sec 6 text · S142",
+   "en": "An essential component of hypoglycemia prevention is appropriate modification to diabetes treatment in the setting of intercurrent illness (discussed in detail below) or to prevent recurrent hypoglycemic events.",
+   "ko": "저혈당 예방의 필수 요소는 병발 질환 상황에서(아래에서 자세히 논의) 또는 반복적인 저혈당 사건을 예방하기 위해 당뇨병 치료를 적절히 조정하는 것이다."
+  },
+  "c139eb0a1d092971e41dbe42205e198b0b4afa19": {
+   "src": "ADA 2026 Rec 10.9 (A) · S221",
+   "en": "Multiple-drug therapy is generally required to achieve blood pressure goals. However, avoid any combination of ACE inhibitors, ARBs (including ARBs and neprilysin inhibitors), and direct renin inhibitors.",
+   "ko": "혈압 목표를 달성하기 위해서는 일반적으로 다제 병용 요법이 필요하다. 그러나 ACE 억제제, ARB(ARB 및 네프릴리신 억제제 포함) 및 직접 레닌 억제제 간의 어떠한 병용도 피한다."
+  },
+  "c16ac3e975936c9a3743f45aa0db19d566b60aa8": {
+   "src": "ADA 2026 Sec 10 text · S222",
+   "en": "Serum creatinine and potassium should be monitored after initiation of treatment with an ACE inhibitor or ARB, MRA, or diuretic and monitored during treatment and following uptitration of these medications, particularly among individuals with reduced glomerular filtration",
+   "ko": "ACE 억제제 또는 ARB, MRA, 이뇨제로 치료를 시작한 후 혈청 크레아티닌과 칼륨을 모니터링해야 하고, 치료 중 및 이들 약제의 증량 후에도 모니터링해야 하며, 특히 사구체 여과율이 감소한 사람에서 그러하다"
+  },
+  "c1c2d584d514dbddf491fb33253b6e898072f050": {
+   "src": "ADA 2026 Table 13.2 footnote * · S284",
+   "en": "A lower A1C goal may be set for an individual if achievable without recurrent or severe hypoglycemia or undue treatment burden.",
+   "ko": "반복적이거나 중증인 저혈당 또는 과도한 치료 부담 없이 달성할 수 있다면 개인에게 더 낮은 A1C 목표를 설정할 수 있다."
+  },
+  "c24e1a4b48807ea95e25e340d88c2cde9dab2b66": {
+   "src": "ADA 2026 Sec 9 text · S205",
+   "en": "The impact on gastric emptying with GLP-1 RAs and the dual GIP and GLP-1 RA is highest at initiation and with dosage increases and then diminishes with continued administration",
+   "ko": "GLP-1 RA와 GIP 및 GLP-1 이중 수용체 작용제가 위 배출에 미치는 영향은 투여 시작 시와 용량 증량 시에 가장 크고, 이후 투여를 지속하면서 감소한다"
+  },
+  "c29962e67466b0a4d81e329a28f5d80153978e08": {
+   "src": "ADA 2026 Rec 13.11b (B) · S285",
+   "en": "Recommend regular physical activity, including aerobic activity, weight-bearing exercise, and resistance training as tolerated in those who can safely engage in such activities, particularly to maintain lean body mass, especially in those pursuing weight loss.",
+   "ko": "이러한 활동에 안전하게 참여할 수 있는 사람에게는 견딜 수 있는 범위에서 유산소 활동, 체중 부하 운동 및 저항 운동을 포함한 규칙적인 신체 활동을 권고하며, 이는 특히 제지방량 유지를 위한 것으로 체중 감량을 추구하는 사람에서 더욱 그러하다."
+  },
+  "c2d24ac375aff851f3cc4056480bdb6cd5b6469f": {
+   "src": "ADA 2026 Sec 5 text · S107",
+   "en": "people with diabetes should be taught to check blood glucose levels and/or monitor CGM values during and after exercise, how to understand the effect of exercise on glucose, about the potential prolonged effects (depending on intensity and duration)",
+   "ko": "당뇨병이 있는 사람은 운동 중 및 운동 후에 혈당 수치를 확인하고/하거나 CGM 값을 모니터링하도록, 운동이 혈당에 미치는 영향을 이해하는 방법, (강도와 지속시간에 따라) 효과가 장시간 지속될 가능성에 대해 교육받아야 한다"
+  },
+  "c2dfe0d0d39ca0a1905efbdf7ffc4292df5df2b9": {
+   "src": "ADA 2026 Table 9.2 · S193",
+   "en": "SGLT2 inhibitors (oral) Intermediate to high No Loss (intermediate)",
+   "ko": "SGLT2 억제제(경구) — 효능: 중간~높음 · 저혈당: 없음 · 체중: 감소(중간)"
+  },
+  "c2ea15a0e5a267e276caa68aa1c6992f5e5cda70": {
+   "src": "ADA 2026 Sec 13 text · S285",
+   "en": "The goal of these programs is not weight loss but enhanced functional status.",
+   "ko": "이러한 프로그램의 목표는 체중 감량이 아니라 기능 상태의 향상이다."
+  },
+  "c407628b881d993b199b1c15d35c7981ff6682e4": {
+   "src": "ADA 2026 Rec 12.18 (B) · S265",
+   "en": "All people with diabetes should have annual 10-g monofilament testing to identify feet at risk for ulceration and amputation.",
+   "ko": "모든 당뇨병 환자는 궤양과 절단의 위험이 있는 발을 확인하기 위해 매년 10-g 모노필라멘트 검사를 받아야 한다."
+  },
+  "c4a893b4be567fb8cb21bc7e66380b9a6962e89e": {
+   "src": "ADA 2026 Table 9.2 · S193",
+   "en": "Intravascular volume depletion: attention to volume status and blood pressure, particularly when ill or fasting",
+   "ko": "혈관 내 용적 감소: 특히 아프거나 금식 중일 때 용적 상태와 혈압에 주의"
+  },
+  "c517d0715df61cc53e623cc3f851b17e31ddc7e4": {
+   "src": "ADA 2026 Fig. 6.1 · S136",
+   "en": "Favor more stringent goal Favor less stringent goal Short diabetes duration Long diabetes duration Low hypoglycemia risk High hypoglycemia risk",
+   "ko": "더 엄격한 목표 선호 / 덜 엄격한 목표 선호 — 짧은 당뇨병 유병 기간 / 긴 당뇨병 유병 기간 · 낮은 저혈당 위험 / 높은 저혈당 위험"
+  },
+  "c5df1682a4f6718b6f7b9a1f2af1416647986649": {
+   "src": "ADA 2026 Table 9.2 · S193",
+   "en": "Neutral (potential for modest loss)",
+   "ko": "중립(약간의 감소 가능성)"
+  },
+  "c5f071e336f28ba58f644a11dc93d98b4276c66e": {
+   "src": "ADA 2026 Rec 10.8 (A) · S221",
+   "en": "ACE inhibitors or angiotensin receptor blockers (ARBs) are recommended first-line therapy for hypertension in people with diabetes and albuminuria or coronary artery disease.",
+   "ko": "당뇨병과 함께 알부민뇨 또는 관상동맥질환이 있는 사람의 고혈압에는 ACE 억제제 또는 안지오텐신 수용체 차단제(ARB)가 1차 치료로 권고된다."
+  },
+  "c693b735f02d535da326060578d783e753f8f580": {
+   "src": "ADA 2026 Table 9.2 · S193",
+   "en": "SGLT2 inhibitors (oral) Intermediate to high No Loss (intermediate) Benefit: canagliflozin, empagliflozin Benefit: canagliflozin, dapagliflozin, empagliflozin, ertugliflozin",
+   "ko": "SGLT2 억제제(경구) — 효능: 중간~높음 · 저혈당: 없음 · 체중: 감소(중간) · ASCVD/MACE 이점: canagliflozin, empagliflozin · 심부전 이점: canagliflozin, dapagliflozin, empagliflozin, ertugliflozin",
+   "ko_was": "SGLT2 억제제(경구) 중간~높음 없음 감소(중간) 이점: canagliflozin, empagliflozin 이점: canagliflozin, dapagliflozin, empagliflozin, ertugliflozin",
+   "rev": "2026-12-09 임상 검토"
+  },
+  "c7481045673a599d55b7887a54a5598b5236906e": {
+   "src": "ADA 2026 Rec 9.18 (B) · S192",
+   "en": "Concurrent use of dipeptidyl peptidase 4 (DPP-4) inhibitors with a GLP-1 RA or a dual GIP and GLP-1 RA is not recommended due to lack of additional glucose lowering beyond that of a GLP-1–based therapy.",
+   "ko": "GLP-1 기반 치료의 혈당 강하 효과를 넘어서는 추가적인 혈당 강하가 없으므로, dipeptidyl peptidase 4(DPP-4) 억제제를 GLP-1 RA 또는 GIP 및 GLP-1 이중 수용체 작용제와 병용하는 것은 권고되지 않는다."
+  },
+  "c761ae4551943ce04d1757f1325bb89b6fab26af": {
+   "src": "ADA 2026 Rec 5.16 (C) · S93",
+   "en": "Assess intake of supplements, as supplementation with micronutrients (e.g., vitamins and minerals, such as magnesium or chromium) or herbs or spices (e.g., cinnamon and aloe vera) is not recommended for glycemic benefits.",
+   "ko": "혈당 개선 효과를 위한 미량영양소(예: 마그네슘 또는 크롬과 같은 비타민 및 무기질) 또는 허브나 향신료(예: 계피 및 알로에 베라)의 보충은 권고되지 않으므로, 보충제 섭취를 평가한다."
+  },
+  "c820c9753a817830f385f360eb7ffa3f65a17426": {
+   "src": "ADA 2026 Sec 5 text · S110",
+   "en": "Once diabetes distress is identified, it should be acknowledged and addressed",
+   "ko": "당뇨병 고통(diabetes distress)이 확인되면 이를 인정하고 다루어야 한다"
+  },
+  "c8d2ff7a6a55ed3dc2e2daae601c1f5aab1d191d": {
+   "src": "ADA 2026 Rec 6.10 (C) · S138",
+   "en": "Review history of hypoglycemia at every clinical encounter for all individuals at risk for hypoglycemia, and evaluate hypoglycemic events as indicated.",
+   "ko": "저혈당 위험이 있는 모든 사람에 대해 매 진료 시 저혈당 병력을 검토하고, 필요에 따라 저혈당 사건을 평가한다."
+  },
+  "c984011c337cc7332931a28ae6753ae3229e7437": {
+   "src": "ADA 2026 Rec 10.22 (B) · S223",
+   "en": "In adults with diabetes aged >75 years already on statin therapy, it is reasonable to continue statin treatment.",
+   "ko": "이미 스타틴 치료를 받고 있는 >75세의 당뇨병이 있는 성인에서는 스타틴 치료를 지속하는 것이 합리적이다."
+  },
+  "ca67dafb0c7dc4634169d1184a0e9e26670867a1": {
+   "src": "ADA 2026 Table 9.2 · S196",
+   "en": "Insulin (analogs) (SQ)",
+   "ko": "인슐린(유사체)(피하주사)"
+  },
+  "caad3e823daf848c88c3a31e430329551970b755": {
+   "src": "ADA 2026 Rec 6.16 (A) · S138",
+   "en": "Glucagon should be prescribed for all individuals taking insulin or at high risk for hypoglycemia.",
+   "ko": "인슐린을 사용하거나 저혈당 위험이 높은 모든 사람에게 글루카곤을 처방해야 한다."
+  },
+  "cb46b584e7e765fc769f2f848c472c48c3b16323": {
+   "src": "ADA 2026 Sec 6 text · S141",
+   "en": "Instructions provided with these products should include guidance to only administer oral glucose to an alert person",
+   "ko": "이러한 제품과 함께 제공되는 사용 설명서에는 의식이 명료한 사람에게만 경구 포도당을 투여하라는 지침이 포함되어야 한다"
+  },
+  "cb8ba5d2b36c3f63fb2c3db2a7f6453cc826d6f4": {
+   "src": "ADA 2026 Sec 6 text · S138",
+   "en": "Less stringent goals (e.g., A1C up to 8% [64 mmol/mol]) may be recommended for individuals with complex health status and/or limited life expectancy where benefits of more intensive treatment may not be realized",
+   "ko": "더 집중적인 치료의 이점이 실현되지 않을 수 있는, 복합적인 건강 상태 및/또는 제한된 기대여명을 가진 사람에게는 덜 엄격한 목표(예: A1C 8% [64 mmol/mol]까지)가 권고될 수 있다"
+  },
+  "cbbd925da7fe2e3c8a3da10104c408b31125bbc7": {
+   "src": "ADA 2026 Sec 6 text · S143",
+   "en": "Diabetic ketoacidosis (DKA) and the hyperglycemic hyperosmolar state (HHS) are serious, acute, and life-threatening hyperglycemic emergencies",
+   "ko": "당뇨병케톤산증(DKA)과 고혈당고삼투압상태(HHS)는 심각하고 급성이며 생명을 위협하는 고혈당 응급 상황이다"
+  },
+  "cd5206246d9cf8036e46663763a1dc8d78431695": {
+   "src": "ADA 2026 Rec 5.10 (A) · S93",
+   "en": "Provide individualized medical nutrition therapy by referring people with prediabetes or diabetes to a registered dietitian nutritionist, preferably one who has comprehensive experience in diabetes care.",
+   "ko": "당뇨병전단계 또는 당뇨병이 있는 사람을 공인 영양사, 가급적 당뇨병 관리에 폭넓은 경험이 있는 영양사에게 의뢰하여 개별화된 의학영양요법을 제공한다."
+  },
+  "cd7cdc41613e56e639bfba0dc384ad4fd6197030": {
+   "src": "ADA 2026 Sec 13 text · S288",
+   "en": "caution should be used in people with recurrent or severe urinary tract infections",
+   "ko": "재발성 또는 중증 요로감염이 있는 사람에게는 주의를 기울여야 한다"
+  },
+  "cdd070ef0cebb7dd293b89c6ae4f553f50e98dcb": {
+   "src": "ADA 2026 Sec 13 text · S282",
+   "en": "it is important to assess a person’s cognitive and functional capacity for using technology and to ensure availability of engagement and support of the care partner, if appropriate",
+   "ko": "기술을 사용하기 위한 개인의 인지 및 기능적 능력을 평가하고, 적절한 경우 돌봄 파트너의 참여와 지원을 받을 수 있도록 보장하는 것이 중요하다"
+  },
+  "ce85b85acc1722e97558b2081aea5b1dea8c7519": {
+   "src": "ADA 2026 Rec 12.18 (B) · S265",
+   "en": "Assessment for distal symmetric polyneuropathy should include a careful history and assessment of either temperature or pinprick sensation (small-fiber function) and vibration sensation using a 128-Hz tuning fork (large-fiber function).",
+   "ko": "원위부 대칭성 다발신경병증에 대한 평가에는 주의 깊은 병력 청취와 함께 온도 감각 또는 핀찌름 감각(소섬유 기능) 중 하나의 평가, 그리고 128-Hz 소리굽쇠를 이용한 진동 감각(대섬유 기능)의 평가가 포함되어야 한다."
+  },
+  "ce9f4b54513c649cafc7d1b45abdd0492a0046d6": {
+   "src": "ADA 2026 Rec 10.3 (B) · S218",
+   "en": "For people with diabetes and hypertension, blood pressure goals should be individualized through a shared decision-making process that addresses cardiovascular risk, potential adverse effects of antihypertensive medications, and individual preferences.",
+   "ko": "당뇨병과 고혈압이 있는 사람에서 혈압 목표는 심혈관 위험, 항고혈압제의 잠재적 이상반응 및 개인의 선호를 다루는 공동 의사결정 과정을 통해 개별화되어야 한다."
+  },
+  "d050d2b4ad70257d8d66ca717dc3b3f49d2fb7c5": {
+   "src": "ADA/EASD 2026 Fig. 2 · p.10",
+   "en": "Concerns over adherence and safety; may require medical support/supervision, particularly in patients taking SGLT2 inhibitors",
+   "ko": "순응도 및 안전성에 대한 우려; 특히 SGLT2 억제제를 복용하는 환자에서는 의학적 지원/감독이 필요할 수 있다"
+  },
+  "d1234354456b49862eaf0f39bf404cc15dc99cbc": {
+   "src": "ADA 2026 Sec 5 text · S98",
+   "en": "limiting intake to ≤2 drinks a day for men or ≤1 drink a day for women",
+   "ko": "섭취를 남성은 하루 ≤2잔, 여성은 하루 ≤1잔으로 제한하는 것"
+  },
+  "d187af7065eb72f8005bd1e1ea4f55a9f25f6799": {
+   "src": "ADA 2026 Rec 11.12a (A) · S257",
+   "en": "Individuals should be referred for evaluation by a nephrologist if they have rapidly increasing urinary albumin levels and/or rapidly decreasing eGFR and/or if the eGFR is <30 mL/ min/1.73 m2.",
+   "ko": "소변 알부민 수치가 빠르게 증가하는 경우 및/또는 eGFR이 빠르게 감소하는 경우 및/또는 eGFR이 <30 mL/min/1.73 m2인 경우, 신장내과 전문의의 평가를 받도록 의뢰해야 한다."
+  },
+  "d1b8fdeb530d7d089b6b9e68a77532e070945cba": {
+   "src": "ADA 2026 Sec 6 text · S138",
+   "en": "Switching a high-hypoglycemia-risk medication to lower-hypoglycemia-risk therapy (see section 9, “Pharmacologic Approaches to Glycemic Treatment”) should be considered if needed to achieve individualized glycemic goals",
+   "ko": "개별화된 혈당 목표를 달성하는 데 필요하다면, 저혈당 위험이 높은 약제를 저혈당 위험이 더 낮은 치료(섹션 9, “혈당 치료의 약물학적 접근” 참조)로 전환하는 것을 고려해야 한다"
+  },
+  "d20f5b09bbc23627f48bffce874bf15c3b515d85": {
+   "src": "ADA 2026 Table 9.2 (DPP-4 inhibitors) · S195",
+   "en": "Postmarketing concerns about joint pain (consider discontinuing if debilitating and other treatment options are feasible) and bullous pemphigoid (discontinue if suspected) reversible upon discontinuation",
+   "ko": "관절통(일상 기능을 심하게 저해하고 다른 치료 선택지가 가능하면 중단을 고려) 및 수포성 유사천포창(의심되면 중단)에 대한 시판 후 우려; 중단 시 가역적"
+  },
+  "d22bb3b3db9dc310a5a4396e0d5f57049512744e": {
+   "src": "ADA 2026 Rec 10.11 (B) · S221",
+   "en": "Monitor for drop in eGFR and for increase in serum potassium levels at initiation and periodically as clinically appropriate when ACE inhibitors, ARBs, and mineralocorticoid receptor antagonists (MRAs) are used.",
+   "ko": "ACE 억제제, ARB 및 무기질코르티코이드 수용체 길항제(MRA)를 사용할 때에는 시작 시점과 이후 임상적으로 적절한 주기로 eGFR 감소와 혈청 칼륨 수치 증가를 모니터링한다."
+  },
+  "d358cb474d6324d090178e64cb0cf786261945cf": {
+   "src": "ADA 2026 Table 4.1 · S65",
+   "en": "Blood pressure determination",
+   "ko": "혈압 측정"
+  },
+  "d3cc09384fa40820591f6d0e1c5cbb9e95bda2d2": {
+   "src": "ADA 2026 Sec 6 text · S139",
+   "en": "Individuals at risk for hypoglycemia are those treated with insulin, sulfonylureas, or meglitinides",
+   "ko": "저혈당 위험이 있는 사람은 인슐린, 설포닐우레아(SU) 또는 메글리티나이드로 치료받는 사람이다"
+  },
+  "d4af769888f06fc14bb407905712c3762a86057b": {
+   "src": "ADA 2026 Rec 4.22a (B) · S76",
+   "en": "even if they have normal liver enzymes",
+   "ko": "간효소 수치가 정상이더라도"
+  },
+  "d6155fd7850ff3b8adc2923c3b2c7c9ccd67b974": {
+   "src": "ADA 2026 Rec 9.10 (A) · S190",
+   "en": "The glycemic benefits of SGLT2 inhibitors are reduced at eGFR <45 mL/min/1.73 m2.",
+   "ko": "eGFR <45 mL/min/1.73 m2에서는 SGLT2 억제제의 혈당 조절 이점이 감소한다."
+  },
+  "d62bf54bfd3aa30b02d524c00a0ae7c7aefa9bbb": {
+   "src": "ADA 2026 Rec 5.18 (B) · S93",
+   "en": "Advise adults with diabetes and those at risk for diabetes who consume alcohol to not exceed the recommended daily limits.",
+   "ko": "당뇨병이 있거나 당뇨병 위험이 있는 성인 중 음주하는 사람에게 권장 일일 한도를 초과하지 않도록 조언한다."
+  },
+  "d659d9d973a07236fc8b3c3aa74ec02bb7a3341b": {
+   "src": "ADA 2026 Rec 9.17 (A) · S192",
+   "en": "When initiating a new glucose-lowering medication, reassess the need for and/or dose of medications with higher hypoglycemia risk (i.e., sulfonylureas, meglitinides, and insulin) to minimize the risk of hypoglycemia and treatment burden.",
+   "ko": "새로운 혈당강하제를 시작할 때는 저혈당 위험과 치료 부담을 최소화하기 위해 저혈당 위험이 더 높은 약제(즉, 설포닐우레아, 메글리티나이드, 인슐린)의 필요성 및/또는 용량을 재평가한다."
+  },
+  "d664ed5227dd80956d7f857997fb15bfda08075e": {
+   "src": "ADA 2026 Sec 9 text · S199",
+   "en": "For those already treated with metformin, the dose of metformin should be reduced once eGFR is <45 mL/min/1.73 m2 and should be stopped once eGFR is <30 mL/min/1.73 m2",
+   "ko": "이미 metformin으로 치료 중인 환자에서는 eGFR이 <45 mL/min/1.73 m2가 되면 metformin 용량을 감량해야 하며, eGFR이 <30 mL/min/1.73 m2가 되면 중단해야 한다"
+  },
+  "d74bca85db8b08cb1b5ba1c53b1dd6f411b194a3": {
+   "src": "ADA 2026 Rec 5.43 (C) · S109",
+   "en": "Implement screening protocols for psychosocial concerns, preferably using age-appropriate standardized and validated tools. Screen at least annually or when there is a change in health status, treatment, or life circumstances.",
+   "ko": "가급적 연령에 적합하고 표준화되었으며 타당도가 검증된 도구를 사용하여 심리사회적 문제에 대한 선별검사 프로토콜을 시행한다. 최소 연 1회, 또는 건강 상태, 치료 또는 생활 환경에 변화가 있을 때 선별검사를 한다."
+  },
+  "d7f428e49b7ce286538338523990c2a10eb91041": {
+   "src": "ADA 2026 Table 9.2 (SGLT2 inhibitors) · S193",
+   "en": "Urosepsis and pyelonephritis: evaluate individuals for signs and symptoms of urinary tract infections and treat promptly",
+   "ko": "요로패혈증 및 신우신염: 요로감염의 징후와 증상이 있는지 평가하고 신속히 치료한다"
+  },
+  "d7f5b6604a653e65e6bd98da67511ef670a7f25f": {
+   "src": "ADA 2026 Rec 10.6 (A) · S221",
+   "en": "In individuals with confirmed office-based blood pressure ≥130/80 mmHg, pharmacologic therapy should be initiated and titrated to achieve their individualized blood pressure goal.",
+   "ko": "진료실 혈압이 ≥130/80 mmHg로 확인된 사람에서는 개별화된 혈압 목표에 도달하도록 약물 치료를 시작하고 용량을 조절해야 한다."
+  },
+  "d85b376ac64d3e7f9101da92a7c8486d10a9e1a4": {
+   "src": "ADA 2026 Sec 9 text · S196",
+   "en": "In general, higher-efficacy approaches, including combination therapy, have greater likelihood of achieving treatment goals",
+   "ko": "일반적으로 병용요법을 포함하여 효능이 더 높은 접근법이 치료 목표에 도달할 가능성이 더 크다"
+  },
+  "d85b674c4323795c9c7e487c19242ea295529886": {
+   "src": "ADA 2026 Rec 6.4 (B) · S135",
+   "en": "Lower A1C goals (e.g., <6.5% [<48 mmol/mol]) may be appropriate for individuals with diabetes with good health and function and low treatment risks (e.g., hypoglycemia) and burdens (see Fig. 6.1).",
+   "ko": "더 낮은 A1C 목표(예: <6.5% [<48 mmol/mol])는 건강 상태와 기능이 양호하고 치료 위험(예: 저혈당)과 부담이 낮은 당뇨병 환자에게 적절할 수 있다(그림 6.1 참조)."
+  },
+  "d878ce9d822fa23b1d95b54c113cb83ed17dccc9": {
+   "src": "ADA 2026 Sec 8 text · S170",
+   "en": "Dipeptidyl peptidase 4 inhibitors, centrally acting dopamine agonist (bromocriptine), α-glucosidase inhibitors, and bile acid sequestrants (colesevelam) are considered weight neutral. In contrast, insulin secretagogues (sulfonylureas and meglitinides), thiazolidinediones, and insulin are often associated with weight gain",
+   "ko": "Dipeptidyl peptidase 4 억제제, 중추 작용 dopamine 작용제(bromocriptine), α-glucosidase 억제제 및 담즙산 결합제(colesevelam)는 체중 중립적인 것으로 간주된다. 반면, insulin 분비촉진제(sulfonylurea 및 meglitinide), thiazolidinedione 및 insulin은 흔히 체중 증가와 관련된다"
+  },
+  "d92709ce6808b53ecb7f702af441be9fcf346a6c": {
+   "src": "ADA 2026 Sec 10 text · S229",
+   "en": "who are not at increased risk of bleeding (e.g., older age, anemia, or kidney disease)",
+   "ko": "출혈 위험 증가(예: 고령, 빈혈 또는 신장질환)가 없는 사람"
+  },
+  "d92f0264bd8f205ce9e853f3a2b585dcdc061abf": {
+   "src": "ADA 2026 Rec 10.27 (B) · S223",
+   "en": "Addition of ezetimibe or a PCSK9 inhibitor with proven benefit in this population is recommended if this goal is not achieved on maximum tolerated statin therapy.",
+   "ko": "최대 내약 statin 치료로 이 목표에 도달하지 못하면, 이 집단에서 이점이 입증된 ezetimibe 또는 PCSK9 억제제를 추가하는 것이 권고된다."
+  },
+  "da1eb3fd68d3d39bd207773bf7fa691308bb1d75": {
+   "src": "ADA 2026 Rec 10.28a (E) · S223",
+   "en": "For individuals who do not tolerate the intended statin intensity, the maximum tolerated statin dose should be used.",
+   "ko": "의도한 statin 강도를 견디지 못하는 사람에게는 최대 내약 statin 용량을 사용해야 한다."
+  },
+  "da33772abcab57dff39e9c1e7a34fa347bf21dc3": {
+   "src": "ADA 2026 Rec 6.13 (B) · S138",
+   "en": "Consider an individual’s risk for hypoglycemia (see Table 6.5) when selecting diabetes medications and glycemic goals.",
+   "ko": "당뇨병 약제와 혈당 목표를 선택할 때 개인의 저혈당 위험(표 6.5 참조)을 고려한다."
+  },
+  "da3974ac03770b2017d31dc3e5a1628fb7f8c8d9": {
+   "src": "ADA 2026 Rec 4.31b (B) · S78",
+   "en": "Statin therapy is safe in adults with type 2 diabetes and compensated cirrhosis from MASLD and should be initiated or continued for cardiovascular risk reduction as clinically indicated.",
+   "ko": "statin 치료는 제2형 당뇨병과 MASLD로 인한 대상성 간경변증이 있는 성인에서 안전하며, 임상적으로 적응이 되는 경우 심혈관 위험 감소를 위해 시작하거나 지속해야 한다."
+  },
+  "dac6239893c967e16deacdc7114b9f83730a87de": {
+   "src": "ADA 2026 Rec 13.7c (C) · S282",
+   "en": "Older adults with very complex or poor health receive minimal benefit from stringent glycemic goals. Clinicians should focus on avoiding hypoglycemia and symptomatic hyperglycemia.",
+   "ko": "건강 상태가 매우 복합적이거나 불량한 고령자는 엄격한 혈당 목표로부터 얻는 이점이 최소이다. 임상의는 저혈당과 증상성 고혈당을 피하는 데 중점을 두어야 한다."
+  },
+  "dbcaa4a12c84fd0127a2ca09ead8a90bcc3331d7": {
+   "src": "ADA 2026 Rec 9.10 (A) · S190",
+   "en": "The glycemic benefits of SGLT2 inhibitors are reduced at eGFR <45 mL/min/1.73 m^2",
+   "ko": "eGFR <45 mL/min/1.73 m^2에서는 SGLT2 억제제의 혈당 조절 이점이 감소한다"
+  },
+  "dc19c270bafaa1d8d757461651457d22cc41c5dd": {
+   "src": "ADA 2026 Rec 6.15 (B) · S138",
+   "en": "Glucose is the preferred treatment for the conscious individual with glucose <70 mg/dL (<3.9 mmol/L), although any form of carbohydrate that contains glucose may be used.",
+   "ko": "의식이 있고 혈당이 <70 mg/dL (<3.9 mmol/L)인 사람에게는 포도당이 선호되는 치료이지만, 포도당을 함유한 어떤 형태의 탄수화물도 사용할 수 있다."
+  },
+  "dc60af36c9a08da44a6168388a7f85ba8e45df0a": {
+   "src": "ADA 2026 Rec 9.14 (E) · S192",
+   "en": "Medication plan and medication- taking behavior should be reevaluated at regular intervals (e.g., every 3–6 months) and adjusted as needed to incorporate specific factors that affect choice of treatment and ensure achievement of individualized glycemic goals",
+   "ko": "약물 치료 계획과 약물 복용 행동은 정기적인 간격(예: 3–6개월마다)으로 재평가되어야 하며, 치료 선택에 영향을 미치는 특정 요인을 반영하고 개별화된 혈당 목표의 달성을 보장하기 위해 필요에 따라 조정되어야 한다"
+  },
+  "dce01b128a38703df09d5d35454c6c1553fd97b4": {
+   "src": "ADA 2026 Rec 5.14 (B) · S93",
+   "en": "Eating patterns should emphasize key nutrition principles (inclusion of nonstarchy vegetables, whole fruits, legumes, lean proteins, whole grains, nuts and seeds, and low-fat dairy or nondairy alternatives) and minimize consumption of red meat, sugar-sweetened beverages, sweets, refined grains, processed and ultraprocessed foods in people with prediabetes and diabetes.",
+   "ko": "당뇨병전단계 및 당뇨병이 있는 사람의 식사 패턴은 핵심 영양 원칙(비전분 채소, 통과일, 콩류, 기름기 적은 단백질, 통곡물, 견과류 및 씨앗류, 저지방 유제품 또는 비유제품 대체식품의 포함)을 강조하고, 적색육, 가당 음료, 단 음식, 정제 곡물, 가공식품 및 초가공식품의 섭취를 최소화해야 한다."
+  },
+  "dd075973a7151123448afd82728f289b01f841dd": {
+   "src": "ADA 2026 Rec 10.41a (A) · S231",
+   "en": "In people with type 2 diabetes and established heart failure with either preserved or reduced ejection fraction, an SGLT2 inhibitor (including SGLT1/2 inhibitor) with proven benefit in this population is recommended to reduce the risk of worsening heart failure and cardiovascular death.",
+   "ko": "박출률이 보존되거나 감소된 확립된 심부전이 있는 제2형 당뇨병 환자에서는, 심부전 악화 및 심혈관 사망 위험을 줄이기 위해 이 집단에서 이득이 입증된 SGLT2 억제제(SGLT1/2 억제제 포함)가 권고된다."
+  },
+  "dd920fa7a80edc8de0479f8ab23e79281c7352d8": {
+   "src": "ADA 2026 Rec 12.30 (B) · S268",
+   "en": "Provide general preventive foot self-care education to all people with diabetes, including those with LOPS, on appropriate ways to examine their feet (palpation or visual inspection with an unbreakable mirror) for daily surveillance of early foot problems.",
+   "ko": "LOPS가 있는 사람을 포함한 모든 당뇨병 환자에게 초기 발 문제를 매일 감시하기 위해 발을 검사하는 적절한 방법(촉진 또는 깨지지 않는 거울을 이용한 육안 관찰)에 대한 일반적인 예방적 발 자가관리 교육을 제공한다."
+  },
+  "ded257f7603a451e22bba7dde9395ae93f8e2332": {
+   "src": "ADA 2026 Table 6.5 · S140",
+   "en": "Major risk factors • Recent (within the past 3–6 months) level 2 or 3 hypoglycemia • Intensive insulin therapy* • Impaired hypoglycemia awareness • Kidney failure",
+   "ko": "주요 위험인자 • 최근(지난 3–6개월 이내)의 2단계 또는 3단계 저혈당 • 집중 insulin 치료* • 저혈당 인지 저하 • 신부전"
+  },
+  "dfc04e84d6273fd3ad4c9186d6508a918f8a085e": {
+   "src": "ADA 2026 Rec 10.36 (A) · S229",
+   "en": "Aspirin therapy (75–162 mg/day) may be considered as a primary prevention strategy in those with diabetes who are at increased cardiovascular risk after a comprehensive discussion with the individual on the benefits versus the comparable increased risk of bleeding.",
+   "ko": "심혈관 위험이 증가된 당뇨병 환자에서는 이득 대비 그에 상응하는 출혈 위험 증가에 대해 당사자와 포괄적으로 논의한 후 일차 예방 전략으로 aspirin 치료(75–162 mg/day)를 고려할 수 있다."
+  },
+  "dfd15a5e050a29374d638ca8b5e8df15d42fc70a": {
+   "src": "ADA 2026 Table 4.1 · S65",
+   "en": "Serum creatinine and estimated glomerular filtration rate",
+   "ko": "혈청 크레아티닌 및 추정 사구체여과율"
+  },
+  "e0eded58c8cac4c1cee53e273523a1a7e5f82ffd": {
+   "src": "ADA 2026 Rec 5.31 (B) · S93",
+   "en": "Counsel people with diabetes and those at risk for diabetes to limit intake of foods high in saturated fat to help reduce cardiovascular disease risk.",
+   "ko": "심혈관질환 위험 감소에 도움이 되도록, 당뇨병이 있는 사람과 당뇨병 위험이 있는 사람에게 포화지방이 많은 식품의 섭취를 제한하도록 상담한다."
+  },
+  "e0f1ede8dfdcd57f455f61b18e774da84b58d6c1": {
+   "src": "ADA 2026 Sec 8 text · S170",
+   "en": "Health care professionals should carefully review the individual’s concomitant medications and, whenever clinically appropriate, engage other care team members to minimize or provide alternatives for medications that promote weight gain",
+   "ko": "의료진은 개인의 병용 약물을 신중하게 검토해야 하며, 임상적으로 적절할 때마다 다른 진료팀 구성원을 참여시켜 체중 증가를 촉진하는 약물을 최소화하거나 그 대안을 제공해야 한다"
+  },
+  "e171570d3b1b3c40e63e52bd5d093fd3d49b8c1e": {
+   "src": "ADA 2026 Rec 9.23 (A) · S192",
+   "en": "In adults with type 2 diabetes who are initiating insulin therapy, continue glucose-lowering agents (unless contraindicated or not tolerated) for ongoing glycemic and metabolic benefits (i.e., weight, cardiometabolic, or kidney benefits).",
+   "ko": "인슐린 치료를 시작하는 제2형 당뇨병 성인에서는 지속적인 혈당 및 대사적 이득(즉, 체중, 심장대사 또는 신장 이득)을 위해 혈당강하제를 (금기이거나 내약성이 없는 경우가 아니라면) 계속 사용한다."
+  },
+  "e376b6dc3128ec38055e48176e2b68b4af009e11": {
+   "src": "ADA 2026 Table 6.7 · S142",
+   "en": "Reevaluation of diabetes treatment plan with deintensification, simplification, or agent modification as appropriate",
+   "ko": "적절한 경우 치료 강도 완화, 단순화 또는 약제 변경을 포함한 당뇨병 치료 계획의 재평가"
+  },
+  "e3ce2c7b9b424c932a8f3b074d09cc646786d67a": {
+   "src": "ADA 2026 Sec 13 text · S287",
+   "en": "These drugs are injectable agents (with the exception of oral semaglutide) (137), which require visual, motor, and cognitive skills for appropriate administration, although most have a weekly dosing schedule",
+   "ko": "이 약제들은 주사제이며(경구 semaglutide 제외)(137), 적절한 투여를 위해 시각, 운동 및 인지 능력이 필요하나, 대부분은 주 1회 투여 일정이다"
+  },
+  "e4a63e1b3308caa6622f2348e9771a0d378f7751": {
+   "src": "ADA 2026 Table 9.2 · S193",
+   "en": "Genital mycotic infections: mitigate risk with genital hygiene and avoid use in high-risk individuals",
+   "ko": "생식기 진균 감염: 생식기 위생으로 위험을 줄이고, 고위험군에서는 사용을 피한다"
+  },
+  "e4c01659f2a3fdfdbee71daba0ec155966392d6f": {
+   "src": "ADA 2026 Rec 10.25 (B) · S223",
+   "en": "In most circumstances, lipid-lowering agents should be stopped prior to conception and avoided in sexually active individuals of childbearing potential who are not using reliable contraception.",
+   "ko": "대부분의 경우, 지질 강하제는 임신 전에 중단해야 하며, 신뢰할 수 있는 피임법을 사용하지 않는 성적으로 활발한 가임 가능성이 있는 사람에서는 피해야 한다."
+  },
+  "e5e7e1551ce927ff847a478b504553685b80ba6b": {
+   "src": "ADA 2026 Table 4.1 · S65",
+   "en": "Skin examination (e.g., acanthosis nigricans, insulin injection or insertion sites, and lipodystrophy)",
+   "ko": "피부 진찰(예: 흑색가시세포증, 인슐린 주사 또는 삽입 부위, 지방이영양증)"
+  },
+  "e6487094ef35de0a5491fbc514740d0781d312f6": {
+   "src": "ADA 2026 Rec 12.17 (B) · S265",
+   "en": "All people with diabetes should be assessed for diabetic peripheral neuropathy starting at diagnosis of type 2 diabetes and 5 years after the diagnosis of type 1 diabetes and at least annually thereafter.",
+   "ko": "모든 당뇨병 환자는 제2형 당뇨병은 진단 시부터, 제1형 당뇨병은 진단 5년 후부터 당뇨병성 말초신경병증에 대해 평가받아야 하며, 이후 최소 매년 평가받아야 한다."
+  },
+  "e69343dbacb6f707a8a7ee6e2e21edfcb8199812": {
+   "src": "ADA 2026 Rec 6.16 (B) · S138",
+   "en": "Family, caregivers, school personnel, and others providing support to these individuals should know its location and be educated on how to administer it.",
+   "ko": "이들을 지원하는 가족, 보호자, 학교 직원 및 기타 사람들은 그 보관 위치를 알고 있어야 하며 그 투여 방법에 대해 교육을 받아야 한다."
+  },
+  "e8779bd5226017a1683d373731bbf2c9af112eeb": {
+   "src": "ADA 2026 Rec 5.53 (C) · S115",
+   "en": "Monitor changes in body weight, glycemia, and lipids in adolescents and adults with diabetes who are prescribed second-generation antipsychotic medications",
+   "ko": "2세대 항정신병 약물을 처방받은 당뇨병이 있는 청소년 및 성인에서 체중, 혈당 및 지질의 변화를 모니터링한다"
+  },
+  "e96f40ed872180efcf8baf648a3695aad519111a": {
+   "src": "ADA 2026 Table 9.2 · S195",
+   "en": "Pioglitazone (oral) High No Gain Potential benefit Increased risk Neutral",
+   "ko": "pioglitazone(경구) — 효능: 높음 · 저혈당: 없음 · 체중: 증가 · ASCVD/MACE: 잠재적 이점 · 심부전: 위험 증가 · 신장(DKD 진행): 중립"
+  },
+  "ea5bcce605ae8244a25e06c0ceba69da1e59c439": {
+   "src": "ADA 2026 Table 9.2 · S194",
+   "en": "GLP-1 RAs (SQ; semaglutide also available in oral formulation) High to very high No Loss (intermediate to very high)",
+   "ko": "GLP-1 RA(피하; semaglutide는 경구 제형으로도 사용 가능) — 효능: 높음~매우 높음 · 저혈당: 없음 · 체중: 감소(중간~매우 높음)",
+   "ko_was": "GLP-1 RA (피하(SQ); semaglutide는 경구 제형으로도 사용 가능) 높음~매우 높음 없음 감소(중간~매우 높음)",
+   "rev": "2026-12-09 임상 검토"
+  },
+  "ea81187fbbb2e5536b0dae6beaa000a43fa4cb12": {
+   "src": "ADA 2026 Sec 5 text · S105",
+   "en": "For individuals taking insulin and/or insulin secretagogues, physical activity may cause hypoglycemia if the medication dose or carbohydrate consumption is not adjusted for the exercise session and postbout effect on glucose.",
+   "ko": "인슐린 및/또는 인슐린 분비촉진제를 사용하는 사람에서는 약제 용량이나 탄수화물 섭취를 운동 세션과 운동 후 혈당에 미치는 영향에 맞추어 조정하지 않으면 신체활동이 저혈당을 일으킬 수 있다."
+  },
+  "eaa420a6cb734353370171df119a095f502521fd": {
+   "src": "ADA 2026 Table 9.2 (DPP-4 inhibitors) · S195",
+   "en": "Pancreatitis has been reported but causality has not been established; discontinue if pancreatitis is suspected",
+   "ko": "췌장염이 보고되었으나 인과관계는 확립되지 않았다; 췌장염이 의심되면 중단한다"
+  },
+  "eaada915dadf7897b141386e1e252caa63d2003b": {
+   "src": "ADA 2026 Rec 10.44h (A) · S231",
+   "en": "In individuals with diabetes and symptomatic stage C heart failure with ejection fraction >40%, a nonsteroidal MRA with proven benefit in reducing worsening heart failure events is recommended.",
+   "ko": "당뇨병이 있고 박출률 >40%인 증상성 C단계 심부전이 있는 사람에서는 심부전 악화 사건 감소에 이득이 입증된 비스테로이드성 MRA가 권고된다."
+  },
+  "ed33403f0709d7c52e12a0f5aeb92467eff34822": {
+   "src": "ADA 2026 Sec 6 text · S141",
+   "en": "Individuals should be counseled to recheck their glucose 15 min after ingesting carbohydrates and to repeat carbohydrate ingestion and seek care for ongoing hypoglycemia.",
+   "ko": "탄수화물 섭취 15분 후 혈당을 다시 확인하고, 저혈당이 지속되면 탄수화물 섭취를 반복하며 진료를 받도록 상담해야 한다."
+  },
+  "edb22e9a5d7c2c00ff8c4900ae9eb6868c876cc8": {
+   "src": "ADA 2026 Sec 5 text · S95",
+   "en": "Health care professionals should maintain consistent medical oversight of individuals following very-low-carbohydrate eating plans and recognize that insulin and other diabetes medications may need to be adjusted to prevent hypoglycemia",
+   "ko": "의료 전문가는 초저탄수화물 식사 계획을 따르는 사람에 대해 일관된 의학적 감독을 유지해야 하며, 저혈당을 예방하기 위해 인슐린 및 기타 당뇨병 약제를 조정해야 할 수 있음을 인식해야 한다"
+  },
+  "edbd98d265b75ca9adbdea247ab5b85795e1b4a7": {
+   "src": "ADA 2026 Table 9.2 · S193",
+   "en": "Necrotizing fasciitis in the perineum (Fournier gangrene): rare; prompt treatment if suspected",
+   "ko": "회음부의 괴사성 근막염(Fournier 괴저): 드묾; 의심되면 신속히 치료"
+  },
+  "ee06f126ad8bec4cc500da0ead0f9bbf9f0f5ef3": {
+   "src": "ADA 2026 Rec 5.25 (B) · S93",
+   "en": "Advise people with diabetes and those at risk for diabetes to replace sugar-sweetened beverages (including any juices) with water or low-calorie or no-calorie beverages and minimize foods with added sugar to manage glycemia and reduce risk for cardiometabolic disease.",
+   "ko": "당뇨병이 있는 사람과 당뇨병 위험이 있는 사람에게, 혈당을 관리하고 심혈관대사 질환의 위험을 줄이기 위해 가당 음료(모든 주스 포함)를 물 또는 저칼로리나 무칼로리 음료로 대체하고 첨가당이 든 식품을 최소화하도록 조언한다."
+  },
+  "ee5e1346dab8bf8ec06775b4632845ea2fd08ff4": {
+   "src": "ADA 2026 Rec 5.12 (A) · S93",
+   "en": "Provide an overweight or obesity treatment plan based on their nutrition, physical activity, and behavioral health status for all people with overweight or obesity, aiming for at least 5–7% weight loss.",
+   "ko": "과체중 또는 비만이 있는 모든 사람에게 영양, 신체활동 및 행동 건강 상태에 근거한 과체중 또는 비만 치료 계획을 제공하며, 최소 5–7%의 체중 감량을 목표로 한다."
+  },
+  "eef544148fda2268161bc1409f4a79995573a48d": {
+   "src": "ADA 2026 Table 9.2 · S195",
+   "en": "Increased risk of HF and fluid retention; do not use in setting of HF",
+   "ko": "심부전(HF) 및 체액 저류 위험 증가; 심부전이 있는 경우 사용하지 않음"
+  },
+  "eefb029e221b68aaafb632ef738b7182b610ecd0": {
+   "src": "ADA 2026 Rec 6.18 (A, C) · S138",
+   "en": "All individuals taking insulin A or at risk for hypoglycemia C should receive structured education for hypoglycemia prevention and treatment",
+   "ko": "인슐린을 사용하는 A 또는 저혈당 위험이 있는 C 모든 사람은 저혈당 예방 및 치료를 위한 구조화된 교육을 받아야 한다"
+  },
+  "ef031edbf50a6974f1a72cac76af79bddeda617c": {
+   "src": "ADA 2026 Table 4.1 · S64",
+   "en": "Macrovascular and microvascular complications",
+   "ko": "대혈관 및 미세혈관 합병증"
+  },
+  "ef8b9b4f49275a3fe75dcf366ff00064e012f35c": {
+   "src": "ADA 2026 Rec 8.2b (E) · S167",
+   "en": "Monitor obesity-related anthropometric measurements at least annually to inform treatment considerations.",
+   "ko": "치료 고려사항에 참고하기 위해 비만 관련 신체계측치를 최소 1년에 1회 모니터링한다."
+  },
+  "efb2db7b36dd4cd4fe46f902d2b5c8a77b0994a4": {
+   "src": "ADA/EASD 2026 text · p.29",
+   "en": "In individuals on longstanding insulin therapy, introduction of a GLP-1–based therapy and/or an SGLT2 inhibitor is warranted to limit insulin doses and weight as well as exploit their organ-protecting effects",
+   "ko": "장기간 인슐린 치료를 받고 있는 사람에서는 인슐린 용량과 체중을 제한하고 이들 약제의 장기 보호 효과를 활용하기 위해 GLP-1 기반 치료 및/또는 SGLT2 억제제의 도입이 타당하다"
+  },
+  "f0abb7e4a9f977410bf501284f6e1e1ba00a4b47": {
+   "src": "ADA 2026 Rec 10.39 (B) · S231",
+   "en": "screening for PAD with ankle-brachial index testing is recommended if a PAD diagnosis would change management",
+   "ko": "PAD 진단으로 관리가 달라질 경우 발목위팔지수 검사를 이용한 PAD 선별검사가 권고된다"
+  },
+  "f104b49fecdff3fe93329512e68f658983b47d80": {
+   "src": "ADA 2026 Rec 9.5 (E) · S190",
+   "en": "Use medications that provide sufficient effectiveness to achieve and maintain intended treatment goals with consideration of the effects on cardiovascular, kidney, weight, and other relevant comorbidities; hypoglycemia risk; cost and access; risk for adverse reactions and tolerability; and individual preferences",
+   "ko": "의도한 치료 목표를 달성하고 유지하기에 충분한 효과를 제공하는 약제를 사용하되, 심혈관, 신장, 체중 및 기타 관련 동반 질환에 미치는 영향; 저혈당 위험; 비용 및 접근성; 이상반응 위험 및 내약성; 그리고 개인의 선호를 고려한다"
+  },
+  "f11ab60ad14088d52823bf1ebf20743ecd7bc95e": {
+   "src": "ADA 2026 Sec 9 text · S200",
+   "en": "Of the currently available agents, tirzepatide and semaglutide have the highest efficacy in terms of glucose lowering as well as weight loss",
+   "ko": "현재 사용 가능한 약제 중 tirzepatide와 semaglutide가 혈당 강하뿐 아니라 체중 감소 측면에서도 가장 높은 효능을 가진다"
+  },
+  "f266270aaa23f28d7aea4d88a11115334ee113fa": {
+   "src": "ADA 2026 Sec 5 text · S110",
+   "en": "When diabetes distress cannot be addressed in routine diabetes care, referral for followup care is recommended",
+   "ko": "일상적인 당뇨병 진료에서 당뇨병 고통을 다룰 수 없을 때에는 추적 진료를 위한 의뢰가 권고된다"
+  },
+  "f26b63cad082c661800cd7224252230ba46386fc": {
+   "src": "ADA 2026 Sec 13 text · S288",
+   "en": "Individuals should be monitored regularly for dehydration and excessive weight loss, which may lead to significant loss of muscle mass (sarcopenia) and bone density.",
+   "ko": "대상자는 탈수와 과도한 체중 감소에 대해 정기적으로 모니터링되어야 하며, 이는 근육량(근감소증) 및 골밀도의 상당한 손실로 이어질 수 있다."
+  },
+  "f2ec520eba3caa264fb0c3a899726efa52e79bb0": {
+   "src": "ADA 2026 Sec 9 text · S197",
+   "en": "When A1C is ≥1.5% above the individualized glycemic goal (see section 6, “Glycemic Goals, Hypoglycemia, and Hyperglycemic Crises,” for appropriate goals), many individuals will require dual- combination therapy or a more potent glucose-lowering agent to achieve and maintain their goal A1C level",
+   "ko": "A1C가 개별화된 혈당 목표보다 ≥1.5% 높을 때(적절한 목표는 섹션 6 “혈당 목표, 저혈당 및 고혈당 위기” 참조), 많은 사람은 목표 A1C 수치를 달성하고 유지하기 위해 2제 병용요법 또는 더 강력한 혈당강하제가 필요할 것이다"
+  },
+  "f31b7bff8461eafecf0157a0cb3038d2abca0cbd": {
+   "src": "ADA 2026 Rec 6.15 (B) · S138",
+   "en": "Avoid using foods or beverages high in fat and/or protein for initial treatment of hypoglycemia.",
+   "ko": "저혈당의 초기 치료에 지방 및/또는 단백질 함량이 높은 음식이나 음료를 사용하는 것을 피한다."
+  },
+  "f3c39f5282d83f42974be5fd9e1eac164471b565": {
+   "src": "ADA 2026 Table 9.2 · S194",
+   "en": "GI side effects: counsel on potential for GI side effects",
+   "ko": "위장관 부작용: 위장관 부작용 가능성에 대해 상담한다"
+  },
+  "f4bce8847b29e8f8c3fb8a6c1d4d1710d3e02537": {
+   "src": "ADA 2026 Sec 6 text · S142",
+   "en": "In severe cases, they may precipitate hyperglycemic crises, which are life-threatening and require immediate medical care.",
+   "ko": "심한 경우 이들은 고혈당 위기를 촉발할 수 있으며, 고혈당 위기는 생명을 위협하고 즉각적인 의료 처치를 필요로 한다."
+  },
+  "f5a190608a9d82a33c32637a20bd0c97f0522dfe": {
+   "src": "ADA 2026 Sec 6 text · S143",
+   "en": "Clinicians should review DKA prevention practices and availability of ketone monitoring tools at each visit",
+   "ko": "임상의는 매 방문 시 DKA 예방 실천 사항과 케톤 모니터링 도구의 이용 가능 여부를 검토해야 한다"
+  },
+  "f76041a00a116b78ff10efad3ef1c591322fc8af": {
+   "src": "ADA 2026 Sec 9 text · S197",
+   "en": "while DPP-4 inhibitors resulted in the smallest reductions in A1C",
+   "ko": "반면 DPP-4 억제제는 A1C 감소 폭이 가장 작았다"
+  },
+  "f79ca3e5c8b6d673ca4bb375e09fe3039841b67e": {
+   "src": "ADA 2026 Sec 6 text · S138",
+   "en": "Less stringent goals (e.g., A1C up to 8% [64 mmol/mol]) may be recommended for individuals with complex health status and/or limited life expectancy where benefits of more intensive treatment may not be realized or if the expected risks and burdens of treatment outweigh the potential benefits.",
+   "ko": "더 집중적인 치료의 이점이 실현되지 않을 수 있는 복잡한 건강 상태 및/또는 제한된 기대여명을 가진 사람에게, 또는 치료의 예상되는 위험과 부담이 잠재적 이점보다 큰 경우에는 덜 엄격한 목표(예: A1C 최대 8% [64 mmol/mol])가 권고될 수 있다."
+  },
+  "f7c1a1228af1a92fd0539106da7077e2495537b6": {
+   "src": "ADA 2026 Rec 8.4 (A) · S167",
+   "en": "In people with type 2 diabetes and overweight or obesity, weight management should represent a primary goal of treatment along with glycemic management.",
+   "ko": "과체중 또는 비만이 있는 제2형 당뇨병 환자에서 체중 관리는 혈당 관리와 함께 치료의 일차 목표가 되어야 한다."
+  },
+  "f7f8e7440f5b4a3929e399ad900ce0460d65a88d": {
+   "src": "ADA 2026 Sec 8 text · S170",
+   "en": "Dipeptidyl peptidase 4 inhibitors, centrally acting dopamine agonist (bromocriptine), α-glucosidase inhibitors, and bile acid sequestrants (colesevelam) are considered weight neutral.",
+   "ko": "다이펩티딜 펩티데이스 4 억제제, 중추 작용 도파민 작용제(bromocriptine), α-글루코시다제 억제제, 담즙산 결합제(colesevelam)는 체중에 중립적인 것으로 간주된다."
+  },
+  "f80dcbd28098a4ac46106fa8926fc20fdddf2b5a": {
+   "src": "ADA 2026 Sec 6 text · S139",
+   "en": "It is essential to correlate glucose readings, both from glucose meters and CGM systems, with symptoms and treatment",
+   "ko": "혈당측정기와 CGM 시스템 모두에서 얻은 혈당 측정값을 증상 및 치료와 대조하는 것이 필수적이다"
+  },
+  "f89701f01881ff60023d5d5886a5197eb9bda413": {
+   "src": "ADA 2026 Rec 4.11 (B) · S66",
+   "en": "Prioritize use of glucose-lowering medications that are associated with low risk for hypoglycemia to avoid falls.",
+   "ko": "낙상을 피하기 위해 저혈당 위험이 낮은 혈당강하제의 사용을 우선시한다."
+  },
+  "f90145d176d4d97cb985ef9daada0a5d82fdcf75": {
+   "src": "ADA 2026 Rec 4.10 (B) · S66",
+   "en": "Avoiding medications with a known association with higher fracture risk (e.g., thiazolidinediones and sulfonylureas) is recommended, particularly for those at elevated risk for fractures.",
+   "ko": "골절 위험 증가와의 연관성이 알려진 약제(예: thiazolidinediones 및 sulfonylureas)를 피하는 것이 권고되며, 특히 골절 위험이 높은 사람에서 그러하다."
+  },
+  "fb1d94759fc9cc7c094ec8c068e0d83d423615e4": {
+   "src": "ADA 2026 Sec 5 text · S98",
+   "en": "People with diabetes should be educated about these risks and encouraged to monitor glucose frequently before and after drinking alcohol to minimize such risks.",
+   "ko": "당뇨병 환자는 이러한 위험에 대해 교육받아야 하며, 그러한 위험을 최소화하기 위해 음주 전후에 혈당을 자주 측정하도록 권장받아야 한다."
+  },
+  "fb1f1d0879f050597b713e0ebe0f9c44acc4f398": {
+   "src": "ADA 2026 Rec 10.43 (A) · S231",
+   "en": "In individuals with diabetes aged ≥55 years with established ASCVD or multiple ASCVD risk factors, ACE inhibitor or ARB therapy is recommended to reduce the risk of cardiovascular events.",
+   "ko": "ASCVD가 확립되었거나 여러 ASCVD 위험인자가 있는 ≥55세 당뇨병 환자에게는 심혈관 사건의 위험을 줄이기 위해 ACE 억제제 또는 ARB 치료가 권고된다."
+  },
+  "fb34b726d922401eb9af9ec82c0d350bf301d2f5": {
+   "src": "ADA 2026 Sec 9 text · S197",
+   "en": "In general, the largest reductions in A1C levels are achieved by treatment plans that include insulin, select GLP-1 RAs (particularly semaglutide), and tirzepatide, while DPP-4 inhibitors resulted in the smallest reductions in A1C",
+   "ko": "일반적으로 A1C 수치의 가장 큰 감소는 인슐린, 일부 GLP-1 RA(특히 semaglutide), tirzepatide를 포함하는 치료 계획에서 달성되는 반면, DPP-4 억제제는 A1C 감소가 가장 작았다"
+  },
+  "fbf26dd57b8152d073b3f4f8873a6f6de038b74f": {
+   "src": "ADA 2026 Table 9.2 · S193",
+   "en": "SGLT2 inhibitors (oral)",
+   "ko": "SGLT2 억제제(경구)"
+  },
+  "fd9d83a1dacf7f27575f6404707290d15c396a30": {
+   "src": "ADA 2026 Table 9.2 · S194",
+   "en": "Biliary disease: evaluate for gallbladder disease if cholelithiasis or cholecystitis is suspected; avoid use in at-risk individuals",
+   "ko": "담도 질환: 담석증 또는 담낭염이 의심되면 담낭 질환을 평가; 위험이 있는 사람에서는 사용을 피함"
+  },
+  "fe911f08eafd5af9b319152f40a512ca62812bc5": {
+   "src": "ADA 2026 Rec 9.26 (E) · S202",
+   "en": "Monitor for signs of overbasalization during insulin therapy, such as significant bedtime-to-morning or postprandial-to-preprandial glucose differential, occurrences of hypoglycemia (aware or unaware), and high glycemic variability. When overbasalization is suspected, a thorough reevaluation should occur promptly to further tailor therapy to the individual’s needs.",
+   "ko": "인슐린 치료 중에는 취침 시-아침 또는 식후-식전 혈당의 현저한 차이, 저혈당(인지 또는 무인지) 발생, 높은 혈당 변동성과 같은 과기저화(overbasalization)의 징후를 모니터링한다. 과기저화가 의심되면 개인의 요구에 맞추어 치료를 더 조정하기 위해 철저한 재평가를 신속히 시행해야 한다.",
+   "ko_was": "인슐린 치료 중에는 취침 시-아침 또는 식후-식전 혈당의 현저한 차이, 저혈당(인지 또는 무인지) 발생, 높은 혈당 변동성과 같은 기저인슐린 과다(overbasalization)의 징후를 모니터링한다. 기저인슐린 과다가 의심되면 개인의 요구에 맞추어 치료를 더 조정하기 위해 철저한 재평가를 신속히 시행해야 한다.",
+   "rev": "2026-12-09 임상 검토"
+  },
+  "ff4abd6fe16b4ce295269c6b7687ea385608fbf9": {
+   "src": "ADA 2026 Sec 9 text · S201",
+   "en": "When initiating intensification of insulin therapy, metformin, SGLT2 inhibitors, and GLP-1 RAs (or a dual GIP and GLP-1 RA) should be maintained, unless adverse effects (including significant treatment burden) or contraindications are present.",
+   "ko": "인슐린 치료 강화를 시작할 때, 이상반응(상당한 치료 부담 포함)이나 금기가 없는 한 metformin, SGLT2 억제제, GLP-1 수용체 작용제(GLP-1 RA)(또는 GIP 및 GLP-1 이중 수용체 작용제)는 유지해야 한다."
+  },
+  "ff5c2060f10832937511c5693a9fd39c6d3713a0": {
+   "src": "ADA 2026 Rec 13.13 (B) · S285",
+   "en": "Select medications with low risk of hypoglycemia in older adults with type 2 diabetes, specifically for those with hypoglycemia risk factors.",
+   "ko": "제2형 당뇨병이 있는 고령자, 특히 저혈당 위험인자가 있는 사람에게는 저혈당 위험이 낮은 약제를 선택한다."
+  },
+  "ff633f8e700b1c8f125c03bfa6e5279badc75766": {
+   "src": "ADA 2026 Sec 6 text · S133",
+   "en": "Fructosamine and glycated albumin are alternative measures of glycemia that are approved for clinical use for monitoring glycemic status in people with diabetes.",
+   "ko": "프럭토사민과 당화알부민은 당뇨병이 있는 사람의 혈당 상태 모니터링을 위한 임상 사용이 승인된 대체 혈당 측정 지표이다."
+  },
+  "ff8ac13caa6205c53fe4df66d79cc42b9568a331": {
+   "src": "ADA 2026 Sec 11 text · S255",
+   "en": "All of the recent kidney and cardiovascular outcomes studies for individuals with diabetes and CKD were completed in the setting of maximally tolerated RAS blockade",
+   "ko": "당뇨병과 CKD가 있는 사람을 대상으로 한 최근의 신장 및 심혈관 결과 연구는 모두 최대 내약 용량의 RAS 차단하에서 완료되었다"
+  },
+  "ff97e7b67ebf4aaf5de4193ae694d47d6dbbbd12": {
+   "src": "ADA 2026 Sec 10 text · S237",
+   "en": "Thiazolidinediones have a strong and consistent relationship with increased risk of heart failure (308,309) and should be avoided in people with heart failure.",
+   "ko": "티아졸리딘디온은 심부전 위험 증가와 강하고 일관된 연관성이 있으며(308,309), 심부전이 있는 사람에서는 피해야 한다."
+  },
+  "463d25a08d4363067917597b575cb0b8dcfb9155": {
+   "src": "ADA 2026 Rec 12.5 (B) · S262",
+   "en": "If there is no evidence of retinopathy from one or more annual eye exams and glycemic indicators are within the goal range, then screening every 1–2 years may be considered.",
+   "ko": "1회 이상의 연례 안과 검진에서 망막병증의 증거가 없고 혈당 지표가 목표 범위 내에 있다면, 1~2년마다 선별검사를 시행하는 것을 고려할 수 있다."
+  },
+  "224d7a387a3c51da99a0e5850b8e7b2d96af27e4": {
+   "src": "ADA 2026 Sec 12 text · S262",
+   "en": "More frequent examinations by the ophthalmologist will be required if retinopathy is progressing or risk factors such as not meeting glycemic goals, advanced retinopathy, or DME are present.",
+   "ko": "망막병증이 진행 중이거나 혈당 목표 미달성, 진행된 망막병증, DME와 같은 위험 인자가 있는 경우에는 안과 전문의의 더 잦은 검진이 필요하다."
+  },
+  "95331992766a000dc9368aa9162d5f8365dc2d87": {
+   "src": "ADA/EASD 2026 text · p.14",
+   "en": "Guidelines suggest that risk may be mitigated with education and guidance, including education on signs and symptoms of DKA, and temporary discontinuation of the medication in clinical situations that predispose to DKA (e.g., prolonged fasting or carbohydrate restriction, surgery, acute illness, infection, insulin omission, or dose reduction)",
+   "ko": "가이드라인은 DKA의 징후와 증상에 대한 교육을 포함한 교육과 지도, 그리고 DKA를 유발하기 쉬운 임상 상황(예: 장기간의 금식 또는 탄수화물 제한, 수술, 급성 질환, 감염, insulin 누락 또는 용량 감소)에서 해당 약제를 일시적으로 중단함으로써 위험을 완화할 수 있다고 제안한다"
+  },
+  "46d95f97dcb34b66a9012bf9518c5daacbc9c177": {
+   "src": "ADA 2026 Sec 6 text · S142",
+   "en": "GLP-1 RAs may need to be held for illnesses with significant gastrointestinal",
+   "ko": "GLP-1 RA는 심한 위장관 증상을 동반한 질환이 있을 때 보류해야 할 수 있다"
+  },
+  "c97ff6cf8443c78688b6be98425d26ae95554d08": {
+   "src": "ADA 2026 Sec 13 text · S286",
+   "en": "insulin secretagogues may need to be dose-reduced or held in the setting of illness, fasting, or when eating is otherwise impaired",
+   "ko": "insulin 분비촉진제는 질환, 금식 또는 그 밖에 식사 섭취가 어려운 상황에서 용량을 줄이거나 보류해야 할 수 있다"
+  },
+  "e6b6a2caab5506061067a941dd85153a7066e9ab": {
+   "src": "ADA 2026 Sec 9 text · S208",
+   "en": "it is important to educate at-risk individuals about the signs and symptoms of DKA and DKA mitigation and management",
+   "ko": "위험이 있는 사람에게 DKA의 징후와 증상, 그리고 DKA 완화 및 관리에 대해 교육하는 것이 중요하다"
+  },
+  "245afeb9d36fed279044e441fba7ddcac95187bb": {
+   "src": "ADA 2026 Table 9.2 · S193",
+   "en": "be aware of predisposing risk factors and clinical presentations (including euglycemic DKA)",
+   "ko": "유발 위험 요인과 임상 양상(정상혈당 DKA 포함)을 인지한다"
+  }
+ }
+}

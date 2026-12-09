@@ -312,7 +312,10 @@ def main_audit_check(argv, sid, path, man, units, models, probs):
         print('오류:', e, file=sys.stderr)
         return 1
     rule = select_audit_check.rule_of(man['gc']['sampling'])
-    if select_audit_check.is_v9(rule):
+    if select_audit_check.is_v11(rule):
+        print('규칙 (v11): 조합마다 정확히 %d건 = 감점 없음 ✓ %d건 + 나머지는 ✗ → △(감점) → △(감점 없음) → 감점 ✓ 순 · seed %r' % (
+            rule['total'], rule['notmet_ok'], man['gc']['sampling']['seed']))
+    elif select_audit_check.is_v9(rule):
         print('규칙 (v9): 조합마다 정확히 %d건 = ✗ 모두 + 일치 판정을 AI 채점 판정 감점 / 감점 없음 반반 (각각 △ %d건 먼저, 나머지 ✓) · seed %r' % (
             rule['total'], rule['minor_first'], man['gc']['sampling']['seed']))
     elif rule.get('total'):

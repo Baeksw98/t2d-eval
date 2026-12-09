@@ -29,10 +29,62 @@ Set v9 (built 2026-12-09, live 2026-12-09, frozen; replaces v8): P051 only, ever
 (format-5 report), Part A = Claude Fable 5.2 + DeepSeek-V4.1-Flash, Part B = GPT-6.1 Sol + GLM-5.3 Flash, 8 judgments per combination
 (every judgment where the AI audit changed the AI Rater's verdict + agreements, half 감점 / half 감점 없음), the AI Rater's and the AI
 audit's own evidence in separate blocks, the audit's stage-1 independent scoring behind a toggle, no time estimate anywhere (next section).
-Every set (v9 and sessions of the archived sets): an unfinished session first asks 「이어서 하기」 / 「처음부터 다시 하기」 ("Restart
+Set v11 (built 2026-12-09, live 2026-12-09, frozen; replaces v10): modular flow — patient record, then the three regimens on one page with
+one tap to start, 5 judgments per combination, further combinations optional via a bottom sheet (backend v9.6; next section).
+Every set (v11 and sessions of the archived sets): an unfinished session first asks 「이어서 하기」 / 「처음부터 다시 하기」 ("Restart
 (처음부터 다시)").
 
-## Set v10 — set v9 + the full scoring material in 「채점 기준 전체」 (site `gc-v10.1`, backend `2026-12-09.gc-backend-v9.5`, no repaste)
+## Set v11 — modular flow, 5 judgments per combination (site `gc-v11.0`, backend `2026-12-09.gc-backend-v9.6`, **repaste needed**)
+
+**Status:** built 2026-12-09 at the PI's request of that day (5 judgments per answer × combination; the physician evaluates as many
+combinations as they like; patient record first; regimens always visible; one tap on a combination starts it), frozen and made the
+active GC set the same day (`cases/active.json` = `{ "set": "v4", "gc_set": "v11" }`). Sessions started on v10 finish on v10
+(「이어서 하기」) or start v11 with 「처음부터 다시 하기」; the landing GC card always starts over.
+- **Data = v9/v10's report** (P051; Part A = Claude + DeepSeek, Part B = GPT + GLM; 2 orders each; AI verdicts, texts, translations and
+  the 「채점 기준 전체」 material as v10: `gc.expert` files `*_v11.json`); only the selection and the flow differ.
+- **Selection** (`gc.sampling.audit_check` scheme `v11` = `{disagree: all, minor: all, agree: deducted_first, notmet_ok: 1, total: 5}`;
+  `tools/cases_lib/select_audit_check.py`; re-derived by `tools/test_cases.py`): per answer × combination exactly 5 judgments in the
+  order ✗ (the audit's final verdict ≠ the Rater's; all taken) → △ (미세한 오류; all taken) → 감점 ✓ (agreement on 감점; first) →
+  one 감점 없음 ✓ (`notmet-ok`, exactly one per combination). Inside a cell by sha256(seed|id). 60 judgments in all (2 Parts × 2 answers
+  × 3 combinations × 5): cells `major` 15, `met-minor` 4, `notmet-minor` 25, `met-ok` 4, `notmet-ok` 12; 12 + 4 ✓ cells hold every
+  ✓ of the set. **Observation:** most selected judgments are △ whose AI Rater verdict is 감점 없음 (Not met); only 4 are 감점 ✓ — the
+  rule fills with the ✗/△ the physician should see first. Build `[wrong-count]` checks 5 per combination; strata = answer × combination
+  × cell with N/n (weights as v9).
+- **Flow** (`gc.flow: "mod"` → `GC_DATA.flow`, screen `ak9`, instrument `ak11`; `isMod()`; all of v9's judgment screens are shared):
+  1. **Patient record page** (only on the first answer of each patient — an assumption the PI should confirm; the second answer of the
+     same patient goes straight to its combination page, which shows the key summary + 「전체 환자 기록 펼치기」): the whole record, no
+     regimen; 「조합 보기 →」.
+  2. **Combination page**: three cards side by side/stacked, each with its drug chips (regimen always visible; 「처방 자세히」 folded);
+     **one tap** marks the card (~0.4 s), dims the others and starts that combination's 5 judgments (no 「계속」 button; the nav lock
+     guards a double tap). 「이전」 from the first judgment returns here. An evaluated card carries a tag (「평가함」 / 「평가 중 a/5」); tapping it
+     opens its judgments without adding anything. No 조합 바꾸기 / confirm dialog exists in this flow.
+  3. **After a combination's 5th judgment** (button 「이 조합 마치기 →」): a bottom sheet
+     that stays (closes only by ✕ / Esc / back) lists the combinations not yet evaluated with their drug chips + 「조합 k 평가하기」, and
+     「다음 모델로」 (last unit: 「평가 마치기」). No sheet when all three combinations are done (the button then reads 「다음 모델로 →」
+     and goes on; on the last model 「평가 마치기 →」). The header and 「다음 모델로」 stay pinned while the list scrolls (320 px).
+  4. **Summary**: the recap lists each answer's combinations as sub-headings (evaluation order); an answer with a combination left has
+     「조합 더 평가하기」 (→ its combination page; afterwards back to the summary).
+  Steps per unit = `[record?] choice item…` in evaluation order (`buildSteps`); `S.choices[key] = {combo (latest), chosen_at, choice_ms,
+  details_opened, changes, list: [{combo, at, ms, details_opened}]}`. Top bar: 「모델 A · 조합 2 · 판정 3/5」 (EN 「Model A · Regimen 2 · 3/5」),
+  「환자 기록」, 「조합 고르기」. Back button, resume, restart, parking and the safety net follow v8/v9 (resume continues at the first
+  unfinished step; an unconfirmed judgment resumes on itself).
+- **Payloads:** `flow: "mod"`, `choices[].combos[{combo, chosen_at, choice_ms}]` (every evaluated combination), `kind: "audit_check"`,
+  the judgments as v9. **Safety net:** a `flow: "mod"` POST counts as delivered only if the answer's `backend` ≥ `gc-backend-v9.6`
+  (`backendOk(v, 6)`); an older backend leaves it in the outbox.
+- **Backend v9.6** (`2026-12-09.gc-backend-v9.6` = v9.5 + this; paste `gas/GcCode.gs` → `setup()` → 배포 관리 → ✏️ on the current
+  deployment → 새 버전, same `/exec` URL; the answer to `/exec` must show the version): `GC_Choices` gets the right-end column `Flow`
+  (`mod`); mod rows are one per (SessionId, UnitKey, ChosenCombo) (`gcWriteChoicesMod_`); `GC_Sessions`' `ItemsDone` / agree counts count
+  the judgments of **every evaluated combination** (a combination not in the list counts as `ItemsSwitched`), `Choices` text
+  `1:P051_claude=C2+C1`, `ItemsTotal` = sum over the evaluated combinations. Summary: [7-1] counts the **first-chosen** combination per
+  physician × set × answer for mod sessions (other sessions: the latest session wins as before), [7-2]–[7-6] keep the judgments of all
+  evaluated combinations (`gc_acCurrent_(G, CH, evaluated)`); design note `GC_AC_DESIGN_` v11 (`zeroOk [9,132]`, `zeroObj [1,4]`); v10 is
+  an alias of v9. Codebook `Flow` row. A physician who evaluates more combinations adds judgments; weights are N/n per cell as before, so
+  the estimates hold only for combinations the physicians chose (non-random, as v7–v10). Tests: `tools/test_gc_v9.js` section 11.
+- **Time:** none anywhere (as v9). QR / landing texts need no change.
+- **Tests:** `tools/e2e_gc_v11.js` (preview mode on any mock: `iphone` · `se-dark` · `ipad-dark` · `en` · `resume`; run it with
+  `--run=<name> --shots=<dir>`). Preview `/gc/?preview=v11`.
+
+## Set v10 — set v9 + the full scoring material in 「채점 기준 전체」 (site `gc-v10.1`, backend `2026-12-09.gc-backend-v9.5`, no repaste; superseded by v11 the same day)
 
 Site `gc-v10.1` (2026-12-09): in ② AI 채점 and ③ AI 감사 (reason, 감사 사유, 「AI 채점의 잘못」, 감사의 독립 채점, evidence panels) an element id other than the judgment's own is followed by its name from `GC_DATA.rubric.names` (`gc/gc.js` `idNamesHTML`, text outside tags only; display only, payloads unchanged; v9 and older sets unchanged). In v10 this touches 4 judgments (claude C1 Q3.4-06 → Q3.5-11, deepseek C1 Q4.2-11 → Q4.2-14, glm C1 Q3.3-01 → Q3.3-03, glm C3 Q4.2-11 → Q4.2-14).
 **Status:** built 2026-12-09 at the PI's request of that day (「누락된 부분들 그런것들은 다 넣고 … 판정에 관련된 부분들은 넣지맙시다 … 그냥

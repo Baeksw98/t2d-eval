@@ -136,6 +136,10 @@ def manifest(m, path, models, problems):
         elif gc.get('screen') and not (isinstance(gc.get('parts'), list) and gc['parts'] and all(
                 isinstance(p, dict) and p.get('kind') == 'audit_check' for p in gc['parts'])):
             problems.error(where, '"gc.screen": "%s" 은 Part 가 모두 audit_check 인 세트에만 씁니다 [bad-screen]' % gc.get('screen'))
+        if gc.get('flow') not in (None, '', 'mod'):
+            problems.error(where, '"gc.flow" 는 "" 또는 "mod" 이어야 합니다 [bad-flow]')
+        elif gc.get('flow') and gc.get('screen') != 'ak9':
+            problems.error(where, '"gc.flow": "mod" 는 "gc.screen": "ak9" 인 세트에만 씁니다 [bad-flow]')
         if gc.get('show_minutes') not in (None, True, False):
             problems.error(where, '"gc.show_minutes" 는 true 또는 false 여야 합니다 [bad-minutes]')
         out['gc'] = {
@@ -156,6 +160,9 @@ def manifest(m, path, models, problems):
             # 예상 시간 표시 (세트 v9~ PI 2026-12-09 「예상시간은 굳이 넣지마세요」): false → Part 의 minutes 를 null 로 (시작 화면 ·
             #   첫 화면 · QR 어디에도 시간을 쓰지 않음)
             'show_minutes': gc.get('show_minutes') is not False,
+            # 진행 방식 (세트 v11~, PI 2026-12-09): '' = 답변마다 조합 하나를 고르고 그 조합만 평가 (v7–v10) · 'mod' = 환자 기록 →
+            #   조합 3개 중 평가할 조합 선택 (카드를 누르면 바로 평가) → 한 조합을 마치면 다른 조합 / 다음 모델을 고르는 모듈식 (gc/gc.js isMod)
+            'flow': 'mod' if gc.get('flow') == 'mod' else '',
         }
         if tracks:
             g = out['gc']

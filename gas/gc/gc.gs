@@ -130,7 +130,8 @@ function gcSessHeaders_() {
     // AI 감사 확인 (백엔드 v9~, 세트 v7~): 고른 조합 '<모델 순서>:<답변>=C<조합>' (' > ' 로 연결) · 고른 답변 수 (GC_Choices 에서),
     // 처음부터 다시 하기로 시작한 세션이면 그 앞 세션 ID (entry.restart_of, 모든 세트)
     'Choices', 'ChoicesN', 'RestartOf',
-    // AI 감사 확인 (백엔드 v9.4~, 세트 v8~ 은 고른 조합을 바꿀 수 있음): 바꾸기 전 조합의 판정 수 (ItemsDone · 동의 수에서는 뺌)
+    // AI 감사 확인 (백엔드 v9.4~, 세트 v8~ 은 고른 조합을 바꿀 수 있음): 바꾸기 전 조합의 판정 수 (ItemsDone · 동의 수에서는 뺌).
+    // 세트 v11~ (모듈형, 백엔드 v9.6~): 평가하지 않은 조합의 판정 수 (v11 은 조합을 더하므로 보통 0)
     'ItemsSwitched'];
 }
 
@@ -510,12 +511,12 @@ function gcCounts_(ss, db, sid) {
   var ci = t.map.ItemId;
   var c = { ItemsDone: 0, AgreeN: 0, DisagreeN: 0, RaterAgreeN: 0, RaterDisagreeN: 0, AuditAgreeN: 0, AuditDisagreeN: 0 };
   var any2 = false, c2 = { Audit2AgreeN: 0, Audit2DisagreeN: 0 };
-  var cur = gcSessChoices_(ss, db, sid), hasCur = Object.keys(cur).length > 0, switched = 0;
+  var cur = gcSessChoices_(ss, db, sid), hasCur = Object.keys(cur).length > 0, switched = 0;   // cur[unit] = 평가한 조합 [번호…]
   t.rows.forEach(function (r) {
     if (String(r[cs - 1]) !== String(sid) || GC_VERDICTS.indexOf(String(r[cv - 1])) < 0) return;
     if (hasCur && ci) {
       var uc = gcItemUnitCombo_(r[ci - 1]);
-      if (uc && Object.prototype.hasOwnProperty.call(cur, uc.unit) && cur[uc.unit] !== uc.combo) { switched++; return; }
+      if (uc && Object.prototype.hasOwnProperty.call(cur, uc.unit) && cur[uc.unit].indexOf(uc.combo) < 0) { switched++; return; }
     }
     c.ItemsDone++;
     if (isTrue_(r[ca - 1])) c.AgreeN++; else c.DisagreeN++;
@@ -530,15 +531,20 @@ function gcCounts_(ss, db, sid) {
   return c;
 }
 
-/** 이 세션의 조합 선택 (GC_Choices, 답변마다 최신 1행 — gcWriteChoices_ 가 늦게 온 이전 선택을 무시함) → { UnitKey: 조합 번호 } */
+/**
+ * 이 세션의 조합 선택 (GC_Choices) → { UnitKey: [평가한 조합 번호…] }. v7–v10 행(Flow 빈칸)은 답변마다 최신 1행 (gcWriteChoices_ 가 늦게 온
+ * 이전 선택을 무시함) → 조합 1개. 세트 v11 의 모듈형 행(Flow = mod, 백엔드 v9.6~)은 조합마다 1행 → 평가한 조합 모두 (고른 순서)
+ */
 function gcSessChoices_(ss, db, sid) {
   var t = table_(ss, db, GC_SHEET.CHOICES, gcChoiceHeaders_());
-  var cs = t.map.SessionId, cu = t.map.UnitKey, cc = t.map.ChosenCombo, out = {};
+  var cs = t.map.SessionId, cu = t.map.UnitKey, cc = t.map.ChosenCombo, cf = t.map.Flow, out = {};
   if (!cs || !cu || !cc) return out;
   t.rows.forEach(function (r) {
     if (String(r[cs - 1]) !== String(sid)) return;
     var unit = String(r[cu - 1] || ''), combo = gcNum_(r[cc - 1]);
-    if (unit && combo !== '') out[unit] = combo;
+    if (!unit || combo === '') return;
+    if (cf && String(r[cf - 1]) === 'mod') { (out[unit] = out[unit] || []); if (out[unit].indexOf(combo) < 0) out[unit].push(combo); }
+    else out[unit] = [combo];
   });
   return out;
 }

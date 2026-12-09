@@ -371,6 +371,8 @@ def _build_gc_tracks(b, man, models, src_base, problems, where, sid, cases_dir, 
         b.gc_data['verdict_style'] = gc['verdict_style']
     if gc.get('screen'):   # set v8~: the screen generation ('ak8' / 'ak9'), gc/gc.js isAK8() / isAK9()
         b.gc_data['screen'] = gc['screen']
+    if gc.get('flow'):   # set v11~: the modular flow (record → combination choice → judgments → other combination / next model)
+        b.gc_data['flow'] = gc['flow']
     for p in parts:
         if not gc.get('show_minutes', True):   # set v9~: no time anywhere (PI 2026-12-09)
             p['minutes'] = None

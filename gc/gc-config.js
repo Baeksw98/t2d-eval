@@ -15,7 +15,7 @@ window.GC_CONFIG = {
   ENDPOINT: 'https://script.google.com/macros/s/AKfycbwP_zsz4_MkJzbQxjFzRgGrmaHXVL_uaRLJ659Fx13Q21Kqrs5IqMKfBou6lfvXJMK5RQ/exec',
 
   STUDY_ID: 'T2D-GC-2026',
-  APP_VERSION: '2026-12-09.gc-v10.1',
+  APP_VERSION: '2026-12-09.gc-v11.0',
   // 응답의 instrument_version: 세트의 AI 감사 수로 고릅니다 (감사 1개 = v3 문항, 감사 2개 = v4 문항, 감사 2개 + 판정의 audit_first
   // (세트 v5~) = '2o' v4.1 문항: 두 감사의 제시 순서를 판정마다 균형 있게 바꿈). 없으면 INSTRUMENT_VERSION. 백엔드는 300자까지 저장
   // (백엔드 v9~; v8 이하는 120자).
@@ -36,7 +36,9 @@ window.GC_CONFIG = {
     'ak8': 'GC physician validation v8 (per CDSS answer, 2 models x 2 patients: pick one of three regimens, changeable; per judgment: CDSS answer, Q1 AI rater, then the AI audit opens, Q2 AI audit; deduction wording; passages in Korean above the English original; structured reasons; physician verdict = Q1)',
     // 세트 v9~ (화면 ak9): 환자 1명 × 모델 2개, 답변마다 조합 하나 (바꿀 수 있음), 조합마다 판정 8건. 근거는 그 근거를 든 블록 안에만
     //   (AI 채점 · AI 감사 각자의 감점 근거 · 인용 근거, 감사의 독립 채점은 토글)
-    'ak9': 'GC physician validation v9 (1 patient x 2 models; per answer 1 of 3 regimens, changeable; 8 judgments each: CDSS answer, Q1 AI rater, AI audit opens, Q2 AI audit; each AI block shows only its own deduction basis + evidence; audit stage-1 scoring in a toggle; deduction wording; verdict = Q1)'
+    'ak9': 'GC physician validation v9 (1 patient x 2 models; per answer 1 of 3 regimens, changeable; 8 judgments each: CDSS answer, Q1 AI rater, AI audit opens, Q2 AI audit; each AI block shows only its own deduction basis + evidence; audit stage-1 scoring in a toggle; deduction wording; verdict = Q1)',
+    // 세트 v11 (모듈형, PI 2026-12-09): 환자 기록 → 조합 카드(누르면 바로 시작) → 5건 → 아래 시트(다른 조합 · 다음 모델)
+    'ak11': 'GC physician validation v11 (1 patient x 2 models; record page, then tap 1 of 3 regimens to start; 5 judgments each: CDSS answer, Q1 AI rater, AI audit opens, Q2 AI audit; after a regimen a bottom sheet offers the other regimens or the next model; verdict = Q1)'
   },
   CONSENT_VERSION: 'gc-2026-11-19-v2',
   IRB_NO: '',

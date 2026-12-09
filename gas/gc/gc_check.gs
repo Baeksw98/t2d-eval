@@ -52,7 +52,15 @@ var GC_AC_DESIGN_ = {
     '그 밖에는 모두)', zeroOk: [12, 216], zeroObj: [5, 10] },
   v9: { ok: '✓ 는 조합마다 8건에서 ✗ · △ 수를 뺀 만큼 — 판정이 같은 자리(△ · ✓)를 AI 채점 감점 · 감점 없음에 반씩 나누고(홀수 자리는 ✗ 까지 넣어 ' +
     '두 판정 수가 가까워지는 쪽), 각 판정에서 △ 를 먼저 1건', obj: '✗(판정이 갈린 곳)는 조합마다 모두(가중치 1), △ 는 판정(감점 · 감점 없음)마다 1건까지',
-    zeroOk: [0, 0], zeroObj: [0, 0] }
+    zeroOk: [0, 0], zeroObj: [0, 0] },
+  // 세트 v10 = v9 와 같은 판정 (화면의 채점 기준 전체만 늘림)
+  v10: { ok: '✓ 는 조합마다 8건에서 ✗ · △ 수를 뺀 만큼 — 판정이 같은 자리(△ · ✓)를 AI 채점 감점 · 감점 없음에 반씩 나누고(홀수 자리는 ✗ 까지 넣어 ' +
+    '두 판정 수가 가까워지는 쪽), 각 판정에서 △ 를 먼저 1건', obj: '✗(판정이 갈린 곳)는 조합마다 모두(가중치 1), △ 는 판정(감점 · 감점 없음)마다 1건까지',
+    zeroOk: [0, 0], zeroObj: [0, 0] },
+  // 세트 v11 (모듈형, 백엔드 v9.6~): 조합마다 5건 = ✗ 모두 → △(감점 먼저) → ✓ 감점 → ✓ 감점 없음 1건 (총 5건, ✓ 감점 없음은 조합마다 정확히 1건)
+  v11: { ok: '✓ 는 조합마다 5건에서 ✗ · △ 수를 뺀 만큼 — 감점 ✓ 를 먼저 채우고, ✓ 감점 없음은 조합마다 정확히 1건(✗ · △ 가 4건 이상이면 ✓ 감점 없음 1건만)',
+    obj: '✗(판정이 갈린 곳)는 조합마다 모두(가중치 1), △ 는 감점 칸을 먼저 남는 자리만큼',
+    zeroOk: [9, 132], zeroObj: [1, 4] }
 };
 /** [7-3] · [7-5] 주석의 세트별 설계 문장 (sids = 표에 나온 세트; 없으면 최신 세트). what = 'ok' | 'all' */
 function gc_acDesignNote_(sids, what) {
@@ -70,7 +78,8 @@ function gc_acDesignNote_(sids, what) {
 function gcChoiceHeaders_() {
   return ['ServerUpdatedAt', 'SessionId', 'IsTest', 'EvaluatorName', 'EvaluatorCode', 'EvaluatorId', 'Part', 'SequenceIndex',
     'SessionOrdinal', 'UnitOrder', 'UnitKey', 'PatientId', 'Model', 'ChosenCombo', 'CdssFirst', 'ChosenAt', 'ChoiceSec',
-    'DetailsOpened', 'PickChanges', 'ItemsInCombo', 'AppVersion', 'DataVersion', 'BackendVersion', 'UiLang', 'SetId'];
+    'DetailsOpened', 'PickChanges', 'ItemsInCombo', 'AppVersion', 'DataVersion', 'BackendVersion', 'UiLang', 'SetId',
+    'Flow'];   // Flow (백엔드 v9.6~): mod = 세트 v11 의 모듈형 — 평가한 조합마다 1행 (SessionId + UnitKey + ChosenCombo); 빈칸 = 답변마다 1행
 }
 
 /** 세트 자료의 답변이 가진 조합 번호 (판정의 combo 와 concordance_base 의 |C<n>|), 오름차순 */
@@ -98,6 +107,7 @@ function gcComboCount_(u, combo) {
 function gcWriteChoices_(ss, db, p) {
   var list = Array.isArray(p.choices) ? p.choices : [];
   if (!list.length) return 0;
+  if (p.flow === 'mod') return gcWriteChoicesMod_(ss, db, p, list);
   var rec = p._set || gcSetData_(p.set_id);
   var partUnits = rec.exact ? (gcParts_(rec.data)[gcPart_(p)] || null) : null;
   var t = table_(ss, db, GC_SHEET.CHOICES, gcChoiceHeaders_());
@@ -153,6 +163,64 @@ function gcWriteChoices_(ss, db, p) {
 }
 
 /**
+ * 세트 v11 (모듈형, 백엔드 v9.6~): 사이트가 요청마다 싣는 답변별 평가한 조합 전체 (choices[].combos = [{combo, chosen_at, choice_ms}])를
+ * 조합마다 1행으로 (upsert SessionId + UnitKey + ChosenCombo; Flow = mod). 평가한 조합은 되돌리지 않으므로 같은 행이 다시 오면 값이 다를 때만 덮어쓴다.
+ * UnitOrder · ChosenAt 은 사이트 값, PickChanges 는 쓰지 않음 (빈칸). → 새로 쓰거나 바꾼 행 수
+ */
+function gcWriteChoicesMod_(ss, db, p, list) {
+  var rec = p._set || gcSetData_(p.set_id);
+  var partUnits = rec.exact ? (gcParts_(rec.data)[gcPart_(p)] || null) : null;
+  var t = table_(ss, db, GC_SHEET.CHOICES, gcChoiceHeaders_());
+  var ev = gcEvalCols_(p), n = 0, seen = {};
+  list.slice(0, 16).forEach(function (c) {
+    if (!c || typeof c !== 'object') return;
+    var unit = short_(c.unit, 40);
+    if (!unit) return;
+    var u = rec.exact && rec.data.units ? (rec.data.units[unit] || null) : null;
+    if (rec.exact && (!u || (partUnits && partUnits.indexOf(unit) < 0))) return;
+    var order = gcNum_(c.unit_order);
+    if (order === '' && p.order && p.order.length && p.order.indexOf(unit) >= 0) order = p.order.indexOf(unit) + 1;
+    (Array.isArray(c.combos) ? c.combos : []).slice(0, 9).forEach(function (x) {
+      var combo = gcNum_(x && x.combo);
+      if (combo === '' || combo < 1 || combo !== Math.floor(combo)) return;
+      if (rec.exact && gcUnitCombos_(u).indexOf(combo) < 0) return;
+      var key = unit + '\u0001' + combo;
+      if (Object.prototype.hasOwnProperty.call(seen, key)) return;
+      seen[key] = 1;
+      var opened = [];
+      (Array.isArray(x.details_opened) ? x.details_opened : []).forEach(function (d) {
+        var k = gcNum_(d);
+        if (k !== '' && k >= 1 && k <= 9 && k === Math.floor(k) && opened.indexOf(k) < 0) opened.push(k);
+      });
+      opened.sort(function (a, b) { return a - b; });
+      var row = {
+        ServerUpdatedAt: new Date(), SessionId: p.session_id, IsTest: !!p.is_test,
+        EvaluatorName: ev.EvaluatorName, EvaluatorCode: ev.EvaluatorCode, EvaluatorId: ev.EvaluatorId, Part: gcPart_(p),
+        SequenceIndex: gcNum_(p.sequence_index), SessionOrdinal: ev.SessionOrdinal, UnitOrder: order, UnitKey: unit,
+        PatientId: (u && u.patient) || unit.split('_')[0], Model: (u && u.model) || unit.split('_').slice(1).join('_'),
+        ChosenCombo: combo, CdssFirst: combo === 1, ChosenAt: short_(x.chosen_at, 40), ChoiceSec: gcSec_(x.choice_ms),
+        DetailsOpened: opened.join(';'), PickChanges: 0, ItemsInCombo: u ? gcComboCount_(u, combo) : '',
+        AppVersion: short_(p.app_version, 80), DataVersion: short_(p.data_version, 80), BackendVersion: GC_BACKEND_VERSION,
+        UiLang: uiLang_(p.ui_lang), SetId: setId_(p.set_id), Flow: 'mod'
+      };
+      var idx = tFind_(t, { SessionId: p.session_id, UnitKey: unit, ChosenCombo: combo });
+      if (idx >= 0) {
+        ['SequenceIndex', 'SessionOrdinal', 'UnitOrder', 'ItemsInCombo'].forEach(function (k) {
+          if (row[k] === '' && tGet_(t, idx, k) !== '') delete row[k];
+        });
+        var same = ['ChosenAt', 'ChoiceSec', 'DetailsOpened', 'UnitOrder', 'SequenceIndex', 'ItemsInCombo', 'Flow'].every(function (k) {
+          return !(k in row) || String(gcCellText_(tGet_(t, idx, k))) === String(gcCellText_(row[k]));
+        });
+        if (same) return;
+      }
+      tWrite_(t, idx, row);
+      n++;
+    });
+  });
+  return n;
+}
+
+/**
  * GC_Sessions 의 조합 선택 열 (audit_check 세션): GC_Choices 에 있는 이 세션의 선택(모델 순서대로) →
  * { Choices: '1:P051_claude=C2 > 2:P051_gpt=C1', ChoicesN, ItemsTotal = 고른 조합의 판정 수 합 }.
  * 선택이 없으면 ItemsTotal 빈칸 (판정 수는 조합을 골라야 정해짐). 판정 수는 서버가 읽은 세트 자료로 (못 읽었으면 ItemsInCombo).
@@ -160,14 +228,25 @@ function gcWriteChoices_(ss, db, p) {
 function gcAcSessCols_(ss, db, p) {
   var rec = p._set || gcSetData_(p.set_id);
   var t = table_(ss, db, GC_SHEET.CHOICES, gcChoiceHeaders_());
-  var cs = t.map.SessionId, list = [];
+  var cs = t.map.SessionId, list = [], byUnit = {};
   t.rows.forEach(function (r, i) {
     if (!cs || String(r[cs - 1]) !== String(p.session_id)) return;
     var unit = String(tGet_(t, i, 'UnitKey')), combo = gcNum_(tGet_(t, i, 'ChosenCombo'));
     if (!unit || combo === '') return;
     var u = rec.exact && rec.data.units ? rec.data.units[unit] : null;
-    list.push({ order: gcNum_(tGet_(t, i, 'UnitOrder')), unit: unit, combo: combo,
-      n: u ? gcComboCount_(u, combo) : gcNum_(tGet_(t, i, 'ItemsInCombo')) });
+    var n = u ? gcComboCount_(u, combo) : gcNum_(tGet_(t, i, 'ItemsInCombo'));
+    // 세트 v11 (Flow = mod, 백엔드 v9.6~): 한 답변에 조합마다 1행 → 한 항목으로 묶어 조합 목록 · 판정 수 합
+    if (String(tGet_(t, i, 'Flow')) === 'mod') {
+      if (Object.prototype.hasOwnProperty.call(byUnit, unit)) {
+        var e = byUnit[unit];
+        if (e.combos.indexOf(combo) < 0) { e.combos.push(combo); e.n = (e.n === '' || n === '') ? '' : e.n + n; }
+        return;
+      }
+      byUnit[unit] = { order: gcNum_(tGet_(t, i, 'UnitOrder')), unit: unit, combos: [combo], n: n };
+      list.push(byUnit[unit]);
+      return;
+    }
+    list.push({ order: gcNum_(tGet_(t, i, 'UnitOrder')), unit: unit, combos: [combo], n: n });
   });
   list.sort(function (a, b) {
     var x = a.order === '' ? 99 : a.order, y = b.order === '' ? 99 : b.order;
@@ -175,7 +254,7 @@ function gcAcSessCols_(ss, db, p) {
   });
   var total = list.length && list.every(function (x) { return x.n !== ''; }) ? list.reduce(function (s, x) { return s + x.n; }, 0) : '';
   return {
-    Choices: list.map(function (x) { return (x.order === '' ? '?' : x.order) + ':' + x.unit + '=C' + x.combo; }).join(' > '),
+    Choices: list.map(function (x) { return (x.order === '' ? '?' : x.order) + ':' + x.unit + '=C' + x.combos.join('+C'); }).join(' > '),
     ChoicesN: list.length, ItemsTotal: total
   };
 }
@@ -274,12 +353,22 @@ function gc_acChoices_(G) {
       part: sm_str_(o.Part) || (s ? s.part : ''), model: sm_str_(o.Model), ident: gc_ident_(G, code, evId, sid),
       at: sm_time_(o.ChosenAt), upd: sm_time_(o.ServerUpdatedAt), sec: sm_num_(o.ChoiceSec)
     };
+    c.mod = sm_str_(o.Flow) === 'mod';
     all.push(c);
     var k = c.ident + '\u0001' + c.setId + '\u0001' + unit;
     if (!sm_has_(by, k)) { by[k] = c; return; }
+    // 세트 v11 (모듈형 — 평가한 조합마다 1행): 같은 세션 안에서는 먼저 고른 조합이 [7-1] 의 '고른 조합' (전문의 자신의 선택; 더 평가한
+    // 조합은 추가 평가), 다른 세션끼리는 이전과 같이 가장 최근 세션
+    if (c.mod && by[k].mod && c.sid === by[k].sid) { if (gc_later_(by[k], c)) by[k] = c; return; }
     if (gc_newerRow_(G, c, c.sid, by[k], by[k].sid)) by[k] = c;
   });
-  return { latest: Object.keys(by).map(function (k) { return by[k]; }), all: all };
+  // evaluated[전문의 × 세트 × 답변] = [평가한 조합] (세트 v11): [7-1] 에 든 선택의 세션이 평가한 조합 모두 (v7–v10 = 없음 → latest 의 조합 1개)
+  var evaluated = {};
+  all.forEach(function (c) {
+    var k = c.ident + '\u0001' + c.setId + '\u0001' + c.unit;
+    if (c.mod && sm_has_(by, k) && by[k].sid === c.sid) { (evaluated[k] = evaluated[k] || []); if (evaluated[k].indexOf(c.combo) < 0) evaluated[k].push(c.combo); }
+  });
+  return { latest: Object.keys(by).map(function (k) { return by[k]; }), all: all, evaluated: evaluated };
 }
 /**
  * 같은 전문의의 두 행(조합 선택 · 판정) 중 a 가 더 최근인가 (백엔드 v9.4~): 「처음부터 다시 하기」로 이어진 두 세션(RestartOf 사슬)이면 기기
@@ -336,13 +425,17 @@ function gc_wSum_(arr) { return sm_round_(arr.reduce(function (a, v) { return a 
  * ([7-1] 과 같은 기준, CH = gc_acChoices_().latest)의 판정. 「처음부터 다시 하기」로 같은 답변의 다른 조합을 고른 전문의의 이전 조합 판정은
  * 빼고 그 수를 돌려준다 (GC_Judgments · GC_Adjudication · [3] 에는 남음). 조합 선택 행이 없는 판정은 넣는다.
  */
-function gc_acCurrent_(G, CH) {
+function gc_acCurrent_(G, CH, evaluated) {
   var cur = {}, superseded = [];
-  CH.forEach(function (c) { cur[c.ident + '\u0001' + c.setId + '\u0001' + c.unit] = c.combo; });
+  evaluated = evaluated || {};
+  CH.forEach(function (c) {
+    var k = c.ident + '\u0001' + c.setId + '\u0001' + c.unit;
+    cur[k] = sm_has_(evaluated, k) ? evaluated[k] : [c.combo];   // 세트 v11: 평가한 조합 모두
+  });
   var A = G.counted.filter(function (v) {
     if (!v.item.ac) return false;
     var k = v.ident + '\u0001' + v.item.set + '\u0001' + v.item.unit.key, cb = sm_num_(v.item.m.combo);
-    if (sm_has_(cur, k) && sm_fin_(cb) && cb !== cur[k]) { superseded.push(v); return false; }
+    if (sm_has_(cur, k) && sm_fin_(cb) && cur[k].indexOf(cb) < 0) { superseded.push(v); return false; }
     return true;
   });
   return { A: A, superseded: superseded };
@@ -357,7 +450,7 @@ function gc_v7_(o, G) {
   var chs = gc_acChoices_(G), CH = chs.latest;
   if (!G.items.some(function (it) { return it.ac; }) && !CH.length) return;
   G.acBlock = true;
-  var cur = gc_acCurrent_(G, CH), A = cur.A;
+  var cur = gc_acCurrent_(G, CH, chs.evaluated), A = cur.A;
   var Aq = A.filter(function (v) { return v.aAgree !== null; });   // 확인 질문의 답이 있는 판정
   var pct = function (x, n) { return n ? r3_(x / n) : ''; };
   var ci = function (x, n) { var c = sm_wilson_(x, n); return [r3_(c[0]), r3_(c[1])]; };
@@ -401,7 +494,7 @@ function gc_v7_(o, G) {
   var combos = [1, 2, 3];
   CH.forEach(function (c) { if (combos.indexOf(c.combo) < 0) combos.push(c.combo); });
   combos.sort(function (a, b) { return a - b; });
-  o.title('[7-1] 조합 선택 — AI 감사 확인 Part (세트 v7~): CDSS 모델(답변)마다 전문의가 고른 처방 조합 (전문의 × 답변, 가장 최근 선택)');
+  o.title('[7-1] 조합 선택 — AI 감사 확인 Part (세트 v7~): CDSS 모델(답변)마다 전문의가 고른 처방 조합 (전문의 × 답변, 가장 최근 선택; 세트 v11 은 먼저 고른 조합 — 더 평가한 조합의 판정은 [7-2]–[7-6] 에 들어감)');
   // n = 선택 수 (전문의 × 답변, 가장 최근 선택 1건): 답변 줄은 그 답변을 고른 전문의 수, (Part 전체) · 전체 줄은 전문의 × 답변 수 —
   //   그래서 머리글은 'n (선택)', 전문의 수는 맨 오른쪽 열 (백엔드 v9.4~, 리뷰 결과: 'n (전문의)' 가 합계 줄에서 맞지 않았다)
   var head = ['Part', '답변 (UnitKey)', '모델', 'n (선택)'];
@@ -653,7 +746,7 @@ function gcCbCheckDefs_(a, V) {
     '(조합 선택이 무작위가 아니므로 "전문의가 고른 조합" 조건부; GC_Summary [7-2]–[7-4]).';
   S('ItemsTotal', '이 세션에서 검증할 판정 수. AI 감사 확인 Part(세트 v7~): 고른 조합의 판정 수 합 (조합을 고르기 전에는 빈칸, 고를 때마다 늘어남)', '정수');
   S('Choices', 'AI 감사 확인 Part(세트 v7~)에서 고른 처방 조합 (GC_Choices 의 이 세션 행, 모델 순서대로). 그 밖의 세션 = 빈칸',
-    '<모델 순서>:<UnitKey>=C<조합> (" > " 로 연결), 예: 1:P051_claude=C2 > 2:P051_gpt=C1');
+    '<모델 순서>:<UnitKey>=C<조합> (" > " 로 연결; 세트 v11 은 평가한 조합 모두 "+C" 로), 예: 1:P051_claude=C2 > 2:P051_gpt=C1 · 세트 v11: 1:P051_claude=C2+C1');
   S('ChoicesN', '조합을 고른 답변(모델) 수 (AI 감사 확인 Part; 그 밖의 세션 = 빈칸)', '정수 (0–4)');
   S('ItemsSwitched', 'AI 감사 확인 Part 에서 전문의가 조합을 바꾸기 전에 답한 판정 수 (백엔드 v9.4~; 세트 v8~ 은 고른 조합을 바꿀 수 있음). ' +
     '이 판정들은 GC_Judgments 에 그대로 남지만 ItemsDone · AgreeN · RaterAgreeN · AuditAgreeN … 에서는 빠짐 (= ItemsTotal 과 같이 지금 고른 ' +
@@ -690,7 +783,10 @@ function gcCbCheckDefs_(a, V) {
   H('ChoiceSec', '조합 선택 화면의 active 시간 (세트 v7: 고를 때까지; 세트 v8~: 마지막 선택까지 그 화면에 머문 시간의 합)', '실수 (초)');
   H('DetailsOpened', '「처방 자세히」를 펼쳐 본 조합 번호', '예: 1;3 (빈칸 = 펼치지 않음)');
   H('PickChanges', '조합 선택 화면에서 선택한 카드를 다른 카드로 바꾼 횟수 (세트 v7: 고르기 전까지; 세트 v8~: 마지막으로 고르거나 바꿀 때까지, 다시 본 화면 포함 — 조합을 바꿀 때마다 커지므로 백엔드 v9.4~ 는 늦게 도착한 이전 선택을 이 값 → ChosenAt 순으로 가림)', '정수');
-  H('ItemsInCombo', '고른 조합에서 확인할 판정 수 (세트 자료; v7: 이의 ≤ 6 + ✓ 2, v8: 4, v9: 8)', '정수');
+  H('ItemsInCombo', '고른 조합에서 확인할 판정 수 (세트 자료; v7: 이의 ≤ 6 + ✓ 2, v8: 4, v9: 8, v11: 5)', '정수');
+  H('Flow', '조합 선택의 흐름 (백엔드 v9.6~). mod = 세트 v11 의 모듈형: 전문의가 평가한 조합마다 1행 (SessionId + UnitKey + ChosenCombo 로 upsert) — 한 답변에서 ' +
+    '조합 1개만 평가해도 되고 더 평가해도 됨. ChosenCombo = 그 행의 조합, ChosenAt = 그 조합의 평가를 시작한 시각, ChoiceSec = 그때까지 그 답변에서 머문 시간. ' +
+    '[7-1] 은 전문의 × 답변마다 먼저 고른 조합 1건 (전문의 자신의 선택), [7-2]–[7-6] 은 평가한 조합의 판정 모두. 빈칸 = 세트 v7–v10 (답변마다 1행, 가장 최근 선택)', 'mod / 빈칸');
   H('UiLang', '보낼 때의 화면 언어', 'ko / en');
   H('IsTest', '시험 응답 여부 (TRUE 면 요약에서 제외)', 'TRUE/FALSE');
 }

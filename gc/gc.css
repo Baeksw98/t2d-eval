@@ -913,3 +913,26 @@ details.gc-rx[open] { padding-bottom: 14px; }
 .gc-recap-unit.ak8 { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .gc-recap-unit.ak8 .gc-recap-ut { min-width: 0; }
 .gc-recap-unit.ak8 .link-btn { flex: none; min-height: 44px; min-width: 44px; padding: 0 8px; font-size: 13px; font-weight: 600; color: var(--teal-ink); }
+
+/* ---------- 세트 v11 (모듈형): 조합 카드 탭 = 선택 표시 후 바로 시작 · 판정을 마친 뒤 아래 시트 ---------- */
+.gc-pick.cur { border-color: var(--accent); }
+.gc-pick.go { border-color: var(--orange); box-shadow: 0 0 0 3px rgba(226,112,44,.22), var(--shadow); }
+.gc-pick.go .radio-dot { border-color: var(--orange); }
+.gc-pick.go .radio-dot::after { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--orange); }
+.gc-pick.dim { opacity: .55; }
+.gc-pick.dim .gc-pick-btn { cursor: default; }
+@media (prefers-reduced-motion: no-preference) {
+  .gc-pick { transition: border-color .15s, box-shadow .15s, opacity .3s, transform .3s; }
+  .gc-pick.go { transform: scale(1.015); }
+}
+.gc-sheet { gap: 10px; max-height: 62vh; max-height: 62dvh; overflow-y: auto; overscroll-behavior: contain; }
+.gc-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.gc-sheet-t { font-size: 14.5px; font-weight: 800; color: var(--navy-2); }
+.gc-sheet-x { flex: none; min-height: 44px; min-width: 44px; padding: 0 8px; font-size: 16px; color: var(--text-2); }
+.gc-sheet-row { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-3); }
+.gc-sheet-combo { display: grid; gap: 6px; min-width: 0; }
+.gc-sheet-combo > b { font-size: 13px; color: var(--navy-2); }
+.gc-sheet-row .btn, .gc-sheet-next { width: 100%; }
+.gc-sheet-next { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 0 0 6px var(--card); }
+.gc-sheet-head { position: sticky; top: 0; z-index: 1; background: var(--card); }
+.gc-recap-sub { list-style: none; font-size: 12.5px; font-weight: 800; color: var(--text-2); margin-top: 6px; }

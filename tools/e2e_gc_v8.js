@@ -160,7 +160,7 @@ const PART = (id) => PARTS.find(p => p.id === id);
 const ITEM = {}, IDX = {};
 Object.values(G.units).forEach(u => u.items.forEach((it, i) => { ITEM[it.id] = it; IDX[it.id] = i; }));
 const AKV = GC_CONFIG.INSTRUMENT_VERSIONS.ak8;
-const BACKEND_V9 = '2026-12-09.gc-backend-v9.5';   // the current backend (v9.5 = v9.4 + set v9's cells)
+const BACKEND_V9 = '2026-12-09.gc-backend-v9.6';   // the current backend (v9.5 = v9.4 + set v9's cells)
 const outOf = (key) => CADATA.outputs[(G.units[key] && G.units[key].out) || key];
 // the Part card's time: one value when both ends are equal (gc.js minutesRange — set v8: '약 40분')
 const minText = (p, lang) => { const TT = lang === 'en' ? TE : T; return p.minutes[0] === p.minutes[1] ? TT('gc.min.about', { m: p.minutes[0] }) : TT('gc.min.range', { lo: p.minutes[0], hi: p.minutes[1] }); };

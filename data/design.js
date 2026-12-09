@@ -2,7 +2,7 @@
 window.T2D_DESIGN = {
  "set_id": "v4",
  "data_version": "v4.ca-56e63193",
- "gc_data_version": "v10.gc-6ab1635b",
+ "gc_data_version": "v11.gc-152342ac",
  "status": "frozen",
  "title": {
   "ko": "가상 환자 P011·P051 × CDSS 4종, 7문장 답안 (2026년 12월 본평가)",
@@ -151,11 +151,11 @@ window.T2D_DESIGN = {
       "P051_claude"
      ]
     ],
-    "items": 48,
+    "items": 30,
     "minutes": null,
     "items_range": [
-     16,
-     16
+     10,
+     10
     ]
    },
    {
@@ -176,14 +176,14 @@ window.T2D_DESIGN = {
       "P051_gpt"
      ]
     ],
-    "items": 48,
+    "items": 30,
     "minutes": null,
     "items_range": [
-     16,
-     16
+     10,
+     10
     ]
    }
   ]
  },
- "gc_set_id": "v10"
+ "gc_set_id": "v11"
 };

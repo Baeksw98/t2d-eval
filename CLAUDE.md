@@ -74,8 +74,8 @@
 - Payload values stay canonical (Korean label + code) in any UI language; every payload carries `ui_lang` and `set_id`.
 
 ## Backends and redeploys
-- `gas/Code.gs` (CA, `BACKEND_VERSION …ca-backend-v6`) and `gas/GcCode.gs` (GC, `GC_BACKEND_VERSION 2026-12-09.gc-backend-v9.5`; deployed: v8 (`/exec` checked 2026-12-07) — **paste v9.5** (contains v9–v9.4; until a
-  v9.3+ is deployed the site keeps every v7/v8/v9 answer in the evaluator's outbox), see GC set v9) are generated with
+- `gas/Code.gs` (CA, `BACKEND_VERSION …ca-backend-v6`) and `gas/GcCode.gs` (GC, `GC_BACKEND_VERSION 2026-12-09.gc-backend-v9.6`; deployed: v8 (`/exec` checked 2026-12-07) — **paste v9.6** (contains v9–v9.5; until a
+  v9.3+ is deployed the site keeps every v7/v8/v9/v10 answer in the evaluator's outbox, and a v11 (`flow: "mod"`) answer until v9.6 is), see GC set v11) are generated with
   `python3 tools/build_gas.py` (run by build_cases). The PI pastes a generated file into Apps Script and redeploys it by hand, so always
   say whether a change needs a redeploy:
   - **Content changes (cases, models, sets, switching the active set) need no repaste.** CA reads models from the data; GC fetches each
@@ -94,7 +94,7 @@
 - Theme: `<html data-theme="light|dark">` is always set by i18n.js; dark tokens under `:root[data-theme="dark"]` and under
   `@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { … } }`. Check every page in both themes.
 
-## Current study state (2026-12-09, GC v10)
+## Current study state (2026-12-09, GC v11)
 - **CA and GC are open; About is not.** `assets/features.js` (`window.T2D_FEATURES = { gc: true, gc_pilot: false, about: false }`;
   `gc_pilot` = the pilot Parts of a tracks set, see GC set v6; `false` since 2026-12-05 — sets v7–v9 have none) gates every link into
   `/about/` (a "currently disabled" dialog instead of navigating; a gated GC card would show greyed with a "비활성화" badge). To open an
@@ -187,7 +187,24 @@
     'starting'`, page closed while the order was assigned): a first session is dropped without loading its set (→ the active set's start
     screen), a continuation goes back to its draft with the previous Part's unsent answers (`settleStarting`); 「이전 검증 이어서 하기」
     parks a session another tab stored meanwhile instead of overwriting it (contract "Sessions of an archived set").
-- **GC = set v10 (built, frozen and live 2026-12-09; PI request 2026-12-09 「누락된 부분들 … 다 넣고 … 판정에 관련된 부분들은 넣지맙시다」;
+- **GC = set v11 (built, frozen and live 2026-12-09; PI request 2026-12-09: 5 judgments per answer × combination, modular flow;
+  `docs/GC_CONTRACT.md` "Set v11", site `gc-v11.0`, instrument `ak11`, backend v9.6 — repaste needed):** v9/v10's report and Parts (P051; Part A
+  = Claude + DeepSeek, Part B = GPT + GLM), **5 judgments per answer × combination** = ✗ all → △ all → 감점 ✓ → exactly one 감점 없음 ✓
+  (`sampling.audit_check` scheme `{disagree: all, minor: all, agree: deducted_first, notmet_ok: 1, total: 5}`; 60 judgments: ✗ 15 · △ 29 · 감점 ✓ 4 ·
+  감점 없음 ✓ 12 — most are △ with the Rater on 감점 없음, only 4 are 감점 ✓). **Modular flow** (`gc.flow: "mod"`, `isMod()`; ak9 judgment
+  screens shared): patient record page (first answer of each patient only; later answers show the key summary) → combination page (three
+  regimen cards always visible, **one tap** = marked ~0.4 s → starts at once; 「이전」 from a combination's first judgment returns to it) →
+  5 judgments → **bottom sheet that stays** (remaining regimens with 「조합 k 평가하기」 + 「다음 모델로」 / last model 「평가 마치기」; no sheet
+  when all 3 are done) → summary (combination sub-headings, 「조합 더 평가하기」). No 조합 바꾸기 / confirm in this flow; evaluating more
+  is optional. `S.choices[key].list` = every evaluated combination in order; payload `flow: "mod"`, `choices[].combos[]`; safety net needs
+  `backend` ≥ v9.6 for `flow: "mod"` (`backendOk(v, 6)`). **Backend v9.6** (`2026-12-09.gc-backend-v9.6`): `GC_Choices` + right-end `Flow`
+  (one row per session × answer × evaluated combination), `GC_Sessions` counts all evaluated combinations (the rest = `ItemsSwitched`),
+  [7-1] = first-chosen combination per physician × set × answer for mod rows, [7-2]–[7-6] keep every evaluated combination's judgments,
+  design note v11. **Paste:** `gas/GcCode.gs` 전체 바꾸기 → 저장 → `setup()` → 배포 관리 → ✏️ → 새 버전 (same `/exec`) → shows
+  `"backend":"2026-12-09.gc-backend-v9.6"`. No time anywhere (as v9). A v10 session in progress finishes on v10 or restarts on v11.
+  Preview `/gc/?preview=v11`. Tests: `tools/e2e_gc_v11.js` (preview: `iphone`, `se-dark`, `ipad-dark`, `en`, `resume`; `be-mod` on a mock whose
+  `gc_set` is v11: a real session through backend v9.6 → GC_Choices / GC_Judgments / GC_Sessions), `tools/test_gc_v9.js` section 11.
+- **GC set v10 (built, frozen and live 2026-12-09, superseded by v11 the same day; PI request 2026-12-09 「누락된 부분들 … 다 넣고 … 판정에 관련된 부분들은 넣지맙시다」;
   `docs/GC_CONTRACT.md` "Set v10", site `gc-v10.1`, backend v9.5 unchanged; v10.1: another element id in a ② / ③ AI text gets its name, `idNamesHTML`):** v9's 96 judgments exactly (AI verdicts, texts, selection,
   translations untouched) + 「채점 기준 전체」 shows everything both AIs received for the element: 근거 종류 · 강도 · 출처, 목적, 적용 대상, the
   judgment's 채점표 적용 근거 (`cases/expert/gc_sheet_v10.json`), every condition's examples and folded 근거 (guideline KO above EN —
@@ -417,7 +434,7 @@
   `cases/sources/ca/2026-12-03_E11_{P011,P051}_s7_4models.md` (format B, made from the Part documents by `tools/report_to_ca.py --patient`).
   Types A–D (the PI's "Part A–D", labelled Type), each = one closed + one open model, one per patient, crossed: A = P011 Claude + P051 GLM,
   B = P011 DeepSeek + P051 Claude, C = P011 GLM + P051 GPT, D = P011 GPT + P051 DeepSeek; both orders; 2 answers, about 20–30 min.
-  `cases/active.json` = `{ "set": "v4", "gc_set": "v10" }`. Set v2 (P051 × 4 models, Types A/B, live 2026-11-24) is archived: sessions
+  `cases/active.json` = `{ "set": "v4", "gc_set": "v11" }`. Set v2 (P051 × 4 models, Types A/B, live 2026-11-24) is archived: sessions
   started on v2 finish on v2 and continue into v2's other Type (`node tools/e2e_set_switch.js` checks this against `origin/main`).
   Model names for analysis: Claude Fable 5.2, GPT-6.1 Sol (closed), DeepSeek-V4.1-Flash, GLM-5.3 Flash (open).
   The CA Summary analyses the set with the most completed cases: set the script property `SUMMARY_SET=v4` to analyse v4 only.
@@ -443,7 +460,7 @@ Every evaluation screen must let the respondent take in the information quickly 
 ## Invariants
 - GC screens never show model names or run ids (blinding).
 - Changing the CA site must not break a respondent's in-progress session (`localStorage` state) or a continuation into the other Type.
-- Tests: `python3 tools/test_cases.py`, `node tools/test_summary.js` (runs `tools/test_gc_v9.js`, backend v9.5), `node tools/test_gc.js`
+- Tests: `python3 tools/test_cases.py`, `node tools/test_summary.js` (runs `tools/test_gc_v9.js`, backend v9.6), `node tools/test_gc.js`
   (runs test_summary too), mock backend `node tools/mock_gas_server.js <port>` (serves the site; UrlFetchApp serves repository files;
   `/__gcbackend?v=8` makes `/gc-exec` answer like the deployed v8 for the v7 safety net, `?v=9` restores), and the e2e suites `tools/e2e.js`
   (site root → `/ca/`) and `tools/e2e_gc.js` (sets v1–v5; prints SKIPPED for a tracks set) / `tools/e2e_gc_tracks.js` (tracks sets: preview

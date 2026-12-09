@@ -1,0 +1,285 @@
+#!/usr/bin/env node
+/* GC set v11 (modular flow, PI 2026-12-09) — preview-mode e2e on any mock:  node tools/e2e_gc_v11.js [base url] [--run=name]
+ *   record page (first answer of a patient only) → combination page (3 cards, regimen always visible, tap = selection → start)
+ *   → 5 judgments → bottom sheet (other regimens · next model · finish) → no sheet when all 3 are done → summary.
+ *   Runs: iphone (390, light) · se-dark (320, dark) · ipad-dark (820, dark) · en (390, English) · resume (reload mid-way).
+ * Prints PASS / FAIL lines; exit 1 on any failure. Screenshots only with --shots=<dir>.
+ */
+'use strict';
+const { chromium } = require('playwright');
+const fs = require('fs');
+const path = require('path');
+
+const BASE = (process.argv.slice(2).find(a => /^https?:/.test(a)) || 'http://localhost:8123').replace(/\/$/, '');
+const only = (process.argv.find(a => a.startsWith('--run=')) || '').slice(6);
+const SHOTS = (process.argv.find(a => a.startsWith('--shots=')) || '').slice(8);
+const SET = 'v11';
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+let fails = 0, passes = 0;
+const ok = (name, cond, extra) => { if (cond) { passes++; console.log('PASS ' + name); } else { fails++; console.log('FAIL ' + name + (extra !== undefined ? ' — ' + (typeof extra === 'string' ? extra : JSON.stringify(extra)) : '')); } };
+const eq = (name, got, want) => ok(name, JSON.stringify(got) === JSON.stringify(want), 'got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want));
+
+const RUNS = {
+  iphone: { w: 390, h: 844, theme: 'light', lang: 'ko' },
+  'se-dark': { w: 320, h: 568, theme: 'dark', lang: 'ko' },
+  'ipad-dark': { w: 820, h: 1180, theme: 'dark', lang: 'ko' },
+  en: { w: 390, h: 844, theme: 'light', lang: 'en' },
+  resume: { w: 390, h: 844, theme: 'light', lang: 'ko' },
+  'be-mod': { w: 390, h: 844, theme: 'light', lang: 'ko', real: true }
+};
+
+async function open(browser, R) {
+  const ctx = await browser.newContext({ viewport: { width: R.w, height: R.h }, deviceScaleFactor: 1, colorScheme: R.theme });
+  const page = await ctx.newPage();
+  const errs = [];
+  page.on('pageerror', e => errs.push('pageerror ' + e.message));
+  page.on('console', m => { if (m.type() === 'error') errs.push('console ' + m.text()); });
+  R.page = page; R.errs = errs; R.ctx = ctx;
+  return page;
+}
+const shot = async (R, n) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); await sleep(250); await R.page.screenshot({ path: path.join(SHOTS, `${R.name}-${n}.png`) }); };
+const state = (page) => page.evaluate(() => {
+  const a = window.__GC_APP__, s = a.state(), st = a.steps()[s.stepIdx] || {};
+  return { idx: s.stepIdx, n: a.steps().length, step: st, screen: s.screen, order: s.order, choices: s.choices, steps: a.steps(),
+    nJudg: Object.keys(s.judgments || {}).length };
+});
+const stepName = (st) => st.r ? 'record' : st.c ? 'choice' : st.i >= 0 ? 'item' : 'other';
+const waitNav = (R) => sleep(520);   // NAV_LOCK_MS 450
+
+async function start(R, o) {
+  const page = R.page;
+  await page.goto(R.real ? `${BASE}/gc/?test=1&reset=1&src=e2e&lang=${R.lang}` : `${BASE}/gc/?preview=${SET}&reset=1&src=e2e&lang=${R.lang}`);
+  await page.waitForSelector('#eligCard');
+  await page.waitForFunction(() => window.GC_DATA && window.__GC_APP__);
+  eq('[' + R.name + '] the page runs set v11', await page.evaluate(() => window.GC_DATA.set_id), SET);
+  eq('[' + R.name + '] GC_DATA.flow = mod', await page.evaluate(() => window.GC_DATA.flow), 'mod');
+  await page.click('[data-elig="yes"]');
+  await page.waitForSelector('#evaluatorCard');
+  await page.fill('#evName', 'E2E 검증자');
+  const fields = await page.$$eval('#profileFields .seg[data-field]', els => els.map(e => e.getAttribute('data-field')));
+  for (const [i, f] of fields.entries()) await page.click(`#profileFields .seg[data-field="${f}"] button >> nth=${(i + 1) % 3}`);
+  if (await page.$('#evConsent')) await page.check('#evConsent');
+  await page.click(`.part-card[data-part="${o.part || 'A'}"]`);
+  const how = await page.evaluate(() => (document.querySelector('.gc-ak-how') || {}).innerText || '');
+  ok('[' + R.name + '] start screen how-to names the tap-to-start flow and never says 적합한/most appropriate', /./.test(how) && !/적합한|most appropriate/.test(how), how.slice(0, 200));
+  await shot(R, '0-start');
+  await page.click('#startBtn');
+  await page.waitForFunction(() => { const s = window.__GC_APP__.state(); return s && s.screen === 'eval' && s.order; });
+}
+
+async function answerItem(R) {
+  const page = R.page;
+  await page.waitForSelector('#gcQ1 [data-q1="1"]');
+  await page.click('#gcQ1 [data-q1="1"]');
+  await page.waitForSelector('#gcQ2 [data-q2="1"]');
+  await page.click('#gcQ2 [data-q2="1"]');
+  await sleep(150);
+}
+/** answers the 5 judgments of the current combination; the last 「다음」 is NOT pressed when stopBefore */
+async function doCombo(R, opts) {
+  const page = R.page;
+  for (let k = 0; k < 5; k++) {
+    await answerItem(R);
+    if (k === 4 && opts && opts.stopBefore) return;
+    await page.click('[data-act="next"]');
+    await waitNav(R);
+  }
+}
+const sheetInfo = (page) => page.evaluate(() => {
+  const sh = document.querySelector('.gc-sheet');
+  if (!sh) return null;
+  return { text: sh.innerText, evals: Array.from(sh.querySelectorAll('[data-act="mod-eval"]')).map(b => Number(b.getAttribute('data-k'))),
+    next: (sh.querySelector('[data-act="mod-next"]') || {}).textContent || '', chips: sh.querySelectorAll('.drug-chip, .chip, [class*="chip"]').length,
+    h: sh.getBoundingClientRect().height, bottom: sh.getBoundingClientRect().bottom };
+});
+const noOverflow = (page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
+const topbar = (page) => page.evaluate(() => { const e = document.getElementById('topbarProgress'); return e ? { text: e.innerText, over: e.scrollWidth > e.clientWidth + 1 } : null; });
+
+async function flow(R) {
+  const page = R.page, N = '[' + R.name + '] ';
+  await start(R, { part: 'A' });
+  let s = await state(page);
+  eq(N + 'first step = patient record (r) of answer 0', [s.step.r === true, s.step.u, s.idx], [true, 0, 0]);
+  eq(N + 'before the first pick: record + choice for the first answer, choice only for the second', s.steps.map(stepName), ['record', 'choice', 'choice']);
+  ok(N + 'record page shows the full record and no regimen cards', await page.evaluate(() => !document.querySelector('.gc-pick') && !!document.querySelector('.gc-ak-pt')));
+  eq(N + 'topbar on the record page', (await topbar(page)).text.replace(/\s+/g, ' ').includes(R.lang === 'en' ? 'Patient record' : '환자 기록'), true);
+  await shot(R, '1-record');
+  await sleep(450);
+  await page.click('[data-act="next"]');
+  await waitNav(R);
+  s = await state(page);
+  eq(N + 'next → combination page', stepName(s.step), 'choice');
+  const cards = await page.evaluate(() => Array.from(document.querySelectorAll('.gc-pick')).map(c => ({ chips: c.querySelectorAll('.gc-pick-btn [class*="chip"], .gc-pick-btn .dc').length, txt: c.querySelector('.gc-pick-btn').innerText.length })));
+  eq(N + 'three regimen cards, each with its drugs visible (no tap needed)', [cards.length, cards.every(c => c.txt > 20)], [3, true]);
+  ok(N + 'combination page: no continue button before any pick, no 적합한', await page.evaluate(() => !document.querySelector('#dock [data-act="next"]') && !/적합한/.test(document.body.innerText)));
+  await shot(R, '2-choice');
+  await sleep(450);
+  // tap card 2: selection mark first, then the first judgment
+  await page.click('[data-pick="2"]');
+  await sleep(100);
+  const going = await page.evaluate(() => ({ go: document.querySelectorAll('.gc-pick.go').length, dim: document.querySelectorAll('.gc-pick.dim').length }));
+  eq(N + 'tap → the card is marked (go) and the others dimmed before the page moves', going, { go: 1, dim: 2 });
+  await shot(R, '3-picking');
+  await sleep(700);
+  s = await state(page);
+  eq(N + 'then the first judgment of combination 2 (5 judgments)', [stepName(s.step), s.n, s.choices[s.order[0]].list.map(x => x.combo)], ['item', 8, [2]]);
+  ok(N + 'item page pill shows the combination', await page.evaluate(() => /2/.test((document.querySelector('.case-head .pill') || {}).innerText || '')));
+  const tb = await topbar(page);
+  ok(N + 'topbar names the combination and fits (' + tb.text.replace(/\s+/g, ' ') + ')', /2/.test(tb.text) && !tb.over, tb);
+  await shot(R, '4-item');
+  await doCombo(R, { stopBefore: true });
+  const lab = await page.evaluate(() => document.querySelector('#dock [data-act="next"]').textContent);
+  ok(N + 'last judgment of the combination: the button says it finishes the combination (' + lab + ')', /조합 마치기|Finish this regimen/.test(lab), lab);
+  await shot(R, '5-last');
+  await page.click('[data-act="next"]');
+  await sleep(300);
+  let sh = await sheetInfo(page);
+  ok(N + 'bottom sheet opens (stays) with the two other regimens and "다음 모델로"', !!sh && JSON.stringify(sh.evals) === '[1,3]' && /다음 모델로|Next model/.test(sh.next), sh);
+  ok(N + 'sheet shows each remaining regimen\'s drugs', !!sh && sh.text.length > 60 && /\n/.test(sh.text), sh && sh.text);
+  ok(N + 'sheet is not taller than 70% of the screen and stays on screen', !!sh && sh.h <= R.h * 0.72 && sh.bottom <= R.h + 2, sh);
+  await shot(R, '6-sheet');
+  eq(N + 'no horizontal overflow with the sheet open', await noOverflow(page), true);
+  // the sheet stays: a re-render (e.g. language flip) keeps it; Esc closes it, 「이 조합 마치기」 opens it again
+  await page.keyboard.press('Escape');
+  await sleep(150);
+  eq(N + 'Esc closes the sheet', await sheetInfo(page), null);
+  await page.click('[data-act="next"]');
+  await sleep(300);
+  eq(N + 'the finish button opens it again', (await sheetInfo(page) || {}).evals, [1, 3]);
+  await sleep(300);
+  // evaluate combination 1 from the sheet
+  await page.click('[data-act="mod-eval"][data-k="1"]');
+  await waitNav(R);
+  s = await state(page);
+  eq(N + 'combination 1 added: 5 more steps, now on its first judgment', [s.n, stepName(s.step), s.step.i >= 0 && s.choices[s.order[0]].list.map(x => x.combo)], [13, 'item', [2, 1]]);
+  // back from the first judgment of the added combination = the combination page (not the other combination's last judgment)
+  await page.click('[data-act="back"]');
+  await waitNav(R);
+  s = await state(page);
+  eq(N + '「이전」 from a combination\'s first judgment → the combination page', stepName(s.step), 'choice');
+  const tags = await page.evaluate(() => Array.from(document.querySelectorAll('.gc-pick')).map(c => (c.querySelector('.gc-pick-tag') || {}).textContent || ''));
+  ok(N + 'combination page marks the evaluated cards (2 done, 1 in progress, 3 none)', /./.test(tags[0]) && /./.test(tags[1]) && tags[2] === '', tags);
+  await shot(R, '7-choice-again');
+  // tap the card of the finished combination: goes to its first judgment (nothing is added)
+  await sleep(450);
+  await page.click('[data-pick="2"]');
+  await sleep(800);
+  s = await state(page);
+  eq(N + 'tapping an evaluated card adds nothing and opens its judgments', [s.n, s.choices[s.order[0]].list.length, stepName(s.step)], [13, 2, 'item']);
+  // go on: finish combination 1 (5 judgments), the third combination via the sheet, then no sheet at the end of the answer
+  await sleep(450);
+  await page.click('[data-act="back"]'); await waitNav(R);
+  await sleep(450);
+  s = await state(page);
+  eq(N + 'back from the opened combination → the combination page again', stepName(s.step), 'choice');
+  await page.click('[data-pick="1"]'); await sleep(800);
+  await doCombo(R, { stopBefore: true });
+  await page.click('[data-act="next"]'); await sleep(300);
+  sh = await sheetInfo(page);
+  eq(N + 'sheet again, now only combination 3 is left', sh && sh.evals, [3]);
+  await sleep(300);
+  await page.click('[data-act="mod-eval"][data-k="3"]'); await waitNav(R);
+  await doCombo(R, { stopBefore: true });
+  const lab2 = await page.evaluate(() => document.querySelector('#dock [data-act="next"]').textContent);
+  ok(N + 'all three evaluated: the last button goes to the next model (no sheet) — ' + lab2, /다음 모델|Next model/.test(lab2), lab2);
+  await page.click('[data-act="next"]');
+  await waitNav(R);
+  s = await state(page);
+  eq(N + 'no sheet; the second answer\'s combination page (no record page again — same patient)', [await sheetInfo(page), s.step.u, stepName(s.step)], [null, 1, 'choice']);
+  ok(N + 'the second answer\'s page has the key summary and no regimen picked yet', await page.evaluate(() => !!document.querySelector('.gc-ak-pt') && document.querySelectorAll('.gc-pick').length === 3));
+  await shot(R, '8-second-answer');
+  // second answer: one combination only, then 평가 마치기
+  await sleep(450);
+  await page.click('[data-pick="3"]'); await sleep(800);
+  await doCombo(R, { stopBefore: true });
+  const lab3 = await page.evaluate(() => document.querySelector('#dock [data-act="next"]').textContent);
+  ok(N + 'last answer: the button finishes with the sheet (' + lab3 + ')', /조합 마치기|Finish this regimen/.test(lab3), lab3);
+  await page.click('[data-act="next"]'); await sleep(300);
+  sh = await sheetInfo(page);
+  ok(N + 'last model\'s sheet offers 평가 마치기', !!sh && /평가 마치기|Finish evaluation/.test(sh.next) && sh.evals.length === 2, sh);
+  await shot(R, '9-sheet-last');
+  await sleep(300);
+  await page.click('[data-act="mod-next"]'); await waitNav(R);
+  s = await state(page);
+  eq(N + 'finish → the summary screen with 20 judgments (15 + 5)', [s.screen, s.nJudg >= 20], ['final', true]);
+  const recap = await page.evaluate(() => ({ subs: document.querySelectorAll('.gc-recap-sub').length, rows: document.querySelectorAll('.gc-recap-row').length,
+    more: Array.from(document.querySelectorAll('.gc-recap-unit .link-btn')).map(b => b.textContent) }));
+  eq(N + 'summary: combination sub-headings (3 + 1), 20 rows, 「조합 더 평가하기」 only for the answer with a regimen left', [recap.subs, recap.rows, recap.more.length], [4, 20, 1]);
+  await shot(R, '10-final');
+  eq(N + 'no horizontal overflow on the summary', await noOverflow(page), true);
+  // 「조합 더 평가하기」 from the summary → the combination page of that answer, then back to the summary after the added combination
+  await page.click('.gc-recap-unit .link-btn');
+  await sleep(500);
+  s = await state(page);
+  eq(N + 'summary → 「조합 더 평가하기」 opens that answer\'s combination page', [s.step.u, stepName(s.step), s.screen], [1, 'choice', 'eval']);
+  ok(N + 'no page errors', !R.errs.length, R.errs);
+}
+
+async function resume(R) {
+  const page = R.page, N = '[' + R.name + '] ';
+  await start(R, { part: 'B' });
+  await sleep(450);
+  await page.click('[data-act="next"]'); await waitNav(R);
+  await sleep(450);
+  await page.click('[data-pick="1"]'); await sleep(800);
+  await answerItem(R);
+  await page.click('[data-act="next"]'); await waitNav(R);
+  await answerItem(R);
+  const before = await state(page);
+  await page.goto(`${BASE}/gc/?preview=${SET}&resume=1`);
+  await page.waitForFunction(() => window.__GC_APP__ && window.__GC_APP__.state() && window.__GC_APP__.state().screen === 'eval');
+  const after = await state(page);
+  eq(N + 'reload with resume: the same step and the evaluated combinations are kept', [after.idx, after.n, after.choices[after.order[0]].list.length], [before.idx, before.n, 1]);
+  ok(N + 'the second judgment\'s answers survive', after.nJudg >= 2);
+  ok(N + 'no page errors', !R.errs.length, R.errs);
+}
+
+/** backend mode (a mock whose gc_set is v11): a real session through the real backend code (v9.6) */
+async function beMod(R) {
+  const page = R.page, N = '[' + R.name + '] ';
+  await start(R, { part: 'A' });
+  await sleep(450); await page.click('[data-act="next"]'); await waitNav(R);                 // record → combinations
+  await sleep(450); await page.click('[data-pick="2"]'); await sleep(800);                  // answer 1: combination 2
+  await doCombo(R, { stopBefore: true }); await page.click('[data-act="next"]'); await sleep(400);
+  await page.click('[data-act="mod-eval"][data-k="1"]'); await waitNav(R);                  // + combination 1
+  await doCombo(R, { stopBefore: true }); await page.click('[data-act="next"]'); await sleep(400);
+  await page.click('[data-act="mod-next"]'); await waitNav(R);                              // next model (combination 3 left out)
+  await sleep(450); await page.click('[data-pick="3"]'); await sleep(800);                  // answer 2: combination 3
+  await doCombo(R, { stopBefore: true }); await page.click('[data-act="next"]'); await sleep(400);
+  await page.click('[data-act="mod-next"]'); await waitNav(R);                              // 평가 마치기 → summary
+  let s = await state(page);
+  eq(N + 'summary with 15 judgments', [s.screen, s.nJudg], ['final', 15]);
+  await page.waitForSelector('[data-act="submit"]', { timeout: 5000 }).catch(() => {});
+  const sub = await page.$('[data-act="submit"]');
+  ok(N + 'the summary has a submit button', !!sub);
+  await sub.click();
+  await page.waitForFunction(() => window.__GC_APP__.state().screen === 'done', null, { timeout: 15000 }).catch(() => {});
+  await sleep(2500);
+  const sh = await (await fetch(BASE + '/__sheets?app=gc')).json();
+  const rows = (n) => { const t = sh[n]; if (!t) return []; const h = t[0]; return t.slice(1).map(r => Object.fromEntries(h.map((c, i) => [c, r[i]]))); };
+  const ch = rows('GC_Choices'), jd = rows('GC_Judgments'), se = rows('GC_Sessions');
+  eq(N + 'GC_Choices: one row per evaluated combination (3), Flow = mod', [ch.length, ch.every(r => r.Flow === 'mod'), ch.map(r => Number(r.ChosenCombo)).sort()], [3, true, [1, 2, 3]]);
+  eq(N + 'GC_Judgments: 15 rows', jd.length, 15);
+  ok(N + 'GC_Sessions: ItemsDone 15, ItemsSwitched 0, status done', se.length === 1 && Number(se[0].ItemsDone) === 15 && Number(se[0].ItemsSwitched || 0) === 0, se.map(r => [r.ItemsDone, r.ItemsTotal, r.ItemsSwitched, r.Status]));
+  const left = await page.evaluate(() => { try { return Object.keys(JSON.parse(localStorage.getItem('gc:state:v2:unsent') || '[]')).length; } catch (e) { return -1; } });
+  ok(N + 'nothing left in the outbox', left <= 0, left);
+  ok(N + 'no page errors', !R.errs.length, R.errs);
+}
+
+(async () => {
+  const names = Object.keys(RUNS).filter(n => only ? n === only : n !== 'be-mod');
+  const browser = await chromium.launch();
+  for (const n of names) {
+    const R = Object.assign({ name: n }, RUNS[n]);
+    try {
+      await open(browser, R);
+      if (n === 'resume') await resume(R); else if (n === 'be-mod') await beMod(R); else await flow(R);
+    } catch (e) {
+      fails++; console.log('FAIL [' + n + '] exception — ' + (e && e.message || e));
+    }
+    await R.ctx.close();
+  }
+  await browser.close();
+  console.log(`\n${passes} passed, ${fails} failed`);
+  process.exit(fails ? 1 : 0);
+})();

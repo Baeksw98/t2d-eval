@@ -1440,8 +1440,8 @@ if b7:
     ok('no judgment of another set or Part kind has peers (peers are for audit_check sets v7~ only)', not leak7, leak7[:3])
     eq('archived sets v1–v6: 33 judgments (37 texts: AI Rater reasons incl. v6 RC\'s two Raters, audit opinions) would cite another '
        'judgment under the cite rules — v4 1 (1), v5 3 (3), v6 29 (33); none has peers. Set v9 (screen ak9): 3 judgments (4 texts) name '
-       'another rubric item (「Q4.2-14가 판단」) — plain text, no peer pop-ups (PI 2026-12-09: minimal screens); set v10 = the judgments of v9', cite_other7,
-       {'v4': [1, 1], 'v5': [3, 3], 'v6': [29, 33], 'v9': [3, 4], 'v10': [3, 4]})
+       'another rubric item (「Q4.2-14가 판단」) — plain text, no peer pop-ups (PI 2026-12-09: minimal screens); set v10 = the judgments of v9; set v11 (a selection of the same report) 4 judgments (6 texts)', cite_other7,
+       {'v4': [1, 1], 'v5': [3, 3], 'v6': [29, 33], 'v9': [3, 4], 'v10': [3, 4], 'v11': [4, 6]})
     pk7 = [f.name for f in sorted((ROOT / 'gc/data/sets').glob('*.json')) if '"peers"' in f.read_text(encoding='utf-8')]
     ok('no backend copy (gc/data/sets/*.json, v7 included) carries peers (display only: no backend change, no repaste)', not pk7, pk7)
     mj7 = json.loads((common.CASES / 'models.json').read_text(encoding='utf-8'))
@@ -2034,6 +2034,55 @@ eq('v9: 96 judgments (2 Parts × 2 answers × 3 combinations × 8), the cells of
    sorted({i['cell'] for v in sel9.values() for i in v.values()})], [96, sorted(CELLS9)])
 if short9:
     print('    note: v9 frames where one verdict had too few agreements: %s' % short9)
+
+# ---- Set v11 (modular flow; PI 2026-12-09): 5 per combination = every ✗, then △ (감점 first), then ✓ 감점, plus exactly one ✓ 감점 없음 ----
+man11 = json.loads((common.CASES / 'sets' / 'v11.json').read_text(encoding='utf-8'))
+g11, smp11 = man11['gc'], man11['gc']['sampling']
+eq('v11 rule = the PI\'s answers (5 per combination; ✗ → △ → 감점 ✓ → one 감점 없음 ✓), same report as v9, modular flow',
+   [smp11['audit_check'], smp11['phases'], smp11['eligible'], g11.get('flow'), man11['sources']['gc'] == man9['sources']['gc']],
+   [{'disagree': 'all', 'minor': 'all', 'agree': 'deducted_first', 'notmet_ok': 1, 'total': 5}, [2, 3, 4, 5], 'all', 'mod', True])
+sel11 = {pid: {i['id']: i for i in lst} for pid, lst in g11['items'].items()}
+TOTAL11, NOK11 = smp11['audit_check']['total'], smp11['audit_check']['notmet_ok']
+
+
+def rk11(i):
+    return (hashlib.sha256(('%s|%s' % (smp11['seed'], i)).encode('utf-8')).hexdigest(), i)
+
+
+bad11, exp_str11, maj11, cnt11 = [], {}, 0, {k: 0 for k in CELLS9}
+for p in g11['parts']:
+    pid, seq0 = p['id'], p['sequences'][0]
+    exp_str11[pid] = {}
+    for a in seq0:
+        exp_str11[pid][a] = {}
+        for c in (1, 2, 3):
+            fr = [r for r in units9[a]['all'].values() if r['combo'] == c and int(r['question'].split('.')[0]) in smp11['phases']]
+            by = {k: sorted((r['id'] for r in fr if cell9(r) == k), key=rk11) for k in CELLS9}
+            want = {k: 0 for k in CELLS9}
+            want['notmet-ok'] = min(NOK11, len(by['notmet-ok']))
+            room = TOTAL11 - want['notmet-ok']
+            for k in ('major', 'met-minor', 'notmet-minor', 'met-ok'):
+                want[k] = min(room, len(by[k]))
+                room -= want[k]
+            if room:      # nothing else left: more 감점 없음 ✓ only if the frame has it
+                add = min(room, len(by['notmet-ok']) - want['notmet-ok'])
+                want['notmet-ok'] += add
+            maj11 += len(by['major'])
+            got = {k: sorted((i for i in sel11[pid] if i.startswith('%s|C%d|' % (a, c)) and sel11[pid][i]['cell'] == k), key=rk11) for k in CELLS9}
+            for k in CELLS9:
+                cnt11[k] += len(got[k])
+                if got[k] != by[k][:want[k]]:
+                    bad11.append((pid, a, c, k, got[k], by[k][:want[k]]))
+            if sum(want.values()) != TOTAL11 or want['notmet-ok'] != NOK11:
+                bad11.append((pid, a, c, 'total', dict(want)))
+            exp_str11[pid][a]['C%d' % c] = {k: {'N': len(by[k]), 'n': want[k]} for k in CELLS9}
+ok('v11 selection re-derived from the report: per answer × combination exactly one ✓ 감점 없음, then every ✗ (%d in the frames, all taken), '
+   '△ 감점 first, ✓ 감점; each cell by sha256(seed|id); exactly 5 everywhere' % maj11, not bad11, bad11[:3])
+eq('v11 gc.sampling.strata = the re-derived N / n per answer × combination × cell', smp11['strata'], exp_str11)
+eq('v11: 60 judgments (2 Parts × 2 answers × 3 combinations × 5), 12 ✓ 감점 없음 (one per combination)',
+   [sum(len(v) for v in sel11.values()), cnt11['notmet-ok']], [60, 12])
+ok('v11: every Part has 2 answers; both Parts and the flow gate are built into GC_DATA', [len(p['sequences'][0]) for p in g11['parts']] == [2, 2] and
+   common.read_window_js(ROOT / 'gc/data/sets/v11/gc_items.js', 'GC_DATA').get('flow') == 'mod')
 
 G9 = common.read_window_js(ROOT / 'gc/data/sets/v9/gc_items.js', 'GC_DATA')
 TX9 = []
