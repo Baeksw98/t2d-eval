@@ -1133,7 +1133,8 @@ function gc_loadSets_(G) {
         it.final2 = it.two2 ? (m.final2 || m.audit2_corrected || m.rater_verdict) : '';
         it.kind2 = it.two2 ? gcAuditKind_(m.audit2_mark, m.audit2_corrected, m.rater_verdict) : '';
         it.weight = (m.stratum && Number(m.stratum_n) > 0) ? Number(m.stratum_N) / Number(m.stratum_n) : '';
-        // AI 감사 확인 (세트 v7~): 판정의 칸 major / minor-content / minor-quote / met-ok / notmet-ok ([7-2]–[7-6])
+        // AI 감사 확인 (세트 v7~): 판정의 칸 major / minor-content / minor-quote / met-ok / notmet-ok ([7-2]–[7-6]); 세트 v9: major / met-minor /
+        //   notmet-minor / met-ok / notmet-ok
         it.ac = unit.ac || String(m.kind || '') === GC_AC_KIND;
         it.cell = it.ac ? gcAcCell_(m, it.kind) : '';
         unit.items.push(it);

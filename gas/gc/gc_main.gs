@@ -49,7 +49,7 @@
  *      ③ [배포] → [배포 관리] → 지금 쓰는 배포(2026-12-05 에 만든 v8 배포, 사이트 gc/gc-config.js ENDPOINT 의 URL)의 ✏️(수정)
  *      ④ 버전: '새 버전' → [배포]   ※ [새 배포]는 누르지 마세요 — 웹 앱 URL 이 바뀌어 사이트가 응답을 보내지 못합니다.
  *         같은 배포 · 같은 웹 앱 URL 이라 사이트 설정은 바꾸지 않아도 됩니다.
- *      ⑤ 웹 앱 URL(…/exec)을 브라우저 주소창에 열어 "backend":"2026-12-07.gc-backend-v9.4" 가 보이는지 확인
+ *      ⑤ 웹 앱 URL(…/exec)을 브라우저 주소창에 열어 "backend":"2026-12-09.gc-backend-v9.5" 가 보이는지 확인
  *    (v9.2 = v9 + 요약 규칙: 「처음부터 다시 하기」의 대체는 같은 전문의일 때만 · [0] 의 기기 수 = DeviceId 수 · [1] 참여율은 대체된
  *     세션을 빼고 셈 + 같은 응답(msg_id)을 다시 받으면 GC_Raw 에 한 번만 적음, 2026-12-06. v9.3 = v9.2 + 세트 v7 판정 화면 v7.1
  *     (PI 2026-12-07: 판정마다 질문 1 AI 채점 → 질문 2 AI 감사, 전문의 판정 = 질문 1 → RaterAgree … 칸에 기록, VerdictSource q1,
@@ -87,7 +87,7 @@
 // GC 응답 스프레드시트 ID. 비워 두면 setup 이 새 스프레드시트를 만들고 그 ID 를 스크립트 속성(GC_SPREADSHEET_ID)에 저장합니다.
 var GC_SPREADSHEET_ID = "";
 var GC_SPREADSHEET_NAME = '가이드라인 부합도 검증 (GC) 응답';
-var GC_BACKEND_VERSION = '2026-12-07.gc-backend-v9.4';
+var GC_BACKEND_VERSION = '2026-12-09.gc-backend-v9.5';
 
 // ============================================================
 // HTTP ENTRY POINTS

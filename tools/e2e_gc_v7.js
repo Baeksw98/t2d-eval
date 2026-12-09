@@ -312,7 +312,7 @@ const ITEM = {}, IDX = {};
 Object.values(G.units).forEach(u => u.items.forEach((it, i) => { ITEM[it.id] = it; IDX[it.id] = i; }));
 const LET = 'ABCD';
 const AKV = GC_CONFIG.INSTRUMENT_VERSIONS.ak7;
-const BACKEND_V9 = '2026-12-07.gc-backend-v9.4';   // the current backend (v9.4 = v9.3 + the counts of a changed combination)
+const BACKEND_V9 = '2026-12-09.gc-backend-v9.5';   // the current backend (v9.5 = v9.4 + set v9's cells)
 const BACKEND_V92 = '2026-12-06.gc-backend-v9.2';   // the backend before v9.3: its answer must not count as delivered for audit_check
 const minText = (p) => T('gc.min.range', { lo: p.minutes[0], hi: p.minutes[1] });
 const partPatients = (p) => Array.from(new Set(p.sequences[0].map(k => G.units[k].patient))).join(', ');

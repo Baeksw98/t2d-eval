@@ -49,7 +49,7 @@
  *      ③ [배포] → [배포 관리] → 지금 쓰는 배포(2026-12-05 에 만든 v8 배포, 사이트 gc/gc-config.js ENDPOINT 의 URL)의 ✏️(수정)
  *      ④ 버전: '새 버전' → [배포]   ※ [새 배포]는 누르지 마세요 — 웹 앱 URL 이 바뀌어 사이트가 응답을 보내지 못합니다.
  *         같은 배포 · 같은 웹 앱 URL 이라 사이트 설정은 바꾸지 않아도 됩니다.
- *      ⑤ 웹 앱 URL(…/exec)을 브라우저 주소창에 열어 "backend":"2026-12-07.gc-backend-v9.4" 가 보이는지 확인
+ *      ⑤ 웹 앱 URL(…/exec)을 브라우저 주소창에 열어 "backend":"2026-12-09.gc-backend-v9.5" 가 보이는지 확인
  *    (v9.2 = v9 + 요약 규칙: 「처음부터 다시 하기」의 대체는 같은 전문의일 때만 · [0] 의 기기 수 = DeviceId 수 · [1] 참여율은 대체된
  *     세션을 빼고 셈 + 같은 응답(msg_id)을 다시 받으면 GC_Raw 에 한 번만 적음, 2026-12-06. v9.3 = v9.2 + 세트 v7 판정 화면 v7.1
  *     (PI 2026-12-07: 판정마다 질문 1 AI 채점 → 질문 2 AI 감사, 전문의 판정 = 질문 1 → RaterAgree … 칸에 기록, VerdictSource q1,
@@ -87,7 +87,7 @@
 // GC 응답 스프레드시트 ID. 비워 두면 setup 이 새 스프레드시트를 만들고 그 ID 를 스크립트 속성(GC_SPREADSHEET_ID)에 저장합니다.
 var GC_SPREADSHEET_ID = "";
 var GC_SPREADSHEET_NAME = '가이드라인 부합도 검증 (GC) 응답';
-var GC_BACKEND_VERSION = '2026-12-07.gc-backend-v9.4';
+var GC_BACKEND_VERSION = '2026-12-09.gc-backend-v9.5';
 
 // ============================================================
 // HTTP ENTRY POINTS
@@ -1549,7 +1549,8 @@ function gc_loadSets_(G) {
         it.final2 = it.two2 ? (m.final2 || m.audit2_corrected || m.rater_verdict) : '';
         it.kind2 = it.two2 ? gcAuditKind_(m.audit2_mark, m.audit2_corrected, m.rater_verdict) : '';
         it.weight = (m.stratum && Number(m.stratum_n) > 0) ? Number(m.stratum_N) / Number(m.stratum_n) : '';
-        // AI 감사 확인 (세트 v7~): 판정의 칸 major / minor-content / minor-quote / met-ok / notmet-ok ([7-2]–[7-6])
+        // AI 감사 확인 (세트 v7~): 판정의 칸 major / minor-content / minor-quote / met-ok / notmet-ok ([7-2]–[7-6]); 세트 v9: major / met-minor /
+        //   notmet-minor / met-ok / notmet-ok
         it.ac = unit.ac || String(m.kind || '') === GC_AC_KIND;
         it.cell = it.ac ? gcAcCell_(m, it.kind) : '';
         unit.items.push(it);
@@ -2641,14 +2642,18 @@ function gcCbDefs_(a) {
 var GC_AC_KIND = 'audit_check';
 var GC_VERDICT_SOURCES = ['agree', 'reason', 'explicit'];   // 한 질문 문항(사이트 v7.0)의 출처; 두 질문 문항(v7.1~) = 'q1'
 // 판정의 칸 (세트 자료 item.cell, tools/cases_lib/select_audit_check.py): 이의 3칸 + 문제 없음(✓) 2칸 (AI 채점 판정별)
+//   세트 v9 (백엔드 v9.5~): △ 를 AI 채점 판정별로 나눈 두 칸 (met-minor · notmet-minor; △ 의 분류로 나누지 않음 —
+//   tools/cases_lib/select_audit_check.py AK9_CELLS). 표는 그 세트의 자료 · 판정에 있는 칸만 보임 (gc_v7_ sgCells)
 var GC_AC_CELLS = [
   ['major', '✗ 판정 보정'],
   ['minor-content', '△ 내용 오류 (사유 부족 · 답변 내용 오독 · 환자 사실 오류)'],
   ['minor-quote', '△ 인용 불일치'],
+  ['met-minor', '△ 미세한 오류 · AI 채점 감점'],
+  ['notmet-minor', '△ 미세한 오류 · AI 채점 감점 없음'],
   ['met-ok', '✓ 문제 없음 · AI 채점 Met (−1) = 감점'],
   ['notmet-ok', '✓ 문제 없음 · AI 채점 Not met (0) = 충족']
 ];
-var GC_AC_OBJ = ['major', 'minor-content', 'minor-quote'];   // AI 감사의 이의 (✗ · △)
+var GC_AC_OBJ = ['major', 'minor-content', 'minor-quote', 'met-minor', 'notmet-minor'];   // AI 감사의 이의 (✗ · △)
 var GC_AC_OK = ['met-ok', 'notmet-ok'];                       // AI 감사가 문제 없다고 본 판정 (✓)
 // 세트별 표본 설계 ([7-3] · [7-5] 주석; cases/sets/<세트>.json gc.sampling — 숫자는 tools/test_gc_v9.js 가 그 파일에서 다시 세어 맞춰 봄).
 //   zeroOk / zeroObj = N > 0 인데 한 건도 뽑히지 않은(n = 0) ✓ · 이의 층의 [층 수, 판정 수] — 어떤 가중 추정(N/n)에도 들어가지 않음
@@ -2657,7 +2662,10 @@ var GC_AC_DESIGN_ = {
     zeroOk: [0, 0], zeroObj: [1, 3] },
   v8: { ok: '✓ 는 조합마다 4건에서 이의 수를 뺀 만큼(최소 1건; 첫 ✓ 의 칸 = 환자 × 모델 × 조합의 체커보드, 그다음은 감점 · 감점 없음 칸을 번갈아) — ' +
     '✓ 가 1건인 조합은 ✓ 두 칸 중 한 칸만 뽑힘', obj: '조합마다 이의 3건까지(✗ → △ 내용 → △ 인용 순; ✗ 는 P051_deepseek · P051_glm 의 조합 3 에서 5건 중 3건 → 가중치 5/3, ' +
-    '그 밖에는 모두)', zeroOk: [12, 216], zeroObj: [5, 10] }
+    '그 밖에는 모두)', zeroOk: [12, 216], zeroObj: [5, 10] },
+  v9: { ok: '✓ 는 조합마다 8건에서 ✗ · △ 수를 뺀 만큼 — 판정이 같은 자리(△ · ✓)를 AI 채점 감점 · 감점 없음에 반씩 나누고(홀수 자리는 ✗ 까지 넣어 ' +
+    '두 판정 수가 가까워지는 쪽), 각 판정에서 △ 를 먼저 1건', obj: '✗(판정이 갈린 곳)는 조합마다 모두(가중치 1), △ 는 판정(감점 · 감점 없음)마다 1건까지',
+    zeroOk: [0, 0], zeroObj: [0, 0] }
 };
 /** [7-3] · [7-5] 주석의 세트별 설계 문장 (sids = 표에 나온 세트; 없으면 최신 세트). what = 'ok' | 'all' */
 function gc_acDesignNote_(sids, what) {
@@ -2990,6 +2998,16 @@ function gc_v7_(o, G) {
   var dSets = setIds.length ? setIds : setOrd.filter(function (sid) {   // 설계 주석의 세트: 표에 나온 세트, 판정이 없으면 AI 감사 확인 세트 중 첫(최신) 세트
     return G.items.some(function (it) { return it.ac && it.set === sid; });
   }).slice(0, 1);
+  // 묶음(sg)의 칸 (백엔드 v9.5~): 그 세트의 자료(세트가 하나면 설계 주석의 세트)와 판정에 있는 칸, GC_AC_CELLS 순서. only = 이 칸들 중에서만.
+  //   자료도 판정도 없으면 v7 · v8 의 다섯 칸
+  var sgCells = function (sg, only) {
+    var ss = sg.sid === null ? dSets : [sg.sid], seen = {};
+    G.items.forEach(function (it) { if (it.ac && ss.indexOf(it.set) >= 0 && it.cell) seen[it.cell] = 1; });
+    A.filter(sg.f).forEach(function (v) { if (v.item.cell) seen[v.item.cell] = 1; });
+    var out = GC_AC_CELLS.map(function (c) { return c[0]; }).filter(function (c) { return sm_has_(seen, c); });
+    if (!out.length) out = ['major', 'minor-content', 'minor-quote', 'met-ok', 'notmet-ok'];
+    return only ? out.filter(function (c) { return only.indexOf(c) >= 0; }) : out;
+  };
 
   // [7-1] 조합 선택
   var parts = gc_acParts_(G, CH);
@@ -3049,12 +3067,15 @@ function gc_v7_(o, G) {
   o.gap();
 
   // [7-2] AI 감사 이의(✗ · △)의 타당성
-  var objCats = [['major', GC_AC_CELLS[0][1], cellIn(['major'])], ['minor-content', GC_AC_CELLS[1][1], cellIn(['minor-content'])],
-    ['minor-quote', GC_AC_CELLS[2][1], cellIn(['minor-quote'])], ['obj', '이의 전체 (✗ + △)', cellIn(GC_AC_OBJ)]];
+  // 칸 줄: 그 세트(묶음)의 자료 · 판정에 있는 칸만 (v7 · v8 = major · minor-content · minor-quote, v9 = major · met-minor · notmet-minor)
+  var objCats = function (sg) {
+    return sgCells(sg, GC_AC_OBJ).map(function (c) { return [c, gcAcCellKo_(c), cellIn([c])]; })
+      .concat([['obj', '이의 전체 (✗ + △)', cellIn(GC_AC_OBJ)]]);
+  };
   o.title('[7-2] AI 감사 이의(✗ · △)의 타당성 — 전문의가 AI 감사 의견에 동의한 비율, 감사 칸 × 모델 (전문의 × 판정 최신 1건)');
   o.head(['감사 칸', '모델', '판정 n', '전문의 n', '동의 n', '동의율', '95% CI 하한', '95% CI 상한', '가중 동의율 (N/n)', '가중치 합']);
   SG.forEach(function (sg) {
-    objCats.forEach(function (cat) {
+    objCats(sg).forEach(function (cat) {
       sg.mg.forEach(function (g) {
         var arr = Aq.filter(sg.f).filter(cat[2]).filter(g[1]), a = arr.filter(function (v) { return v.aAgree === true; }).length;
         o.add([sg.pre + cat[1], g[0], arr.length, nEv(arr), a, pct(a, arr.length)].concat(ci(a, arr.length))
@@ -3066,7 +3087,7 @@ function gc_v7_(o, G) {
     '비율의 분모 = 그 칸의 비동의 판정 수)');
   o.head(['감사 칸', '이유', 'code', 'n', '비율', '분모 (비동의 n)'].concat(models.map(function (md) { return '모델 ' + (md || '(없음)') + ' n'; })));
   SG.forEach(function (sg) {
-    objCats.slice(0, 3).forEach(function (cat) {
+    objCats(sg).slice(0, -1).forEach(function (cat) {
       var dis = Aq.filter(sg.f).filter(cat[2]).filter(function (v) { return v.aAgree === false; });
       GC_REASONS.audit[cat[0] === 'major' ? 'major' : 'minor'].forEach(function (x) {
         var hit = dis.filter(function (v) { return v.aCodes.indexOf(x[0]) >= 0; });
@@ -3076,7 +3097,7 @@ function gc_v7_(o, G) {
     });
   });
   o.note('동의 = 질문 2 "AI 감사의 의견에 동의하십니까?" 에 동의 — AI 감사의 이의가 맞다고 본 판정(✗: 감사의 보정 판정, △: 근거의 오류 지적). ' +
-    '이의 전체 = ✗ + △ 내용 + △ 인용. "기타" 내용 원문은 ' +
+    '이의 전체 = ✗ + △ (세트 v7 · v8: △ 내용 + △ 인용; 세트 v9: △ 를 AI 채점 판정 감점 · 감점 없음으로 나눔). "기타" 내용 원문은 ' +
     'GC_Judgments.AuditOther 와 GC_Adjudication.Comments ([감사 기타]).');
   o.note('[7-2]–[7-6] 의 판정 = 전문의 × 판정 최신 1건 중 그 전문의가 그 답변(모델)에서 가장 최근에 고른 조합의 판정 ([7-1] 과 같은 선택). ' +
     '조합을 바꾸면(세트 v8~: 고른 뒤에도 바꿀 수 있음) 또는 「처음부터 다시 하기」 뒤 같은 답변에서 다른 조합을 고르면 이전 조합의 판정은 뺍니다' +
@@ -3088,7 +3109,7 @@ function gc_v7_(o, G) {
   o.gap();
 
   // [7-3] ✓ 확인
-  var okCats = [['ok', '✓ 전체', cellIn(GC_AC_OK)], ['met-ok', GC_AC_CELLS[3][1], cellIn(['met-ok'])], ['notmet-ok', GC_AC_CELLS[4][1], cellIn(['notmet-ok'])]];
+  var okCats = [['ok', '✓ 전체', cellIn(GC_AC_OK)], ['met-ok', gcAcCellKo_('met-ok'), cellIn(['met-ok'])], ['notmet-ok', gcAcCellKo_('notmet-ok'), cellIn(['notmet-ok'])]];
   var has = function (code) { return function (v) { return v.aAgree === false && v.aCodes.indexOf(code) >= 0; }; };
   o.title('[7-3] AI 감사가 문제 없다고 본 판정(✓) 확인 — 동의 = 문제 없음, 판정 오류를 놓침 = missed_verdict, 근거 문제를 놓침 = missed_basis');
   o.head(['감사 칸', '모델', '판정 n', '전문의 n', '동의 n', '동의율', '95% CI 하한', '95% CI 상한',
@@ -3141,7 +3162,7 @@ function gc_v7_(o, G) {
   };
   SG.forEach(function (sg) {
     var As = A.filter(sg.f);
-    GC_AC_CELLS.forEach(function (c) { vRow(sg.pre + c[1], As.filter(cellIn([c[0]]))); });
+    sgCells(sg).forEach(function (c) { vRow(sg.pre + gcAcCellKo_(c), As.filter(cellIn([c]))); });
     vRow(sg.pre + '이의 전체 (✗ + △)', As.filter(cellIn(GC_AC_OBJ)));
     vRow(sg.pre + '✓ 전체', As.filter(cellIn(GC_AC_OK)));
     vRow(sg.pre + '전체', As);
@@ -3162,7 +3183,7 @@ function gc_v7_(o, G) {
   var tgroups = [];
   SG.forEach(function (sg) {
     var As = A.filter(sg.f);
-    tgroups = tgroups.concat(GC_AC_CELLS.map(function (c) { return [sg.pre + c[1], As.filter(cellIn([c[0]]))]; })
+    tgroups = tgroups.concat(sgCells(sg).map(function (c) { return [sg.pre + gcAcCellKo_(c), As.filter(cellIn([c]))]; })
       .concat([[sg.pre + '이의 전체 (✗ + △)', As.filter(cellIn(GC_AC_OBJ))], [sg.pre + '✓ 전체', As.filter(cellIn(GC_AC_OK))], [sg.pre + '전체', As]]));
   });
   [['AI 감사 확인 판정 화면 표시 시간 (초, ItemSec)', 'ItemSec'], ['AI 감사 확인 판정 화면 active 시간 (초, ActiveSec)', 'ActiveSec'],
@@ -3192,14 +3213,16 @@ function gc_v7_(o, G) {
 
   // [7-6] 질문 1 (AI 채점) 비동의 이유 · 확인 알림 (ConsistencyNote): [7-2]–[7-5] 와 같은 판정 중 두 질문 문항(사이트 v7.1~)의 행만
   var A2 = A.filter(function (v) { return v.two; });
-  var q1Cats = GC_AC_CELLS.map(function (c) { return [c[1], cellIn([c[0]])]; })
-    .concat([['이의 전체 (✗ + △)', cellIn(GC_AC_OBJ)], ['✓ 전체', cellIn(GC_AC_OK)], ['전체', function () { return true; }]]);
+  var q1Cats = function (sg) {
+    return sgCells(sg).map(function (c) { return [gcAcCellKo_(c), cellIn([c])]; })
+      .concat([['이의 전체 (✗ + △)', cellIn(GC_AC_OBJ)], ['✓ 전체', cellIn(GC_AC_OK)], ['전체', function () { return true; }]]);
+  };
   o.title('[7-6] 질문 1 (AI 채점) 비동의 이유 · 확인 알림 — 고른 조합의 판정, 감사 칸 × 모델 (사이트 v7.1~ 의 두 질문 문항; ' +
     '이유는 여럿 고를 수 있어 이유 비율의 합이 1 을 넘을 수 있음; 이유 비율의 분모 = 질문 1 비동의 n)');
   var head76 = ['감사 칸', '모델', '판정 n', '전문의 n', '질문 1 비동의 n', '비율'];
   GC_REASONS.rater.forEach(function (x) { head76.push(x[1] + ' (' + x[0] + ') n', '비율'); });
   o.head(head76.concat(['확인 알림: 판정 다름 (verdict) n', '비율', '✓ 인데 질문 1 비동의 (basis) n', '비율']));
-  SG.forEach(function (sg) { q1Cats.forEach(function (cat) {
+  SG.forEach(function (sg) { q1Cats(sg).forEach(function (cat) {
     sg.mg.forEach(function (g) {
       var arr = A2.filter(sg.f).filter(cat[1]).filter(g[1]), n = arr.length;
       var dis = arr.filter(function (v) { return v.rAgree === false; });
@@ -3266,7 +3289,8 @@ function gcCbCheckDefs_(a, V) {
     '빈칸 = AI 감사 확인 판정이 아님 (또는 판정 없음)');
   J('Stratum', '층화 표본의 층 (세트 v4~; 빈칸 = 층화 표본이 아닌 세트). 정의는 세트의 gc.sampling (cases/sets/<세트>.json). ' +
     '세트 v7: 층 = 답변 × 조합 × 칸(cell)', 'v4: F = 감사 중 하나라도 △·✗ / v5: F1 = 감사 1 △·✗, F2 = 감사 1 ✓ · 감사 2 △·✗ / 공통: M = 감사 모두 ✓ · Rater 감점, ' +
-    'N = 감사 모두 ✓ · Rater 감점 없음 / v6: 칸(Met · Not met × ✓ · △ · ✗) / v7: major · minor-content · minor-quote · met-ok · notmet-ok');
+    'N = 감사 모두 ✓ · Rater 감점 없음 / v6: 칸(Met · Not met × ✓ · △ · ✗) / v7 · v8: major · minor-content · minor-quote · met-ok · notmet-ok / ' +
+    'v9: major · met-minor · notmet-minor · met-ok · notmet-ok (△ 를 AI 채점 판정별로)');
   J('SampleWeight', '표본 가중치 N/n (판정 하나가 대표하는 자격 판정 수).' + W, '실수 (소수 넷째 자리)');
   a(GC_SHEET.CHOICES + '.SessionId', 'GC 검증 세션 ID (GC_Sessions.SessionId)', 'UUID');
   H('UnitOrder', '세션 안의 답변 순서 (세트 v7: 화면의 모델 A · B · C · D; 세트 v8: 환자 2명 × 모델 2개 — 화면의 모델 A · B 는 모델마다 붙인 이름)', '정수 (1–4)');
@@ -3279,7 +3303,7 @@ function gcCbCheckDefs_(a, V) {
   H('ChoiceSec', '조합 선택 화면의 active 시간 (세트 v7: 고를 때까지; 세트 v8~: 마지막 선택까지 그 화면에 머문 시간의 합)', '실수 (초)');
   H('DetailsOpened', '「처방 자세히」를 펼쳐 본 조합 번호', '예: 1;3 (빈칸 = 펼치지 않음)');
   H('PickChanges', '조합 선택 화면에서 선택한 카드를 다른 카드로 바꾼 횟수 (세트 v7: 고르기 전까지; 세트 v8~: 마지막으로 고르거나 바꿀 때까지, 다시 본 화면 포함 — 조합을 바꿀 때마다 커지므로 백엔드 v9.4~ 는 늦게 도착한 이전 선택을 이 값 → ChosenAt 순으로 가림)', '정수');
-  H('ItemsInCombo', '고른 조합에서 확인할 판정 수 (세트 자료; v7: 이의 ≤ 6 + ✓ 2, v8: 4)', '정수');
+  H('ItemsInCombo', '고른 조합에서 확인할 판정 수 (세트 자료; v7: 이의 ≤ 6 + ✓ 2, v8: 4, v9: 8)', '정수');
   H('UiLang', '보낼 때의 화면 언어', 'ko / en');
   H('IsTest', '시험 응답 여부 (TRUE 면 요약에서 제외)', 'TRUE/FALSE');
 }

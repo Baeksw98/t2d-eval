@@ -299,7 +299,7 @@ const PART_UNITS = {};
 GC_CONFIG.PARTS.forEach(p => { PART_UNITS[p.id] = p.sequences[0].slice(); });
 const partItems = part => PART_UNITS[part].reduce((a, k) => a.concat(GC_DATA.units[k].items.map(it => it.id)), []);
 const uuid = () => crypto.randomUUID();
-const BACKEND_NOW = '2026-12-07.gc-backend-v9.4';
+const BACKEND_NOW = '2026-12-09.gc-backend-v9.5';
 const T0 = Date.parse('2026-11-20T01:00:00Z');
 const iso = ms => new Date(T0 + ms).toISOString();
 
@@ -1261,7 +1261,7 @@ function makeV2() {
   ok('fallback note says why', /UrlFetchApp/.test(noPerm.note), noPerm.note);
   const e0 = makeEnv({ fetch: false });
   ok('setup without the permission warns and still finishes', e0.logs.some(l => /⚠️ 사이트 케이스 세트 자료를 읽지 못했습니다/.test(l)) && /✅ GC 응답 시트 준비 완료/.test(e0.logs[e0.logs.length - 1]));
-  const v9 = fb('unknown set v9 (not on the site)', () => {}, 'v9', false);
+  const v9 = fb('unknown set v99 (not on the site)', () => {}, 'v99', false);
   ok('unknown set: note names the embedded set', /내장 사본은 세트 v1/.test(v9.note), v9.note);
   ok('cache corrupted → refetch', (() => { const e = makeEnv({ setup: false }); e.cache['gcset:v1'] = '{bad'; return e.ctx.gcSetData_('v1').source === 'site'; })());
 
@@ -1302,20 +1302,20 @@ function makeV2() {
   eq('same ItemId in v1: AIFinal from the v1 data', jr1.AIFinal, ITEM[flipped.id].final);
   eq('v1 judgment: SetId v1, UiLang ko', [jr1.SetId, jr1.UiLang].join('|'), 'v1|ko');
   // a set the site does not have → client values, mismatch recorded
-  const ph3 = physician('박세트', 'A', { set: 'v9' });
+  const ph3 = physician('박세트', 'A', { set: 'v99' });
   startPh(env2, ph3);
   const j9 = judgment(ph3, flipped.id, 'deducted', { ai_final: 'met' });
   env2.post(base(ph3, 'gc_judgment', { judgment: j9 }));
   const jr9 = objs(env2.SS, 'GC_Judgments').find(x => x.SessionId === ph3.sid);
-  ok('unknown set v9: judgment stored with the site\'s values and a ClientMismatch note',
-    jr9 && jr9.AIFinal === 'met' && /세트 v9 자료를 읽지 못함/.test(jr9.ClientMismatch) && jr9.SetId === 'v9', JSON.stringify(jr9 && [jr9.AIFinal, jr9.ClientMismatch]));
+  ok('unknown set v99: judgment stored with the site\'s values and a ClientMismatch note',
+    jr9 && jr9.AIFinal === 'met' && /세트 v99 자료를 읽지 못함/.test(jr9.ClientMismatch) && jr9.SetId === 'v99', JSON.stringify(jr9 && [jr9.AIFinal, jr9.ClientMismatch]));
   // summary grouped by set
   let res;
   try { res = env2.ctx.buildGcSummary(false); ok('multi-set summary builds', true); } catch (e) { ok('multi-set summary builds', false, e.stack); return; }
   const S = read(env2.SS, 'GC_Summary');
   const s0 = section(S, 0);
   ok('[0] lists both sets with their source (v2 active from index.json)', s0.some(x => x[0] === '케이스 세트 v2 (활성)' && x[1] === 'v2.gc-test') && s0.some(x => x[0] === '케이스 세트 v1'));
-  ok('[0] notes the set whose data could not be read (v9)', s0.some(x => String(x[0]).indexOf('케이스 세트 v9') === 0));
+  ok('[0] notes the set whose data could not be read (v99)', s0.some(x => String(x[0]).indexOf('케이스 세트 v99') === 0));
   ok('[0] Part rows qualified by set', s0.some(x => x[0] === '  v2 · Part C' && x[1] === 4) && s0.some(x => x[0] === '  v1 · Part A' && x[1] === 18));
   eq('[0] items = v2 29 + v1 29', row(s0, x => String(x[0]).startsWith('검증 대상 판정 수'))[1], 58);
   ok('[0] judgments of the unreadable set counted apart', row(s0, x => String(x[0]).startsWith('세트 자료에 없는 ItemId'))[1] === 1);

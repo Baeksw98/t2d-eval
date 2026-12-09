@@ -1439,8 +1439,9 @@ if b7:
                         c_[1] += nt
     ok('no judgment of another set or Part kind has peers (peers are for audit_check sets v7~ only)', not leak7, leak7[:3])
     eq('archived sets v1–v6: 33 judgments (37 texts: AI Rater reasons incl. v6 RC\'s two Raters, audit opinions) would cite another '
-       'judgment under the cite rules — v4 1 (1), v5 3 (3), v6 29 (33); none has peers', cite_other7,
-       {'v4': [1, 1], 'v5': [3, 3], 'v6': [29, 33]})
+       'judgment under the cite rules — v4 1 (1), v5 3 (3), v6 29 (33); none has peers. Set v9 (screen ak9): 3 judgments (4 texts) name '
+       'another rubric item (「Q4.2-14가 판단」) — plain text, no peer pop-ups (PI 2026-12-09: minimal screens)', cite_other7,
+       {'v4': [1, 1], 'v5': [3, 3], 'v6': [29, 33], 'v9': [3, 4]})
     pk7 = [f.name for f in sorted((ROOT / 'gc/data/sets').glob('*.json')) if '"peers"' in f.read_text(encoding='utf-8')]
     ok('no backend copy (gc/data/sets/*.json, v7 included) carries peers (display only: no backend change, no repaste)', not pk7, pk7)
     mj7 = json.loads((common.CASES / 'models.json').read_text(encoding='utf-8'))

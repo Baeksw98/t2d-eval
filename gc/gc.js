@@ -5094,12 +5094,17 @@
     }
     return h;
   }
+  // 인용 근거 목록 (n = 인용 수 · 같은 자리의 답 인용 · 기록 인용은 한 제목 아래에 모음)
   function ak9CiteList(b) {
-    var l = [];
-    (b.aq || []).forEach(function (x) { l.push({ t: 'ans', x: x }); });
+    var l = [], byAt = {};
+    (b.aq || []).forEach(function (x) {
+      if (byAt[x.at]) { byAt[x.at].xs.push(x); return; }
+      l.push(byAt[x.at] = { t: 'ans', at: x.at, xs: [x] });
+    });
     (b.read || []).forEach(function (s) { l.push({ t: 'read', s: s }); });
-    (b.rq || []).forEach(function (s) { l.push({ t: 'rec', s: s }); });
+    if ((b.rq || []).length) l.push({ t: 'rec', ss: b.rq.slice() });
     (b.ev || []).forEach(function (e) { l.push({ t: 'ev', e: e }); });
+    l.n = (b.aq || []).length + (b.read || []).length + (b.rq || []).length + (b.ev || []).length;
     return l;
   }
   function ak9HasGuide(list) { return list.some(function (c) { return c.t === 'ev' && c.e.kind === 'guide'; }); }
@@ -5116,23 +5121,21 @@
       (e.page ? '<span class="gc-ak9-page"> · ' + esc(e.page) + '</span>' : '') + '</p>';
   }
   function ak9CiteHTML(list, item, out, who) {
-    var pt = false;
     return '<ul class="gc-ak-ents gc-ak9-ents">' + list.map(function (c) {
       if (c.t === 'ans') {
-        var rx = c.x.at === 'rx', lbl = rx ? t('gc.ak9.ansRx', { c: item.combo }) : t('gc.ak9.ansQ', { q: c.x.at });
-        return '<li class="gc-ak-ent"><p class="gc-ak-ent-src">' + esc(lbl) + '</p>' +
-          '<blockquote class="gc-ak-cq ' + who + '" lang="ko">' + esc(c.x.q) + '</blockquote>' +
-          (ak9AnsFound(out, item, c.x) ? '' : '<p class="qloc miss">' + esc(t('gc.ak9.ansNf')) + '</p>') + '</li>';
+        var lbl = c.at === 'rx' ? t('gc.ak9.ansRx', { c: item.combo }) : t('gc.ak9.ansQ', { q: c.at });
+        return '<li class="gc-ak-ent"><p class="gc-ak-ent-src">' + esc(lbl) + '</p>' + c.xs.map(function (x) {
+          return '<blockquote class="gc-ak-cq ' + who + '" lang="ko">' + esc(x.q) + '</blockquote>' +
+            (ak9AnsFound(out, item, x) ? '' : '<p class="qloc miss">' + esc(t('gc.ak9.ansNf')) + '</p>');
+        }).join('') + '</li>';
       }
       if (c.t === 'read') {
         return '<li class="gc-ak-ent"><p class="gc-ak-ent-src">' + esc(t('gc.ak9.readK')) + '</p><p class="gc-ak-ent-t" lang="ko">' + esc(c.s) + '</p></li>';
       }
       if (c.t === 'rec') {
-        var btn = !pt;   // 「환자 기록 보기」 는 첫 기록 인용에만
-        pt = true;
-        return '<li class="gc-ak-ent"><p class="gc-ak-ent-src">' + esc(t('gc.ak9.recK')) + '</p>' +
-          '<blockquote class="gc-ak-cq ' + who + '" lang="' + langOf(c.s) + '">' + esc(c.s) + '</blockquote>' +
-          (btn ? '<button type="button" class="gc-more-btn gc-ak-ptbtn" data-act="patient">' + esc(t('gc.ak.ptOpen')) + '</button>' : '') + '</li>';
+        return '<li class="gc-ak-ent"><p class="gc-ak-ent-src">' + esc(t('gc.ak9.recK')) + '</p>' + c.ss.map(function (s1) {
+          return '<blockquote class="gc-ak-cq ' + who + '" lang="' + langOf(s1) + '">' + esc(s1) + '</blockquote>';
+        }).join('') + '<button type="button" class="gc-more-btn gc-ak-ptbtn" data-act="patient">' + esc(t('gc.ak.ptOpen')) + '</button></li>';
       }
       var e = c.e, q = String(e.quote || '');
       if (e.kind === 'label' && /^국내 허가사항\s*:\s*/.test(q) && /^국내 허가사항/.test(e.src || '')) q = q.replace(/^국내 허가사항\s*:\s*/, '');
@@ -5147,7 +5150,7 @@
   // ② AI 채점 (ak9): 판정 → 채점 항목(ID · 제목) → 감점 유형 → 판정 사유 → [감점 근거] [인용 근거 n]
   function ak9RaterStepHTML(item, out) {
     var r = item.rater, why = screenTerms(r.reason || '').trim(), cond = ak9CondHTML(r), cites = ak9CiteList(r);
-    var tg = (cond ? akTglHTML('crit', t('gc.ak9.tglCond'), 0) : '') + (cites.length ? akTglHTML('r', t('gc.ak9.tglCite'), cites.length) : '');
+    var tg = (cond ? akTglHTML('crit', t('gc.ak9.tglCond'), 0) : '') + (cites.length ? akTglHTML('r', t('gc.ak9.tglCite'), cites.n) : '');
     return stepHTML(2, 'gc-rater gc-ak-raterstep gc-ak9', stepHeadHTML(2, esc(t('gc.ak.raterK')), '', vdHTML(r.verdict)) +
       '<div class="gc-ak-blk gc-ak-elem">' +
         '<h3 class="gc-ak-k">' + esc(t('gc.ak.elemK')) + '</h3>' +
@@ -5198,13 +5201,13 @@
     return '<p class="gc-ak9-indv"><span>' + esc(t('gc.ak9.indV')) + '</span> ' + vdHTML(ind.verdict) + '</p>' +
       (why ? reasonWithMarksHTML(why, [], item, out, t('gc.audit.name'), []) : '') +
       (cond ? akMoreHTML('ind:c', t('gc.ak9.tglCond'), cond) : '') +
-      (cites.length ? akMoreHTML('ind:r', t('gc.ak9.citeN', { n: cites.length }), ak9CiteHTML(cites, item, out, 'a')) : '');
+      (cites.length ? akMoreHTML('ind:r', t('gc.ak9.citeN', { n: cites.n }), ak9CiteHTML(cites, item, out, 'a')) : '');
   }
   // ③ AI 감사 (ak9, 질문 1에 답하면 열림): 표시 + 한 줄 (✗ 보정 전 → 후 · △ · ✓) → 감사 사유 → AI 채점의 잘못 → [감점 근거] [인용 근거 n]
   //   [감사의 독립 채점]
   function ak9AuditStepHTML(item, out) {
     var a = auditOf(item, 1), expl = screenTerms(a.explanation || '').trim(), cond = ak9CondHTML(a), cites = ak9CiteList(a), ind = a.indep;
-    var tg = (cond ? akTglHTML('critA', t('gc.ak9.tglCond'), 0) : '') + (cites.length ? akTglHTML('a', t('gc.ak9.tglCite'), cites.length) : '') +
+    var tg = (cond ? akTglHTML('critA', t('gc.ak9.tglCond'), 0) : '') + (cites.length ? akTglHTML('a', t('gc.ak9.tglCite'), cites.n) : '') +
       (ind ? akTglHTML('ind', t('gc.ak9.tglInd'), 0) : '');
     return stepHTML(3, 'gc-audit gc-ak-audit gc-ak9 ' + markOf(a.mark).key, stepHeadHTML(3, esc(t('gc.audit.title')), '', mkHTML(a.mark)) +
       '<p class="gc-ak-line">' + akLineHTML(item) + '</p>' +

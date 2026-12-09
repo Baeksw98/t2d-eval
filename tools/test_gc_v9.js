@@ -53,7 +53,7 @@ const V7 = setJson('v7');
 const PART7 = {};
 V7.parts.forEach(p => { PART7[p.id] = p; });
 const INDEX_URL = 'https://eval.asclep.org/gc/data/sets/index.json';
-const BACKEND = '2026-12-07.gc-backend-v9.4';   // v9.2 = v9 + summary rules (restart replacement, [0] devices, [1] 참여율) + GC_Raw dedupe by MsgId;
+const BACKEND = '2026-12-09.gc-backend-v9.5';   // v9.5 = v9.4 + set v9's cells (met-minor / notmet-minor) in [7-2]–[7-6]; v9.2 = v9 + summary rules (restart replacement, [0] devices, [1] 참여율) + GC_Raw dedupe by MsgId;
                                                 //   v9.3 = v9.2 + the two-question audit_check rows of site v7.1 (section 7)
 const BACKEND_V8 = '2026-12-04.gc-backend-v8';
 const APP7 = '2026-12-05.gc-v7.0';
@@ -155,7 +155,7 @@ function makeEnv(opts) {
   const lock = { busy: false, held: false };
   const books = prev ? prev.books : { [SS.getId()]: SS };
   const env = { SS, props, triggers, lock, books, created: [], site: prev ? prev.site : {}, cache: {} };
-  if (opts.active || !prev) env.site[INDEX_URL] = { code: 200, text: JSON.stringify({ active: opts.active || 'v7', sets: ['v1', 'v3', 'v4', 'v5', 'v6', 'v7', 'v8'] }) };
+  if (opts.active || !prev) env.site[INDEX_URL] = { code: 200, text: JSON.stringify({ active: opts.active || 'v7', sets: ['v1', 'v3', 'v4', 'v5', 'v6', 'v7', 'v8', 'v9'] }) };
   const ctx = {
     SpreadsheetApp: {
       getActiveSpreadsheet: () => null,
@@ -252,6 +252,8 @@ function same(got, want) {
   if (typeof want === 'number') return typeof got === 'number' && Math.abs(got - want) < 1e-9;
   return got === want;
 }
+/** backend v9.5: the [7-x] tables list only the cells of the set(s) shown — sets v7 / v8 have no met-minor / notmet-minor */
+const C78 = ([c]) => c !== 'met-minor' && c !== 'notmet-minor';
 function rowCheck(name, row, want) {
   if (!row) { ok(name, false, 'row missing'); return; }
   const bad = Object.keys(want).filter(k => !same(row[k], want[k]));
@@ -1132,7 +1134,7 @@ function wantRow(C, ph, m, a, itemOrder) {
     return [label, n, nEv(arr), f, pct(f, n)].concat(ci(f, n), [wr(arr, x => x.e.v === x.m.final), r, pct(r, n), wr(arr, x => x.e.v === x.m.rater_verdict),
       cnt('met'), cnt('deducted'), cnt('not_applicable'), src('agree'), src('reason'), src('explicit')]);
   };
-  const want74 = C.GC_AC_CELLS.map(([c, label]) => vRow(label, VOTES.filter(x => x.m.cell === c)))
+  const want74 = C.GC_AC_CELLS.filter(C78).map(([c, label]) => vRow(label, VOTES.filter(x => x.m.cell === c)))
     .concat([vRow('이의 전체 (✗ + △)', VOTES.filter(x => ['major', 'minor-content', 'minor-quote'].includes(x.m.cell))),
       vRow('✓ 전체', VOTES.filter(x => ['met-ok', 'notmet-ok'].includes(x.m.cell))), vRow('전체', VOTES)])
     .concat(MODELS.map(md => vRow('모델 ' + md, VOTES.filter(x => x.m.model === md))));
@@ -1145,7 +1147,7 @@ function wantRow(C, ph, m, a, itemOrder) {
   const rows75 = blockRows(b75);
   const desc = (label, target, v) => (v.length ? [label, target, v.length, Math.round(median(v) * 10) / 10, Math.round(C.sm_q_(v, 0.25) * 10) / 10,
     Math.round(C.sm_q_(v, 0.75) * 10) / 10, Math.round(Math.min(...v) * 10) / 10, Math.round(Math.max(...v) * 10) / 10] : [label, target, 0]);
-  const groups = C.GC_AC_CELLS.map(([c, label]) => [label, VOTES.filter(x => x.m.cell === c)])
+  const groups = C.GC_AC_CELLS.filter(C78).map(([c, label]) => [label, VOTES.filter(x => x.m.cell === c)])
     .concat([['이의 전체 (✗ + △)', VOTES.filter(x => ['major', 'minor-content', 'minor-quote'].includes(x.m.cell))],
       ['✓ 전체', VOTES.filter(x => ['met-ok', 'notmet-ok'].includes(x.m.cell))], ['전체', VOTES]]);
   const want75 = [];
@@ -1627,7 +1629,7 @@ function wantRow(C, ph, m, a, itemOrder) {
       cnt('met'), cnt('deducted'), cnt('not_applicable'), src('agree'), src('reason'), src('explicit'), src('q1'), q1.length ? ra : '', pct(ra, q1.length)],
       ci(ra, q1.length), [q1.length ? wr(q1, x => x.rAgree === true) : '', pre.length, pre.length ? chg : '', pct(chg, pre.length)]);
   };
-  const w74 = C.GC_AC_CELLS.map(([c, label]) => vRow(label, votes.filter(x => x.m.cell === c)))
+  const w74 = C.GC_AC_CELLS.filter(C78).map(([c, label]) => vRow(label, votes.filter(x => x.m.cell === c)))
     .concat([vRow('이의 전체 (✗ + △)', votes.filter(x => OBJ.includes(x.m.cell))), vRow('✓ 전체', votes.filter(x => OKC.includes(x.m.cell))), vRow('전체', votes)])
     .concat(MODELS.map(md => vRow('모델 ' + md, votes.filter(x => x.m.model === md))));
   eq('v9.3 [7-4] rows', rows74.length, w74.length);
@@ -1640,7 +1642,7 @@ function wantRow(C, ph, m, a, itemOrder) {
   const LBL = 'AI 감사 의견이 열릴 때까지 시간 (초, AuditRevealSec = 질문 1 에 답하기까지; 사이트 v7.1~)';
   const desc = (label, target, v) => (v.length ? [label, target, v.length, Math.round(median(v) * 10) / 10, Math.round(C.sm_q_(v, 0.25) * 10) / 10,
     Math.round(C.sm_q_(v, 0.75) * 10) / 10, Math.round(Math.min(...v) * 10) / 10, Math.round(Math.max(...v) * 10) / 10] : [label, target, 0]);
-  const groups = C.GC_AC_CELLS.map(([c, label]) => [label, votes.filter(x => x.m.cell === c)])
+  const groups = C.GC_AC_CELLS.filter(C78).map(([c, label]) => [label, votes.filter(x => x.m.cell === c)])
     .concat([['이의 전체 (✗ + △)', votes.filter(x => OBJ.includes(x.m.cell))], ['✓ 전체', votes.filter(x => OKC.includes(x.m.cell))], ['전체', votes]]);
   const got75 = rows75.filter(r => r[0] === LBL);
   eq('v9.3 [7-5] AuditRevealSec rows (8 groups)', got75.length, groups.length);
@@ -1665,7 +1667,7 @@ function wantRow(C, ph, m, a, itemOrder) {
 
   // ---- [7-6] 질문 1 (AI 채점) 비동의 이유 · 확인 알림: cell × model, two-question rows of the [7-2]–[7-5] population ----
   const RLIST = C.GC_REASONS.rater;
-  const CATS76 = C.GC_AC_CELLS.map(([c, label]) => [label, x => x.m.cell === c])
+  const CATS76 = C.GC_AC_CELLS.filter(C78).map(([c, label]) => [label, x => x.m.cell === c])
     .concat([['이의 전체 (✗ + △)', x => OBJ.includes(x.m.cell)], ['✓ 전체', x => OKC.includes(x.m.cell)], ['전체', () => true]]);
   const HEAD76 = ['감사 칸', '모델', '판정 n', '전문의 n', '질문 1 비동의 n', '비율'].concat(...RLIST.map(([code, lab]) => [lab + ' (' + code + ') n', '비율']),
     ['확인 알림: 판정 다름 (verdict) n', '비율', '✓ 인데 질문 1 비동의 (basis) n', '비율']);
@@ -2264,6 +2266,162 @@ function wantRow(C, ph, m, a, itemOrder) {
   function eqj71(name, got, want) { eq(name, JSON.stringify(got), JSON.stringify(want)); }
 })();
 
+// =====================================================================
+// 11) backend v9.5 (set v9, PI 2026-12-09): P051 × 2 models per Part, 8 judgments per combination; the cells are major / met-minor /
+//     notmet-minor / met-ok / notmet-ok (△ split by the AI rater's verdict). A v9 session stores like a v8 one (ItemsTotal 16, counts of
+//     the current choice); [7-2]–[7-6] list the v9 cells only (no △ 내용 / △ 인용 rows), with v8 judgments present split by set (each
+//     set its own cells); the v9 design note = cases/sets/v9.json (no unsampled stratum); embedded GC_ITEMS unchanged in shape
+// =====================================================================
+(function v95() {
+  const V9 = setJson('v9'), V8 = setJson('v8');
+  const PART9 = {}, PART8 = {};
+  V9.parts.forEach(p => { PART9[p.id] = p; });
+  V8.parts.forEach(p => { PART8[p.id] = p; });
+  const APP9 = '2026-12-09.gc-v9.0', APP8 = '2026-12-07.gc-v8.0';
+  let tick = 0;
+  const T = () => iso(70000000 + 1000 * (++tick));
+  const eqj = (name, got, want) => eq(name, JSON.stringify(got), JSON.stringify(want));
+  const CELLS9 = ['major', 'met-minor', 'notmet-minor', 'met-ok', 'notmet-ok'];
+  const LAB = { major: '✗ 판정 보정', 'minor-content': '△ 내용 오류 (사유 부족 · 답변 내용 오독 · 환자 사실 오류)', 'minor-quote': '△ 인용 불일치',
+    'met-minor': '△ 미세한 오류 · AI 채점 감점', 'notmet-minor': '△ 미세한 오류 · AI 채점 감점 없음',
+    'met-ok': '✓ 문제 없음 · AI 채점 Met (−1) = 감점', 'notmet-ok': '✓ 문제 없음 · AI 채점 Not met (0) = 충족' };
+  // the data: every v9 item is one of the five v9 cells, 8 per answer × combination
+  const all9 = [].concat(...Object.values(V9.units).map(u => u.items));
+  ok('v9.5: set v9 items carry only the v9 cells', all9.length === 96 && all9.every(m => CELLS9.indexOf(m.cell) >= 0),
+    JSON.stringify([all9.length, [...new Set(all9.map(m => m.cell))]]));
+  ok('v9.5: set v9 has 8 judgments in every answer × combination', Object.values(V9.units).every(u => [1, 2, 3].every(c => u.items.filter(m => m.combo === c).length === 8)), '');
+  const j9 = (ph, m, k, ra, aa) => ({
+    item_id: m.id, unit: m.unit, unit_order: ph.order.indexOf(m.unit) + 1, item_order: k + 1, patient: m.patient, combo: m.combo,
+    question: m.question, element: m.element, target_key: m.target_key, audit_mark: m.audit_mark, audit_category: m.audit_category || '',
+    rater_verdict: m.rater_verdict, audit_corrected: m.audit_corrected || '', ai_final: m.final,
+    rater_agree: ra, rater_verdict_agree: ra, rater_reasons: ra ? [] : ['criterion'], rater_reasons_ko: [], rater_other: '',
+    audit_agree: aa, audit_kind: kindOf(m), audit_reasons: aa ? [] : ['other'], audit_reasons_ko: [], audit_other: aa ? '' : '기타',
+    agree: (ra ? m.rater_verdict : NEG(m.rater_verdict)) === m.final, phys_verdict: ra ? m.rater_verdict : NEG(m.rater_verdict), comment: '',
+    pre_audit_rater_agree: ra, pre_audit_phys_verdict: ra ? m.rater_verdict : NEG(m.rater_verdict), consistency_note: '', answered_at: T(),
+    item_ms: 30000, active_ms: 20000, ttfd_ms: 8000, reveal_ms: 9000, audit_ttfd_ms: 3000, changes: 0, visits: 1,
+    ui_lang: 'ko', ui_langs: ['ko'], ui_lang_mixed: false, opened: { criterion: true, full_answer: false, basis: false, patient: false, cites: 1, indep: 1 },
+    n_audits: 1, stratum: m.stratum, stratum_N: m.stratum_N, stratum_n: m.stratum_n, kind: 'audit_check', base_id: m.base_id, cell: m.cell });
+  const mk = (e, ph, app, data) => (action, extra) => Object.assign(base7(ph, action, extra), { app_version: app, data_version: data.data_version });
+  const pick = (e, b, ph, u, combo) => {
+    const at = T(), c = ph.choices.find(x => x.unit === u);
+    if (!c) ph.choices.push({ unit: u, unit_order: ph.order.indexOf(u) + 1, combo, chosen_at: at, choice_ms: 40000, details_opened: [],
+      changes: 0, switches: 0, history: [{ combo, at }] });
+    else Object.assign(c, { combo, chosen_at: at, switches: c.switches + 1, history: c.history.concat([{ combo, at }]) });
+    return e.post(b('gc_progress', { progress: { furthest_unit: u, furthest_item: '', last_activity_at: at } }));
+  };
+  /** one full Part: combination per answer from plan; answers ra = (k % 3 !== 1), aa = (k % 4 !== 2) */
+  const runPart = (e, ph, b, data, partOf, plan) => {
+    const st = e.post(b('gc_start', { device: DEVICE }));
+    ph.seq = st.seq_index; ph.order = partOf[ph.part].sequences[st.seq_index].slice();
+    const done = [];
+    ph.order.forEach((u, ui) => {
+      pick(e, b, ph, u, plan(u, ui));
+      data.units[u].items.filter(m => m.combo === plan(u, ui)).forEach((m, k) => {
+        const jj = j9(ph, m, done.length, k % 3 !== 1, k % 4 !== 2);
+        e.post(b('gc_judgment', { judgment: jj }));
+        done.push(jj);
+      });
+    });
+    const fin = e.post(b('gc_finish', { judgments: done, end_items: {}, overall_comment: '', session: { started_at: iso(0), finished_at: T(),
+      total_active_ms: 1800000, total_wall_ms: 2400000, resumes: 0, send_failures: 0 } }));
+    return { st, fin, done };
+  };
+  // (a) a v9 Part A session (active v9) and a v9 Part B session
+  const e = makeEnv({ active: 'v9' });
+  const pa = physician('구판정A', 'A', { set: 'v9' }), pb = physician('구판정B', 'B', { set: 'v9' });
+  const ra = runPart(e, pa, mk(e, pa, APP9, V9), V9, PART9, (u, ui) => 1 + ui);
+  const rb = runPart(e, pb, mk(e, pb, APP9, V9), V9, PART9, (u, ui) => 3 - ui);
+  const sA = objs(e.SS, 'GC_Sessions').find(x => x.SessionId === pa.sid) || {};
+  ok('v9.5: a v9 Part A session starts on the v9 data (order = one of the Part\'s sequences) and finishes',
+    ra.st.ok && ra.st.backend === BACKEND && PART9.A.sequences.some(q => JSON.stringify(q) === JSON.stringify(pa.order)) && ra.fin.ok, JSON.stringify([ra.st, ra.fin]));
+  eqj('v9.5: GC_Sessions of a v9 session: SetId v9, Kind audit_check, completed, ItemsTotal 16, ItemsDone 16, ItemsSwitched 0, ChoicesN 2',
+    [sA.SetId, sA.Kind, sA.Status, sA.ItemsTotal, sA.ItemsDone, sA.ItemsSwitched, sA.ChoicesN], ['v9', 'audit_check', 'completed', 16, 16, 0, 2]);
+  const JA = objs(e.SS, 'GC_Judgments').filter(x => x.SessionId === pa.sid);
+  ok('v9.5: 16 GC_Judgments rows of the v9 session with SetId v9, Kind audit_check, VerdictSource q1 and the v9 cell / stratum',
+    JA.length === 16 && JA.every(x => x.SetId === 'v9' && x.Kind === 'audit_check' && x.VerdictSource === 'q1' && CELLS9.indexOf(x.Stratum) >= 0),
+    JSON.stringify(JA.slice(0, 2).map(x => [x.SetId, x.Kind, x.VerdictSource, x.Stratum])));
+  const nCh = objs(e.SS, 'GC_Choices').filter(x => x.SessionId === pa.sid);
+  eqj('v9.5: GC_Choices rows of the v9 session (ItemsInCombo 8 each)', nCh.map(x => [x.UnitKey, x.ChosenCombo, x.ItemsInCombo]),
+    pa.order.map((u, ui) => [u, 1 + ui, 8]));
+  e.ctx.buildGcSummary(false);
+  const S9 = read(e.SS, 'GC_Summary') || [];
+  const lab = (blk) => [...new Set(blockRows(blk).map(r => String(r[0])))];
+  const b72 = sec7(S9, '[7-2]', '[7-3]');
+  eqj('v9.5: [7-2] rows (active v9 only) = the v9 objection cells + 이의 전체 (no △ 내용 / △ 인용)', lab(b72),
+    [LAB.major, LAB['met-minor'], LAB['notmet-minor'], '이의 전체 (✗ + △)']);
+  const b74 = sec7(S9, '[7-4]', '[7-5]');
+  const l74 = lab(b74);
+  eqj('v9.5: [7-4] rows start with the five v9 cells, then 이의 전체 · ✓ 전체 · 전체', l74.slice(0, 8),
+    CELLS9.map(c => LAB[c]).concat(['이의 전체 (✗ + △)', '✓ 전체', '전체']));
+  // numbers: [7-4] n per cell = the judgments answered in that cell (both sessions, one physician each)
+  const done9 = ra.done.concat(rb.done);
+  const rows74 = blockRows(b74);
+  const bad74 = CELLS9.filter(c => {
+    const r = rows74.find(x => x[0] === LAB[c]) || [];
+    const arr = done9.filter(j => j.cell === c), f = arr.filter(j => j.phys_verdict === j.ai_final).length;
+    return r[1] !== arr.length || r[3] !== f;
+  });
+  ok('v9.5: [7-4] n and Agree n per v9 cell = the answered judgments of that cell', !bad74.length,
+    JSON.stringify(bad74.map(c => [c, (rows74.find(x => x[0] === LAB[c]) || []).slice(0, 4), done9.filter(j => j.cell === c).length])));
+  const b72r = blockRows(b72);
+  const bad72 = ['major', 'met-minor', 'notmet-minor'].filter(c => {
+    const r = b72r.find(x => x[0] === LAB[c] && x[1] === '전체') || [];
+    const arr = done9.filter(j => j.cell === c), a = arr.filter(j => j.audit_agree).length;
+    return r[2] !== arr.length || r[4] !== a;
+  });
+  ok('v9.5: [7-2] 전체 rows: n and 동의 n per v9 objection cell', !bad72.length, JSON.stringify(bad72));
+  const reasons = S9.filter(r => /^\[7-2\] \(이어서\)/.test(String(r[0])));
+  ok('v9.5: [7-2] (이어서) title present', reasons.length === 1, '');
+  const b76 = sec7(S9, '[7-6]', '[8]');
+  ok('v9.5: [7-6] rows use the v9 cells (no △ 내용 / △ 인용)', lab(b76).indexOf(LAB['notmet-minor']) >= 0 && lab(b76).indexOf(LAB['minor-quote']) < 0 &&
+    lab(b76).indexOf(LAB['minor-content']) < 0, JSON.stringify(lab(b76)));
+  const b75 = S9.slice(S9.findIndex(r => /^\[7-5\]/.test(String(r[0]))));
+  const r75 = b75.filter(r => String(r[1]) === LAB['met-minor'] || String(r[1]) === LAB['minor-quote']).map(r => r[1]);
+  ok('v9.5: [7-5] time rows per v9 cell (met-minor present, minor-quote absent)', r75.indexOf(LAB['met-minor']) >= 0 && r75.indexOf(LAB['minor-quote']) < 0, JSON.stringify([...new Set(r75)]));
+  // the design note: v9's numbers = cases/sets/v9.json (no unsampled stratum)
+  const DES = e.ctx.GC_AC_DESIGN_ || {};
+  const st9 = JSON.parse(fs.readFileSync(path.join(ROOT, 'cases', 'sets', 'v9.json'), 'utf8')).gc.sampling.strata;
+  const z = { ok: [0, 0], obj: [0, 0] }, under = [];
+  Object.keys(st9).forEach(pt => Object.keys(st9[pt]).forEach(u => Object.keys(st9[pt][u]).forEach(c => Object.keys(st9[pt][u][c]).forEach(cell => {
+    const v = st9[pt][u][c][cell], k = /-ok$/.test(cell) ? 'ok' : 'obj';
+    if (v.N > 0 && v.n === 0) { z[k][0]++; z[k][1] += v.N; }
+    if (cell === 'major' && v.n < v.N) under.push(u + ' ' + c);
+  }))));
+  eqj('v9.5: v9 design note — unsampled ✓ / objection strata = cases/sets/v9.json', [DES.v9 && DES.v9.zeroOk, DES.v9 && DES.v9.zeroObj], [z.ok, z.obj]);
+  ok('v9.5: v9 design note — ✗ is a census in every combination (as the note says)', !under.length && /✗\(판정이 갈린 곳\)는 조합마다 모두\(가중치 1\)/.test((DES.v9 || {}).obj || ''), JSON.stringify(under));
+  ok('v9.5: [7-3] note names the v9 design (no set prefix with one set)', S9.some(r => String(r[0]).indexOf('✓ 는 조합마다 8건에서 ✗ · △ 수를 뺀 만큼') >= 0 &&
+    String(r[0]).indexOf('v9: ') < 0 && String(r[0]).indexOf('한 건도 뽑히지 않은 ✓ 층은 없습니다') >= 0), '');
+  // codebook: Stratum lists the v9 cells
+  const stratum = (read(e.SS, 'GC_Codebook') || []).find(r => r[0] === 'GC_Judgments' && r[1] === 'Stratum') || [];
+  ok('v9.5: GC_Codebook GC_Judgments.Stratum names the v9 cells', JSON.stringify(stratum).indexOf('v9: major · met-minor · notmet-minor') >= 0, JSON.stringify(stratum).slice(0, 200));
+  // (b) v8 + v9 judgments (active v9): split by set, each set its own cells
+  const e2 = makeEnv({ active: 'v9' });
+  const p8 = physician('팔세트', 'A', { set: 'v8' }), p9 = physician('구세트', 'A', { set: 'v9' });
+  runPart(e2, p8, mk(e2, p8, APP8, V8), V8, PART8, (u, ui) => 1 + (ui % 3));
+  runPart(e2, p9, mk(e2, p9, APP9, V9), V9, PART9, (u, ui) => 1 + ui);
+  e2.ctx.buildGcSummary(false);
+  const S2 = read(e2.SS, 'GC_Summary') || [];
+  const l72 = lab(sec7(S2, '[7-2]', '[7-3]'));
+  ok('v9.5: v8 + v9 → [7-2] split by set: v9 rows = v9 cells, v8 rows = v8 cells (v9 first: the active set)',
+    l72[0] === 'v9 · ' + LAB.major && l72.indexOf('v9 · ' + LAB['notmet-minor']) >= 0 && l72.indexOf('v9 · ' + LAB['minor-quote']) < 0 &&
+    l72.indexOf('v8 · ' + LAB['minor-content']) >= 0 && l72.indexOf('v8 · ' + LAB['notmet-minor']) < 0 && l72.indexOf('v8 · ' + LAB['met-minor']) < 0,
+    JSON.stringify(l72));
+  const l74b = lab(sec7(S2, '[7-4]', '[7-5]'));
+  ok('v9.5: v8 + v9 → [7-4]: v9 · the five v9 cells, v8 · the five v8 cells', CELLS9.every(c => l74b.indexOf('v9 · ' + LAB[c]) >= 0) &&
+    ['major', 'minor-content', 'minor-quote', 'met-ok', 'notmet-ok'].every(c => l74b.indexOf('v8 · ' + LAB[c]) >= 0) &&
+    l74b.indexOf('v9 · ' + LAB['minor-quote']) < 0 && l74b.indexOf('v8 · ' + LAB['met-minor']) < 0, JSON.stringify(l74b));
+  // (c) a v8-only world (active v8): the tables keep exactly the v8 rows of backend v9.4
+  const e3 = makeEnv({ active: 'v8' });
+  const q8 = physician('팔만', 'A', { set: 'v8' });
+  runPart(e3, q8, mk(e3, q8, APP8, V8), V8, PART8, (u, ui) => 1 + (ui % 3));
+  e3.ctx.buildGcSummary(false);
+  const S3 = read(e3.SS, 'GC_Summary') || [];
+  eqj('v9.5: active v8, v8 judgments only → [7-2] rows as backend v9.4 (✗ · △ 내용 · △ 인용 · 이의 전체)', lab(sec7(S3, '[7-2]', '[7-3]')),
+    [LAB.major, LAB['minor-content'], LAB['minor-quote'], '이의 전체 (✗ + △)']);
+  eqj('v9.5: active v8 → [7-4] the five v8 cells first', lab(sec7(S3, '[7-4]', '[7-5]')).slice(0, 5),
+    ['major', 'minor-content', 'minor-quote', 'met-ok', 'notmet-ok'].map(c => LAB[c]));
+})();
+
 // 10e) instrument strings: every one fits the backend's 300 characters (gas/gc/gc.gs short_(…, 300)); set v8 has its own (ak8), v7 keeps ak7
 (function instrumentStrings() {
   const ctx = { window: {} };
@@ -2274,7 +2432,9 @@ function wantRow(C, ph, m, a, itemOrder) {
   ok('10e: every INSTRUMENT_VERSIONS string ≤ 300 characters (backend keeps 300)', !long.length && Object.keys(IV).length >= 8, JSON.stringify(long));
   ok('10e: ak8 (set v8) differs from ak7 (set v7) and names v8', !!IV.ak8 && IV.ak8 !== IV.ak7 && /validation v8 /.test(IV.ak8) && /v7\.1 /.test(IV.ak7), IV.ak8);
   const gcjs = fs.readFileSync(path.join(ROOT, 'gc', 'gc.js'), 'utf8');
-  ok('10e: gc.js picks ak8 only for the v8 screen (isAK8), else ak7', /sk === 'audit_check' \? \(isAK8\(\) && V\.ak8 \? 'ak8' : 'ak7'\)/.test(gcjs), '');
+  ok('10e: gc.js picks ak9 for the v9 screen (isAK9), ak8 for the v8 screen (isAK8), else ak7',
+    /sk === 'audit_check' \? \(isAK9\(\) && V\.ak9 \? 'ak9' : isAK8\(\) && V\.ak8 \? 'ak8' : 'ak7'\)/.test(gcjs), '');
+  ok('10e: ak9 (set v9) differs from ak8 and names v9', !!IV.ak9 && IV.ak9 !== IV.ak8 && /validation v9 /.test(IV.ak9), IV.ak9);
 })();
 
 console.log(`\n${passes} passed, ${failures} failed`);

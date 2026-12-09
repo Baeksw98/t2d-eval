@@ -36,7 +36,7 @@ window.GC_CONFIG = {
     'ak8': 'GC physician validation v8 (per CDSS answer, 2 models x 2 patients: pick one of three regimens, changeable; per judgment: CDSS answer, Q1 AI rater, then the AI audit opens, Q2 AI audit; deduction wording; passages in Korean above the English original; structured reasons; physician verdict = Q1)',
     // 세트 v9~ (화면 ak9): 환자 1명 × 모델 2개, 답변마다 조합 하나 (바꿀 수 있음), 조합마다 판정 8건. 근거는 그 근거를 든 블록 안에만
     //   (AI 채점 · AI 감사 각자의 감점 근거 · 인용 근거, 감사의 독립 채점은 토글)
-    'ak9': 'GC physician validation v9 (per CDSS answer, 1 patient x 2 models: pick one of three regimens, changeable; 8 judgments per regimen; per judgment: CDSS answer, Q1 AI rater, then the AI audit opens, Q2 AI audit; each AI block shows only its own deduction basis and cited evidence, the audit stage-1 scoring behind a toggle; deduction wording; structured reasons; physician verdict = Q1)'
+    'ak9': 'GC physician validation v9 (1 patient x 2 models; per answer 1 of 3 regimens, changeable; 8 judgments each: CDSS answer, Q1 AI rater, AI audit opens, Q2 AI audit; each AI block shows only its own deduction basis + evidence; audit stage-1 scoring in a toggle; deduction wording; verdict = Q1)'
   },
   CONSENT_VERSION: 'gc-2026-11-19-v2',
   IRB_NO: '',
