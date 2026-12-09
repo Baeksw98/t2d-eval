@@ -41,6 +41,11 @@ GC_FIELDS = [
     (('audits',), 'AI 감사 1·2 (의견·분류·reference)', 'row'),
     # GC tracks (set v6): the two AI Raters of a Rater-comparison judgment (verdict reasons, quotes, references)
     (('raters',), 'AI 채점 A·B (사유·인용·reference)', 'row'),
+    # format 5 (set v9~): each AI block's own conditions, exemptions, answer / record quotes, reading and evidence (the audits'
+    # blocks, its stage-1 'indep' included, are scanned whole through ('audits',))
+    (('rater', 'conds'), 'AI 채점 감점 조건', 'row'), (('rater', 'exempts'), 'AI 채점 감점하지 않는 경우', 'row'),
+    (('rater', 'aq'), 'AI 채점 답 인용', 'row'), (('rater', 'read'), 'AI 채점 읽은 답', 'row'),
+    (('rater', 'rq'), 'AI 채점 기록 인용', 'row'), (('rater', 'ev'), 'AI 채점 근거', 'row'),
 ]
 # set v7~ (audit_check): item 'peers' = the other judgments a text cites (cases_lib/peers.py) — scanned in check() with the
 # line of the cited judgment's own field (top-level key of a peer → which line of its record)

@@ -259,7 +259,7 @@ def _audit_check_rules(gc, g, where, problems):
     """A set with 'audit_check' Parts (v7~; cases_lib/select_audit_check.py): every Part of that kind, no combination groups,
     items with one of the five cells and without 'group' / 'left', a time per combination choice, a well-formed selection rule.
     The per answer × combination limits and the cells against the reports are checked in tracks.build (it has the records)."""
-    from .select_audit_check import AK_CELLS, rule_error
+    from .select_audit_check import cells_of_rule, rule_error, rule_of
     other = sorted(p['id'] for p in g['parts'] if p['kind'] != 'audit_check')
     if other:
         problems.error(where, 'audit_check Part 가 있는 세트에 다른 kind 의 Part 가 있습니다: %s — 한 세트의 Part 는 모두 audit_check 이어야 합니다 [mixed-kinds]' %
@@ -282,10 +282,14 @@ def _audit_check_rules(gc, g, where, problems):
         if grp:
             problems.error(where, '"gc.items.%s" 에 group 이 있습니다 (audit_check 에는 조합 묶음이 없음): %s [group-in-audit-check]' % (
                 p['id'], ', '.join(grp[:5])), 'python3 tools/select_gc_items.py --set <세트> --write 로 다시 만드세요')
-        badc = [x['id'] for x in lst if x.get('cell') not in AK_CELLS]
+        try:     # the rule's own cells (v9: AK9_CELLS); a malformed rule is reported above
+            cells = cells_of_rule(rule_of(smp))
+        except ValueError:
+            cells = ()
+        badc = [x['id'] for x in lst if x.get('cell') not in cells]
         if badc:
             problems.error(where, '"gc.items.%s" 의 cell 이 %s 중 하나가 아닙니다: %s [bad-cell]' % (
-                p['id'], ' / '.join(AK_CELLS), ', '.join(badc[:5])), 'python3 tools/select_gc_items.py --set <세트> --write 로 다시 만드세요')
+                p['id'], ' / '.join(cells), ', '.join(badc[:5])), 'python3 tools/select_gc_items.py --set <세트> --write 로 다시 만드세요')
 
 
 def _track_items(items, where, problems):

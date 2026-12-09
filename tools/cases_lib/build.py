@@ -372,7 +372,7 @@ def _build_gc_tracks(b, man, models, src_base, problems, where, sid, cases_dir, 
     if size >= GC_CACHE_MAX_CHARS:
         problems.warn(where, 'GC 백엔드용 gc/data/sets/%s.json 이 %d자입니다 — Apps Script 캐시 한도(%d자) 이상 [gc-json-large]' % (
             sid, size, GC_CACHE_MAX_CHARS))
-    mains = [p['minutes'] for p in parts if not p['pilot']] or [p['minutes'] for p in parts]
+    mains = [p['minutes'] for p in parts if not p['pilot'] and p['minutes']] or [p['minutes'] for p in parts if p['minutes']]   # none: show_minutes false (v9~)
     gc_design = {
         'per_session': gc['per_session'], 'minutes_per_item': gc['minutes_per_item'], 'tracks': True,
         # landing / QR pages: the main evaluation's times (the comparison Parts are for the senior reviewers only)
@@ -382,8 +382,11 @@ def _build_gc_tracks(b, man, models, src_base, problems, where, sid, cases_dir, 
     }
     if gc.get('minutes_per_choice') is not None:
         gc_design['minutes_per_choice'] = gc['minutes_per_choice']
-    b.notes.append('GC 가이드라인 reference %d건 중 %d건을 출처 원문에서 찾았습니다 (못 찾은 %d건은 출처 표시만)' % (
-        stats['found'] + stats['not_found'], stats['found'], stats['not_found']))
+    if gc.get('screen') == 'ak9':   # format 5: the counts are the English guideline evidence quotes with a Korean translation
+        b.notes.append('GC 가이드라인 근거 인용 %d건 중 %d건에 국문 번역이 있습니다' % (stats['found'] + stats['not_found'], stats['found']))
+    else:
+        b.notes.append('GC 가이드라인 reference %d건 중 %d건을 출처 원문에서 찾았습니다 (못 찾은 %d건은 출처 표시만)' % (
+            stats['found'] + stats['not_found'], stats['found'], stats['not_found']))
     blind = [{'model': u['model'], 'run': u['run'], 'items': u['items'], 'lines': u['_lines'], 'where': u['_where']}
              for u in gc_units.values()]
     return gc_design, blind
@@ -401,8 +404,9 @@ def summary_lines(b):
         out.append('  GC data_version %s · 세션당 %d건 · 판정당 %s분' % (d['gc_data_version'], g['per_session'], g['minutes_per_item']))
         for p in g['parts']:
             if p.get('items_range'):   # audit_check: the number of judgments depends on the chosen combinations
-                out.append('    Part %-3s 판정 %2d건 (조합 선택에 따라 세션당 %d–%d건) · 약 %d–%d분 · %s' % (
-                    p['id'], p['items'], p['items_range'][0], p['items_range'][1], p['minutes'][0], p['minutes'][1],
+                out.append('    Part %-3s 판정 %2d건 (조합 선택에 따라 세션당 %d–%d건) · %s · %s' % (
+                    p['id'], p['items'], p['items_range'][0], p['items_range'][1],
+                    '약 %d–%d분' % tuple(p['minutes']) if p['minutes'] else '시간 표시 없음',
                     '  |  '.join(' → '.join(s) for s in p['sequences'])))
                 continue
             out.append('    Part %-3s 판정 %2d건 · 약 %d–%d분 · %s' % (p['id'], p['items'], p['minutes'][0], p['minutes'][1],
