@@ -346,7 +346,12 @@ def _build_gc_tracks(b, man, models, src_base, problems, where, sid, cases_dir, 
     if gc['expert'].get('rubric'):   # set v9~: the full rubric of the shown elements (「채점 기준 전체」, cases_lib/rubric.py)
         rpath = pathlib.Path(cases_dir) / gc['expert']['rubric']
         d = load_json(rpath, problems)
-        rub = rubric.attach(front, d, problems, where, rel(rpath)) if d is not None else None
+        sheet, spath = None, ''
+        if gc['expert'].get('sheet'):   # set v10~: the scoring sheet's reason for every shown judgment (채점표의 적용 근거)
+            sp = pathlib.Path(cases_dir) / gc['expert']['sheet']
+            sheet, spath = load_json(sp, problems), rel(sp)
+        rub = rubric.attach(front, d, problems, where, rel(rpath), translations=translations, sheet=sheet,
+                            sheet_path=spath) if d is not None else None
         if rub is None:
             return None
         blinding.check(models, problems, extra=[(rel(rpath), '채점 기준 전체 · ' + lbl, s) for lbl, s in rubric.texts(rub)])
@@ -356,7 +361,12 @@ def _build_gc_tracks(b, man, models, src_base, problems, where, sid, cases_dir, 
                  'sources': sources}
     if rub is not None:
         b.gc_data['rubric'] = rub
-        b.notes.append('GC 채점 기준 전체: 항목 %d개 · 용어 정의 %d개 (%s)' % (len(rub['elements']), len(rub['terms']), gc['expert']['rubric']))
+        b.notes.append('GC 채점 기준 전체: 항목 %d개 · 용어 정의 %d개 (%s)' % (len(rub['elements']), len(rub['terms']), gc['expert']['rubric']) +
+                       (' · 근거 %d (원문 %d) · 문항 %d · 일반 원칙 %d · AI 지시 %d줄 · 항목 이름 %d · 채점표 적용 근거 %d' % (
+                           sum(len(x['refs']) for e in rub['elements'].values() for x in e['deduct'] + e['exempt']), len(rub['quotes']),
+                           len(rub['questions']), len(rub['rules']),
+                           sum(len(l) for w in rub['method'].values() for _, l in w), len(rub['names']), len(rub['sheet']))
+                        if 'method' in rub else ''))
     if gc.get('verdict_style'):
         b.gc_data['verdict_style'] = gc['verdict_style']
     if gc.get('screen'):   # set v8~: the screen generation ('ak8' / 'ak9'), gc/gc.js isAK8() / isAK9()

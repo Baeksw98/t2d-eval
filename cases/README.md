@@ -229,7 +229,7 @@ AI 감사 확인 세트(`audit_check`, v7~): `[mixed-kinds]` audit_check 와 다
 `[too-many-objections]` / `[too-many-ok]` 는 고정 건수의 상한으로 검사 · `[bad-audit-check-rule]` 는 `ok` 가 정수가 아니거나 `total` < 이의 + ✓,
 모르는 키. 국문 번역(`gc.expert.translations`): `[missing-translation]` 원문에 번역이 없음 · `[bad-translation]` 문장 위치(spans)가 원문을
 덮지 않거나 순서가 틀림, `en` 이 원문과 다름, 빈 국문 문장. 채점 기준 전체(`gc.expert.rubric`, v9~): `[bad-rubric]` · `[stale-term]` ·
-`[missing-rubric]` · `[missing-term]` · `[rubric-mismatch]` (위 세트 v9). 형식 5 기록 인용: `[bad-record-quote]`.
+`[missing-rubric]` · `[missing-term]` · `[rubric-mismatch]` (위 세트 v9); v10~: `[missing-sheet]` · `[missing-name]` · `[missing-question]` (채점표 적용 근거 `gc.expert.sheet`). 형식 5 기록 인용: `[bad-record-quote]`.
 경고(△, 빌드는 됨): `[provisional-translation]` 국문 번역이 임시본(「[임시]」) · `[no-flagged-items]` 검증할 판정이 없는 답변(GC Part 에서 빠짐) · `[many-groups]` Type 이 너무 많음(per_session 을 단위 수의 약수로) ·
 `[unbalanced]` / `[unit-not-assigned]` 직접 쓴 Type/Part 의 균형이 맞지 않음 · `[no-report-title]` GC 파일에서 보고서 제목 줄을 찾지 못함 ·
 `[model-code-compound]` code 로 시작하는 일반 용어(예: alpha-glucosidase) · `[vendor-name-in-text]` AI 회사·제품 이름.
@@ -255,10 +255,14 @@ AI 감사 확인 세트(`audit_check`, v7~): `[mixed-kinds]` audit_check 와 다
    (3 patients × 3 fictional models) in `tools/fixtures/cases/`. `tools/parse_md.py`, `build_data.py`, `build_gc_data.py` are legacy wrappers.
 
 
-## 지금 평가 중인 세트 (2026-12-09) — CA v4, GC v9 (백엔드 v9.5 를 붙여 넣으면 됨 — 지금 배포는 v8, 답은 v9.3 이상이 받음)
-- `active.json` = `{ "set": "v4", "gc_set": "v9" }`. 세트 v2(P051 × 4모델, CA 만)·v3(P051 × 2모델, 7문장 GC)·v6(GC 트랙 세트)·v7·v8 은
+## 지금 평가 중인 세트 (2026-12-09) — CA v4, GC v10 (백엔드 v9.5 를 붙여 넣으면 됨 — 지금 배포는 v8, 답은 v9.3 이상이 받음)
+- `active.json` = `{ "set": "v4", "gc_set": "v10" }`. 세트 v2(P051 × 4모델, CA 만)·v3(P051 × 2모델, 7문장 GC)·v6(GC 트랙 세트)·v7·v8·v9 는
   동결·보관본으로 남고, v2 로 시작한 평가자는 v2 로 끝까지 진행하며 다른 Type 도 v2 의 Type 으로 이어집니다. v3·v6·v7·v8 로 시작한 GC 세션도
-  그 세트로 끝나며, 다시 열 때 「처음부터 다시 하기」를 고르면 v9 로 새로 시작합니다. 랜딩의 GC 카드는 언제나 처음부터 새로 시작합니다.
+  그 세트로 끝나며, 다시 열 때 「처음부터 다시 하기」를 고르면 v10 으로 새로 시작합니다. 랜딩의 GC 카드는 언제나 처음부터 새로 시작합니다.
+- **GC v10** = v9 의 판정 96건 그대로(AI 판정 · 글 · 선택 · 번역 모두 같음) + 「채점 기준 전체」 창에 두 AI 가 받은 채점 자료 전부(목적 · 근거 종류 ·
+  강도 · 출처 · 조건별 근거 원문(국문 위 · 영문 아래) · 판정별 채점표 적용 근거 · 문항의 근거로 보는 답 · 범위 · 다른 문항에서 판단 · 용어 정의 ·
+  일반 원칙 · AI 채점 / AI 감사가 받은 지시). `gc.expert` = rubric `expert/gc_rubric_v10.json`, sheet `expert/gc_sheet_v10.json`, translations
+  `expert/gc_translations_v10.json`. 백엔드 변경 없음(v9.5). 자세한 것은 `docs/GC_CONTRACT.md` "Set v10".
 - **CA v4** — 본 실행 `20261202_ko_profile12_s7`(7문장 답안), 원본 `sources/ca/2026-12-03_E11_P011_s7_4models.md`,
   `…_P051_s7_4models.md`(형식 B, `tools/report_to_ca.py --patient` 로 Part 문서에서 만듦). Type A–D = 환자 P011 과 P051 의 답변을
   closed 1 · open 1 모델로 교차 배치(A: P011 Claude + P051 GLM, B: P011 DeepSeek + P051 Claude, C: P011 GLM + P051 GPT,

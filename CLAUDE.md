@@ -94,7 +94,7 @@
 - Theme: `<html data-theme="light|dark">` is always set by i18n.js; dark tokens under `:root[data-theme="dark"]` and under
   `@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { … } }`. Check every page in both themes.
 
-## Current study state (2026-12-09)
+## Current study state (2026-12-09, GC v10)
 - **CA and GC are open; About is not.** `assets/features.js` (`window.T2D_FEATURES = { gc: true, gc_pilot: false, about: false }`;
   `gc_pilot` = the pilot Parts of a tracks set, see GC set v6; `false` since 2026-12-05 — sets v7–v9 have none) gates every link into
   `/about/` (a "currently disabled" dialog instead of navigating; a gated GC card would show greyed with a "비활성화" badge). To open an
@@ -187,7 +187,17 @@
     'starting'`, page closed while the order was assigned): a first session is dropped without loading its set (→ the active set's start
     screen), a continuation goes back to its draft with the previous Part's unsent answers (`settleStarting`); 「이전 검증 이어서 하기」
     parks a session another tab stored meanwhile instead of overwriting it (contract "Sessions of an archived set").
-- **GC = set v9 (built, reviewed, frozen and live 2026-12-09; PI request 2026-12-09; `docs/GC_CONTRACT.md` "Set v9", site `gc-v9.0`,
+- **GC = set v10 (built, frozen and live 2026-12-09; PI request 2026-12-09 「누락된 부분들 … 다 넣고 … 판정에 관련된 부분들은 넣지맙시다」;
+  `docs/GC_CONTRACT.md` "Set v10", site `gc-v10.0`, backend v9.5 unchanged):** v9's 96 judgments exactly (AI verdicts, texts, selection,
+  translations untouched) + 「채점 기준 전체」 shows everything both AIs received for the element: 근거 종류 · 강도 · 출처, 목적, 적용 대상, the
+  judgment's 채점표 적용 근거 (`cases/expert/gc_sheet_v10.json`), every condition's examples and folded 근거 (guideline KO above EN —
+  `cases/expert/gc_translations_v10.json`; 채점 원칙 / 환자 기록 / 국내 허가사항 notes), 다른 항목에서 판단, the question (근거로 보는 답,
+  범위, 다른 문항에서 판단), definitions (tappable [terms]), the 8 general rules, and 「AI 채점 / AI 감사가 받은 지시」 (prompt rules in screen
+  words, `cases/expert/gc_rubric_v10.json` `method`, checked against the prompt source by the generator); element ids get their name;
+  a Rater's '답 인용: 없음' → 「답 인용 없음」. `tools/cases_lib/rubric.py` "Set v10~". A v9 session finishes on v9 or restarts on v10.
+  Preview `/gc/?preview=v10`. (`tools/e2e_gc_v9.js` stays pinned to v9: preview runs work on any mock; its `--backend` runs need a mock
+  on a copy with `gc_set` v9.)
+- **GC set v9 (frozen, live 2026-12-09, superseded by v10 the same day; `docs/GC_CONTRACT.md` "Set v9", site `gc-v9.0`,
   backend v9.5):** P051 only, the PI's format-5 all-model report (`cases/sources/gc/2026-12-09_E11_P051_all4_report.md`,
   `tools/cases_lib/gc_parse5.py`: per rubric element the AI Rater, the AI audit's stage-1 independent scoring and its stage-2 check);
   Part A = Claude + DeepSeek, Part B = GPT + GLM (2 orders each; 모델 A / B on screen); per answer one of 3 combinations (changeable, as
@@ -407,7 +417,7 @@
   `cases/sources/ca/2026-12-03_E11_{P011,P051}_s7_4models.md` (format B, made from the Part documents by `tools/report_to_ca.py --patient`).
   Types A–D (the PI's "Part A–D", labelled Type), each = one closed + one open model, one per patient, crossed: A = P011 Claude + P051 GLM,
   B = P011 DeepSeek + P051 Claude, C = P011 GLM + P051 GPT, D = P011 GPT + P051 DeepSeek; both orders; 2 answers, about 20–30 min.
-  `cases/active.json` = `{ "set": "v4", "gc_set": "v9" }`. Set v2 (P051 × 4 models, Types A/B, live 2026-11-24) is archived: sessions
+  `cases/active.json` = `{ "set": "v4", "gc_set": "v10" }`. Set v2 (P051 × 4 models, Types A/B, live 2026-11-24) is archived: sessions
   started on v2 finish on v2 and continue into v2's other Type (`node tools/e2e_set_switch.js` checks this against `origin/main`).
   Model names for analysis: Claude Fable 5.2, GPT-6.1 Sol (closed), DeepSeek-V4.1-Flash, GLM-5.3 Flash (open).
   The CA Summary analyses the set with the most completed cases: set the script property `SUMMARY_SET=v4` to analyse v4 only.

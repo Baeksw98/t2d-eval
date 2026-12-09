@@ -2535,6 +2535,18 @@
     bd.addEventListener('click', closeRef);
     d.querySelector('#refDlgClose').addEventListener('click', closeRef);
     d.addEventListener('click', function (e) {
+      var rt = e.target.closest('button[data-rt]');
+      if (rt) {   // 채점 기준 전체 (v10~): [용어] → 용어 정의를 펴고 그 정의로 이동
+        var tk = rt.getAttribute('data-rt'), box = d.querySelector('#rubTerms');
+        var dt = d.querySelector('#rubT-' + encodeURIComponent(tk).replace(/%/g, '_'));
+        if (box && dt) {
+          box.open = true;
+          dt.scrollIntoView({ block: 'start', behavior: reduceMotion() ? 'auto' : 'smooth' });
+          try { dt.focus({ preventScroll: true }); } catch (_) {}
+          dt.classList.remove('flash'); void dt.offsetWidth; dt.classList.add('flash');
+        }
+        return;
+      }
       var pd = e.target.closest('button[data-pd]');
       if (pd) {   // 다른 판정 팝업: 같은 채점 항목의 감점 기준 전체 보기 / 접기
         var rest = d.querySelector('#rdPeerRest'), open = pd.getAttribute('aria-expanded') !== 'true';
@@ -2688,7 +2700,89 @@
   function rubBtnHTML(item) {
     return rubricOf(item) ? '<button type="button" class="gc-more-btn gc-ak9-rubbtn" data-act="rubric" aria-haspopup="dialog">' + esc(t('gc.ak9.rubBtn')) + '</button>' : '';
   }
+  // 세트 v10~ (G.rubric.method): 두 AI가 그 판정에서 받은 채점 자료 전부 — 목적 · 근거 종류 · 강도 · 출처, 적용 대상 + 이 판정의 채점표 적용 근거,
+  //   조건마다 근거(가이드라인 원문: 국문 번역 위 · 원문 아래 / 채점 원칙 · 환자 기록 · 국내 허가사항의 설명), 다른 항목에서 판단, 문항(근거로
+  //   보는 답 · 범위 · 다른 문항에서 판단), 용어 정의(눌러서 이동), 일반 원칙, AI 채점 · AI 감사가 받은 지시. 긴 것은 접힘.
+  var HAS = function (o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); };
+  function rubText(s, R, self) {   // [용어] → 정의로 가는 단추, 다른 항목 번호 → 뒤에 그 이름
+    var terms = R.terms || {}, names = R.names || {};
+    return String(s || '').split(/(\[[^\[\]]{1,60}\]|Q\d\.\d-\d\d)/).map(function (x, k) {
+      if (k % 2 === 0) return esc(x);
+      if (x.charAt(0) === '[') {
+        var tm = x.slice(1, -1);
+        return HAS(terms, tm) ? '<button type="button" class="gc-rub-tb" data-rt="' + esc(tm) + '" aria-label="' + esc(t('gc.ak9.rub.termAria', { t: tm })) + '">' + esc(x) + '</button>' : esc(x);
+      }
+      return esc(x) + (x !== self && HAS(names, x) ? '<span class="gc-rub-idnm">(' + esc(names[x]) + ')</span>' : '');
+    }).join('');
+  }
+  function rubRefsHTML(refs, R) {
+    if (!(refs || []).length) return '';
+    var Q = R.quotes || {};
+    return '<details class="gc-more gc-rub-refs"><summary>' + esc(t('gc.ak9.rub.refs', { n: refs.length })) + '</summary><ul class="gc-ak-ents gc-rub-rl">' +
+      refs.map(function (o) {
+        if (o.note != null) {
+          return '<li class="gc-ak-ent"><p class="gc-ak-ent-src"><span class="gc-ak9-tag">' + esc(o.id) + '</span><span lang="ko">' + esc(o.doc) + '</span></p>' +
+            '<p class="gc-ak-ent-t" lang="ko">' + rubText(o.note, R, '') + '</p></li>';
+        }
+        var qv = Q[o.k] || {};
+        return '<li class="gc-ak-ent"><p class="gc-ak-ent-src"><span class="gc-ak9-tag">' + esc(o.id) + '</span><span lang="en">' + esc(o.doc + ' ' + o.loc) + '</span>' +
+          (o.page ? '<span class="gc-ak9-page"> · ' + esc(o.page) + '</span>' : '') + '</p>' +
+          '<div class="gc-psg2"><p class="gc-psg-h">' + esc(t('gc.ak.psgKo')) + '</p><p class="gc-psg-t gc-psg-ko" lang="ko">' + esc(qv.ko || '') + '</p>' +
+          '<p class="gc-psg-h">' + esc(t('gc.ak.psgEn')) + '</p><p class="gc-psg-t gc-psg-en" lang="en">' + esc(qv.en || '') + '</p></div></li>';
+      }).join('') + '</ul></details>';
+  }
+  function rub10HTML(item) {
+    var R = G.rubric, r = R.elements[item.element], q = (R.questions || {})[r.q] || null, terms = R.terms || {}, ten = R.terms_en || {};
+    var tx = function (s1) { return rubText(s1, R, item.element); };
+    var row = function (x, scope) {
+      var ex = x.examples || [];
+      return '<li><span class="gc-ak9-tag">' + esc(x.label) + '</span><div class="gc-ak9-ct">' +
+        (scope ? '<small class="gc-ak9-scope" lang="ko">' + esc(scope) + '</small> ' : '') + '<span lang="ko">' + tx(x.text) + '</span>' +
+        (ex.length ? '<p class="gc-rub-exk">' + esc(t('gc.ak9.rub.ex')) + '</p><ul class="gc-rub-exs">' +
+          ex.map(function (s1) { return '<li lang="ko">' + tx(s1) + '</li>'; }).join('') + '</ul>' : '') +
+        rubRefsHTML(x.refs, R) + '</div></li>';
+    };
+    var sheet = (R.sheet || {})[item.id] || '';
+    var meta = [t('gc.ak9.rub.kind', { k: r.kind })];
+    if (r.strength && r.strength !== 'record') meta.push(t('gc.ak9.rub.strength', { s: t('gc.ak9.rub.st.' + r.strength) !== 'gc.ak9.rub.st.' + r.strength ? t('gc.ak9.rub.st.' + r.strength) : r.strength }));
+    var termRow = function (k) {
+      return '<dt lang="ko" id="rubT-' + esc(encodeURIComponent(k).replace(/%/g, '_')) + '" tabindex="-1">' + esc(k) +
+        (ten[k] ? ' <small class="gc-rub-ten" lang="en">' + esc(ten[k]) + '</small>' : '') + '</dt><dd lang="ko">' + tx(terms[k]) + '</dd>';
+    };
+    var tl = (r.terms || []).filter(function (k) { return HAS(terms, k); }), tm = (r.tmore || []).filter(function (k) { return HAS(terms, k); });
+    var mth = function (key, secs) {
+      return '<details class="gc-more gc-rub-ai"><summary>' + esc(t(key)) + '</summary>' + (secs || []).map(function (sc) {
+        return '<h4 class="mini gc-rub-aih" lang="ko">' + esc(sc[0]) + '</h4><ul class="gc-rub-ail">' +
+          sc[1].map(function (l) { return '<li lang="ko">' + esc(l) + '</li>'; }).join('') + '</ul>';
+      }).join('') + '</details>';
+    };
+    return '<div class="gc-rub gc-rub10">' +
+      '<p class="gc-ak-elem-t gc-rub-el"><span class="gc-elem-id">' + esc(item.element) + '</span><span class="gc-ak-dot" aria-hidden="true"> · </span><span lang="ko">' + esc(r.name) + '</span></p>' +
+      '<p class="gc-rub-meta" lang="ko">' + esc(meta.join(' · ')) + '</p>' +
+      (r.src ? '<p class="gc-rub-src"><span class="gc-rub-srck">' + esc(t('gc.ak9.rub.src')) + '</span> <span lang="en">' + esc(r.src) + '</span></p>' : '') +
+      (r.purpose ? '<h3 class="mini">' + esc(t('gc.ak9.rub.purpose')) + '</h3><p class="gc-rub-app" lang="ko">' + tx(r.purpose) + '</p>' : '') +
+      (r.applies ? '<h3 class="mini">' + esc(t('gc.ak9.rub.applies')) + '</h3><p class="gc-rub-app" lang="ko">' + tx(r.applies) + '</p>' : '') +
+      (sheet ? '<h3 class="mini">' + esc(t('gc.ak9.rub.sheet')) + '</h3><p class="gc-rub-app gc-rub-sheet" lang="ko">' + tx(sheet) + '</p>' : '') +
+      '<h3 class="mini">' + esc(t('gc.ak9.condK')) + '</h3><ul class="gc-ak9-conds gc-rub-list">' + (r.deduct || []).map(function (x) { return row(x, ''); }).join('') + '</ul>' +
+      ((r.exempt || []).length ? '<h3 class="mini">' + esc(t('gc.ak9.exK')) + '</h3><ul class="gc-ak9-conds ex gc-rub-list">' + r.exempt.map(function (x) {
+        return row(x, (x.only_for || []).length ? x.only_for.join('·') + '에만' : '');
+      }).join('') + '</ul>' : '') +
+      ((r.elsewhere || []).length ? '<h3 class="mini">' + esc(t('gc.ak9.rub.else')) + '</h3><ul class="gc-rub-exs gc-rub-else">' +
+        r.elsewhere.map(function (s1) { return '<li lang="ko">' + tx(s1) + '</li>'; }).join('') + '</ul>' : '') +
+      (q ? '<h3 class="mini">' + esc(t('gc.ak9.rub.q', { q: r.q })) + '</h3><p class="gc-rub-qt" lang="ko">' + esc(q.title) + ' <small class="gc-rub-ph">' + esc(q.phase) + '</small></p>' +
+        '<p class="gc-rub-exk">' + esc(t('gc.ak9.rub.basis')) + '</p><p class="gc-rub-app" lang="ko">' + tx(q.basis) + '</p>' +
+        '<details class="gc-more gc-rub-qd"><summary>' + esc(t('gc.ak9.rub.scope')) + '</summary><p class="gc-rub-app" lang="ko">' + tx(q.scope) + '</p></details>' +
+        ((q.elsewhere || []).length ? '<details class="gc-more gc-rub-qd"><summary>' + esc(t('gc.ak9.rub.qelse', { n: q.elsewhere.length })) + '</summary><ul class="gc-rub-exs">' +
+          q.elsewhere.map(function (s1) { return '<li lang="ko">' + tx(s1) + '</li>'; }).join('') + '</ul></details>' : '') : '') +
+      (tl.length + tm.length ? '<details class="gc-more gc-rub-terms" id="rubTerms"><summary>' + esc(t('gc.ak9.rub.terms', { n: tl.length + tm.length })) + '</summary><dl class="gc-rub-dl">' +
+        tl.map(termRow).join('') + '</dl>' + (tm.length ? '<p class="gc-rub-exk gc-rub-tmk">' + esc(t('gc.ak9.rub.tmore')) + '</p><dl class="gc-rub-dl">' + tm.map(termRow).join('') + '</dl>' : '') + '</details>' : '') +
+      ((R.rules || []).length ? '<details class="gc-more gc-rub-rules"><summary>' + esc(t('gc.ak9.rub.rules', { n: R.rules.length })) + '</summary><ol class="gc-rub-ol">' +
+        R.rules.map(function (s1) { return '<li lang="ko">' + tx(s1) + '</li>'; }).join('') + '</ol></details>' : '') +
+      (R.method ? mth('gc.ak9.rub.aiR', R.method.rater) + mth('gc.ak9.rub.aiA', R.method.audit) : '') +
+    '</div>';
+  }
   function rubDlgHTML(item) {
+    if (G.rubric && G.rubric.method) return rub10HTML(item);
     var r = rubricOf(item), terms = (G.rubric && G.rubric.terms) || {};
     var row = function (x, scope) {
       var ex = x.examples || [];
@@ -5169,6 +5263,7 @@
       if (byAt[x.at]) { byAt[x.at].xs.push(x); return; }
       l.push(byAt[x.at] = { t: 'ans', at: x.at, xs: [x] });
     });
+    if (b.aq_none && !(b.aq || []).length && G && G.rubric && G.rubric.method) l.push({ t: 'none' });   // v10~: 보고서의 '답 인용: 없음'
     (b.read || []).forEach(function (s) { l.push({ t: 'read', s: s }); });
     if ((b.rq || []).length) l.push({ t: 'rec', ss: b.rq.slice() });
     (b.ev || []).forEach(function (e) { l.push({ t: 'ev', e: e }); });
@@ -5212,6 +5307,7 @@
             (ak9AnsFound(out, item, x) ? '' : '<p class="qloc miss">' + esc(t('gc.ak9.ansNf')) + '</p>');
         }).join('') + '</li>';
       }
+      if (c.t === 'none') return '<li class="gc-ak-ent"><p class="gc-ak-ent-src">' + esc(t('gc.ak9.aqNone')) + '</p></li>';
       if (c.t === 'read') {
         return '<li class="gc-ak-ent"><p class="gc-ak-ent-src">' + esc(t('gc.ak9.readK')) + '</p><p class="gc-ak-ent-t" lang="ko">' + esc(c.s) + '</p></li>';
       }

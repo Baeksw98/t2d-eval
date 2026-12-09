@@ -419,13 +419,14 @@ def _track_parts(raw, g, unit_keys, models, where, problems):
 
 def _expert(e, where, problems):
     """gc.expert = {"complexity": "expert/<file>.json", "sources": "expert/<file>.json"} (paths under cases/); set v8~ also
-    "translations", set v9~ "rubric" (the 「채점 기준 전체」 dialog, cases_lib/rubric.py)."""
+    "translations", set v9~ "rubric" (the 「채점 기준 전체」 dialog, cases_lib/rubric.py), set v10~ "sheet" (the scoring sheet's
+    reason for every shown judgment, read by rubric.py)."""
     if e is None:
         return {}
     if not isinstance(e, dict) or not all(isinstance(v, str) and v.endswith('.json') for v in e.values()) \
-            or set(e) - {'complexity', 'sources', 'translations', 'rubric'}:
+            or set(e) - {'complexity', 'sources', 'translations', 'rubric', 'sheet'}:
         problems.error(where, '"gc.expert" 는 {"complexity": "expert/….json", "sources": "expert/….json", "translations": "expert/….json", '
-                       '"rubric": "expert/….json"} '
+                       '"rubric": "expert/….json", "sheet": "expert/….json"} '
                        '이어야 합니다 [bad-expert]')
         return {}
     return dict(e)

@@ -32,9 +32,39 @@ audit's own evidence in separate blocks, the audit's stage-1 independent scoring
 Every set (v9 and sessions of the archived sets): an unfinished session first asks 「이어서 하기」 / 「처음부터 다시 하기」 ("Restart
 (처음부터 다시)").
 
+## Set v10 — set v9 + the full scoring material in 「채점 기준 전체」 (site `gc-v10.0`, backend `2026-12-09.gc-backend-v9.5`, no repaste)
+**Status:** built 2026-12-09 at the PI's request of that day (「누락된 부분들 그런것들은 다 넣고 … 판정에 관련된 부분들은 넣지맙시다 … 그냥
+그것대로 넣는게 필요합니다」), frozen and made the active GC set the same day (`cases/active.json` = `{ "set": "v4", "gc_set": "v10" }`).
+**The judgments are v9's, unchanged:** the same report, Parts, orders, combinations, 96 judgments (ids, cells, strata, weights), AI Rater /
+audit verdicts and texts, translations of the evidence quotes and seed — only `set_id`, `data_version`, `scope` and `GC_DATA.rubric` differ.
+Nothing an AI generated was edited or replaced; physicians judge it as it is. Sessions started on v9 finish on v9 (「이어서 하기」) or start
+v10 with 「처음부터 다시 하기」; the landing GC card always starts over.
+- **What the dialog adds** (`gc.expert.rubric` = `cases/expert/gc_rubric_v10.json`, `tools/cases_lib/rubric.py` "Set v10~"): everything the
+  AI Rater and the AI audit received for the element in their calls (the research repository's `scoring/rating.py` `frame_parts` =
+  `frame.question_md` + `element_md(applies_refs=False, sheet=…)` + `glossary_md(refs=False)`): 근거 종류 · 강도 · 출처, 목적, 적용 대상,
+  **이 판정의 채점표 적용 근거** (per judgment, `gc.expert.sheet` = `cases/expert/gc_sheet_v10.json`, from the rating files'
+  `applies_because`), every 감점 조건 / 감점하지 않는 경우 with its examples and its **근거** (folded per condition: guideline passages Korean
+  above English — `gc.expert.translations` = `cases/expert/gc_translations_v10.json` = v9's quotes + 201 new, two AI translations +
+  adjudication —; notes of the 채점 원칙 / 환자 기록 / 국내 허가사항), 다른 항목에서 판단, the question (title, Phase, 근거로 보는 답, 범위,
+  다른 문항에서 판단), every definition the dialog's texts use (closed list, English term; tapping a [term] opens it), the rubric's 8 general
+  rules, and the two AIs' instructions (**AI 채점이 받은 지시** / **AI 감사가 받은 지시**: the system-prompt rules of rating scheme
+  `exam_20261209s` and audit scheme `exam_20261209i` in screen words; `method_source` names the commit and constants; the generator checks
+  every original fragment against the prompt source). Element ids in the texts get their name. Not shown (the AIs did not receive it):
+  the applies references, the definitions' references, the change notes. Working notes with no meaning for an evaluator (PI dates, SPEC
+  section numbers, calibration ids L1/H3 …, 480-record counts, exam field names) are removed from the screen text only (`orig` kept,
+  `edited`; `[stale-term]` checks the original's sha1).
+- **Rater block:** a report's '답 인용: 없음' is shown in 「인용 근거」 as 「답 인용 없음」 (v10 only).
+- **Note for the analysis:** in three △ judgments the AI audit objects that the AI Rater listed a reference id of another condition
+  (claude C2 Q2.1-02, claude C3 Q3.6-01, gpt C2 Q4.2-04). The Rater's instruction forbids it (now visible in 「AI 채점이 받은 지시」); the
+  scoring code (`frame.judgment_problems`) accepts it for a 감점 없음 judgment, so these Rater outputs passed the code check.
+- Build checks added: `[missing-sheet]`, `[missing-translation]` (dialog references), `[stale-term]` on purposes, notes, question texts and
+  sheet reasons, `[bad-rubric]` on the new shape. Payloads unchanged (`opened.rubric` as v9). Backend: v9.5 (no backend change — the
+  set's cells are v9's; [7-3]/[7-5] point to `cases/sets/v10.json` for the design). Preview `/gc/?preview=v10`.
+
 ## Set v9 — P051 × 2 models per Part, 8 judgments per combination (site `gc-v9.0`, backend `2026-12-09.gc-backend-v9.5`)
 **Status:** built 2026-12-09 at the PI's request of that day, reviewed (automated e2e of all 96 judgments + an adversarial UI review) and
-made the active GC set the same day (`cases/sets/v9.json` `"status": "frozen"`; `cases/active.json` = `{ "set": "v4", "gc_set": "v9" }`).
+made the active GC set the same day (`cases/sets/v9.json` `"status": "frozen"`; `cases/active.json` was `{ "set": "v4", "gc_set": "v9" }`
+until set v10 replaced it later that day).
 Sessions started on v8 finish on v8 (archive, v8 screens) or start v9 with 「처음부터 다시 하기」; the landing GC card always starts over.
 Backend: **v9.5** (= v9.4 + set v9's cells, below). The site's safety net is unchanged (`backendOk` ≥ `gc-backend-v9.3`), so v9.4 would
 store v9 answers too, but only v9.5 shows v9's cells in [7-2]–[7-6]; paste v9.5.

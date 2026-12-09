@@ -832,6 +832,31 @@ details.gc-rx[open] { padding-bottom: 14px; }
 .gc-rub-dl { margin: 8px 0 0; display: grid; gap: 8px; }
 .gc-rub-dl dt { font-size: 14px; font-weight: 800; color: var(--navy); }
 .gc-rub-dl dd { margin: 2px 0 0; font-size: 14px; line-height: 1.65; color: var(--text-2); overflow-wrap: anywhere; }
+/* 세트 v10~: 채점 기준 전체 — 두 AI가 받은 자료 전부 */
+.gc-rub-meta { margin: 2px 0 0; font-size: 13px; font-weight: 700; color: var(--muted); }
+.gc-rub-src { margin: 2px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--faint); overflow-wrap: anywhere; }
+.gc-rub-srck { font-weight: 800; color: var(--muted); }
+.gc-rub-sheet { padding: 8px 10px; border-radius: 8px; background: var(--surface-2, rgba(127,127,127,.08)); }
+.gc-rub-refs { margin-top: 6px; }
+.gc-rub-refs > summary { font-size: 13px; }
+.gc-rub-rl { margin-top: 6px; }
+.gc-rub-tb { display: inline; padding: 0 1px; margin: 0; border: 0; background: none; font: inherit; color: var(--navy);
+  text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; }
+.gc-rub-tb:focus-visible { outline: 2px solid var(--navy); outline-offset: 1px; border-radius: 3px; }
+.gc-rub-idnm { margin-left: 2px; font-size: .9em; color: var(--muted); }
+.gc-rub-qt { margin: 0 0 4px; font-size: 15px; font-weight: 700; line-height: 1.6; color: var(--text); }
+.gc-rub-ph { font-weight: 700; color: var(--muted); }
+.gc-rub-qd, .gc-rub-rules, .gc-rub-ai { margin-top: 10px; }
+.gc-rub-ten { font-weight: 600; color: var(--muted); }
+.gc-rub-tmk { margin-top: 12px; }
+.gc-rub-dl dt.flash { animation: gcRubFlash 1.2s ease-out; border-radius: 4px; }
+@keyframes gcRubFlash { from { background: rgba(255, 200, 0, .45); } to { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .gc-rub-dl dt.flash { animation: none; } }
+.gc-rub-ol { margin: 8px 0 0; padding-left: 22px; font-size: 14px; line-height: 1.65; color: var(--text-2); }
+.gc-rub-ol > li + li { margin-top: 6px; }
+.gc-rub-aih { margin-top: 12px; }
+.gc-rub-ail { margin: 4px 0 0; padding-left: 18px; list-style: disc outside; font-size: 13.5px; line-height: 1.6; color: var(--text-2); }
+.gc-rub-ail > li + li { margin-top: 4px; }
 
 /* ---------- 하던 검증이 있습니다 (모든 세트): 이어서 하기 / 처음부터 다시 하기 ---------- */
 .gc-resume .gc-h1 { margin-top: 6px; }
