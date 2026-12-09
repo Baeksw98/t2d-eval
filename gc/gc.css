@@ -786,6 +786,36 @@ details.gc-rx[open] { padding-bottom: 14px; }
 .gc-ak-amiss { margin-top: 4px; }
 .gc-quotes.a q { border-left-color: var(--teal); background: var(--quote-a-bg); }
 
+/* ---------- 세트 v9 (ak9): 블록마다 자기 근거 — 감점 근거(감점 조건 · 감점하지 않는 경우) · 인용 근거 · 감사의 독립 채점 ---------- */
+.gc-ak9-h { margin: 12px 0 6px; }
+.gc-ak-pnl > .gc-ak9-h:first-child, .gc-ak-more > .gc-ak9-h:first-of-type { margin-top: 0; }
+.gc-ak9-conds { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.gc-ak9-conds li { display: flex; gap: 8px; align-items: baseline; font-size: 15px; line-height: 1.7; color: var(--text); }
+.gc-ak9-ct { flex: 1; min-width: 0; }
+.gc-ak9-tag {
+  flex: none; display: inline-block; min-width: 1.9em; padding: 0 6px; border-radius: 6px; background: var(--chip-bg);
+  color: var(--navy); font-size: 13px; font-weight: 800; line-height: 1.7; text-align: center; font-variant-numeric: tabular-nums;
+}
+.gc-ak-ent-src .gc-ak9-tag { margin-right: 6px; }
+.gc-ak9-scope {
+  display: inline-block; padding: 0 6px; border: 1px solid var(--line-2); border-radius: 6px; font-size: 12px; font-weight: 700;
+  color: var(--muted); line-height: 1.6; vertical-align: 1px;
+}
+.gc-ak9-page { color: var(--muted); font-weight: 600; }
+.gc-ak9-evt { font-size: 14.5px; }
+.gc-ak9-faults { margin-top: 2px; }
+.gc-ak9-fault + .gc-ak9-fault { margin-top: 10px; }
+.gc-ak9-cats { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 4px; }
+.gc-ak9-cat {
+  display: inline-block; padding: 1px 8px; border-radius: 6px; background: var(--chip-bg); color: var(--text-2);
+  font-size: 12.5px; font-weight: 800; line-height: 1.6;
+}
+.gc-ak-audit.minor .gc-ak9-cat { background: var(--orange-soft); color: var(--orange-soft-ink); }
+.gc-ak-audit.major .gc-ak9-cat { background: var(--red-soft); color: var(--red-ink); }
+.gc-ak9-indv { margin: 0 0 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; font-weight: 800; color: var(--text-2); }
+.gc-ak-pnl .gc-why { margin-top: 0; }
+.gc-ak-pnl details.gc-ak-more > .gc-ak9-ents, .gc-ak-pnl details.gc-ak-more > .gc-ak9-conds { margin-top: 6px; }
+
 /* ---------- 하던 검증이 있습니다 (모든 세트): 이어서 하기 / 처음부터 다시 하기 ---------- */
 .gc-resume .gc-h1 { margin-top: 6px; }
 .gc-resume-line { margin-top: 8px; line-height: 1.6; }

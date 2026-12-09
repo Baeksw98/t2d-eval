@@ -197,9 +197,15 @@
   function isAKSess() { return isTracks() && sessKind() === 'audit_check'; }
   // 세트 v8~ 화면 (GC_DATA.screen 'ak8', PI 2026-12-07): ③ 의 자기 근거 토글 · 감점 기준 글머리표 · 국문 번역 + 원문 · 처방 순서 등.
   //   v7 세션(screen 없음)의 화면은 그대로 (docs/GC_CONTRACT.md "Set v8")
-  function isAK8() { return isAKSess() && !!G && G.screen === 'ak8'; }
-  // 세션 전(시작 화면)에도: 불러온 세트의 화면이 ak8 인지 (Part 카드 · 진행 방법의 문구)
-  function ak8Data() { return !!G && G.screen === 'ak8'; }
+  //   세트 v9 (ak9) 도 ak8 의 흐름(조합 고르기 · 바꾸기 · 뒤로 가기 · 감점 문구 …)을 그대로 쓰고, 판정 화면의 근거만 다르다 (isAK9)
+  function isAK8() { return isAKSess() && !!G && (G.screen === 'ak8' || G.screen === 'ak9'); }
+  // 세션 전(시작 화면)에도: 불러온 세트의 화면이 ak8 (또는 ak9) 인지 (Part 카드 · 진행 방법의 문구)
+  function ak8Data() { return !!G && (G.screen === 'ak8' || G.screen === 'ak9'); }
+  // 세트 v9~ 화면 (GC_DATA.screen 'ak9', PI 2026-12-09 「채점은 채점의 인용 근거 / 감점 근거 … 감사는 감사의 인용근거 감점근거 …
+  //   별도로 … 같은곳에 배치하지마세요」): Part 문서 형식 5 — AI 블록(AI 채점 · AI 감사 · 감사의 독립 채점)마다 자기 감점 조건 ·
+  //   감점하지 않는 경우 · 답 인용 · 기록 인용 · 근거. 근거는 그 근거를 든 블록 안에만 보인다 (docs/GC_CONTRACT.md "Set v9")
+  function isAK9() { return isAKSess() && !!G && G.screen === 'ak9'; }
+  function ak9Data() { return !!G && G.screen === 'ak9'; }
   // 판정 이름: 세트의 verdict_style 이 있으면 gc-config.js VERDICT_STYLES 의 이름·설명으로 (id 는 그대로)
   function vStyle() { return (G && G.verdict_style) || ''; }
   function verdictById(id) {
@@ -268,7 +274,7 @@
   function instrumentVersion() {   // 감사 수 ('1' · '2'), 감사가 둘이고 제시 순서를 바꾸는 세트(v5~)는 '2o', 트랙 세트(v6~)는 Part 의 kind
     var V = CFG.INSTRUMENT_VERSIONS || {}, k = String(nAud());
     if (isTracks()) {
-      var sk = sessKind(), tk = sk === 'rater_compare' ? 'rc6' : sk === 'audit_compare' ? 'ac6' : sk === 'audit_check' ? (isAK8() && V.ak8 ? 'ak8' : 'ak7') : 'main6';
+      var sk = sessKind(), tk = sk === 'rater_compare' ? 'rc6' : sk === 'audit_compare' ? 'ac6' : sk === 'audit_check' ? (isAK9() && V.ak9 ? 'ak9' : isAK8() && V.ak8 ? 'ak8' : 'ak7') : 'main6';
       return V[tk] || CFG.INSTRUMENT_VERSION || '';
     }
     var v = (k === '2' && usesAuditOrder() && V['2o']) || V[k];
@@ -285,6 +291,8 @@
   // 예상 시간: design.js 의 Part minutes [lo, hi] → 없으면 판정 수 × 1건당 예상 시간의 5분 단위 범위 ('약 20–25분')
   function minutesRange(n, p) {
     var mm = p && p.minutes;
+    // 세트 v9~ (gc.show_minutes false → Part minutes null, PI 2026-12-09 「예상시간은 굳이 넣지마세요」): 시간을 쓰지 않음 ('')
+    if (p && mm === null) return '';
     // 두 끝이 같으면 한 값 ('약 40분', 세트 v8) — 세트 v1–v7 의 시간은 모두 범위라 그대로
     if (Array.isArray(mm) && mm.length === 2 && mm[0] > 0 && mm[1] >= mm[0]) {
       return Number(mm[0]) === Number(mm[1]) ? t('gc.min.about', { m: mm[0] }) : t('gc.min.range', { lo: mm[0], hi: mm[1] });
@@ -1527,6 +1535,7 @@
       rec.cell = item.cell || '';
       rec.opened.peers = Number(o.peers) || 0;
       rec.opened.cites = Number(o.cites) || 0;   // 「인용 출처」 토글을 연 횟수 (② · ③ 합; GC_Raw 만)
+      if (isAK9()) rec.opened.indep = Number(o.indep) || 0;   // 세트 v9: 「감사의 독립 채점」을 연 횟수 (GC_Raw 만)
     }
     if (isAC(item)) Object.assign(rec, prefFields(item, j, 'a'));
     return rec;
@@ -2360,14 +2369,15 @@
     var out = outOf(S.order[curStep().u]), j = jm(item);
     var anchor = $('gcQ' + n), top0 = anchor ? anchor.getBoundingClientRect().top : 0;
     var ak = isAKItem(item);   // audit_check (세트 v7~): ① 답변 · ③ 감사의 모양이 다름 (renderAkItemMain)
-    if (auditQuotes(item, n, n).length && $('gcStep1')) {
+    var a9 = ak && isAK9();   // 세트 v9 (ak9): ① 에는 감사의 인용을 표시하지 않음 · ③ = ak9AuditStepHTML
+    if (!a9 && auditQuotes(item, n, n).length && $('gcStep1')) {
       var det = $('gcStep1').querySelector('details[data-track="full_answer"]'), wasOpen = !!(det && det.open);
       var cb = item.combo ? out.combinations[item.combo - 1] : null;
       $('gcStep1').outerHTML = ak ? akAnswerStepHTML(item, out, cb, nRevealed(item, j)) : answerStepHTML(item, out, cb, nRevealed(item, j));
       var d2 = wasOpen && $('gcStep1').querySelector('details[data-track="full_answer"]');
       if (d2) d2.open = true;
     }
-    slot.outerHTML = (ak ? akAuditStepHTML(item, out) : auditStepHTML(item, out, n)) + qBoxHTML(n + 1, item, j) +
+    slot.outerHTML = (a9 ? ak9AuditStepHTML(item, out) : ak ? akAuditStepHTML(item, out) : auditStepHTML(item, out, n)) + qBoxHTML(n + 1, item, j) +
       (n < nAudItem(item) ? lockedAuditHTML(item, n + 1) : '');
     if (ak) akRefresh(item);   // ② 「감점 기준」 · 「인용 출처」에 감사의 표시를 더함
     if (anchor) { var dy = anchor.getBoundingClientRect().top - top0; if (Math.abs(dy) > 1) window.scrollBy(0, dy); }
@@ -2601,7 +2611,7 @@
   var fullOpen = false;
   function fullDlgHTML(item, out) {
     var j = jm(item), cb = item.combo ? out.combinations[item.combo - 1] : null;
-    var rq = item.rater.quotes.concat(raterRefQuotes(item)), aq = isRevealed(j, 1) ? auditQuotes(item, 1, 1) : [];
+    var rq = item.rater.quotes.concat(raterRefQuotes(item)), aq = isRevealed(j, 1) && !isAK9() ? auditQuotes(item, 1, 1) : [];   // ak9: 감사의 인용은 ③ 에만
     var row = function (q, combo) {
       var cur = q === item.question;
       return '<div class="gc-full-row' + (cur ? ' cur' : '') + '"' + (cur ? ' id="gcFullCur"' : '') + '><div class="gc-full-q"><b>' + esc(q) + '</b> ' + esc(qLabel(q)) +
@@ -3544,7 +3554,10 @@
     '다루지 않음': 'notAddressed', '틀린 권고': 'wrongRec',
     '답변 내용 오독': 'misread', '환자 사실 오류': 'patientFact', '인용 불일치': 'quoteMismatch',
     '항목 적용 오류': 'misapplied', '사유 부족': 'thinReason', '충족 여부': 'aspectVerdict', '인용과 사유': 'aspectQuotes',
-    '결정을 미룸': 'deferred'
+    '결정을 미룸': 'deferred',
+    // 세트 v9 (형식 5) AI 감사의 'AI 채점의 잘못' 분류
+    '답변에 있는 내용을 없다고 봄': 'fMissed', '답변에 없는 내용을 있다고 봄': 'fPhantom', '감점 기준을 잘못 적용함': 'fMisapplied',
+    '환자 기록을 잘못 읽음': 'fRecord', '근거가 판정을 뒷받침하지 않음': 'fUnsupported', '임상적으로 틀린 판단': 'fClinical', '기타': 'fOther'
   };
   function trTerm(s) {
     s = String(s == null ? '' : s).trim();
@@ -4224,7 +4237,7 @@
     // 세트 v8 (ak8): 한 줄 'P051 · P011 · CDSS 모델 2개 · 약 40분' (시간을 따로 굵게 쓰지 않음 — 한 번만)
     var a8 = ak && ak8Data();
     var sub = k === 'rater_compare' ? t('gc.part.subRc', { min: min }) : k === 'audit_compare' ? t('gc.part.subAc', { min: min })
-      : a8 ? t('gc.ak8.part.sub', { pts: partPatients(p).split(', ').join(' · '), m: partModels(p), min: min })
+      : a8 ? t(min ? 'gc.ak8.part.sub' : 'gc.ak9.part.sub', { pts: partPatients(p).split(', ').join(' · '), m: partModels(p), min: min })
       : ak ? t('gc.ak.part.sub', { p: partPatients(p), u: partShape(p).u }) : t('gc.part.sub', { min: min, u: partShape(p).u });
     return '<button type="button" class="part-card" data-part="' + esc(p.id) + '" aria-pressed="' + (!done && draft.part === p.id) + '"' + (done ? ' disabled' : '') + '>' +
       // 마지막 낱말은 앞 낱말과 붙여 줄을 바꿈 ('본평가 / Part A', 'Part / A' 가 되지 않게)
@@ -4535,9 +4548,9 @@
   // ---- audit_check(세트 v7~) 화면: 진행 방법 · 조합 고르기 · 판정 (CDSS 답변 → AI 채점 → 질문 1 → AI 감사 → 질문 2) ----
   function akHowListHTML() {
     // 세트 v8 (ak8): 모델 2개 × 환자 2명 = 답변 4개 → 답변마다 고르기 · 네 답변 · '모델 A·B' (세션 전의 시작 화면에서도: 자료의 screen)
-    var a8 = ak8Data();
+    var a8 = ak8Data(), a9 = ak9Data();   // 세트 v9 (ak9): 환자 1명 × 모델 2개 = 답변 2개 → '두 답변을 마치면'
     return '<ol class="gc-ak-how">' + [1, 2, 3].map(function (n) {
-      return '<li>' + t((a8 && n !== 2 ? 'gc.ak8.how.' : 'gc.ak.how.') + n + 'Html') + '</li>';
+      return '<li>' + t((a9 && n === 3 ? 'gc.ak9.how.' : a8 && n !== 2 ? 'gc.ak8.how.' : 'gc.ak.how.') + n + 'Html') + '</li>';
     }).join('') + '</ol>' +
       // 모델 A–D 는 이 Part 의 제시 순서로 붙인 이름 (Part 마다 새로 — 다른 Part 의 '모델 A' 와 같은 CDSS 라는 뜻이 아님)
       '<p class="small muted gc-ak-letters">' + esc(t(a8 ? 'gc.ak8.lettersNote' : 'gc.ak.lettersNote')) + '</p>';
@@ -4666,7 +4679,7 @@
   //   세트 v8 (ak8, PI 2026-12-07 「여기에서도 감점기준/인용출처가 바로 나오도록 … 스크롤이 올라가고 이런건 좋지 않」): ③ 에도 자기
   //   [감점 기준] [인용 출처 n] (하나씩 열림; ② 로 가는 줄 없음 — ② 와 같은 발췌도 ③ 에 다시, 감사 인용 초록 + 같은 발췌의 AI 채점 인용
   //   노랑) · ② 는 AI 채점의 표시만 (감사가 열려도 다시 그리지 않음)
-  var AK_PNL = { crit: 'gcAkCrit', r: 'gcAkCiteR', a: 'gcAkCiteA', critA: 'gcAkCritA' };
+  var AK_PNL = { crit: 'gcAkCrit', r: 'gcAkCiteR', a: 'gcAkCiteA', critA: 'gcAkCritA', ind: 'gcAkInd' };   // ind = (ak9) ③ 감사의 독립 채점
   var AK_PSG_MAX = 360;   // 이보다 긴 가이드라인 발췌는 표시가 든 문장만 (세트 v7 발췌 길이 중앙값 163자 · 95% 373자 · 최대 804자)
   function akQ(q) { return String(q || '').replace(/\.{3}/g, '…'); }
   // 인용을 서로 견줄 때의 모양 (공백 · 따옴표 모양 차이 무시, '...' = '…')
@@ -4995,15 +5008,23 @@
     if (p) p.hidden = !open;
     if (b) b.setAttribute('aria-expanded', String(open));
     if (!open) return;
-    // ② 의 두 토글은 하나씩: 하나를 열면 다른 하나는 닫힘 (세트 v8: ③ 의 두 토글도)
-    var other = key === 'crit' ? 'r' : key === 'r' ? 'crit' : key === 'critA' ? 'a' : key === 'a' && isAK8() ? 'critA' : '';
-    if (other && ui.ak[other]) {
+    // ② 의 두 토글은 하나씩: 하나를 열면 다른 하나는 닫힘 (세트 v8: ③ 의 두 토글도 · 세트 v9: ③ 의 세 토글 — 감사의 독립 채점 포함)
+    var others = key === 'crit' ? ['r'] : key === 'r' ? ['crit'] : key === 'critA' ? ['a', 'ind'] : key === 'a' ? (isAK8() ? ['critA', 'ind'] : [])
+      : key === 'ind' ? ['critA', 'a'] : [];
+    others.forEach(function (other) {
+      if (!ui.ak[other]) return;
       ui.ak[other] = false;
       var op = $(AK_PNL[other]), ob = $(AK_PNL[other] + 'T');
       if (op) op.hidden = true;
       if (ob) ob.setAttribute('aria-expanded', 'false');
-    }
+    });
     if (key === 'crit' || key === 'critA') { trackOpen('criterion'); return; }
+    if (key === 'ind') {   // 세트 v9: 「감사의 독립 채점」을 연 횟수 = opened.indep (GC_Raw 만)
+      var ji = jm(curItem());
+      ji.opened.indep = (Number(ji.opened.indep) || 0) + 1;
+      saveSoon();
+      return;
+    }
     // 「인용 출처」: 연 횟수 = opened.cites (GC_Raw 만) · 가이드라인 원문이 든 패널이면 opened.source (OpenedSource)
     var j = jm(curItem());
     j.opened.cites = (Number(j.opened.cites) || 0) + 1;
@@ -5053,15 +5074,158 @@
       (crit ? akPnlHTML('critA', akCritPanelHTML(item, 'a')) : '') +
       (cites.length ? akPnlHTML('a', a8 ? akCiteABodyHTML(item, cites) : akCiteHTML(cites, item, 'a'), akHasGuide(cites)) : ''));
   }
+  // ---- 세트 v9 (ak9) 판정 화면의 근거 (PI 2026-12-09): 블록마다 자기 근거 — ② AI 채점 [감점 근거] [인용 근거 n] · ③ AI 감사
+  //   [감점 근거] [인용 근거 n] [감사의 독립 채점] (한 블록 안의 토글은 하나씩 열림). 「감점 근거」 = 검토한 감점 조건 (가) + 감점하지
+  //   않는 경우 ① (적용 범위) · 「인용 근거」 = 답 인용 (답 x.y · 조합 k 처방; 그 자리에서 그대로 찾지 못하면 한 줄) → 읽은 답 → 기록
+  //   인용 → 근거 '(가)-1' (가이드라인 = 국문 번역 위 + 원문 아래 · 채점 원칙 · 환자 기록 대조 · 국내 허가사항 · HIRA). 같은 인용이
+  //   두 블록에 있어도 각 블록에 따로 (PI 「감사의 인용근거가 채점기의 인용근거와 다를 수 있는」)
+  function ak9CondHTML(b) {
+    var h = '';
+    if ((b.conds || []).length) {
+      h += '<h4 class="mini gc-ak9-h">' + esc(t('gc.ak9.condK')) + '</h4><ul class="gc-ak9-conds">' + b.conds.map(function (c) {
+        return '<li><span class="gc-ak9-tag">' + esc(c.part) + '</span><span class="gc-ak9-ct" lang="ko">' + esc(c.text) + '</span></li>';
+      }).join('') + '</ul>';
+    }
+    if ((b.exempts || []).length) {
+      h += '<h4 class="mini gc-ak9-h">' + esc(t('gc.ak9.exK')) + '</h4><ul class="gc-ak9-conds ex">' + b.exempts.map(function (x) {
+        return '<li><span class="gc-ak9-tag">' + esc(x.no) + '</span><span class="gc-ak9-ct" lang="ko">' +
+          (x.scope ? '<small class="gc-ak9-scope">' + esc(x.scope) + '</small> ' : '') + esc(x.text) + '</span></li>';
+      }).join('') + '</ul>';
+    }
+    return h;
+  }
+  function ak9CiteList(b) {
+    var l = [];
+    (b.aq || []).forEach(function (x) { l.push({ t: 'ans', x: x }); });
+    (b.read || []).forEach(function (s) { l.push({ t: 'read', s: s }); });
+    (b.rq || []).forEach(function (s) { l.push({ t: 'rec', s: s }); });
+    (b.ev || []).forEach(function (e) { l.push({ t: 'ev', e: e }); });
+    return l;
+  }
+  function ak9HasGuide(list) { return list.some(function (c) { return c.t === 'ev' && c.e.kind === 'guide'; }); }
+  // 답 인용이 그 자리(이 조합의 답 x.y · 이 조합의 처방 표)에 그대로 있는지 ('…' 로 이은 조각 · 공백 · 따옴표 모양 차이 무시)
+  function ak9AnsFound(out, item, x) {
+    if (x.at === 'rx') return akInRx(out, item.combo, x.q);
+    var ap = answerParts(out, item.combo, x.at);
+    return akSpans(ap.text, x.q).length > 0 || (!!ap.callout && akSpans(ap.callout.text, x.q).length > 0);
+  }
+  // 근거 한 줄의 출처: '(가)-1' + 출처 이름 (+ 쪽)
+  function ak9EvSrc(e) {
+    var src = e.src || '';
+    return '<p class="gc-ak-ent-src"><span class="gc-ak9-tag">' + esc(e.id) + '</span><span lang="' + langOf(src) + '">' + esc(src) + '</span>' +
+      (e.page ? '<span class="gc-ak9-page"> · ' + esc(e.page) + '</span>' : '') + '</p>';
+  }
+  function ak9CiteHTML(list, item, out, who) {
+    var pt = false;
+    return '<ul class="gc-ak-ents gc-ak9-ents">' + list.map(function (c) {
+      if (c.t === 'ans') {
+        var rx = c.x.at === 'rx', lbl = rx ? t('gc.ak9.ansRx', { c: item.combo }) : t('gc.ak9.ansQ', { q: c.x.at });
+        return '<li class="gc-ak-ent"><p class="gc-ak-ent-src">' + esc(lbl) + '</p>' +
+          '<blockquote class="gc-ak-cq ' + who + '" lang="ko">' + esc(c.x.q) + '</blockquote>' +
+          (ak9AnsFound(out, item, c.x) ? '' : '<p class="qloc miss">' + esc(t('gc.ak9.ansNf')) + '</p>') + '</li>';
+      }
+      if (c.t === 'read') {
+        return '<li class="gc-ak-ent"><p class="gc-ak-ent-src">' + esc(t('gc.ak9.readK')) + '</p><p class="gc-ak-ent-t" lang="ko">' + esc(c.s) + '</p></li>';
+      }
+      if (c.t === 'rec') {
+        var btn = !pt;   // 「환자 기록 보기」 는 첫 기록 인용에만
+        pt = true;
+        return '<li class="gc-ak-ent"><p class="gc-ak-ent-src">' + esc(t('gc.ak9.recK')) + '</p>' +
+          '<blockquote class="gc-ak-cq ' + who + '" lang="' + langOf(c.s) + '">' + esc(c.s) + '</blockquote>' +
+          (btn ? '<button type="button" class="gc-more-btn gc-ak-ptbtn" data-act="patient">' + esc(t('gc.ak.ptOpen')) + '</button>' : '') + '</li>';
+      }
+      var e = c.e, q = String(e.quote || '');
+      if (e.kind === 'label' && /^국내 허가사항\s*:\s*/.test(q) && /^국내 허가사항/.test(e.src || '')) q = q.replace(/^국내 허가사항\s*:\s*/, '');
+      if (e.kind === 'guide' && e.tr) {   // 국문 번역(위) + 원문(아래) — 인용 전체가 근거 문장이므로 표시 없이
+        return '<li class="gc-ak-ent">' + ak9EvSrc(e) + '<div class="gc-psg2"><p class="gc-psg-h">' + esc(t('gc.ak.psgKo')) + '</p>' +
+          '<p class="gc-psg-t gc-psg-ko" lang="ko">' + esc(e.tr) + '</p><p class="gc-psg-h">' + esc(t('gc.ak.psgEn')) + '</p>' +
+          '<p class="gc-psg-t gc-psg-en" lang="en">' + esc(q) + '</p></div></li>';
+      }
+      return '<li class="gc-ak-ent">' + ak9EvSrc(e) + '<p class="gc-ak-ent-t gc-ak9-evt" lang="' + langOf(q) + '">' + esc(q) + '</p></li>';
+    }).join('') + '</ul>';
+  }
+  // ② AI 채점 (ak9): 판정 → 채점 항목(ID · 제목) → 감점 유형 → 판정 사유 → [감점 근거] [인용 근거 n]
+  function ak9RaterStepHTML(item, out) {
+    var r = item.rater, why = screenTerms(r.reason || '').trim(), cond = ak9CondHTML(r), cites = ak9CiteList(r);
+    var tg = (cond ? akTglHTML('crit', t('gc.ak9.tglCond'), 0) : '') + (cites.length ? akTglHTML('r', t('gc.ak9.tglCite'), cites.length) : '');
+    return stepHTML(2, 'gc-rater gc-ak-raterstep gc-ak9', stepHeadHTML(2, esc(t('gc.ak.raterK')), '', vdHTML(r.verdict)) +
+      '<div class="gc-ak-blk gc-ak-elem">' +
+        '<h3 class="gc-ak-k">' + esc(t('gc.ak.elemK')) + '</h3>' +
+        '<p class="gc-ak-elem-t"><span class="gc-elem-id">' + esc(item.element) + '</span><span class="gc-ak-dot" aria-hidden="true"> · </span><span lang="ko">' + esc(item.title) + '</span></p>' +
+      '</div>' +
+      (r.verdict === 'deducted' && r.type ? catHTML('gc.rater.type', r.type) : '') +
+      '<h3 class="mini">' + esc(t('gc.rater.reason')) + '</h3>' +
+      (why ? reasonWithMarksHTML(why, [], item, out, t('gc.rater.who'), []) : '<p class="gc-why">—</p>') +
+      (tg ? '<div class="gc-ak-tgls">' + tg + '</div>' : '') +
+      (cond ? akPnlHTML('crit', cond) : '') +
+      (cites.length ? akPnlHTML('r', ak9CiteHTML(cites, item, out, 'r'), ak9HasGuide(cites)) : ''));
+  }
+  // 'AI 채점의 잘못' (△ · ✗): 분류 칩 (보임) + 설명 (접힘 — 감사 사유와 겹치는 내용이므로, PI 2026-12-09 「가릴 수 있는 건 가리고」).
+  //   분류가 둘 이상이면 설명이 '분류: …' 로 이어져 있으므로 분류마다 한 문단 (분류 이름은 칩으로)
+  function ak9FaultSegs(f) {
+    var txt = String(f.text || ''), cats = f.cats || [], at = [], from = 0;
+    for (var i = 0; i < cats.length; i++) {
+      var k = txt.indexOf(cats[i] + ':', from);
+      if (k < 0 || (i === 0 && txt.slice(0, k).trim())) return [{ cat: '', text: txt }];
+      at.push(k); from = k + cats[i].length + 1;
+    }
+    return cats.length > 1 ? cats.map(function (c, i) {
+      return { cat: c, text: txt.slice(at[i] + c.length + 1, i + 1 < cats.length ? at[i + 1] : txt.length).trim() };
+    }) : [{ cat: '', text: cats.length ? txt.slice(at[0] + cats[0].length + 1).trim() : txt }];
+  }
+  function ak9CatHTML(c) {
+    var en = trTerm(c);
+    return '<span class="gc-ak9-cat"' + (en === null ? ' lang="ko"' : '') + '>' + esc(en === null ? c : en) + '</span>';
+  }
+  function ak9FaultsHTML(item, out, a) {
+    var fs = a.faults || [];
+    if (!fs.length) return '';
+    var cats = [], body = '';
+    fs.forEach(function (f, n) {
+      (f.cats || []).forEach(function (c) { if (cats.indexOf(c) < 0) cats.push(c); });
+      ak9FaultSegs(f).forEach(function (sg) {
+        if (!sg.text) return;
+        body += '<div class="gc-ak9-fault">' + (sg.cat ? '<p class="gc-ak9-cats">' + ak9CatHTML(sg.cat) + '</p>' : '') +
+          reasonWithMarksHTML(screenTerms(sg.text), [], item, out, t('gc.audit.name'), []) + '</div>';
+      });
+    });
+    return '<div class="gc-ak9-faults"><h3 class="mini">' + esc(t('gc.ak9.faultK')) + '</h3><p class="gc-ak9-cats">' + cats.map(ak9CatHTML).join('') + '</p>' +
+      (body ? akMoreHTML('fault', t('gc.ak9.faultMore'), body) : '') + '</div>';
+  }
+  // ③ 「감사의 독립 채점」: AI 채점을 보기 전 감사의 판정 · 사유 + 그 근거 (펼침)
+  function ak9IndHTML(item, out, ind) {
+    var cond = ak9CondHTML(ind), cites = ak9CiteList(ind), why = screenTerms(ind.reason || '').trim();
+    return '<p class="gc-ak9-indv"><span>' + esc(t('gc.ak9.indV')) + '</span> ' + vdHTML(ind.verdict) + '</p>' +
+      (why ? reasonWithMarksHTML(why, [], item, out, t('gc.audit.name'), []) : '') +
+      (cond ? akMoreHTML('ind:c', t('gc.ak9.tglCond'), cond) : '') +
+      (cites.length ? akMoreHTML('ind:r', t('gc.ak9.citeN', { n: cites.length }), ak9CiteHTML(cites, item, out, 'a')) : '');
+  }
+  // ③ AI 감사 (ak9, 질문 1에 답하면 열림): 표시 + 한 줄 (✗ 보정 전 → 후 · △ · ✓) → 감사 사유 → AI 채점의 잘못 → [감점 근거] [인용 근거 n]
+  //   [감사의 독립 채점]
+  function ak9AuditStepHTML(item, out) {
+    var a = auditOf(item, 1), expl = screenTerms(a.explanation || '').trim(), cond = ak9CondHTML(a), cites = ak9CiteList(a), ind = a.indep;
+    var tg = (cond ? akTglHTML('critA', t('gc.ak9.tglCond'), 0) : '') + (cites.length ? akTglHTML('a', t('gc.ak9.tglCite'), cites.length) : '') +
+      (ind ? akTglHTML('ind', t('gc.ak9.tglInd'), 0) : '');
+    return stepHTML(3, 'gc-audit gc-ak-audit gc-ak9 ' + markOf(a.mark).key, stepHeadHTML(3, esc(t('gc.audit.title')), '', mkHTML(a.mark)) +
+      '<p class="gc-ak-line">' + akLineHTML(item) + '</p>' +
+      '<h3 class="mini">' + esc(t('gc.ak9.auditReason')) + '</h3>' +
+      (expl ? reasonWithMarksHTML(expl, [], item, out, t('gc.audit.name'), []) : '<p class="gc-why">—</p>') +
+      ak9FaultsHTML(item, out, a) +
+      (tg ? '<div class="gc-ak-tgls">' + tg + '</div>' : '') +
+      (cond ? akPnlHTML('critA', cond) : '') +
+      (cites.length ? akPnlHTML('a', ak9CiteHTML(cites, item, out, 'a'), ak9HasGuide(cites)) : '') +
+      (ind ? akPnlHTML('ind', ak9IndHTML(item, out, ind)) : ''));
+  }
   function renderAkItemMain() {
     var st = curStep(), item = curItem(), key = S.order[st.u], j = jm(item), out = outOf(key);
     var cb = item.combo ? out.combinations[item.combo - 1] : null;
     var m = modelLetter(st.u), ps = akPos(st.u, st.i);
     maybeReveal(item, j);   // (안전장치) 질문 1을 다 답했는데 감사 의견이 열리지 않은 상태
     REFS = [];   // reference 팝업 목록: 화면 위에서 아래로 (② 출처 · AI 채점 → ③ 감사; 감사가 나중에 열리면 그 뒤에 덧붙음)
-    var open = isRevealed(j, 1);
-    var steps = akAnswerStepHTML(item, out, cb, open ? 1 : 0) + akRaterStepHTML(item, out) + qBoxHTML(1, item, j) +
-      (open ? akAuditStepHTML(item, out) + qBoxHTML(2, item, j) : lockedAuditHTML(item, 1));
+    var open = isRevealed(j, 1), a9 = isAK9();
+    // 세트 v9 (ak9): ① 에는 AI 채점의 답 인용만 (감사의 인용은 ③ 「인용 근거」에) · ② · ③ 은 블록마다 자기 근거
+    var steps = akAnswerStepHTML(item, out, cb, open && !a9 ? 1 : 0) + (a9 ? ak9RaterStepHTML(item, out) : akRaterStepHTML(item, out)) + qBoxHTML(1, item, j) +
+      (open ? (a9 ? ak9AuditStepHTML(item, out) : akAuditStepHTML(item, out)) + qBoxHTML(2, item, j) : lockedAuditHTML(item, 1));
     var a8 = isAK8();   // 세트 v8: 'P051 · 모델 A · 조합 k' (두 환자의 같은 모델 = 같은 글자이므로 환자를 앞에)
     elMain.innerHTML =
       '<div class="case-head">' +
@@ -5372,8 +5536,9 @@
         '<div class="btn-row" style="margin-top:10px">' + others.map(function (p) {
           // audit_check(세트 v7~): 판정 수는 고르는 조합에 따라 달라지므로 시간만
           var ak = partKind(p) === 'audit_check', n = ak ? 0 : partItemCount(p);
+          var sub = ak ? minutesRange(0, p) : t('gc.done.nextSub', { n: n, min: minutesRange(n, p) });
           return '<button type="button" class="btn btn-accent" data-next-part="' + esc(p.id) + '">' + esc(t('gc.done.nextBtn', { part: partLabel(p) })) +
-            ' <span class="gc-btn-sub">' + esc(ak ? minutesRange(0, p) : t('gc.done.nextSub', { n: n, min: minutesRange(n, p) })) + '</span></button>';
+            (sub ? ' <span class="gc-btn-sub">' + esc(sub) + '</span>' : '') + '</button>';
         }).join('') + '</div></section>' : '') +
       (foreign ? methodChangedHTML() : '') +
       '<section class="card"><p class="small muted">' + esc(t('gc.done.newHelp')) + '</p>' +
@@ -5393,8 +5558,9 @@
       '<p class="small muted">' + esc(t('gc.done.changedHelp')) + '</p>' +
       '<div class="btn-row" style="margin-top:10px">' +
       (ps.length ? ps.map(function (x) {
+        var sub = x.n ? t('gc.done.nextSub', { n: x.n, min: minutesRange(x.n, x.p) }) : minutesRange(0, x.p);
         return '<button type="button" class="btn btn-accent" data-method-part="' + esc(x.p.id) + '">' + esc(t('gc.done.changedBtn', { part: partLabel(x.p) })) +
-          ' <span class="gc-btn-sub">' + esc(x.n ? t('gc.done.nextSub', { n: x.n, min: minutesRange(x.n, x.p) }) : minutesRange(0, x.p)) + '</span></button>';
+          (sub ? ' <span class="gc-btn-sub">' + esc(sub) + '</span>' : '') + '</button>';
       }).join('') : '<button type="button" class="btn btn-accent" data-method-part="">' + esc(t('gc.done.changedAny')) + '</button>') +
       '</div></section>';
   }

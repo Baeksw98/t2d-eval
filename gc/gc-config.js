@@ -15,7 +15,7 @@ window.GC_CONFIG = {
   ENDPOINT: 'https://script.google.com/macros/s/AKfycbwP_zsz4_MkJzbQxjFzRgGrmaHXVL_uaRLJ659Fx13Q21Kqrs5IqMKfBou6lfvXJMK5RQ/exec',
 
   STUDY_ID: 'T2D-GC-2026',
-  APP_VERSION: '2026-12-07.gc-v8.0',
+  APP_VERSION: '2026-12-09.gc-v9.0',
   // 응답의 instrument_version: 세트의 AI 감사 수로 고릅니다 (감사 1개 = v3 문항, 감사 2개 = v4 문항, 감사 2개 + 판정의 audit_first
   // (세트 v5~) = '2o' v4.1 문항: 두 감사의 제시 순서를 판정마다 균형 있게 바꿈). 없으면 INSTRUMENT_VERSION. 백엔드는 300자까지 저장
   // (백엔드 v9~; v8 이하는 120자).
@@ -33,7 +33,10 @@ window.GC_CONFIG = {
     'ak7': 'GC physician validation v7.1 (per CDSS model: physician picks one of three regimens; per judgment of that regimen: CDSS answer, Q1 AI rater, then the AI audit opens, Q2 AI audit; structured reasons; physician verdict = Q1)',
     // 세트 v8~ (화면 ak8): 답변(2 모델 × 2 환자)마다 조합 하나 — 고른 뒤에도 바꿀 수 있음 —, 감점 / 감점 없음, 인용 출처 = 국문 번역 위 + 원문.
     //   v7 세트로 시작한 세션은 v7 화면이므로 'ak7' 그대로
-    'ak8': 'GC physician validation v8 (per CDSS answer, 2 models x 2 patients: pick one of three regimens, changeable; per judgment: CDSS answer, Q1 AI rater, then the AI audit opens, Q2 AI audit; deduction wording; passages in Korean above the English original; structured reasons; physician verdict = Q1)'
+    'ak8': 'GC physician validation v8 (per CDSS answer, 2 models x 2 patients: pick one of three regimens, changeable; per judgment: CDSS answer, Q1 AI rater, then the AI audit opens, Q2 AI audit; deduction wording; passages in Korean above the English original; structured reasons; physician verdict = Q1)',
+    // 세트 v9~ (화면 ak9): 환자 1명 × 모델 2개, 답변마다 조합 하나 (바꿀 수 있음), 조합마다 판정 8건. 근거는 그 근거를 든 블록 안에만
+    //   (AI 채점 · AI 감사 각자의 감점 근거 · 인용 근거, 감사의 독립 채점은 토글)
+    'ak9': 'GC physician validation v9 (per CDSS answer, 1 patient x 2 models: pick one of three regimens, changeable; 8 judgments per regimen; per judgment: CDSS answer, Q1 AI rater, then the AI audit opens, Q2 AI audit; each AI block shows only its own deduction basis and cited evidence, the audit stage-1 scoring behind a toggle; deduction wording; structured reasons; physician verdict = Q1)'
   },
   CONSENT_VERSION: 'gc-2026-11-19-v2',
   IRB_NO: '',
