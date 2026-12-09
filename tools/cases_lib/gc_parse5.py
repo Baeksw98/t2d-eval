@@ -226,7 +226,7 @@ def _bullet(blk, role, ln, where, problems, rules):
             txt = (rules or {}).get(h)
             if not txt:
                 problems.error(where, '채점 원칙(보정 규칙) "%s…" 의 화면 문구가 규칙 파일에 없습니다 (sha1 %s) [missing-rule-text]' % (quote[:30], h),
-                               'cases/expert/gc_rules_v9.json 의 "rules" 에 {"%s": {"orig": …, "text": …}} 를 넣으세요' % h)
+                               'cases/expert/gc_rules.json 의 "rules" 에 {"%s": {"orig": …, "text": …}} 를 넣으세요' % h)
                 return False
             e.update({'src': '채점 원칙', 'quote': txt, 'h': h})
         elif kind == 'record':

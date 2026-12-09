@@ -25,8 +25,78 @@ Set v8 (built 2026-12-07, live the same day, frozen; replaces v7): the audit che
 Fable 5.2 + DeepSeek-V4.1-Flash, Part B = GPT-6.1 Sol + GLM-5.3 Flash, each × P051 and P011 — exactly 4 judgments per combination (3
 objections + 1 ✓, the same for every physician), the words 감점 / 감점 없음, Korean translations of the cited passages and a combination that
 can be changed after it was chosen (next section).
-Every set (v8 and sessions of the archived sets): an unfinished session first asks 「이어서 하기」 / 「처음부터 다시 하기」 ("Restart
+Set v9 (built 2026-12-09, live 2026-12-09, frozen; replaces v8): P051 only, every CDSS model's answer scored again with a new rubric
+(format-5 report), Part A = Claude Fable 5.2 + DeepSeek-V4.1-Flash, Part B = GPT-6.1 Sol + GLM-5.3 Flash, 8 judgments per combination
+(every judgment where the AI audit changed the AI Rater's verdict + agreements, half 감점 / half 감점 없음), the AI Rater's and the AI
+audit's own evidence in separate blocks, the audit's stage-1 independent scoring behind a toggle, no time estimate anywhere (next section).
+Every set (v9 and sessions of the archived sets): an unfinished session first asks 「이어서 하기」 / 「처음부터 다시 하기」 ("Restart
 (처음부터 다시)").
+
+## Set v9 — P051 × 2 models per Part, 8 judgments per combination (site `gc-v9.0`, backend `2026-12-09.gc-backend-v9.5`)
+**Status:** built 2026-12-09 at the PI's request of that day, reviewed (automated e2e of all 96 judgments + an adversarial UI review) and
+made the active GC set the same day (`cases/sets/v9.json` `"status": "frozen"`; `cases/active.json` = `{ "set": "v4", "gc_set": "v9" }`).
+Sessions started on v8 finish on v8 (archive, v8 screens) or start v9 with 「처음부터 다시 하기」; the landing GC card always starts over.
+Backend: **v9.5** (= v9.4 + set v9's cells, below). The site's safety net is unchanged (`backendOk` ≥ `gc-backend-v9.3`), so v9.4 would
+store v9 answers too, but only v9.5 shows v9's cells in [7-2]–[7-6]; paste v9.5.
+
+PI's request (2026-12-09, verbatim): 「P051로 각 Part A는 Claude / Deepseek  Part B 는 GPT / GLM5.3 이렇게해서 그냥 2모델씩 … 예상시간은
+굳이 넣지마세요 … 각 조합별로 문항을 한 8개씩 … 판정이 갈리는곳은 다 들어가야하고요. 판정이 일치하는것도 일부 들어가야합니다 … 중간에
+평가를 멈추고 다시 가이드라인부합도 평가를 누르면 처음부터 새로시작 … 판정표현도 항상 감점 없음, 감점 … toggle / pop-up toast로 가릴수있는건
+가리고 … 채점은 채점의 인용 근거 / 감점 근거 … 감사는 감사의 인용근거 감점근거 나오도록 별도로 … 같은곳에 배치하지마세요」. PI's answers to the
+open questions: agreements 「감점·감점 없음 반반」; 「조합 1개 선택 → 16문항」 (the combination stays changeable as in v8); the audit's stage-1
+scoring 「토글로 숨김」; 「실제 사이트에 반영」.
+
+- **Source (format 5):** `cases/sources/gc/2026-12-09_E11_P051_all4_report.md` — one final report of P051 for the four CDSS models
+  (`tools/cases_lib/gc_parse5.py`; layout in its docstring; every deviation is an error with file:line). Per rubric element three AI blocks:
+  the AI Rater (verdict, 적용한 감점 조건, 감점하지 않는 경우, 감점 유형, 사유, 답 인용, 읽은 답, 기록 인용, 근거), the AI audit's stage 1
+  (independent scoring before seeing the Rater, same fields) and stage 2 (✓ / △ / ✗ + final verdict, 감사 사유, Rater의 잘못 [categories],
+  its own quotes and evidence). Rubric `scoring_elements_20261209b`, exam `exam_ko_v9_s7`. The CA source
+  `cases/sources/ca/2026-12-09_E11_P051_s7_4models.md` is made from the same report by `tools/report_to_ca.py` (its Types only mirror the
+  GC Parts; the CA set stays v4). Rule texts the report shows in working words are replaced by the reviewed screen wording
+  (`cases/expert/gc_rules.json`, keyed by the sha1 of the report's text).
+- **Parts:** Part A = P051 × Claude Fable 5.2 and DeepSeek-V4.1-Flash, Part B = P051 × GPT-6.1 Sol and GLM-5.3 Flash (one closed + one
+  open model per Part); 2 orders per Part (both orders of the two answers), assigned by the backend as before. Screen names 모델 A / 모델 B
+  (`modelLetter`), never a model name.
+- **Selection** (`tools/select_gc_items.py --set v9 --write` → `select_audit_check.py`, scheme v9: `sampling.audit_check` =
+  `{"disagree": "all", "agree": "verdict_half", "minor_first": 1, "total": 8}`, Phases 2–5, every judgment eligible): per answer ×
+  combination exactly 8 — every ✗ (the audit's final verdict ≠ the Rater's; cell `major`), then agreements split between the Rater's
+  verdict 감점 (`met-*`) and 감점 없음 (`notmet-*`) so that the 8 are as close to half and half as the ✗ allow (an odd place goes to the
+  verdict that balances best, ties by a checkerboard over answer × combination), inside each verdict one △ first (`met-minor` /
+  `notmet-minor`), then ✓ (`met-ok` / `notmet-ok`); inside a cell by sha256(seed|id). A verdict with too few agreements gives its places
+  to the other (note in the build log). The same judgments for every physician → 16 per session whatever the choices, 48 per Part, 96 in
+  all (cells: ✗ 15 · △ 감점 4 · △ 감점 없음 12 · ✓ 감점 35 · ✓ 감점 없음 30). Strata = answer × combination × cell
+  (`gc.sampling.strata`, weight N/n). Build refuses a count other than 8 (`[wrong-count]`); `tools/test_cases.py` re-derives the selection.
+- **No time** (`gc.show_minutes` false → `gc.minutes` and every Part's `minutes` null): the start screen, the done / D1 buttons
+  (`minutesRange` returns ''), the landing card (`assets/site.js` keeps the GC time line hidden), the QR pages (`qr/qr.js` `noTime`: the
+  GC / main invitations, steps, card, poster and present hint drop the time with the words around it; a message line
+  '• 소요 시간: … (이번 안내: Part A)' keeps only the Part note) and `gc/index.html` og:description.
+- **Screen `ak9`** (`gc.screen`; `isAK9()`, `isAK8()` is true too, so the v8 flows — choice screen, combination change, back button,
+  recap, summary — are shared; v1–v8 screens unchanged): ① CDSS 답변 — 조합 k 처방 chips, 문항 + question, the answer with **only the AI
+  Rater's quotes** marked (yellow), 「전체 답변 보기」. ② AI 채점 — verdict 감점 / 감점 없음, 채점 항목, 감점 유형 (감점 only), 판정 사유,
+  toggles **[감점 근거]** (감점 조건 (가) + 감점하지 않는 경우 ①… with their scope) and **[인용 근거 n]** (the Rater's own entries: answer
+  quotes grouped per answer 「답 x.y」 / 「조합 k 처방 표」 with 「이 자리에서 그대로 찾지 못한 인용」 when a quote is not in that answer,
+  읽은 답, 환자 기록 quotes + 「환자 기록 보기」, evidence entries — guideline (국문 번역 above 원문), HIRA / 허가사항 (Korean only),
+  환자 기록 note, 채점 원칙); the two toggles are exclusive. 질문 1 (unchanged). ③ AI 감사 의견 (locked until 질문 1) — mark, line
+  (✗: AI 채점 before → AI 감사 after), 감사 사유, **「AI 채점의 잘못」** (category chips; the explanation per category folded behind
+  「잘못 설명」), toggles **[감점 근거] [인용 근거 n] [감사의 독립 채점]** (exclusive): the audit's own condition / exemptions and its own
+  quotes and evidence (green) — never the Rater's —, and its stage-1 scoring (「AI 채점을 보기 전 판정」 + reason + its own 감점 근거 /
+  인용 근거 n folded). 질문 2 (unchanged). No peer pop-ups in v9 (3 judgments / 4 texts name another rubric item only as plain text).
+  Verdict words: `deductTerms` / `screenTerms` as v8, plus the format-5 working words (`gc_parse5` screen_text). Labels
+  `gc.ak9.*` (i18n/gc.js); English UI as v8.
+- **Payloads:** instrument `ak9` (`INSTRUMENT_VERSIONS.ak9`, 291 characters); fields = v8's + `opened.indep` (how often the stage-1
+  toggle was opened; GC_Raw only); `opened.criterion` = a 「감점 근거」 toggle opened (② or ③), `opened.cites` = how often a
+  「인용 근거」 toggle was opened (② + ③; GC_Raw only), `opened.source` = an 「인용 근거」 with a guideline passage opened.
+- **Backend v9.5** (`2026-12-09.gc-backend-v9.5` = v9.4 + this; `gas/gc/gc_check.gs`): v9's cells `met-minor` ('△ 미세한 오류 · AI 채점
+  감점') and `notmet-minor` ('△ 미세한 오류 · AI 채점 감점 없음') join `GC_AC_CELLS` / `GC_AC_OBJ`; [7-2]–[7-6] list only the cells present
+  in a set's items or judgments (`sgCells`: v7 · v8 = major · minor-content · minor-quote, v9 = major · met-minor · notmet-minor), split by
+  set as v9.4 ('v9 · ' rows first); the design note of [7-3] / [7-5] (`GC_AC_DESIGN_.v9`: zero-✓ / zero-objection combinations, checked by
+  `tools/test_gc_v9.js` against `cases/sets/v9.json`); the codebook's Stratum entry; embedded `GC_ITEMS` = v9.
+  **Paste:** `gas/GcCode.gs` 전체 바꾸기 → 저장 → `setup()` → 배포 관리 → ✏️ on the current deployment → 새 버전 (same `/exec` URL)
+  → `/exec` shows `"backend":"2026-12-09.gc-backend-v9.5"`. CA `gas/Code.gs` unchanged (no repaste).
+- **Tests:** `tools/e2e_gc_v9.js` (preview: `data`, four device chains covering all 96 judgments and all 4 orders, `en`, `switch`, `nav`,
+  `switchrun`, `alone`, `live-v8` — a v8 session made by the live code of `dfe0f1b` resumes on the v9 page; `--backend` on a mock with
+  `gc_set` v9: `be-switch`, `be-b`, `be-live-v8` and the go-live transitions `be-go-restart` / `be-go-done` / `be-go-draft` / `be-go-card`
+  / `be-go-park` / `be-go-park-done`); `tools/test_gc_v9.js` section v9.5; `tools/test_site.js` (no GC time on the landing and QR pages).
 
 ## Set v8 — two models × both patients, 4 judgments per combination (site `gc-v8.0`, backend `2026-12-07.gc-backend-v9.4`)
 **Status:** built 2026-12-07 at the PI's request of that day and made the active GC set the same day (`cases/sets/v8.json`

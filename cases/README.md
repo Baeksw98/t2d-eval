@@ -186,6 +186,11 @@ python3 tools/build_cases.py
   **전체 바꾸기 → 저장 → `setup()` → [배포 관리] → 지금 쓰는 배포의 ✏️ → '새 버전' → 웹 앱 GET 으로 `2026-12-07.gc-backend-v9.4` 확인.**
   v9.3 그대로면 조합을 바꾼 세션의 `GC_Sessions` 완료 수에 바꾸기 전 조합의 판정이 더해지고, v7·v8 판정이 함께 있을 때 요약 [7-2]–[7-6] 이
   세트를 섞어 세며, 조합만 바꾼 뒤에는 요약이 다시 만들어지지 않습니다 — v9.4 를 붙여 넣으세요.
+- 판정을 AI 채점·감사 판정이 갈린 곳 전부 + 일치한 곳 일부로 고르는 세트(v9~)를 GC 에 처음 쓸 때 한 번: GC `gc-backend-v9.5`(= v9.4 + 요약
+  [7-2]–[7-6] 의 v9 cell — ✗ · △ 감점 · △ 감점 없음 · ✓ 감점 · ✓ 감점 없음 — 과 v9 설계 메모; 시트 열은 v9.4 와 같음). v9.3·v9.4 가 붙어 있어도
+  v9.5 하나만 붙여 넣으면 됩니다: **전체 바꾸기 → 저장 → `setup()` → [배포 관리] → 지금 쓰는 배포의 ✏️ → '새 버전'(새 배포가 아님 — 웹 앱 URL 유지)
+  → 웹 앱 GET 으로 `2026-12-09.gc-backend-v9.5` 확인.** v9.3 이상이 배포되기 전에는 사이트가 v7·v8·v9 의 답을 평가자 기기에 남겨 두었다가
+  배포된 뒤 다시 보냅니다.
 
 ---
 
@@ -249,10 +254,10 @@ AI 감사 확인 세트(`audit_check`, v7~): `[mixed-kinds]` audit_check 와 다
    (3 patients × 3 fictional models) in `tools/fixtures/cases/`. `tools/parse_md.py`, `build_data.py`, `build_gc_data.py` are legacy wrappers.
 
 
-## 지금 평가 중인 세트 (2026-12-07) — CA v4, GC v8 (백엔드 v9.4 를 붙여 넣으면 됨 — 지금 배포는 v8, 답은 v9.3 이상이 받음)
-- `active.json` = `{ "set": "v4", "gc_set": "v8" }`. 세트 v2(P051 × 4모델, CA 만)·v3(P051 × 2모델, 7문장 GC)·v6(GC 트랙 세트)·v7 은
-  동결·보관본으로 남고, v2 로 시작한 평가자는 v2 로 끝까지 진행하며 다른 Type 도 v2 의 Type 으로 이어집니다. v3·v6·v7 로 시작한 GC 세션도
-  그 세트로 끝나며, 다시 열 때 「처음부터 다시 하기」를 고르면 v8 로 새로 시작합니다.
+## 지금 평가 중인 세트 (2026-12-09) — CA v4, GC v9 (백엔드 v9.5 를 붙여 넣으면 됨 — 지금 배포는 v8, 답은 v9.3 이상이 받음)
+- `active.json` = `{ "set": "v4", "gc_set": "v9" }`. 세트 v2(P051 × 4모델, CA 만)·v3(P051 × 2모델, 7문장 GC)·v6(GC 트랙 세트)·v7·v8 은
+  동결·보관본으로 남고, v2 로 시작한 평가자는 v2 로 끝까지 진행하며 다른 Type 도 v2 의 Type 으로 이어집니다. v3·v6·v7·v8 로 시작한 GC 세션도
+  그 세트로 끝나며, 다시 열 때 「처음부터 다시 하기」를 고르면 v9 로 새로 시작합니다. 랜딩의 GC 카드는 언제나 처음부터 새로 시작합니다.
 - **CA v4** — 본 실행 `20261202_ko_profile12_s7`(7문장 답안), 원본 `sources/ca/2026-12-03_E11_P011_s7_4models.md`,
   `…_P051_s7_4models.md`(형식 B, `tools/report_to_ca.py --patient` 로 Part 문서에서 만듦). Type A–D = 환자 P011 과 P051 의 답변을
   closed 1 · open 1 모델로 교차 배치(A: P011 Claude + P051 GLM, B: P011 DeepSeek + P051 Claude, C: P011 GLM + P051 GPT,
@@ -296,7 +301,7 @@ AI 감사 확인 세트(`audit_check`, v7~): `[mixed-kinds]` audit_check 와 다
   - 여는 순서: **GC 백엔드 v9.3 을 붙여 넣고**(지금 쓰는 배포의 새 버전 — URL 그대로) `setup()` → 웹 앱 GET 으로 `2026-12-07.gc-backend-v9.3` 확인 →
     `sets/v7.json` 에 `"status": "frozen"` → 빌드 → 테스트 → 연구책임자 확인 뒤 배포 → v6 세션이 진행 중인 평가자는 `/gc/` 를 다시 열고
     「처음부터 다시 하기」. (`active.json` 의 `gc_set` = `v7`, og:description 시간, `qr/gc-*`·`qr/main-*` 은 이미 바꿈.)
-- **GC v8** (2026-12-07, GC 전용, 같은 날 공개·동결; PI 2026-12-07 요청, 미리 보기 승인 단계 없음 — 실제 응답 전) — v7 의 Part 문서·
+- **GC v8** (2026-12-07, GC 전용, 같은 날 공개·동결 → 2026-12-09 v9 로 대체; PI 2026-12-07 요청, 미리 보기 승인 단계 없음 — 실제 응답 전) — v7 의 Part 문서·
   CDSS 답변·AI 채점 + AI 감사 하나, `audit_check`:
   - Part A = P051·P011 × Claude·DeepSeek, Part B = P051·P011 × GPT·GLM(Part 마다 closed 1 + open 1). 제시 순서 4개(라틴 방격, 한 환자의
     두 답변은 붙여서). 화면의 이름은 모델마다 「모델 A·B」(두 환자에서 같은 글자).
@@ -305,7 +310,23 @@ AI 감사 확인 세트(`audit_check`, v7~): `[mixed-kinds]` audit_check 와 다
   - 화면(사이트 `gc-v8.0`): 감점 / 감점 없음, ③ AI 감사의 자체 「감점 기준」·「인용 출처」, 감점 기준 글머리표, 인용 원문의 국문 번역(위) +
     영어 원문(아래, 인용 문장 표시), 「전체 답변 보기」 창, 처방 순서 신규 → 유지 → 감량 → 중단(CA 도, 사이트 `ca-v4.0.3`), 고른 조합을 나중에
     바꿀 수 있음(답한 판정이 있으면 확인; 앞 조합의 답은 기기에 남아 되돌리면 복원).
-  - 화면 미리 보기: `/gc/?preview=v8`. 백엔드: **v9.4** 를 붙여 넣으면 됩니다(위 「Apps Script 를 다시 붙여넣어야 하는 경우」).
+  - 화면 미리 보기: `/gc/?preview=v8`. 백엔드: v9.4 이상(v9.5 에 포함).
+- **GC v9** (2026-12-09, GC 전용, 같은 날 공개·동결; PI 2026-12-09 요청) — P051 만, PI 의 모델 4개 보고서
+  `sources/gc/2026-12-09_E11_P051_all4_report.md`(형식 5: 채점 요소마다 AI 채점, AI 감사의 1단계 독립 채점과 2단계 검토; 파서
+  `tools/cases_lib/gc_parse5.py`), CDSS 답변 = 같은 보고서에서 `tools/report_to_ca.py` 로 만든 `sources/ca/2026-12-09_E11_P051_s7_4models.md`
+  (CA 는 계속 v4), Phase 2–5, `audit_check`:
+  - Part A = Claude + DeepSeek, Part B = GPT + GLM(화면에는 「모델 A·B」), 제시 순서 2개. 답변마다 처방 조합 3개 중 하나를 고르고(v8 처럼
+    나중에 바꿀 수 있음), 그 조합의 판정 **8건**.
+  - 판정 고르기(`sampling.audit_check` = `{disagree: all, agree: verdict_half, minor_first: 1, total: 8}`): AI 감사의 최종 판정이 AI 채점과
+    다른 곳(✗)은 **모두**, 나머지는 판정이 같은 곳에서 감점 / 감점 없음 반반(△ 먼저). 세션당 16건, 모두 96건
+    (✗ 15 · △ 감점 4 · △ 감점 없음 12 · ✓ 감점 35 · ✓ 감점 없음 30).
+  - **예상 시간은 어디에도 표시하지 않음**(시작 화면·랜딩·QR·og 문구; Part 의 `minutes` = null).
+  - 화면 `ak9`(사이트 `gc-v9.0`): ① CDSS 답변(AI 채점의 인용만 표시) → ② AI 채점(자체 [감점 근거] [인용 근거 n]) → 질문 1 → ③ AI 감사 의견
+    (자체 [감점 근거] [인용 근거 n] [감사의 독립 채점], 「AI 채점의 잘못」 칩 + 접힌 설명) → 질문 2. **AI 채점과 AI 감사의 근거는 한곳에
+    섞지 않습니다**(PI: 「같은곳에 배치하지마세요」). 근거는 모두 토글 뒤(기본 닫힘), 가이드라인 인용은 국문(위) + 영어 원문(아래,
+    `expert/gc_translations_v9.json`), 판정 이름은 언제나 감점 / 감점 없음.
+  - 화면 미리 보기: `/gc/?preview=v9`. 백엔드: **v9.5** 를 붙여 넣으면 됩니다(위 「Apps Script 를 다시 붙여넣어야 하는 경우」). v8 로 하던
+    세션은 「이어서 하기」로 v8 에서 마치거나 「처음부터 다시 하기」로 v9 를 새로 시작합니다.
 - 분석: 응답 시트의 `SetId` 열로 세트를 구분합니다. CA 요약을 v4 만으로 보려면 스크립트 속성 `SUMMARY_SET` = `v4`.
   v6 의 비교 검증 답은 `GC_Pilot` 시트(요약 `GC_PilotSummary`), 본평가 답은 지금처럼 `GC_Judgments` 로 갑니다.
   v7 의 답은 `GC_Judgments`(`Kind` = `audit_check`, `VerdictSource`), 조합 선택은 `GC_Choices`, 요약은 `GC_Summary` [7-1]–[7-6].
