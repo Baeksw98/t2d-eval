@@ -460,7 +460,7 @@ Every evaluation screen must let the respondent take in the information quickly 
   RestartOf), `be-go-done` (finished v7 Part → D1 'Part A/B 시작하기 약 40분'), `be-go-draft` (v7 next-Part draft → D6), `be-go-card`
   (landing GC card → blank v8 start, restart_of); since v9 its `--backend` runs need a mock on a copy with `gc_set` v8) /
   `tools/e2e_gc_v9.js` (set v9, same structure: preview — `data`, `a0-iphone`, `a1-se-dark`, `a2-ipad-dark`, `a3-desk` (all 96 judgments,
-  all 4 orders, `coverage` incl. every judgment's 「채점 기준 전체」), `en`, `switch`, `nav`, `switchrun`, `alone`, `race-done` (SF-2), `live-v8` (a v8 session made by the live code of `dfe0f1b`
+  all 4 orders, `coverage` incl. every judgment's 「채점 기준 전체」), `en`, `switch`, `nav`, `switchrun`, `alone`, `race-done` (SF-2), `resume` (SF-1: unconfirmed / edited judgments, takeover, `?resume=1`), `live-v8` (a v8 session made by the live code of `dfe0f1b`
   resumes on the v9 page); `--backend` on a mock whose `gc_set` is v9: `be-switch`, `be-b`, `be-live-v8`, `be-go-restart`, `be-go-done`
   (D1 'Part A/B 시작하기', no time), `be-go-draft`, `be-go-card`, `be-go-park`, `be-go-park-done`); real browser-UI back checks need an extension (`chrome.tabs.goBack`), not CDP `goBack`; landing redirects/resume banner: `node tools/test_site.js <mock url>`; CA resume/restart
   flow: `node tools/e2e_restart.js <mock url>`; CA set switch (a session started on the live set resumes on it):

@@ -133,7 +133,9 @@ scoring 「토글로 숨김」; 「실제 사이트에 반영」.
     (`--red-soft-ink`); English labels of 「AI 채점의 잘못」 = the English labels of 질문 1's reasons (`gc.term.f*`).
 - **Tests:** `tools/e2e_gc_v9.js` (preview: `data`, four device chains covering all 96 judgments and all 4 orders — every judgment's
   「채점 기준 전체」 opened from ② (closed by its button) and from ③ (closed by Esc), compared with `GC_DATA.rubric`, `opened.rubric` in the payload —, `en`,
-  `switch`, `nav` (SF-1: question, takeover keeps the step, `?resume=1`, unconfirmed and edited judgments), `switchrun`, `alone` (SF-1), `race-done` (SF-2: the other tab finishes before the button / while the confirm is
+  `switch`, `nav` (SF-1: the question and 「이어서 하기」 after 「이전」), `switchrun`, `alone` (SF-1), `resume` (SF-1: an unconfirmed and an
+  edited judgment resume on themselves, a takeover keeps a finished stored step, `?resume=1` goes to the first unfinished step, the
+  question names model B; the old resume rule, an ignored `keep` and a `?resume=1` that keeps all fail it), `race-done` (SF-2: the other tab finishes before the button / while the confirm is
   open), `live-v8` — a v8 session made by the live code of `dfe0f1b` resumes on the v9 page; `--backend` on a mock with
   `gc_set` v9: `be-switch`, `be-b`, `be-live-v8` and the go-live transitions `be-go-restart` / `be-go-done` / `be-go-draft` / `be-go-card`
   / `be-go-park` / `be-go-park-done`); `tools/test_gc_v9.js` section v9.5; `tools/test_site.js` (no GC time on the landing and QR pages);
