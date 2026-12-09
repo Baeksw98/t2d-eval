@@ -55,9 +55,142 @@ class Src:
 _BLOCK = re.compile(r'^## 블록 (\d+)/(\d+) · E11_(P\d{3}) · CDSS (.+?)\s*$')
 
 
+_ALL4 = re.compile(r'^# (P\d{3}) 최종보고서 — 전체 모델 \(E11_(P\d{3})\)\s*$')
+_ALL4_MODEL = re.compile(r'^## (\d+)\. (.+?)\s*$')
+
+
+def parse_all4(path, lines, pid):
+    """A patient's final report over all CDSS models (set v9, 2026-12-09): '# P051 최종보고서 — 전체 모델 (E11_P051)', the
+    exam on the line '- 시험지(CDSS가 받은 프롬프트): `…`', '## 환자 기록 (CDSS가 받은 그대로)' (``` block), then per model
+    '## n. <alias>' → '실행 `<run>` · CDSS `<id>` · …' → '### CDSS 답변 (모델이 쓴 그대로)' with '#### Phase 1' ('**1.1 …?**' +
+    '[의뢰] …', '**1.2 …?**' + answer) and '#### 조합 k: <name>' (prescription table, '**2.1 …?**' + answer … '**4.1 …?**' +
+    '[다음 방문] …' … '**5.4 …?**'), then the scoring sections '### 채점 — …', each judgment quoting its answer as
+    '> **CDSS 답 x.y** <answer>' — an independent copy every answer is checked against (verbatim)."""
+    m = next((re.search(r'시험지\(CDSS가 받은 프롬프트\): `([^`]+)`', l) for l in lines[:12] if '시험지(CDSS가 받은 프롬프트)' in l), None)
+    if not m:
+        raise Bad('%s: "- 시험지(CDSS가 받은 프롬프트): `…`" 줄이 없습니다' % path)
+    exam = m.group(1)
+    try:
+        r0 = lines.index('## 환자 기록 (CDSS가 받은 그대로)')
+    except ValueError:
+        raise Bad('%s: "## 환자 기록 (CDSS가 받은 그대로)" 절이 없습니다' % path)
+    fences = [i for i in range(r0 + 1, len(lines)) if lines[i].strip().startswith('```')][:2]
+    if len(fences) < 2:
+        raise Bad('%s: 환자 기록 코드 블록(```)을 찾지 못했습니다' % path)
+    record = '\n'.join(lines[fences[0] + 1:fences[1]]).strip()
+    starts = [(i, _ALL4_MODEL.match(l)) for i, l in enumerate(lines) if _ALL4_MODEL.match(l) and i > fences[1]]
+    if not starts:
+        raise Bad('%s: "## n. <모델>" 절이 없습니다' % path)
+    out = []
+    for j, (i, mm) in enumerate(starts):
+        if int(mm.group(1)) != j + 1:
+            raise Bad('%s:%d: 모델 절 번호가 %d 이어야 합니다' % (path, i + 1, j + 1))
+        end = starts[j + 1][0] if j + 1 < len(starts) else len(lines)
+        blk = lines[i:end]
+        model = mm.group(2)
+        src = Src('%s 모델 %d' % (path.name, j + 1), '%s:%d' % (path, i + 1))
+        run_line = next((l for l in blk[1:6] if l.startswith('실행 ')), '')
+        mr = re.match(r'^실행 `([^`]+)`', run_line)
+        if not mr:
+            raise Bad('%s: "실행 `…` · CDSS …" 줄이 없습니다' % src)
+        try:
+            a0 = blk.index('### CDSS 답변 (모델이 쓴 그대로)')
+        except ValueError:
+            raise Bad('%s: "### CDSS 답변 (모델이 쓴 그대로)" 절이 없습니다' % src)
+        a1 = next((k for k in range(a0 + 1, len(blk)) if blk[k].startswith('### ')), len(blk))
+        p1, combos, qtext = {}, {}, {}
+        sect, q = None, None
+        for l in blk[a0 + 1:a1]:
+            if l.startswith('#### '):
+                q = None
+                if l.strip() == '#### Phase 1':
+                    sect = 0
+                    continue
+                mc = re.match(r'^#### 조합 (\d+)\s*[:：]\s*(.+?)\s*$', l)
+                if not mc:
+                    raise Bad('%s: 답변 절 머리 줄을 읽지 못했습니다: %s' % (src, l[:60]))
+                sect = int(mc.group(1))
+                if sect in combos:
+                    raise Bad('%s: 조합 %d 가 두 번 있습니다' % (src, sect))
+                combos[sect] = {'name': mc.group(2), 'table': [], 'answers': {}, 'next': None}
+                continue
+            mq = re.match(r'^\*\*(\d\.\d) (.+?\?)\*\*\s*$', l)
+            if mq:
+                q = mq.group(1)
+                qtext[q] = mq.group(2)
+                if sect == 0:
+                    if q not in ('1.1', '1.2') or q in p1:
+                        raise Bad('%s: Phase 1 문항 %s 가 잘못되었습니다' % (src, q))
+                    p1[q] = []
+                elif sect:
+                    if q in combos[sect]['answers']:
+                        raise Bad('%s: 조합 %d 문항 %s 답이 두 번 있습니다' % (src, sect, q))
+                    combos[sect]['answers'][q] = []
+                else:
+                    raise Bad('%s: 문항 %s 가 Phase 1 / 조합 머리 줄보다 먼저 나옵니다' % (src, q))
+                continue
+            if sect and l.startswith('|') and q is None:
+                combos[sect]['table'].append(l.rstrip())
+                continue
+            if q and l.strip():
+                (p1[q] if sect == 0 else combos[sect]['answers'][q]).append(l.strip())
+        if sorted(p1) != ['1.1', '1.2']:
+            raise Bad('%s: Phase 1 답(1.1, 1.2)이 없습니다' % src)
+        if sorted(combos) != [1, 2, 3]:
+            raise Bad('%s: 처방 조합이 1–3 이 아닙니다: %s' % (src, sorted(combos)))
+        t11 = ' '.join(p1['1.1'])
+        mref = re.match(r'^\[([^\]]+)\]\s*(.+)$', t11)
+        if not mref:
+            raise Bad('%s: 1.1 답이 "[의뢰] …" 로 시작하지 않습니다' % src)
+        for n, c in combos.items():
+            if len(c['table']) < 3:
+                raise Bad('%s: 조합 %d 처방 표가 비었습니다' % (src, n))
+            missing = [x for x in Q25 if x not in c['answers']]
+            if missing:
+                raise Bad('%s: 조합 %d 답이 없는 문항: %s' % (src, n, ', '.join(missing)))
+            for x in Q25:
+                c['answers'][x] = ' '.join(c['answers'][x]).strip()
+                if not c['answers'][x]:
+                    raise Bad('%s: 조합 %d 문항 %s 답이 비었습니다' % (src, n, x))
+            mn = re.match(r'^\[([^\]]+)\]\s*(.+)$', c['answers']['4.1'])
+            if not mn:
+                raise Bad('%s: 조합 %d 의 4.1 답이 "[다음 방문] …" 로 시작하지 않습니다' % (src, n))
+            c['next_raw'] = c['answers']['4.1']
+            c['next'], c['answers']['4.1'] = mn.group(1).strip(), mn.group(2).strip()
+        # independent copy: every answer is quoted by its scoring sections as '> **CDSS 답 x.y** …' (Phase 1 in '### 채점 — Phase 1',
+        # Phase 2–5 in '### 채점 — 조합 k: …')
+        quoted, cur = {}, None
+        for l in blk[a1:]:
+            if l.startswith('### 채점 — '):
+                cur = 0 if l.strip() == '### 채점 — Phase 1' else int(re.match(r'^### 채점 — 조합 (\d+)', l).group(1))
+                continue
+            mq = re.match(r'^> \*\*CDSS 답 (\d\.\d)\*\* (.+)$', l)
+            if mq and cur is not None:
+                quoted.setdefault((cur, mq.group(1)), set()).add(re.sub(r'\s+', ' ', mq.group(2)).strip())
+        want = {(0, '1.1'): t11, (0, '1.2'): ' '.join(p1['1.2'])}
+        for n, c in combos.items():
+            for x in Q25:
+                want[(n, x)] = c['next_raw'] if x == '4.1' else c['answers'][x]
+        for k, txt in want.items():
+            got = quoted.get(k)
+            if not got:
+                raise Bad('%s: 채점 절에 "> **CDSS 답 %s**" 인용이 없습니다 (%s)' % (src, k[1], 'Phase 1' if not k[0] else '조합 %d' % k[0]))
+            if got != {re.sub(r'\s+', ' ', txt).strip()}:
+                raise Bad('%s: 채점 절이 인용한 답 %s (%s)이 답변 절과 다릅니다' % (src, k[1], 'Phase 1' if not k[0] else '조합 %d' % k[0]))
+        out.append({'path': src, 'pid': pid, 'run': mr.group(1), 'model': model, 'exam': exam, 'record': record,
+                    'p1': {'1.1': (qtext['1.1'], mref.group(1).strip(), mref.group(2).strip()), '1.2': (qtext['1.2'], ' '.join(p1['1.2']).strip())},
+                    'qtext': qtext, 'combos': combos, 'quoted_checked': len(want)})
+    return out
+
+
 def parse_file(path):
-    """[report] of one file: a final report (one) or a Part document (one per block, in block order)."""
+    """[report] of one file: a final report (one), a Part document (one per block, in block order) or an all-model report."""
     lines = path.read_text(encoding='utf-8').split('\n')
+    m4 = _ALL4.match(lines[0])
+    if m4:
+        if m4.group(1) != m4.group(2):
+            raise Bad('%s: 제목의 환자 번호가 서로 다릅니다' % path)
+        return parse_all4(path, lines, m4.group(1))
     if re.match(r'^# E11_(P\d{3}) 최종 채점 보고\s*$', lines[0]):
         return [parse_report(path, lines, re.match(r'^# E11_(P\d{3})', lines[0]).group(1), 2, '')]
     if not re.match(r'^# Part [A-Z]+\b', lines[0]):

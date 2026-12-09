@@ -20,7 +20,10 @@ TargetKey). Which judgments physicians check is the set's choice (cases/sets/<id
 """
 import re
 
-from .common import PATIENT_RE, rel
+import json
+
+from . import gc_parse5
+from .common import PATIENT_RE, ROOT, rel
 
 SCOPE = 'AI audit flagged (△/✗) judgments only'
 _HEAD = re.compile(r'^# E11_(%s) · (.+?) 채점·감사 검증 자료' % PATIENT_RE)
@@ -337,6 +340,28 @@ def parse_part(path, lines, models, problems):
     return [u for u in units if u['run'] is not None]
 
 
+RULES_PATH = 'cases/expert/gc_rules.json'
+
+
+def load_rules(problems):
+    """The reviewed screen wording of the format-5 scoring rules ({sha1 of the report's text: text}; gc_parse5)."""
+    p = ROOT / RULES_PATH
+    if not p.exists():
+        return {}
+    try:
+        d = json.loads(p.read_text(encoding='utf-8'))
+    except ValueError as e:
+        problems.error(RULES_PATH, '채점 원칙 파일을 읽을 수 없습니다: %s [bad-rules-file]' % e)
+        return {}
+    out = {}
+    for h, r in (d.get('rules') or {}).items():
+        if gc_parse5.sha1(r.get('orig', '')) != h or not str(r.get('text', '')).strip():
+            problems.error(RULES_PATH, '채점 원칙 %s: orig 의 sha1 이 키와 다르거나 text 가 비었습니다 [stale-rule-text]' % h)
+            continue
+        out[h] = r['text'].strip()
+    return out
+
+
 def parse(path, models, problems):
     """Parse one report file. Returns [unit] with unit = {key, patient, model, run, items, conc, where, lines}.
 
@@ -350,6 +375,8 @@ def parse(path, models, problems):
     lines = path.read_text(encoding='utf-8').split('\n')
     if lines and _PART.match(lines[0]):
         return parse_part(path, lines, models, problems)
+    if lines and gc_parse5.HEAD.match(lines[0]):     # format 5 (set v9~): one patient, every CDSS model, three AI blocks
+        return gc_parse5.parse(path, lines, models, problems, rules=load_rules(problems))
     units, cur, elem, question = [], None, None, None
     qseen = {}
     in_table = False

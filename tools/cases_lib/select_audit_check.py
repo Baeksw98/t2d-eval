@@ -46,10 +46,23 @@ Strata = answer × combination × cell: gc.sampling.strata[Part][answer]["C<k>"]
 N = 0 included), so a judgment's weight is N/n; the items carry stratum (= the cell id), stratum_N, stratum_n.
 Order of gc.items[Part]: answer (the Part's first sequence), combination, then reading order (question numerically, element id) —
 the display order inside a chosen combination.
+
+Set v9~ (PI 2026-12-09 「각 조합별로 문항을 한 8개씩 … 판정이 갈리는곳은 다 들어가야하고요. 판정이 일치하는것도 일부」, answers
+「감점·감점 없음 반반」 and 「△ 하나 먼저, 나머지는 ✓」): "audit_check": {"disagree": "all", "agree": "verdict_half",
+"minor_first": 1, "total": 8}. Cells (scheme v9; Rater verdict met = 'Met (−1)' = code deducted = 감점):
+  major         the audit's final verdict differs from the AI Rater's (✗) — every one is taken (census)
+  met-minor     △ (same verdict), the AI Rater's verdict 감점          notmet-minor  △, 감점 없음
+  met-ok        ✓, 감점                                                notmet-ok     ✓, 감점 없음
+Per frame: every major; the other total − majors places are agreements, split between the AI Rater's verdicts 감점 / 감점
+없음 as evenly as possible (an odd place goes to the verdict that brings the frame's Rater verdicts, majors included, closer to
+half and half; a tie → the checkerboard parity of v8: 감점 when (combination − 1 + parity) is even); inside a verdict first
+"minor_first" △ judgments, then ✓ (each cell in sha256 rank order); a ✓ cell that runs out is filled with further △ of the
+same verdict, then the places go to the other verdict (reported).
 """
 from . import select_tracks
 
 AK_CELLS = ('major', 'minor-content', 'minor-quote', 'met-ok', 'notmet-ok')
+AK9_CELLS = ('major', 'met-minor', 'notmet-minor', 'met-ok', 'notmet-ok')    # scheme v9 (set v9~)
 OBJECTION_CELLS = ('major', 'minor-content', 'minor-quote')   # severity order
 OK_CELLS = ('met-ok', 'notmet-ok')
 QUOTE_CATEGORY = '인용 불일치'
@@ -60,6 +73,8 @@ CELL_TEXT = {
     'minor-quote': '감사 △ (인용 불일치)',
     'met-ok': '감사 ✓ · Rater Met (−1)',
     'notmet-ok': '감사 ✓ · Rater Not met (0)',
+    'met-minor': '감사 △ · Rater Met (−1)',
+    'notmet-minor': '감사 △ · Rater Not met (0)',
 }
 VERDICT_TXT = {'met': 'Not met (0)', 'deducted': 'Met (−1)'}
 
@@ -73,12 +88,27 @@ def audit_kind(audit, rater_verdict):
     return 'major' if m == 'major' and corr and corr != rater_verdict else 'minor'
 
 
-def cell_of(rec, k=0):
-    """The cell of one judgment (format-3 record) under its audit k (0 = the documents' audit 1)."""
+def is_v9(rule):
+    return isinstance(rule, dict) and rule.get('scheme') == 'v9'
+
+
+def cells_of_rule(rule):
+    return AK9_CELLS if is_v9(rule) else AK_CELLS
+
+
+def objection_cells(rule):
+    return ('major', 'met-minor', 'notmet-minor') if is_v9(rule) else OBJECTION_CELLS
+
+
+def cell_of(rec, k=0, rule=None):
+    """The cell of one judgment (format-3/5 record) under its audit k (0 = the documents' audit 1); rule = the set's rule
+    (scheme v9 → AK9_CELLS, else AK_CELLS)."""
     a = rec['audits'][k]
     kind = audit_kind(a, rec['rater']['verdict'])
     if kind == 'major':
         return 'major'
+    if is_v9(rule):
+        return ('met-' if rec['rater']['verdict'] == 'deducted' else 'notmet-') + ('minor' if kind == 'minor' else 'ok')
     if kind == 'minor':
         return 'minor-quote' if str(a.get('category') or '').strip() == QUOTE_CATEGORY else 'minor-content'
     return 'met-ok' if rec['rater']['verdict'] == 'deducted' else 'notmet-ok'
@@ -93,6 +123,8 @@ def rule_of(smp):
     err = rule_error(r)
     if err:
         raise ValueError(err)
+    if 'agree' in r:     # scheme v9
+        return {'scheme': 'v9', 'total': r['total'], 'minor_first': r.get('minor_first', 1), 'objections': r['total'], 'ok': r['total']}
     ok = r.get('ok', DEFAULT_RULE['ok'])
     return {'objections': r.get('objections', DEFAULT_RULE['objections']), 'ok': dict(ok) if isinstance(ok, dict) else ok,
             'total': r.get('total')}
@@ -105,6 +137,14 @@ def _nat(v):
 def rule_error(r):
     """'' or a Korean message when gc.sampling.audit_check is malformed. Two forms: {"objections": 6, "ok": {"met-ok": 1,
     "notmet-ok": 1}} (v7) or {"objections": 3, "ok": 1, "total": 4} (v8~: fixed number per combination, ✓ cell alternating)."""
+    if isinstance(r, dict) and ('agree' in r or 'disagree' in r):     # scheme v9
+        if set(r) - {'disagree', 'agree', 'minor_first', 'total'} or r.get('disagree') != 'all' or r.get('agree') != 'verdict_half':
+            return '"gc.sampling.audit_check" (v9 형식) 은 {"disagree": "all", "agree": "verdict_half", "minor_first": 1, "total": 8} 이어야 합니다'
+        if not _nat(r.get('total')) or r['total'] < 1:
+            return '"gc.sampling.audit_check.total" 은 1 이상의 정수여야 합니다 — 받은 값 %r' % (r.get('total'),)
+        if not _nat(r.get('minor_first', 1)):
+            return '"gc.sampling.audit_check.minor_first" 는 0 이상의 정수여야 합니다'
+        return ''
     if not isinstance(r, dict) or set(r) - {'objections', 'ok', 'total'}:
         return ('"gc.sampling.audit_check" 는 {"objections": 6, "ok": {"met-ok": 1, "notmet-ok": 1}} 또는 '
                 '{"objections": 3, "ok": 1, "total": 4} 형식이어야 합니다')
@@ -160,7 +200,7 @@ def _why(rec, cell, k, pos, size):
     extra = ''
     if cell == 'major':
         extra = ' %s → %s' % (VERDICT_TXT[rec['rater']['verdict']], VERDICT_TXT[a['corrected']])
-    elif cell == 'minor-content' and a.get('category'):
+    elif cell in ('minor-content', 'met-minor', 'notmet-minor') and a.get('category'):
         extra = ' [%s]' % a['category']
     return '%s · %s%s · 순위 %d/%d' % (cell, CELL_TEXT[cell], extra, pos, size)
 
@@ -202,10 +242,59 @@ def _alt_take(answer, combo, by, rule, parity, notes, pid):
     return take
 
 
+def _v9_take(answer, combo, by, rule, parity, notes, pid):
+    """Scheme v9 (see the module docstring): {cell: n} for one frame."""
+    total = rule['total']
+    take = {c: 0 for c in AK9_CELLS}
+    take['major'] = min(total, len(by['major']))
+    if len(by['major']) > total:
+        notes.append('Part %s %s C%d: ✗ %d건이 한도 %d건보다 많아 순위가 높은 %d건만 골랐습니다' % (pid, answer, combo, len(by['major']), total, total))
+    maj_d = sum(1 for r in by['major'][:take['major']] if r['rater']['verdict'] == 'deducted')
+    maj_m = take['major'] - maj_d
+    room = total - take['major']
+    avail = {'met': len(by['met-minor']) + len(by['met-ok']), 'notmet': len(by['notmet-minor']) + len(by['notmet-ok'])}
+    a, b = room // 2, room // 2           # agreements 감점 (met-*) / 감점 없음 (notmet-*)
+    if room % 2:
+        gap_if_met = abs((maj_d + a + 1) - (maj_m + b))
+        gap_if_not = abs((maj_d + a) - (maj_m + b + 1))
+        if gap_if_met < gap_if_not or (gap_if_met == gap_if_not and (combo - 1 + parity) % 2 == 0):
+            a += 1
+        else:
+            b += 1
+    # a verdict with too few agreements gives its places to the other
+    if a > avail['met']:
+        b += a - avail['met']
+        notes.append('Part %s %s C%d: 감점 일치 판정이 %d건뿐이라 %d건을 감점 없음에서 더 골랐습니다' % (pid, answer, combo, avail['met'], a - avail['met']))
+        a = avail['met']
+    if b > avail['notmet']:
+        extra = min(b - avail['notmet'], avail['met'] - a)
+        notes.append('Part %s %s C%d: 감점 없음 일치 판정이 %d건뿐이라 %d건을 감점에서 더 골랐습니다' % (pid, answer, combo, avail['notmet'], extra))
+        a += extra
+        b = avail['notmet']
+    for v, n in (('met', a), ('notmet', b)):
+        mi, ok = v + '-minor', v + '-ok'
+        take[mi] = min(rule['minor_first'], len(by[mi]), n)
+        take[ok] = min(n - take[mi], len(by[ok]))
+        more = n - take[mi] - take[ok]
+        if more > 0:
+            take[mi] += min(more, len(by[mi]) - take[mi])
+            notes.append('Part %s %s C%d: %s ✓ 가 모자라 △ 를 더 골랐습니다' % (pid, answer, combo, '감점' if v == 'met' else '감점 없음'))
+    got = sum(take.values())
+    if got < total:
+        notes.append('Part %s %s C%d: 판정이 %d건뿐이라 %d건을 덜 골랐습니다' % (pid, answer, combo, sum(len(x) for x in by.values()), total - got))
+    return take
+
+
 def select_block(answer, combo, recs, smp, rule, k, notes, pid, parity=0):
     """One answer × combination. recs = its frame; parity = the answer's checkerboard parity (alternating form only).
     Returns (picked [(rec, cell, position in the cell)], strata {cell: {N, n}})."""
     seed = smp['seed']
+    if is_v9(rule):
+        by = {c: sorted((r for r in recs if cell_of(r, k, rule) == c), key=lambda r: (select_tracks.rank(seed, r['id']), r['id']))
+              for c in AK9_CELLS}
+        take = _v9_take(answer, combo, by, rule, parity, notes, pid)
+        picked = [(r, c, pos) for c in AK9_CELLS for pos, r in enumerate(by[c][:take[c]], 1)]
+        return picked, {c: {'N': len(by[c]), 'n': take[c]} for c in AK9_CELLS}
     by = {c: sorted((r for r in recs if cell_of(r, k) == c), key=lambda r: (select_tracks.rank(seed, r['id']), r['id']))
           for c in AK_CELLS}
     if rule.get('total'):
@@ -270,6 +359,9 @@ def select_part(part, units3, smp, cx, k, n_combos, notes):
             if not picked:
                 notes.append('Part %s %s C%d: 고를 판정이 없습니다 (이 조합을 고르면 확인할 판정이 없음)' % (pid, answer, combo))
             for r, c, pos in sorted(picked, key=lambda x: select_tracks.reading_key(x[0])):
+                if cx is None:       # set v9~: no complexity ratings for the new rubric (metadata only, never used to select)
+                    items.append({'id': r['id'], 'cell': c, 'why': _why(r, c, k, pos, st[c]['N'])})
+                    continue
                 rating = cx.get((r['patient'], r['element']))
                 if rating is None:
                     raise ValueError('복잡도 평정이 없습니다: %s × %s (cases/expert 복잡도 파일)' % (r['patient'], r['element']))

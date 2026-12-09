@@ -32,7 +32,7 @@ every guideline reference gets 'seg' = the passage(s) its quote is taken from (g
 """
 import copy
 
-from . import gc_parse, guideline, peers, select_audit_check, select_tracks
+from . import gc_parse, gc_parse5, guideline, peers, select_audit_check, select_tracks
 
 KINDS = ('main', 'rater_compare', 'audit_compare', 'audit_check')
 PREFIXED = ('rater_compare', 'audit_compare')   # the comparison kinds = the pilot Parts (unit/item keys prefixed, 'left')
@@ -91,6 +91,25 @@ def _slim_audit(a):
     if isinstance(a.get('refs'), list):
         a.pop('evidence', None)
     return a
+
+
+def _ev5_translate(it, translations, problems, where, stats):
+    """Format 5: 'tr' (the Korean translation) on every English guideline evidence entry of the item's three blocks; a missing
+    translation → [missing-translation] (translations {sha1 of the quote: {'en', 'ko'}}; None = the set has none → error too)."""
+    blocks = [it['rater']] + [a for a in it.get('audits') or []] + [a['indep'] for a in it.get('audits') or [] if a.get('indep')]
+    for b in blocks:
+        for e in b.get('ev') or []:
+            if e.get('kind') != 'guide':
+                continue
+            h = gc_parse5.sha1(e['quote'])
+            t = (translations or {}).get(h)
+            if not t or t.get('en') != e['quote'] or not str(t.get('ko', '')).strip():
+                problems.error(where, '판정 %s: 가이드라인 근거 %s 의 국문 번역이 없습니다 (sha1 %s) [missing-translation]' % (it['id'], e['id'], h),
+                               'cases/expert/gc_translations_v9.json 의 "quotes" 에 넣으세요')
+                stats['not_found'] += 1
+                continue
+            e['tr'] = t['ko']
+            stats['found'] += 1
 
 
 def build(man, models, units3, rc_units, expert_sources, problems, where, n_combos=None, translations=None):
@@ -239,6 +258,16 @@ def build(man, models, units3, rc_units, expert_sources, problems, where, n_comb
                                'r2_audit_mark': a2['mark'], 'r2_audit_corrected': a2.get('corrected'),
                                'final': rec['rater']['verdict']})
                     lines[iid] = {'row': pair['line'], 'element': pair['line'], 'question': pair['line']}
+                if rec.get('fmt') == 5:
+                    # format 5 (set v9~): every block cites its own evidence with its source and page — no element-level source map
+                    # and no peers (the screen shows each block's evidence as written); the Korean translation of each English
+                    # guideline quote (gc.expert.translations, keyed by the quote's sha1) is put on the entry as 'tr'
+                    _ev5_translate(it, translations, problems, where, stats)
+                    it.update({'kind': kind, 'cell': x['cell'], 'stratum': x['cell'], 'stratum_N': st['N'], 'stratum_n': st['n']})
+                    lines[iid] = (u3.get('lines') or {}).get(x['id'], {})
+                    items.append(it)
+                    bitems.append(bk)
+                    continue
                 # the element's guideline source: one map per element (the same for every patient)
                 el = rec['element']
                 smap = guideline.source_map(rec['source'], el, expert_sources, problems, where)
@@ -341,7 +370,7 @@ def _ak_check(part, answer, x, rec, k, strata, seen, n_combos, problems, where, 
         problems.error(where, 'gc.items.%s 의 판정 %s: gc.sampling.eligible "%s" 을 만족하지 않습니다 [not-eligible]' % (
             pid, x['id'], smp.get('eligible')), 'python3 tools/select_gc_items.py --set <세트> --write 로 다시 만드세요')
         return None
-    cell = select_audit_check.cell_of(rec, k)
+    cell = select_audit_check.cell_of(rec, k, _ak_rule({'sampling': smp}))
     if x.get('cell') != cell:
         problems.error(where, 'gc.items.%s 의 판정 %s: cell "%s" 이 보고서와 다릅니다 (보고서로는 "%s") [cell-mismatch]' % (
             pid, x['id'], x.get('cell'), cell), 'python3 tools/select_gc_items.py --set <세트> --write 로 다시 만드세요')
@@ -391,11 +420,11 @@ def _ak_complete(part, answers, seen, n_combos, rule, strata, problems, where, u
                     problems.error(where, 'Part %s: %s 조합 %d 의 판정이 %d건입니다 — 규칙은 조합마다 %d건 (gc.sampling.audit_check.total) [wrong-count]' % (
                         pid, a, c, n, min(rule['total'], len(fr))), 'python3 tools/select_gc_items.py --set <세트> --write 로 다시 만드세요')
                 if fr is not None:
-                    want_n = {cell: 0 for cell in select_audit_check.AK_CELLS}
+                    want_n = {cell: 0 for cell in select_audit_check.cells_of_rule(rule)}
                     for r in fr:
-                        want_n[select_audit_check.cell_of(r, k)] += 1
+                        want_n[select_audit_check.cell_of(r, k, rule)] += 1
                     badN = ['%s N %s (문서로는 %d)' % (cell, (rec_st.get(cell) or {}).get('N', '없음'), want_n[cell])
-                            for cell in select_audit_check.AK_CELLS
+                            for cell in select_audit_check.cells_of_rule(rule)
                             if (rec_st.get(cell) or {}).get('N', 0 if cell not in rec_st else None) != want_n[cell]]
                     if badN:
                         problems.error(where, 'Part %s: %s 조합 %d 의 gc.sampling.strata N 이 Part 문서의 판정 수와 다릅니다: %s [stratum-N-mismatch]' % (
@@ -403,6 +432,18 @@ def _ak_complete(part, answers, seen, n_combos, rule, strata, problems, where, u
             if not n:
                 problems.error(where, 'Part %s: CDSS 답변 %s 의 조합 %d 에 고른 판정이 없습니다 — 평가자가 이 조합을 고르면 확인할 판정이 없습니다 [empty-combination]' % (
                     pid, a, c), 'python3 tools/select_gc_items.py --set <세트> --write 로 다시 만드세요')
+                continue
+            if select_audit_check.is_v9(rule):    # set v9~: every ✗ of the frame is taken (census); the count is checked above
+                if fr is not None:
+                    n_major = sum(1 for r in fr if select_audit_check.cell_of(r, k, rule) == 'major')
+                    if got.get('major', 0) != min(n_major, rule['total']):
+                        problems.error(where, 'Part %s: %s 조합 %d 의 ✗ 판정 %d건 중 %d건만 골랐습니다 — ✗ 는 모두 넣습니다 [major-not-census]' % (
+                            pid, a, c, n_major, got.get('major', 0)), 'python3 tools/select_gc_items.py --set <세트> --write 로 다시 만드세요')
+                rec_st = (strata.get(a) or {}).get('C%d' % c) or {}
+                bad = sorted(cell for cell in set(got) | set(rec_st) if (rec_st.get(cell) or {}).get('n', 0) != got.get(cell, 0))
+                if bad:
+                    problems.error(where, 'Part %s: %s 조합 %d 의 gc.sampling.strata n 이 고른 판정 수와 다릅니다: %s [stratum-mismatch]' % (
+                        pid, a, c, ', '.join(bad)), 'python3 tools/select_gc_items.py --set <세트> --write 로 다시 만드세요')
                 continue
             obj = sum(v for cell, v in got.items() if cell in select_audit_check.OBJECTION_CELLS)
             ok = n - obj

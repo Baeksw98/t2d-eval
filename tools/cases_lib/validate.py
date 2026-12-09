@@ -131,11 +131,13 @@ def manifest(m, path, models, problems):
                         ', '.join(badf[:5])), 'python3 tools/select_gc_items.py --set <세트> --write 로 다시 만드세요')
         if gc.get('verdict_style') not in (None, '', 'criterion', 'deduct'):
             problems.error(where, '"gc.verdict_style" 는 "", "criterion" 또는 "deduct" 이어야 합니다 [bad-verdict-style]')
-        if gc.get('screen') not in (None, '', 'ak8'):
-            problems.error(where, '"gc.screen" 은 "" 또는 "ak8" 이어야 합니다 [bad-screen]')
+        if gc.get('screen') not in (None, '', 'ak8', 'ak9'):
+            problems.error(where, '"gc.screen" 은 "", "ak8" 또는 "ak9" 이어야 합니다 [bad-screen]')
         elif gc.get('screen') and not (isinstance(gc.get('parts'), list) and gc['parts'] and all(
                 isinstance(p, dict) and p.get('kind') == 'audit_check' for p in gc['parts'])):
-            problems.error(where, '"gc.screen": "ak8" 은 Part 가 모두 audit_check 인 세트에만 씁니다 [bad-screen]')
+            problems.error(where, '"gc.screen": "%s" 은 Part 가 모두 audit_check 인 세트에만 씁니다 [bad-screen]' % gc.get('screen'))
+        if gc.get('show_minutes') not in (None, True, False):
+            problems.error(where, '"gc.show_minutes" 는 true 또는 false 여야 합니다 [bad-minutes]')
         out['gc'] = {
             'per_session': _int(gc.get('per_session', out['ca']['per_session']), where, 'gc.per_session', problems),
             'minutes_per_item': mpi,
@@ -148,8 +150,12 @@ def manifest(m, path, models, problems):
             # 판정 이름: '' = 충족 / 감점 (v1–v3) · 'criterion' = 감점 기준 Not met (0) / Met (−1) (보고서 문구, v4–v7) ·
             #   'deduct' = 감점 없음 / 감점 (v8~, PI 2026-12-07 「Met 은 감점 … not Met은 감점없음」). code 는 같음
             'verdict_style': gc.get('verdict_style') if gc.get('verdict_style') in ('', 'criterion', 'deduct') else '',
-            # 화면 세대: '' = 세트의 kind 대로 · 'ak8' = 세트 v8~ 의 audit_check 화면 (gc/gc.js isAK8)
-            'screen': gc.get('screen') if gc.get('screen') == 'ak8' else '',
+            # 화면 세대: '' = 세트의 kind 대로 · 'ak8' = 세트 v8~ 의 audit_check 화면 (gc/gc.js isAK8) · 'ak9' = 세트 v9~
+            #   (형식 5 보고서: AI 채점과 AI 감사가 각자의 감점 근거·인용 근거, 감사의 독립 채점; gc/gc.js isAK9 — isAK8 도 참)
+            'screen': gc.get('screen') if gc.get('screen') in ('ak8', 'ak9') else '',
+            # 예상 시간 표시 (세트 v9~ PI 2026-12-09 「예상시간은 굳이 넣지마세요」): false → Part 의 minutes 를 null 로 (시작 화면 ·
+            #   첫 화면 · QR 어디에도 시간을 쓰지 않음)
+            'show_minutes': gc.get('show_minutes') is not False,
         }
         if tracks:
             g = out['gc']
@@ -261,7 +267,7 @@ def _audit_check_rules(gc, g, where, problems):
     if gc.get('combo_groups') is not None:
         problems.error(where, '"gc.combo_groups" 는 audit_check 세트에 쓰지 않습니다 (평가자가 답변마다 조합을 고름) [combo-groups-with-audit-check]',
                        'gc.combo_groups 를 지우세요')
-    if g.get('minutes_per_choice') is None:
+    if g.get('minutes_per_choice') is None and g.get('show_minutes', True):
         problems.error(where, '"gc.minutes_per_choice" (조합 고르기 1회당 예상 분, 예: 2.5) 가 필요합니다 — audit_check Part 의 예상 시간에 씁니다 [bad-minutes]')
     smp = g.get('sampling') or {}
     if smp.get('audit_check') is not None:

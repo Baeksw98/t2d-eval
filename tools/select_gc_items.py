@@ -303,14 +303,19 @@ def main_audit_check(argv, sid, path, man, units, models, probs):
             print('오류:', e, file=sys.stderr)
         return 1
     n_combos = {k: len(o.get('combinations') or []) for k, o in outputs.items()}
-    _d, cx = select_tracks.load_complexity(common.ROOT / 'cases' / man['gc']['sampling']['complexity'])
+    cx = None   # set v9~: no complexity ratings (sampling.complexity absent)
+    if man['gc']['sampling'].get('complexity'):
+        _d, cx = select_tracks.load_complexity(common.ROOT / 'cases' / man['gc']['sampling']['complexity'])
     try:
         items, strata, notes = select_audit_check.select(man, units, cx, n_combos)
     except ValueError as e:
         print('오류:', e, file=sys.stderr)
         return 1
     rule = select_audit_check.rule_of(man['gc']['sampling'])
-    if rule.get('total'):
+    if select_audit_check.is_v9(rule):
+        print('규칙 (v9): 조합마다 정확히 %d건 = ✗ 모두 + 일치 판정을 AI 채점 판정 감점 / 감점 없음 반반 (각각 △ %d건 먼저, 나머지 ✓) · seed %r' % (
+            rule['total'], rule['minor_first'], man['gc']['sampling']['seed']))
+    elif rule.get('total'):
         print('규칙: 조합마다 정확히 %d건 = 이의(✗ → △ 내용 → △ 인용) 최대 %d건 + 감사 ✓ %d건 (met-ok / notmet-ok 번갈아), '
               '이의가 모자라면 ✓ 로 채움 · seed %r' % (rule['total'], rule['objections'], rule['ok'], man['gc']['sampling']['seed']))
     else:
