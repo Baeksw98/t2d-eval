@@ -5550,7 +5550,8 @@
   // ③ AI 감사 (ak9, 질문 1에 답하면 열림): 표시 + 한 줄 (✗ 보정 전 → 후 · △ · ✓) → 감사 사유 → AI 채점의 잘못 → [감점 근거] [인용 근거 n]
   //   [감사의 독립 채점]
   function ak9AuditStepHTML(item, out) {
-    var a = auditOf(item, 1), expl = screenTerms(a.explanation || '').trim(), cond = ak9CondHTML(a, item), cites = ak9CiteList(a), ind = a.indep;
+    var a = auditOf(item, 1), expl = screenTerms(a.explanation || '').trim(), cond = ak9CondHTML(a, item), cites = ak9CiteList(a),
+      ind = isMod() ? null : a.indep;   // 세트 v11~ (PI 2026-12-11): 「감사의 독립 채점」은 화면에 두지 않음 — AI 감사가 안에서 혼자 추론할 때 만드는 것 (자료는 그대로)
     var tg = (cond ? akTglHTML('critA', t('gc.ak9.tglCond'), 0) : '') + (cites.length ? akTglHTML('a', t('gc.ak9.tglCite'), cites.n) : '') +
       (ind ? akTglHTML('ind', t('gc.ak9.tglInd'), 0) : '');
     return idNamesHTML(stepHTML(3, 'gc-audit gc-ak-audit gc-ak9 ' + markOf(a.mark).key, stepHeadHTML(3, esc(t('gc.audit.title')), '', mkHTML(a.mark)) +

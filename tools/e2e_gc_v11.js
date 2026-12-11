@@ -72,6 +72,9 @@ async function answerItem(R) {
   await page.waitForSelector('#gcQ1 [data-q1="1"]');
   await page.click('#gcQ1 [data-q1="1"]');
   await page.waitForSelector('#gcQ2 [data-q2="1"]');
+  // PI 2026-12-11: 「감사의 독립 채점」 is not on the screen (no panel, no toggle, no wording in the judgment page)
+  R.indSeen = (R.indSeen || 0) + await page.evaluate(() => (document.getElementById('gcAkInd') ? 1 : 0) + Array.from(document.querySelectorAll('#main .gc-ak-tgls button')).filter(b => /독립|independent/i.test(b.textContent)).length + (/독립 채점|independent scoring/i.test(document.getElementById('main').innerText) ? 1 : 0));
+  R.indN = (R.indN || 0) + 1;
   await page.click('#gcQ2 [data-q2="1"]');
   await sleep(150);
 }
@@ -226,6 +229,7 @@ async function flow(R) {
   await sleep(500);
   s = await state(page);
   eq(N + 'summary → 「조합 더 평가하기」 opens that answer\'s combination page', [s.step.u, stepName(s.step), s.screen], [1, 'choice', 'eval']);
+  ok(N + 'the audit\'s independent scoring is never on the screen (' + R.indN + ' judgments seen)', R.indSeen === 0 && R.indN >= 15, [R.indSeen, R.indN]);
   ok(N + 'no page errors', !R.errs.length, R.errs);
 }
 

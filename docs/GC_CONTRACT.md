@@ -34,7 +34,7 @@ choose a card + 「계속」 to start, 5 judgments per combination, further comb
 Every set (v11 and sessions of the archived sets): an unfinished session first asks 「이어서 하기」 / 「처음부터 다시 하기」 ("Restart
 (처음부터 다시)").
 
-## Set v11 — modular flow, 5 judgments per combination (site `gc-v11.1`, backend `2026-12-09.gc-backend-v9.6`, **repaste needed**)
+## Set v11 — modular flow, 5 judgments per combination (site `gc-v11.2`, backend `2026-12-09.gc-backend-v9.6`, **repaste needed**)
 
 **Status:** built 2026-12-09 at the PI's request of that day (5 judgments per answer × combination; the physician evaluates as many
 combinations as they like; patient record first; regimens always visible; choose a combination, then 「계속」 starts it), frozen and made the
@@ -82,6 +82,11 @@ active GC set the same day (`cases/active.json` = `{ "set": "v4", "gc_set": "v11
   evaluated combinations (`gc_acCurrent_(G, CH, evaluated)`); design note `GC_AC_DESIGN_` v11 (`zeroOk [9,132]`, `zeroObj [1,4]`); v10 is
   an alias of v9. Codebook `Flow` row. A physician who evaluates more combinations adds judgments; weights are N/n per cell as before, so
   the estimates hold only for combinations the physicians chose (non-random, as v7–v10). Tests: `tools/test_gc_v9.js` section 11.
+- **No 「감사의 독립 채점」 on the screen** (PI 2026-12-11, site `gc-v11.2`: it can confuse — it stays what the AI audit produces by itself while reasoning):
+  ③ shows only 「감점 근거」 and 「인용 근거 n」 (`ak9AuditStepHTML`: `ind = isMod() ? null : a.indep`; v9/v10 screens unchanged). The data (`indep` in
+  `gc_items.js`, 60 entries) is untouched — v11 is frozen — and `opened.indep` is always 0. The audit's instructions in 「채점 기준 전체」 →
+  「AI 감사가 받은 지시」 still describe its steps (1단계 독립 채점 → 2단계 감사) because they are what the AI received; an open PI option is to
+  hide that part in a later set. No repaste (site only).
 - **Time:** none anywhere (as v9). QR / landing texts need no change.
 - **Tests:** `tools/e2e_gc_v11.js` (preview mode on any mock: `iphone` · `se-dark` · `ipad-dark` · `en` · `resume`; run it with
   `--run=<name> --shots=<dir>`). Preview `/gc/?preview=v11`.

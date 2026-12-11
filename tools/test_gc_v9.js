@@ -2448,7 +2448,7 @@ function wantRow(C, ph, m, a, itemOrder) {
   const V = setJson('v11');
   const PART = {};
   V.parts.forEach(p => { PART[p.id] = p; });
-  const APP = '2026-12-09.gc-v11.1';
+  const APP = '2026-12-11.gc-v11.2';
   let tick = 0;
   const T = () => iso(70000000 + 1000 * (++tick));
   const e = makeEnv({ active: 'v11' });
