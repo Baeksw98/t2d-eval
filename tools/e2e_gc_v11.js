@@ -12,6 +12,7 @@ const path = require('path');
 
 const BASE = (process.argv.slice(2).find(a => /^https?:/.test(a)) || 'http://localhost:8123').replace(/\/$/, '');
 const only = (process.argv.find(a => a.startsWith('--run=')) || '').slice(6);
+const LIVE = process.argv.includes('--live');   // be-mod against the real site + real backend (test=1 → IsTest rows): the sheets are read by hand afterwards
 const SHOTS = (process.argv.find(a => a.startsWith('--shots=')) || '').slice(8);
 const SET = 'v11';
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -254,6 +255,12 @@ async function resume(R) {
 /** backend mode (a mock whose gc_set is v11): a real session through the real backend code (v9.6) */
 async function beMod(R) {
   const page = R.page, N = '[' + R.name + '] ';
+  const NET = [];
+  if (LIVE) {
+    const t0 = Date.now();
+    page.on('response', async r => { if (/script\.google(usercontent)?\.com/.test(r.url()) && r.request().method() === 'POST') { let b = ''; try { b = (await r.text()).slice(0, 90); } catch (e) { b = 'ERR ' + e.message; } NET.push(`${Math.round((Date.now() - t0) / 1000)}s ${r.status()} ${b}`); } });
+    page.on('requestfailed', r => { if (/script\.google/.test(r.url())) NET.push(`${Math.round((Date.now() - t0) / 1000)}s FAILED ${r.failure() && r.failure().errorText}`); });
+  }
   await start(R, { part: 'A' });
   await sleep(450); await page.click('[data-act="next"]'); await waitNav(R);                 // record → combinations
   await pickGo(R, 2);                                                                       // answer 1: combination 2
@@ -266,20 +273,39 @@ async function beMod(R) {
   await page.click('[data-act="mod-next"]'); await waitNav(R);                              // 평가 마치기 → summary
   let s = await state(page);
   eq(N + 'summary with 15 judgments', [s.screen, s.nJudg], ['final', 15]);
-  await page.waitForSelector('[data-act="submit"]', { timeout: 5000 }).catch(() => {});
-  const sub = await page.$('[data-act="submit"]');
-  ok(N + 'the summary has a submit button', !!sub);
-  await sub.click();
-  await page.waitForFunction(() => window.__GC_APP__.state().screen === 'done', null, { timeout: 15000 }).catch(() => {});
+  await page.waitForSelector('#submitBtn', { timeout: 5000 }).catch(() => {});
+  ok(N + 'the summary has a submit button', !!(await page.$('#submitBtn')));
+  // the end items (선생님 background questions) must be answered before the session can be submitted
+  const fields = await page.$$eval('#endItems .seg[data-field]', els => els.map(e => e.getAttribute('data-field')));
+  for (const [i, f] of fields.entries()) await page.click(`#endItems .seg[data-field="${f}"] button >> nth=${(i + 2) % 5}`);
+  await sleep(450);
+  await page.click('#submitBtn');
+  const done = await page.waitForFunction(() => window.__GC_APP__.state().screen === 'done', null, { timeout: 15000 }).then(() => true, () => false);
+  ok(N + 'the session reached the done screen (' + fields.length + ' end items answered)', done);
   await sleep(2500);
+  if (LIVE) {
+    // real backend: wait until the outbox is empty (the POSTs went through and the backend answered v9.6), then print the session
+    let left = -1;
+    for (let i = 0; i < 120; i++) {
+      left = await page.evaluate(() => { try { return (window.__GC_APP__.state().outbox || []).length; } catch (e) { return -1; } });   // the session's own outbox (S.outbox)
+      if (left === 0) break;
+      await sleep(1500);
+    }
+    if (left !== 0) console.log('NET ' + NET.join('\n NET '), '\nSTATE', JSON.stringify(await page.evaluate(() => { const st = window.__GC_APP__.state(); return { net: st.net, outbox: (st.outbox || []).map(o => o.action), metrics: st.metrics && st.metrics.send_failures }; })));
+    ok(N + 'live: nothing left in the outbox (every answer was accepted by the backend)', left === 0, left);
+    const info = await page.evaluate(() => { const st = window.__GC_APP__.state(); return { id: st.session_id || st.sid || st.id, keys: Object.keys(st).filter(k => /id$/i.test(k)), ev: (st.evaluator || {}).code }; });
+    console.log('LIVE-SESSION ' + JSON.stringify(info));
+    ok(N + 'no page errors', !R.errs.length, R.errs);
+    return;
+  }
   const sh = await (await fetch(BASE + '/__sheets?app=gc')).json();
   const rows = (n) => { const t = sh[n]; if (!t) return []; const h = t[0]; return t.slice(1).map(r => Object.fromEntries(h.map((c, i) => [c, r[i]]))); };
   const ch = rows('GC_Choices'), jd = rows('GC_Judgments'), se = rows('GC_Sessions');
   eq(N + 'GC_Choices: one row per evaluated combination (3), Flow = mod', [ch.length, ch.every(r => r.Flow === 'mod'), ch.map(r => Number(r.ChosenCombo)).sort()], [3, true, [1, 2, 3]]);
   eq(N + 'GC_Judgments: 15 rows', jd.length, 15);
-  ok(N + 'GC_Sessions: ItemsDone 15, ItemsSwitched 0, status done', se.length === 1 && Number(se[0].ItemsDone) === 15 && Number(se[0].ItemsSwitched || 0) === 0, se.map(r => [r.ItemsDone, r.ItemsTotal, r.ItemsSwitched, r.Status]));
-  const left = await page.evaluate(() => { try { return Object.keys(JSON.parse(localStorage.getItem('gc:state:v2:unsent') || '[]')).length; } catch (e) { return -1; } });
-  ok(N + 'nothing left in the outbox', left <= 0, left);
+  ok(N + 'GC_Sessions: ItemsDone 15, ItemsSwitched 0, status done', se.length === 1 && Number(se[0].ItemsDone) === 15 && Number(se[0].ItemsSwitched || 0) === 0 && /done|complete/i.test(String(se[0].Status)), se.map(r => [r.ItemsDone, r.ItemsTotal, r.ItemsSwitched, r.Status]));
+  const left = await page.evaluate(() => { try { return (window.__GC_APP__.state().outbox || []).length + Object.keys(JSON.parse(localStorage.getItem('gc:state:v2:unsent') || '[]')).length; } catch (e) { return -1; } });
+  ok(N + 'nothing left in the outbox (the session\'s own + the restart queue)', left === 0, left);
   ok(N + 'no page errors', !R.errs.length, R.errs);
 }
 
