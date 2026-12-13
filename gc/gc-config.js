@@ -11,11 +11,12 @@
 window.GC_CONFIG = {
   // GC 웹 앱 URL (…/exec, gas/GcCode.gs 를 배포한 별도 Apps Script 프로젝트). 2026-12-05: 백엔드 v8 을 같은 프로젝트·같은
   // 시트의 새 배포로 올리고 그 주소로 바꿈 (이전 주소 …AKfycbxOt_v1…/exec 는 v5 로, …AKfycbwTGhPC3…/exec 는 v4 로 남아 있으며
-  // 더 이상 쓰지 않음). 비우면 테스트 모드(응답은 이 기기에만 저장).
-  ENDPOINT: 'https://script.google.com/macros/s/AKfycbwP_zsz4_MkJzbQxjFzRgGrmaHXVL_uaRLJ659Fx13Q21Kqrs5IqMKfBou6lfvXJMK5RQ/exec',
+  // 더 이상 쓰지 않음). 2026-12-13: 백엔드 v9.6 을 같은 프로젝트·같은 시트의 새 배포로 올리고 그 주소로 바꿈(…AKfycbwP_zsz4…/exec 는 v8 로
+  // 남아 있으며 더 이상 쓰지 않음). 비우면 테스트 모드(응답은 이 기기에만 저장).
+  ENDPOINT: 'https://script.google.com/macros/s/AKfycbwoIVunoyVO7DWCpb_oKvarF8G5sg8h_uErdUIrj_Jl2JV-K251jvWoIinBdPCYN9TICg/exec',
 
   STUDY_ID: 'T2D-GC-2026',
-  APP_VERSION: '2026-12-11.gc-v11.2',
+  APP_VERSION: '2026-12-13.gc-v11.3',
   // 응답의 instrument_version: 세트의 AI 감사 수로 고릅니다 (감사 1개 = v3 문항, 감사 2개 = v4 문항, 감사 2개 + 판정의 audit_first
   // (세트 v5~) = '2o' v4.1 문항: 두 감사의 제시 순서를 판정마다 균형 있게 바꿈). 없으면 INSTRUMENT_VERSION. 백엔드는 300자까지 저장
   // (백엔드 v9~; v8 이하는 120자).

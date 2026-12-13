@@ -74,7 +74,7 @@
 - Payload values stay canonical (Korean label + code) in any UI language; every payload carries `ui_lang` and `set_id`.
 
 ## Backends and redeploys
-- `gas/Code.gs` (CA, `BACKEND_VERSION …ca-backend-v6`) and `gas/GcCode.gs` (GC, `GC_BACKEND_VERSION 2026-12-09.gc-backend-v9.6`; deployed: v8 (`/exec` checked 2026-12-07) — **paste v9.6** (contains v9–v9.5; until a
+- `gas/Code.gs` (CA, `BACKEND_VERSION …ca-backend-v6`) and `gas/GcCode.gs` (GC, `GC_BACKEND_VERSION 2026-12-09.gc-backend-v9.6`; **deployed: v9.6 since 2026-12-13 as a new deployment** (`gc/gc-config.js` ENDPOINT `…AKfycbwoIVunoy…/exec`, same project and sheet; the old `…AKfycbwP_zsz4…/exec` still answers v8 and is no longer used) (contains v9–v9.5; until a
   v9.3+ is deployed the site keeps every v7/v8/v9/v10 answer in the evaluator's outbox, and a v11 (`flow: "mod"`) answer until v9.6 is), see GC set v11) are generated with
   `python3 tools/build_gas.py` (run by build_cases). The PI pastes a generated file into Apps Script and redeploys it by hand, so always
   say whether a change needs a redeploy:
@@ -188,7 +188,7 @@
     screen), a continuation goes back to its draft with the previous Part's unsent answers (`settleStarting`); 「이전 검증 이어서 하기」
     parks a session another tab stored meanwhile instead of overwriting it (contract "Sessions of an archived set").
 - **GC = set v11 (built, frozen and live 2026-12-09; PI request 2026-12-09: 5 judgments per answer × combination, modular flow;
-  `docs/GC_CONTRACT.md` "Set v11", site `gc-v11.2`, instrument `ak11`, backend v9.6 — repaste needed):** v9/v10's report and Parts (P051; Part A
+  `docs/GC_CONTRACT.md` "Set v11", site `gc-v11.3` (= v11.2 + the v9.6 endpoint), instrument `ak11`, backend v9.6 — deployed 2026-12-13):** v9/v10's report and Parts (P051; Part A
   = Claude + DeepSeek, Part B = GPT + GLM), **5 judgments per answer × combination** = ✗ all → △ all → 감점 ✓ → exactly one 감점 없음 ✓
   (`sampling.audit_check` scheme `{disagree: all, minor: all, agree: deducted_first, notmet_ok: 1, total: 5}`; 60 judgments: ✗ 15 · △ 29 · 감점 ✓ 4 ·
   감점 없음 ✓ 12 — most are △ with the Rater on 감점 없음, only 4 are 감점 ✓). **Modular flow** (`gc.flow: "mod"`, `isMod()`; ak9 judgment
