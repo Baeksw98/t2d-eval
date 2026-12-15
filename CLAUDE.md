@@ -202,7 +202,7 @@
   [7-1] = first-chosen combination per physician × set × answer for mod rows, [7-2]–[7-6] keep every evaluated combination's judgments,
   design note v11. **Paste:** `gas/GcCode.gs` 전체 바꾸기 → 저장 → `setup()` → 배포 관리 → ✏️ → 새 버전 (same `/exec`) → shows
   `"backend":"2026-12-09.gc-backend-v9.6"`. No time anywhere (as v9). **No 「감사의 독립 채점」 on the v11 screen** (PI 2026-12-11; site `gc-v11.2`, `isMod()`; data untouched, v9/v10 screens unchanged; the audit's instructions dialog still describes its two steps). A v10 session in progress finishes on v10 or restarts on v11.
-  Preview `/gc/?preview=v11`. Tests: `tools/e2e_gc_v11.js` (preview: `iphone`, `se-dark`, `ipad-dark`, `en`, `resume`; `be-mod` on a mock whose
+  Preview `/gc/?preview=v11`. Tests: `tools/e2e_gc_v11.js` (preview: `iphone`, `se-dark`, `ipad-dark`, `en`, `resume`, `partb` (Part A → 「Part B 이어서 검증하기」 → Part B: linked session, ordinal 2); `be-mod` / `be-partb` on a mock whose
   `gc_set` is v11: a real session through backend v9.6 → GC_Choices / GC_Judgments / GC_Sessions; with `--live` on `https://eval.asclep.org`: the same full session (incl. the end items + submit) against the real backend as an IsTest session — read the sheet afterwards; the check waits for `S.outbox` to be empty), `tools/test_gc_v9.js` section 11.
 - **GC set v10 (built, frozen and live 2026-12-09, superseded by v11 the same day; PI request 2026-12-09 「누락된 부분들 … 다 넣고 … 판정에 관련된 부분들은 넣지맙시다」;
   `docs/GC_CONTRACT.md` "Set v10", site `gc-v10.1`, backend v9.5 unchanged; v10.1: another element id in a ② / ③ AI text gets its name, `idNamesHTML`):** v9's 96 judgments exactly (AI verdicts, texts, selection,
