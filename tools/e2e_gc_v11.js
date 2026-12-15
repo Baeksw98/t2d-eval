@@ -26,7 +26,9 @@ const RUNS = {
   'ipad-dark': { w: 820, h: 1180, theme: 'dark', lang: 'ko' },
   en: { w: 390, h: 844, theme: 'light', lang: 'en' },
   resume: { w: 390, h: 844, theme: 'light', lang: 'ko' },
-  'be-mod': { w: 390, h: 844, theme: 'light', lang: 'ko', real: true }
+  'be-mod': { w: 390, h: 844, theme: 'light', lang: 'ko', real: true },
+  partb: { w: 390, h: 844, theme: 'light', lang: 'ko' },                 // Part A → 「Part B 이어서 검증하기」 → Part B (preview: sends nothing)
+  'be-partb': { w: 390, h: 844, theme: 'light', lang: 'ko', real: true }   // the same on a real backend (mock, or --live: IsTest rows)
 };
 
 async function open(browser, R) {
@@ -309,14 +311,94 @@ async function beMod(R) {
   ok(N + 'no page errors', !R.errs.length, R.errs);
 }
 
+
+/** drives the current Part with the modular flow: one combination per answer (the first card), then 「평가 마치기」 → the summary */
+async function drivePart(R) {
+  const page = R.page;
+  const seen = { record: 0, choice: 0, item: 0, sheet: 0 };
+  for (let g = 0; g < 120; g++) {
+    const s = await state(page);
+    if (s.screen !== 'eval') break;
+    if (await page.$('.gc-sheet [data-act="mod-next"]')) { seen.sheet++; await page.click('.gc-sheet [data-act="mod-next"]'); await waitNav(R); continue; }
+    const nm = stepName(s.step);
+    if (nm === 'record') { seen.record++; await sleep(450); await page.click('[data-act="next"]'); await waitNav(R); }
+    else if (nm === 'choice') { seen.choice++; await pickGo(R, 1); }
+    else if (nm === 'item') { seen.item++; await answerItem(R); await page.click('[data-act="next"]'); await sleep(560); }
+    else break;
+  }
+  return seen;
+}
+async function submitFinal(R, N) {
+  const page = R.page;
+  await page.waitForSelector('#submitBtn', { timeout: 8000 }).catch(() => {});
+  const fields = await page.$$eval('#endItems .seg[data-field]', els => els.map(e => e.getAttribute('data-field')));
+  for (const [i, f] of fields.entries()) await page.click(`#endItems .seg[data-field="${f}"] button >> nth=${(i + 2) % 5}`);
+  await sleep(450);
+  await page.click('#submitBtn');
+  return page.waitForFunction(() => window.__GC_APP__.state().screen === 'done', null, { timeout: 20000 }).then(() => true, () => false);
+}
+const outboxLeft = async (R) => {
+  for (let i = 0; i < 120; i++) {
+    const n = await R.page.evaluate(() => { try { return (window.__GC_APP__.state().outbox || []).length; } catch (e) { return -1; } });
+    if (n === 0) return 0;
+    if (!R.real) return n;     // preview keeps its payloads
+    await sleep(1500);
+  }
+  return await R.page.evaluate(() => (window.__GC_APP__.state().outbox || []).length);
+};
+const sessInfo = (page) => page.evaluate(() => { const x = window.__GC_APP__.state(); return { id: x.session_id, part: x.part, linked: x.linked_session_id || '', ord: x.session_ordinal, done: x.done_parts || [], ev: x.evaluator_id, order: x.order, set: x.set_id, screen: x.screen, nJudg: Object.keys(x.judgments || {}).length }; });
+
+/** Part A → the done screen → 「Part B 이어서 검증하기」 → Part B (same physician, linked session, ordinal 2) */
+async function partB(R) {
+  const page = R.page, N = '[' + R.name + '] ';
+  await start(R, { part: 'A' });
+  const a = await drivePart(R);
+  let s = await state(page);
+  eq(N + 'Part A: summary reached', s.screen, 'final');
+  ok(N + 'Part A: record page, 2 combination pages, 10 judgments, 2 sheets seen', a.record === 1 && a.choice === 2 && a.item === 10 && a.sheet === 2, a);
+  ok(N + 'Part A: submitted', await submitFinal(R, N));
+  const A = await sessInfo(page);
+  console.log('PART-A ' + JSON.stringify({ id: A.id, order: A.order }));
+  ok(N + 'Part A: the done screen offers Part B', !!(await page.$('[data-next-part="B"]')));
+  ok(N + 'Part A: no page errors so far', !R.errs.length, R.errs);
+  await sleep(800);
+  await page.click('[data-next-part="B"]');
+  await page.waitForSelector('#startBtn', { timeout: 8000 });
+  await shot(R, 'b-0-start');
+  const lead = await page.evaluate(() => document.getElementById('main').innerText.slice(0, 400));
+  ok(N + 'continuation start screen has no model name / run id', !/claude|gpt|deepseek|glm|fable|20261209/i.test(lead), lead);
+  await sleep(500);
+  await page.click('#startBtn');
+  await page.waitForFunction(() => { const x = window.__GC_APP__.state(); return x && x.screen === 'eval' && x.part === 'B' && x.order; }, null, { timeout: 15000 });
+  let B = await sessInfo(page);
+  ok(N + 'Part B: a linked session of the same physician (ordinal 2, Part A done)', B.part === 'B' && B.linked === A.id && B.ord === 2 && JSON.stringify(B.done) === '["A"]' && B.ev === A.ev, B);
+  ok(N + 'Part B: the other two answers', B.order.length === 2 && !B.order.some(k => A.order.includes(k)), [A.order, B.order]);
+  const first = await state(page);
+  console.log('PART-B first step ' + stepName(first.step));
+  await shot(R, 'b-1-first');
+  const b = await drivePart(R);
+  s = await state(page);
+  eq(N + 'Part B: summary reached', s.screen, 'final');
+  ok(N + 'Part B: 2 combination pages, 10 judgments, 2 sheets', b.choice === 2 && b.item === 10 && b.sheet === 2, b);
+  console.log('PART-B steps ' + JSON.stringify(b) + ' (record pages: ' + b.record + ')');
+  ok(N + 'Part B: submitted', await submitFinal(R, N));
+  B = await sessInfo(page);
+  console.log('PART-B ' + JSON.stringify({ id: B.id, order: B.order, nJudg: B.nJudg }));
+  eq(N + 'Part B: 10 judgments', B.nJudg, 10);
+  ok(N + 'Part B: the done screen offers no further Part', !(await page.$('[data-next-part]')));
+  const left = await outboxLeft(R);
+  ok(N + (R.real ? 'every answer of both Parts was accepted by the backend (outbox empty)' : 'preview keeps its payloads in the outbox'), R.real ? left === 0 : left > 0, left);
+  ok(N + 'no page errors', !R.errs.length, R.errs);
+}
+
 (async () => {
-  const names = Object.keys(RUNS).filter(n => only ? n === only : n !== 'be-mod');
+  const names = Object.keys(RUNS).filter(n => only ? n === only : !RUNS[n].real);
   const browser = await chromium.launch();
   for (const n of names) {
     const R = Object.assign({ name: n }, RUNS[n]);
     try {
       await open(browser, R);
-      if (n === 'resume') await resume(R); else if (n === 'be-mod') await beMod(R); else await flow(R);
+      if (n === 'resume') await resume(R); else if (n === 'be-mod') await beMod(R); else if (n === 'partb' || n === 'be-partb') await partB(R); else await flow(R);
     } catch (e) {
       fails++; console.log('FAIL [' + n + '] exception — ' + (e && e.message || e));
     }
