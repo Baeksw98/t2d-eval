@@ -188,7 +188,7 @@
     screen), a continuation goes back to its draft with the previous Part's unsent answers (`settleStarting`); 「이전 검증 이어서 하기」
     parks a session another tab stored meanwhile instead of overwriting it (contract "Sessions of an archived set").
 - **GC = set v11 (built, frozen and live 2026-12-09; PI request 2026-12-09: 5 judgments per answer × combination, modular flow;
-  `docs/GC_CONTRACT.md` "Set v11", site `gc-v11.3` (= v11.2 + the v9.6 endpoint), instrument `ak11`, backend v9.6 — deployed 2026-12-13):** v9/v10's report and Parts (P051; Part A
+  `docs/GC_CONTRACT.md` "Set v11", site `gc-v11.4` (= v11.2 + the v9.6 endpoint + the First/Second AI Rater wording), instrument `ak11`, backend v9.6 — deployed 2026-12-13):** v9/v10's report and Parts (P051; Part A
   = Claude + DeepSeek, Part B = GPT + GLM), **5 judgments per answer × combination** = ✗ all → △ all → 감점 ✓ → exactly one 감점 없음 ✓
   (`sampling.audit_check` scheme `{disagree: all, minor: all, agree: deducted_first, notmet_ok: 1, total: 5}`; 60 judgments: ✗ 15 · △ 29 · 감점 ✓ 4 ·
   감점 없음 ✓ 12 — most are △ with the Rater on 감점 없음, only 4 are 감점 ✓). **Modular flow** (`gc.flow: "mod"`, `isMod()`; ak9 judgment
@@ -201,7 +201,11 @@
   (one row per session × answer × evaluated combination), `GC_Sessions` counts all evaluated combinations (the rest = `ItemsSwitched`),
   [7-1] = first-chosen combination per physician × set × answer for mod rows, [7-2]–[7-6] keep every evaluated combination's judgments,
   design note v11. **Paste:** `gas/GcCode.gs` 전체 바꾸기 → 저장 → `setup()` → 배포 관리 → ✏️ → 새 버전 (same `/exec`) → shows
-  `"backend":"2026-12-09.gc-backend-v9.6"`. No time anywhere (as v9). **No 「감사의 독립 채점」 on the v11 screen** (PI 2026-12-11; site `gc-v11.2`, `isMod()`; data untouched, v9/v10 screens unchanged; the audit's instructions dialog still describes its two steps). A v10 session in progress finishes on v10 or restarts on v11.
+  `"backend":"2026-12-09.gc-backend-v9.6"`. No time anywhere (as v9). **No 「감사의 독립 채점」 on the v11 screen** (PI 2026-12-11; site `gc-v11.2`, `isMod()`; data untouched, v9/v10 screens unchanged; the audit's instructions dialog still describes its two steps).
+  **Screen words (PI 2026-12-18, site `gc-v11.4`, display only, no repaste, v11 modular flow only via `modOn()`):** 「AI 채점」 = **First AI Rater**,
+  「AI 감사」 = **Second AI Rater**; ✓ = **Agreement**, △ = **Minor disagreement** (same verdict, reasoning/quotes differ), ✗ = **Major disagreement**
+  (verdict differs) — `modTermsKo` / `modTermsEn`, `MOD_KEY` + `gc.v11.*` keys, `mod: {…}` on a few chips / the end item `hitl_acceptable`; stored
+  payload values stay the old canonical ones (contract "Screen words"); `e2e_gc_v11.js --run=terms|terms-en` scans ~140 screens for old words. A v10 session in progress finishes on v10 or restarts on v11.
   Preview `/gc/?preview=v11`. Tests: `tools/e2e_gc_v11.js` (preview: `iphone`, `se-dark`, `ipad-dark`, `en`, `resume`, `partb` (Part A → 「Part B 이어서 검증하기」 → Part B: linked session, ordinal 2); `be-mod` / `be-partb` on a mock whose
   `gc_set` is v11: a real session through backend v9.6 → GC_Choices / GC_Judgments / GC_Sessions; with `--live` on `https://eval.asclep.org`: the same full session (incl. the end items + submit) against the real backend as an IsTest session — read the sheet afterwards; the check waits for `S.outbox` to be empty), `tools/test_gc_v9.js` section 11.
 - **GC set v10 (built, frozen and live 2026-12-09, superseded by v11 the same day; PI request 2026-12-09 「누락된 부분들 … 다 넣고 … 판정에 관련된 부분들은 넣지맙시다」;

@@ -16,7 +16,7 @@ window.GC_CONFIG = {
   ENDPOINT: 'https://script.google.com/macros/s/AKfycbwoIVunoyVO7DWCpb_oKvarF8G5sg8h_uErdUIrj_Jl2JV-K251jvWoIinBdPCYN9TICg/exec',
 
   STUDY_ID: 'T2D-GC-2026',
-  APP_VERSION: '2026-12-13.gc-v11.3',
+  APP_VERSION: '2026-12-18.gc-v11.4',
   // 응답의 instrument_version: 세트의 AI 감사 수로 고릅니다 (감사 1개 = v3 문항, 감사 2개 = v4 문항, 감사 2개 + 판정의 audit_first
   // (세트 v5~) = '2o' v4.1 문항: 두 감사의 제시 순서를 판정마다 균형 있게 바꿈). 없으면 INSTRUMENT_VERSION. 백엔드는 300자까지 저장
   // (백엔드 v9~; v8 이하는 120자).
@@ -142,20 +142,31 @@ window.GC_CONFIG = {
       { id: 'no_problem', label: '근거에 문제가 없음', hint: '감사의 지적이 틀림 — AI 채점의 사유·인용에 오류가 없음',
         en: { label: 'The support has no problem', hint: 'The audit’s point is wrong — the AI rater’s reasoning and quotes contain no error' } },
       { id: 'needs_change', label: '판정도 바꿔야 함', hint: '오류가 더 커서 미세한 오류(△)가 아니라 판정 보정(✗)이 필요함',
-        en: { label: 'The verdict should change too', hint: 'The error is bigger: the verdict needs correcting (✗), not just a minor-error mark (△)' } },
+        en: { label: 'The verdict should change too', hint: 'The error is bigger: the verdict needs correcting (✗), not just a minor-error mark (△)' },
+        // 세트 v11~ 화면 (코드 · 저장 라벨은 위 그대로)
+        mod: { label: '판정도 달라야 함', hint: 'Minor가 아니라 Major disagreement — 두 Rater의 판정이 달라야 함',
+          en: { label: 'The verdicts should differ too', hint: 'Major, not minor, disagreement — the two raters should reach different verdicts' } } },
       { id: 'wrong_reason', label: '문제는 있지만 이유가 다름', hint: '사유나 인용에 오류가 있으나, 감사가 짚은 오류는 맞지 않음',
         en: { label: 'There is a problem, but for another reason', hint: 'The reasoning or quotes contain an error, but not the one the audit points out' } },
       { id: 'other', label: '기타', hint: '직접 적기', other: true, en: { label: 'Other', hint: 'Describe below' } }
     ],
     major: [
       { id: 'wrong_correction', label: 'AI 채점 판정이 맞음', hint: '보정이 틀림',
-        en: { label: 'The AI rater’s verdict is right', hint: 'The correction is wrong' } },
+        en: { label: 'The AI rater’s verdict is right', hint: 'The correction is wrong' },
+        mod: { label: 'First AI Rater의 판정이 맞음', hint: 'Second AI Rater의 판정이 틀림',
+          en: { label: 'The First AI rater’s verdict is right', hint: 'The Second AI rater’s verdict is wrong' } } },
       { id: 'minor_enough', label: '판정을 바꿀 정도는 아님', hint: '미세한 오류(△)가 맞음',
-        en: { label: 'Not enough to change the verdict', hint: '“Minor error” (△) would be right' } },
+        en: { label: 'Not enough to change the verdict', hint: '“Minor error” (△) would be right' },
+        mod: { label: '판정이 다를 정도는 아님', hint: 'Minor disagreement(△)가 맞음 — 판정은 같음',
+          en: { label: 'Not enough for different verdicts', hint: 'Minor disagreement (△) would be right — the verdict is the same' } } },
       { id: 'wrong_target', label: '보정한 판정도 틀림', hint: '다른 판정이어야 함',
-        en: { label: 'The corrected verdict is also wrong', hint: 'It should be a third verdict' } },
+        en: { label: 'The corrected verdict is also wrong', hint: 'It should be a third verdict' },
+        mod: { label: 'Second AI Rater의 판정도 틀림', hint: '두 Rater의 판정이 모두 틀림',
+          en: { label: 'The Second AI rater’s verdict is also wrong', hint: 'Both raters’ verdicts are wrong' } } },
       { id: 'wrong_reason', label: '보정은 맞지만 이유가 다름', hint: '보정한 판정은 맞으나, 감사가 든 이유는 맞지 않음',
-        en: { label: 'Right correction, wrong reason', hint: 'The corrected verdict is right, but not for the reason the audit gives' } },
+        en: { label: 'Right correction, wrong reason', hint: 'The corrected verdict is right, but not for the reason the audit gives' },
+        mod: { label: 'Second AI Rater의 판정은 맞지만 이유가 다름', hint: '판정은 맞으나, Second AI Rater가 든 이유는 맞지 않음',
+          en: { label: 'The Second AI rater’s verdict is right, but its reason is not', hint: 'The verdict is right, but not for the reason the Second AI rater gives' } } },
       { id: 'misread', label: '감사가 기록·기준을 잘못 해석함', hint: '환자 기록, CDSS 답변 또는 감점 기준을 잘못 읽음',
         en: { label: 'The audit misread the record or the criterion', hint: 'Misread the patient record, the CDSS answer or the deduction criterion' } },
       { id: 'other', label: '기타', hint: '직접 적기', other: true, en: { label: 'Other', hint: 'Describe below' } }
@@ -223,7 +234,10 @@ window.GC_CONFIG = {
       en: {
         label: 'Having specialists confirm only the verdicts the AI audit flagged, and keeping the AI verdicts for the rest, is a reasonable approach.',
         options: ['1 · Strongly disagree', '2 · Disagree', '3 · Neutral', '4 · Agree', '5 · Strongly agree']
-      } }
+      },
+      // 세트 v11~ 화면: 불일치(Major · Minor disagreement)만 확인하는 방식 (저장 값은 id 와 선택지)
+      mod: { label: '두 AI Rater의 판정이 불일치한 경우(Major · Minor disagreement)만 전문의가 확정하고, 나머지는 AI 판정을 그대로 쓰는 방식은 타당하다.',
+        en: { label: 'Having specialists confirm only the verdicts on which the two AI raters disagree (major or minor), and keeping the AI verdicts for the rest, is a reasonable approach.' } } }
   ],
 
   // Part — 활성 케이스 세트의 data/design.js(window.T2D_DESIGN.gc.parts)가 있으면 그 Part 를 씁니다(tools/build_cases.py 가 생성).

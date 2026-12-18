@@ -28,6 +28,8 @@ const RUNS = {
   resume: { w: 390, h: 844, theme: 'light', lang: 'ko' },
   'be-mod': { w: 390, h: 844, theme: 'light', lang: 'ko', real: true },
   partb: { w: 390, h: 844, theme: 'light', lang: 'ko' },                 // Part A → 「Part B 이어서 검증하기」 → Part B (preview: sends nothing)
+  terms: { w: 390, h: 844, theme: 'light', lang: 'ko' },   // PI 2026-12-18: First / Second AI Rater, Agreement / Minor / Major disagreement on every screen (preview)
+  'terms-en': { w: 390, h: 844, theme: 'light', lang: 'en' },
   'be-partb': { w: 390, h: 844, theme: 'light', lang: 'ko', real: true }   // the same on a real backend (mock, or --live: IsTest rows)
 };
 
@@ -56,6 +58,7 @@ async function start(R, o) {
   await page.waitForFunction(() => window.GC_DATA && window.__GC_APP__);
   eq('[' + R.name + '] the page runs set v11', await page.evaluate(() => window.GC_DATA.set_id), SET);
   eq('[' + R.name + '] GC_DATA.flow = mod', await page.evaluate(() => window.GC_DATA.flow), 'mod');
+  if (R.scanHook) await R.scanHook('intro / eligibility');
   await page.click('[data-elig="yes"]');
   await page.waitForSelector('#evaluatorCard');
   await page.fill('#evName', 'E2E 검증자');
@@ -66,6 +69,7 @@ async function start(R, o) {
   const how = await page.evaluate(() => (document.querySelector('.gc-ak-how') || {}).innerText || '');
   ok('[' + R.name + '] start screen how-to names the choose-then-continue flow and never says 적합한/most appropriate', /./.test(how) && !/적합한|most appropriate/.test(how), how.slice(0, 200));
   await shot(R, '0-start');
+  if (R.scanHook) await R.scanHook('start screen (Part chosen)');
   await page.click('#startBtn');
   await page.waitForFunction(() => { const s = window.__GC_APP__.state(); return s && s.screen === 'eval' && s.order; });
 }
@@ -391,6 +395,82 @@ async function partB(R) {
   ok(N + 'no page errors', !R.errs.length, R.errs);
 }
 
+
+/** PI 2026-12-18 — screen words of the modular flow: «AI 채점» → First AI Rater, «AI 감사» → Second AI Rater, ✓ / △ / ✗ → Agreement / Minor /
+ *  Major disagreement. Walks Part A (first combination of both answers, every toggle, the criterion dialog, both questions with their reasons,
+ *  the summary + end items) and fails if an old word is visible anywhere; the stored payload must keep its canonical (old) values. */
+async function terms(R) {
+  const page = R.page, N = '[' + R.name + '] ', en = R.lang === 'en';
+  const BAD = en ? /(?<!(?:First|Second) )AI (?:rater|audit)|AI audit|Minor error|Verdict corrected|No problem|the audit|(?:First|Second) (?:First|Second)/
+                 : /AI 채점|AI 감사|미세한 오류|판정 보정|문제 없음|Verdict corrected|(?:First|Second) (?:First|Second)/;
+  const bad = {}, seen = { first: 0, second: 0, agreement: 0, minor: 0, major: 0 }, pages = { n: 0 };
+  const scan = async (where) => {
+    const txt = await page.evaluate(() => document.body.innerText);
+    pages.n++;
+    const lines = txt.split('\n').filter(l => BAD.test(l));
+    for (const l of lines) (bad[l.trim().slice(0, 140)] = bad[l.trim().slice(0, 140)] || []).push(where);
+    if (/First AI [Rr]ater/.test(txt)) seen.first++;
+    if (/Second AI [Rr]ater/.test(txt)) seen.second++;
+    if (/Agreement/.test(txt)) seen.agreement++;
+    if (/Minor disagreement/.test(txt)) seen.minor++;
+    if (/Major disagreement/.test(txt)) seen.major++;
+    return txt;
+  };
+  R.scanHook = scan;
+  await start(R, { part: 'A' });
+  await scan('after start');
+  for (let g = 0; g < 80; g++) {
+    const s = await state(page);
+    if (s.screen !== 'eval') break;
+    if (await page.$('.gc-sheet [data-act="mod-next"]')) { await scan('sheet'); await page.click('.gc-sheet [data-act="mod-next"]'); await waitNav(R); continue; }
+    const nm = stepName(s.step);
+    if (nm === 'record') { await scan('record'); await sleep(450); await page.click('[data-act="next"]'); await waitNav(R); }
+    else if (nm === 'choice') { await scan('choice'); await pickGo(R, 1); }
+    else if (nm === 'item') {
+      const w = 'item ' + s.step.i;
+      await page.waitForSelector('#gcQ1 [data-q1="1"]');
+      await scan(w + ' ①②');
+      if (s.step.i === 0) await shot(R, 'terms-item0-q1');
+      for (const b of await page.$$('#main .gc-ak-tgl[data-akt]')) {
+        await b.click(); await sleep(120); await scan(w + ' toggle');
+        const rb = await page.$('[data-act="rubric"]:visible');
+        if (rb) { await rb.click(); await sleep(350); await scan(w + ' criterion dialog'); await page.keyboard.press('Escape'); await sleep(200); }
+        await b.click(); await sleep(60);
+      }
+      await page.click('#gcQ1 [data-q1="0"]'); await sleep(250); await scan(w + ' Q1 disagree');
+      await page.click('#gcQ1 [data-q1="1"]');
+      await page.waitForSelector('#gcQ2 [data-q2="1"]');
+      await sleep(200); await scan(w + ' ③ Q2');
+      for (const kind of ['Major', 'Minor', 'Agreement']) {
+        if (!R['shot' + kind] && await page.evaluate(k => !!document.querySelector('.gc-ak-audit .mk') && document.querySelector('.gc-ak-audit .mk').textContent.indexOf(k) >= 0, kind)) {
+          R['shot' + kind] = 1;
+          await page.evaluate(() => { const e = document.querySelector('.gc-ak-audit'); if (e) e.scrollIntoView({ block: 'start' }); });
+          await shot(R, 'terms-' + kind.toLowerCase());
+        }
+      }
+      for (const b of await page.$$('#main .gc-ak-tgl[data-akt]')) {
+        await b.click(); await sleep(120); await scan(w + ' toggle ③');
+        const rb = await page.$('[data-act="rubric"]:visible');
+        if (rb) { await rb.click(); await sleep(350); await scan(w + ' criterion dialog ③'); await page.keyboard.press('Escape'); await sleep(200); }
+        await b.click(); await sleep(60);
+      }
+      await page.click('#gcQ2 [data-q2="0"]'); await sleep(250); await scan(w + ' Q2 disagree');
+      await page.click('#gcQ2 [data-q2="1"]'); await sleep(150);
+      await page.click('[data-act="next"]'); await sleep(560);
+    } else break;
+  }
+  const fin = await state(page);
+  eq(N + 'summary reached', fin.screen, 'final');
+  await scan('summary + end items');
+  const payload = await page.evaluate(() => JSON.stringify((window.__GC_APP__.state().outbox || [])) + JSON.stringify(window.__GC_APP__.state().judgments || {}));
+  ok(N + 'stored payload keeps the canonical values (no new screen words)', !/First AI Rater|Second AI Rater|Major disagreement|Minor disagreement|First AI rater|Second AI rater/.test(payload), payload.slice(0, 120));
+  console.log('TERMS seen ' + JSON.stringify(seen) + ' screens scanned ' + pages.n);
+  const keys = Object.keys(bad);
+  ok(N + 'no old word on any screen (' + keys.length + ' distinct lines)', keys.length === 0, keys.slice(0, 12).map(k => k + '  <= ' + [...new Set(bad[k])].slice(0, 3).join(', ')));
+  ok(N + 'First AI Rater, Second AI Rater, Agreement, Minor and Major disagreement all appear', seen.first > 0 && seen.second > 0 && seen.agreement > 0 && seen.minor > 0 && seen.major > 0, seen);
+  ok(N + 'no page errors', !R.errs.length, R.errs);
+}
+
 (async () => {
   const names = Object.keys(RUNS).filter(n => only ? n === only : !RUNS[n].real);
   const browser = await chromium.launch();
@@ -398,9 +478,9 @@ async function partB(R) {
     const R = Object.assign({ name: n }, RUNS[n]);
     try {
       await open(browser, R);
-      if (n === 'resume') await resume(R); else if (n === 'be-mod') await beMod(R); else if (n === 'partb' || n === 'be-partb') await partB(R); else await flow(R);
+      if (n === 'resume') await resume(R); else if (n === 'be-mod') await beMod(R); else if (n === 'partb' || n === 'be-partb') await partB(R); else if (n === 'terms' || n === 'terms-en') await terms(R); else await flow(R);
     } catch (e) {
-      fails++; console.log('FAIL [' + n + '] exception — ' + (e && e.message || e));
+      fails++; console.log('FAIL [' + n + '] exception — ' + (e && e.message || e)); if (process.env.E2E_STACK) console.log(String(e && e.stack).split('\n').slice(0, 8).join('\n'));
     }
     await R.ctx.close();
   }

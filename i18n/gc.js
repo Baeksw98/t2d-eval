@@ -731,7 +731,21 @@ T2D.i18n.add({
     'gc.done.nextHelpTHtml': '같은 검증자 정보와 동의로 바로 이어서 하실 수 있습니다.',
     'gc.confirm.unsent': '보내지 못한 답 {n}건은 이 기기에 보관했다가 연결되면 보냅니다. 새로 시작하시겠습니까?',
     'gc.parked.unsent': '보내지 못한 응답 {n}건도 함께 보관되어, 이전 검증을 이어서 하실 때 전송됩니다.',
-    'gc.toast.resumed': '이전에 진행하던 검증을 불러왔습니다.'
+    'gc.toast.resumed': '이전에 진행하던 검증을 불러왔습니다.',
+    // ---- 세트 v11~ (PI 2026-12-18): 「AI 채점」→ First AI Rater, 「AI 감사」→ Second AI Rater, 표시 ✓ / △ / ✗ → Agreement / Minor / Major disagreement.
+    //   gc.js 의 MOD_KEY 가 모듈형 흐름(GC_DATA.flow 'mod')에서만 아래 문구를 쓴다 (다른 세트 화면은 그대로). 저장 값(코드·판정·표시)은 그대로.
+    'gc.v11.mark.ok.label': 'Agreement',
+    'gc.v11.mark.ok.meaning': '두 Rater의 판정과 근거가 일치합니다.',
+    'gc.v11.mark.minor.label': 'Minor disagreement',
+    'gc.v11.mark.minor.meaning': '두 Rater의 판정은 같지만, 사유나 인용이 다릅니다.',
+    'gc.v11.mark.major.label': 'Major disagreement',
+    'gc.v11.mark.major.meaning': '두 Rater의 판정이 다릅니다.',
+    'gc.v11.legend.ok': '판정과 근거가 일치',
+    'gc.v11.legend.minor': '판정은 같고 사유·인용이 다름',
+    'gc.v11.legend.major': '판정이 다름',
+    'gc.v11.lineMinorHtml': '두 Rater의 판정은 같고({vd}) 사유·인용이 다릅니다.',
+    'gc.v11.lineOkHtml': '두 Rater의 판정({vd})과 근거가 일치합니다.',
+    'gc.v11.q.noteBasis': '질문 1에서 First AI Rater에 동의하지 않으셨는데, Second AI Rater는 판정과 근거가 일치한다고 보았습니다. Second AI Rater의 의견에 동의하시는지 다시 확인해 주세요.'
   },
 
   en: {
@@ -1444,6 +1458,19 @@ T2D.i18n.add({
     'gc.done.nextHelpTHtml': 'You can continue right away with the same details and consent.',
     'gc.confirm.unsent': '{n} answer(s) not yet sent will be kept on this device and sent once you are connected. Start a new validation?',
     'gc.parked.unsent': '{n} unsent response(s) are kept with it and will be sent when you resume it.',
-    'gc.toast.resumed': 'Your validation in progress has been restored.'
+    'gc.toast.resumed': 'Your validation in progress has been restored.',
+    // ---- set v11+ (PI 2026-12-18): “AI rater” → First AI rater, “AI audit” → Second AI rater, marks ✓ / △ / ✗ → Agreement / Minor / Major disagreement (modular flow only; see MOD_KEY in gc.js).
+    'gc.v11.mark.ok.label': 'Agreement',
+    'gc.v11.mark.ok.meaning': 'The two raters agree on the verdict and its support.',
+    'gc.v11.mark.minor.label': 'Minor disagreement',
+    'gc.v11.mark.minor.meaning': 'The two raters give the same verdict, but their reasoning or quotes differ.',
+    'gc.v11.mark.major.label': 'Major disagreement',
+    'gc.v11.mark.major.meaning': 'The two raters give different verdicts.',
+    'gc.v11.legend.ok': 'Same verdict and basis',
+    'gc.v11.legend.minor': 'Same verdict; reasoning or quotes differ',
+    'gc.v11.legend.major': 'Different verdicts',
+    'gc.v11.lineMinorHtml': 'The two raters give the same verdict ({vd}), but their reasoning or quotes differ.',
+    'gc.v11.lineOkHtml': 'The two raters agree on the verdict ({vd}) and its basis.',
+    'gc.v11.q.noteBasis': 'In question 1 you disagreed with the First AI rater, but the Second AI rater agrees with its verdict and basis. Please check whether you agree with the Second AI rater.'
   }
 });

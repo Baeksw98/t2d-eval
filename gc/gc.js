@@ -105,7 +105,39 @@
   // Language (assets/i18n.js + i18n/gc.js + i18n/ca.js). 화면은 T2D.lang 으로 그리고, 응답에는 항상 한국어 원문 + code / id.
   // ---------------------------------------------------------------------------
   var I18N = window.T2D || {};
-  function t(key, vars) { return I18N.t ? I18N.t(key, vars) : key; }
+  // 세트 v11~ 모듈형 흐름(GC_DATA.flow 'mod')의 화면 용어 (PI 2026-12-18 「AI Audit 을 Second AI Rater, AI rater 는 first AI Rater … 불일치 …
+  //   Major disagreement / Minor disagreement」): 'AI 채점' → First AI Rater, 'AI 감사' · '감사' → Second AI Rater, 표시 ✓ → Agreement,
+  //   △ → Minor disagreement (판정은 같고 사유·인용이 다름), ✗ → Major disagreement (판정이 다름). 화면에 보이는 글자만 바뀐다 —
+  //   저장 값(판정 · 표시 · 이유 코드 · 한국어 원문 라벨)과 데이터는 그대로, 다른 세트의 화면도 그대로 (G 는 세션이 쓰는 세트).
+  function modOn() { return !!G && G.flow === 'mod' && G.screen === 'ak9'; }
+  var MOD_KEY = {
+    'gc.instrument.mark.ok.label': 'gc.v11.mark.ok.label', 'gc.instrument.mark.ok.meaning': 'gc.v11.mark.ok.meaning',
+    'gc.instrument.mark.minor.label': 'gc.v11.mark.minor.label', 'gc.instrument.mark.minor.meaning': 'gc.v11.mark.minor.meaning',
+    'gc.instrument.mark.major.label': 'gc.v11.mark.major.label', 'gc.instrument.mark.major.meaning': 'gc.v11.mark.major.meaning',
+    'gc.ak.legend.ok': 'gc.v11.legend.ok', 'gc.ak.legend.minor': 'gc.v11.legend.minor', 'gc.ak.legend.major': 'gc.v11.legend.major',
+    'gc.ak.lineMinorHtml': 'gc.v11.lineMinorHtml', 'gc.ak.lineOkHtml': 'gc.v11.lineOkHtml', 'gc.q.noteBasis': 'gc.v11.q.noteBasis'
+  };
+  var MOD_JOSA = { '은': '는', '을': '를', '이': '가', '과': '와' };
+  // 'First/Second AI Rater' 는 모음으로 끝나 조사가 받침 없는 꼴 (은→는, 을→를, 이→가, 과→와, 으로→로; '이므로' · '이다' 처럼 한글이 바로
+  //   이어지는 이는 그대로). '감사합니다' · '감사드립니다' 는 인사말이라 그대로.
+  var MOD_KO_RE = /(^|[^가-힣])(AI 채점|AI 감사|감사)(?:(으로)|(은|을|이|과)(?![가-힣]))?(?!합니다|드립니다|드려)/g;
+  function modTermsKo(s) {   // 한국어 글 (화면 문구 · 케이스의 한국어 AI 글)
+    return String(s == null ? '' : s).replace(MOD_KO_RE, function (_, pre, w, ro, p) {
+      return pre + (w === 'AI 채점' ? 'First AI Rater' : 'Second AI Rater') + (ro ? '로' : p ? MOD_JOSA[p] : '');
+    }).replace(/미세한 오류/g, 'Minor disagreement').replace(/판정 보정/g, 'Major disagreement');
+  }
+  // 영어 화면 문구: 이미 'First / Second AI rater' 인 곳은 그대로 (두 번 적용해도 같은 결과)
+  function modTermsEn(s) {
+    return String(s == null ? '' : s).replace(/(First |Second )?AI (rater|audit)/g, function (m, pre, w) {
+      return pre ? m : (w === 'rater' ? 'First AI rater' : 'Second AI rater');
+    }).replace(/\b(the |The )audit\b/g, '$1Second AI rater').replace(/minor error/g, 'minor disagreement');
+  }
+  function modTerms(s) { return uiLang() === 'en' ? modTermsEn(s) : modTermsKo(s); }
+  function t(key, vars) {
+    if (!I18N.t) return key;
+    var on = modOn(), out = I18N.t(on && MOD_KEY[key] ? MOD_KEY[key] : key, vars);
+    return on ? modTerms(out) : out;
+  }
   function uiLang() { return I18N.lang === 'en' ? 'en' : 'ko'; }
   function pick(v) {   // {ko, en} 또는 문자열 → 화면 언어의 문자열
     if (I18N.pick) return I18N.pick(v);
@@ -116,7 +148,12 @@
     if (!o) return '';
     var v = o[k];
     if (uiLang() === 'en' && o.en && o.en[k] != null) v = o.en[k];
-    return pick(v);
+    // 세트 v11~: o.mod = {label, hint, en:{label, hint}} 가 있으면 그 문구 (뜻이 달라지는 이유 선택지 · 마무리 질문), 없으면 용어만 바꿈
+    if (modOn() && o.mod) {
+      var mv = uiLang() === 'en' && o.mod.en && o.mod.en[k] != null ? o.mod.en[k] : o.mod[k];
+      if (mv != null) v = mv;
+    }
+    return modOn() ? modTerms(pick(v)) : pick(v);
   }
   // 선택지 i 의 화면 문구 (o.options[i] 는 저장 값, o.en.options[i] 는 영어 화면 번역)
   function optLabel(o, i) {
@@ -3854,7 +3891,9 @@
       return FIELD_TERMS[f.split(' ')[0]] + (p ? AFTER_CONSONANT[p] : '');
     }).replace(/(항목(?:의)?\s+(?:전체\s+)?)source(?![A-Za-z_])/g, '$1가이드라인 출처')
       .replace(/(^|[^A-Za-z_])where(?=[가-힣])/g, '$1출처 표시');
-    return vStyle() === 'deduct' ? deductTerms(out) : out;
+    out = vStyle() === 'deduct' ? deductTerms(out) : out;
+    // 케이스의 AI 글은 화면 언어와 상관없이 한국어 (typeof: tools/test_gc.js 가 이 함수만 떼어 실행할 때 modOn 이 없다)
+    return typeof modOn === 'function' && modOn() ? modTermsKo(out) : out;
   }
   // 판정 이름 '감점' / '감점 없음' (verdict_style 'deduct', 세트 v8~ — PI 2026-12-07): AI 글(사유·감사 의견·출처 표시 …)의 보고서 용어도
   //   화면 말로. 'Met(감점)' · 'Met (−1)' · 'Met' → '감점', 'Not met (0)' · 'Not met' → '감점 없음' — 앞뒤가 로마자가 아닌 것만

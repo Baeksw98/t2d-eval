@@ -34,7 +34,7 @@ choose a card + 「계속」 to start, 5 judgments per combination, further comb
 Every set (v11 and sessions of the archived sets): an unfinished session first asks 「이어서 하기」 / 「처음부터 다시 하기」 ("Restart
 (처음부터 다시)").
 
-## Set v11 — modular flow, 5 judgments per combination (site `gc-v11.2`, backend `2026-12-09.gc-backend-v9.6`, **repaste needed**)
+## Set v11 — modular flow, 5 judgments per combination (site `gc-v11.4`, backend `2026-12-09.gc-backend-v9.6`, **repaste needed**)
 
 **Status:** built 2026-12-09 at the PI's request of that day (5 judgments per answer × combination; the physician evaluates as many
 combinations as they like; patient record first; regimens always visible; choose a combination, then 「계속」 starts it), frozen and made the
@@ -88,7 +88,27 @@ active GC set the same day (`cases/active.json` = `{ "set": "v4", "gc_set": "v11
   「AI 감사가 받은 지시」 still describe its steps (1단계 독립 채점 → 2단계 감사) because they are what the AI received; an open PI option is to
   hide that part in a later set. No repaste (site only).
 - **Time:** none anywhere (as v9). QR / landing texts need no change.
-- **Tests:** `tools/e2e_gc_v11.js` (preview mode on any mock: `iphone` · `se-dark` · `ipad-dark` · `en` · `resume`; run it with
+- **Screen words — First / Second AI Rater, Agreement / Minor / Major disagreement** (PI 2026-12-18 「AI Audit을 Second AI Rater / AI rater는
+  first AI Rater … 불일치 … Major disagreement / Minor disagreement … 표현만 쫌 수정」; site `gc-v11.4`, **display only, no repaste**; modular
+  flow only — `modOn()` = `GC_DATA.flow === 'mod'` on the `ak9` screen, so v9/v10 sessions and every other set look exactly as before):
+  - 「AI 채점」 → **First AI Rater**, 「AI 감사」 (and a bare 「감사」, but never 「감사합니다」) → **Second AI Rater** in every screen text, with the
+    Korean particle fixed after the English word (은→는, 을→를, 이→가, 과→와, 으로→로; `modTermsKo`; English: `modTermsEn`, idempotent). Applied in
+    `t()` (all dictionary texts), `screenTerms` (the AI's Korean texts in ② / ③ / the 「채점 기준 전체」 dialog — Korean whatever the UI language)
+    and `tr()` (chips, end items). The consent text is not touched (it contains none of these words).
+  - The audit's mark (the PI's definition, confirmed: the wording follows the verdict): ✓ → **Agreement** (both raters, same verdict and basis);
+    △ → **Minor disagreement** (same verdict, reasoning / quotes differ); ✗ → **Major disagreement** (the Second AI Rater's final verdict differs;
+    the line shows 「First AI Rater ~~감점~~ → Second AI Rater 감점 없음」). Overlay keys `gc.v11.*` (`MOD_KEY` in `gc/gc.js`; ko + en in `i18n/gc.js`):
+    mark labels / meanings, legend, the ✓ / △ one-liners, the Q2 note. Four reason chips and one end item whose meaning changes carry an explicit
+    `mod: {label, hint, en}` in `gc/gc-config.js` (`needs_change`, `wrong_correction`, `minor_enough`, `wrong_target`, `wrong_reason`; end item
+    `hitl_acceptable` → 「두 AI Rater의 판정이 불일치한 경우(Major · Minor disagreement)만 전문의가 확정 …」).
+  - **Stored values are unchanged:** payload / sheets keep the canonical Korean labels and codes (`rater_*`, `audit_*`, marks `ok|minor|major`,
+    reason codes, `audit_reasons_ko`, end-item values), so the data of earlier sessions and the backend summaries stay comparable. In the
+    analysis: Rater = First AI Rater, audit = Second AI Rater, mark `major` = Major disagreement, `minor` = Minor disagreement, `ok` = Agreement.
+  - Checked by `e2e_gc_v11.js --run=terms` / `terms-en`: walks Part A (intro, start, record, combination pages, every toggle, the 「감점 근거」 dialog,
+    both questions with their reasons, sheets, summary + end items; ~140 screens) and fails if an old word (AI 채점, AI 감사, 미세한 오류, 판정
+    보정, 문제 없음, AI rater, AI audit, a doubled First/Second) is visible; also that the stored payload contains none of the new words.
+- **Tests:** `tools/e2e_gc_v11.js` (preview mode on any mock: `iphone` · `se-dark` · `ipad-dark` · `en` · `resume` · `partb` · `terms` ·
+  `terms-en`; `be-mod` / `be-partb` on a fresh mock whose `gc_set` is v11 (`--live` against the real site = IsTest rows); run it with
   `--run=<name> --shots=<dir>`). Preview `/gc/?preview=v11`.
 
 ## Set v10 — set v9 + the full scoring material in 「채점 기준 전체」 (site `gc-v10.1`, backend `2026-12-09.gc-backend-v9.5`, no repaste; superseded by v11 the same day)
