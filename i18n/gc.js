@@ -732,20 +732,20 @@ T2D.i18n.add({
     'gc.confirm.unsent': '보내지 못한 답 {n}건은 이 기기에 보관했다가 연결되면 보냅니다. 새로 시작하시겠습니까?',
     'gc.parked.unsent': '보내지 못한 응답 {n}건도 함께 보관되어, 이전 검증을 이어서 하실 때 전송됩니다.',
     'gc.toast.resumed': '이전에 진행하던 검증을 불러왔습니다.',
-    // ---- 세트 v11~ (PI 2026-12-18): 「AI 채점」→ First AI Rater, 「AI 감사」→ Second AI Rater, 표시 ✓ / △ / ✗ → Agreement / Minor / Major disagreement.
+    // ---- 세트 v11~ (PI 2026-12-18): 「AI 채점」→ 첫 번째 AI 채점자, 「AI 감사」→ 두 번째 AI 채점자, 표시 ✓ / △ / ✗ → 일치 / 경미한 불일치 / 주요 불일치 (영어: First / Second AI rater, Agreement / Minor / Major disagreement).
     //   gc.js 의 MOD_KEY 가 모듈형 흐름(GC_DATA.flow 'mod')에서만 아래 문구를 쓴다 (다른 세트 화면은 그대로). 저장 값(코드·판정·표시)은 그대로.
-    'gc.v11.mark.ok.label': 'Agreement',
-    'gc.v11.mark.ok.meaning': '두 Rater의 판정과 근거가 일치합니다.',
-    'gc.v11.mark.minor.label': 'Minor disagreement',
-    'gc.v11.mark.minor.meaning': '두 Rater의 판정은 같지만, 사유나 인용이 다릅니다.',
-    'gc.v11.mark.major.label': 'Major disagreement',
-    'gc.v11.mark.major.meaning': '두 Rater의 판정이 다릅니다.',
+    'gc.v11.mark.ok.label': '일치',
+    'gc.v11.mark.ok.meaning': '두 AI 채점자의 판정과 근거가 일치합니다.',
+    'gc.v11.mark.minor.label': '경미한 불일치',
+    'gc.v11.mark.minor.meaning': '두 AI 채점자의 판정은 같지만, 사유나 인용이 다릅니다.',
+    'gc.v11.mark.major.label': '주요 불일치',
+    'gc.v11.mark.major.meaning': '두 AI 채점자의 판정이 다릅니다.',
     'gc.v11.legend.ok': '판정과 근거가 일치',
     'gc.v11.legend.minor': '판정은 같고 사유·인용이 다름',
     'gc.v11.legend.major': '판정이 다름',
-    'gc.v11.lineMinorHtml': '두 Rater의 판정은 같고({vd}) 사유·인용이 다릅니다.',
-    'gc.v11.lineOkHtml': '두 Rater의 판정({vd})과 근거가 일치합니다.',
-    'gc.v11.q.noteBasis': '질문 1에서 First AI Rater에 동의하지 않으셨는데, Second AI Rater는 판정과 근거가 일치한다고 보았습니다. Second AI Rater의 의견에 동의하시는지 다시 확인해 주세요.'
+    'gc.v11.lineMinorHtml': '두 AI 채점자의 판정은 같고({vd}) 사유·인용이 다릅니다.',
+    'gc.v11.lineOkHtml': '두 AI 채점자의 판정({vd})과 근거가 일치합니다.',
+    'gc.v11.q.noteBasis': '질문 1에서 첫 번째 AI 채점자에 동의하지 않으셨는데, 두 번째 AI 채점자는 판정과 근거가 일치한다고 보았습니다. 두 번째 AI 채점자의 의견에 동의하시는지 다시 확인해 주세요.'
   },
 
   en: {

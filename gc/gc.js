@@ -106,8 +106,8 @@
   // ---------------------------------------------------------------------------
   var I18N = window.T2D || {};
   // 세트 v11~ 모듈형 흐름(GC_DATA.flow 'mod')의 화면 용어 (PI 2026-12-18 「AI Audit 을 Second AI Rater, AI rater 는 first AI Rater … 불일치 …
-  //   Major disagreement / Minor disagreement」): 'AI 채점' → First AI Rater, 'AI 감사' · '감사' → Second AI Rater, 표시 ✓ → Agreement,
-  //   △ → Minor disagreement (판정은 같고 사유·인용이 다름), ✗ → Major disagreement (판정이 다름). 화면에 보이는 글자만 바뀐다 —
+  //   Major disagreement / Minor disagreement」): 'AI 채점' → 첫 번째 AI 채점자 (영어 First AI rater), 'AI 감사' · '감사' → 두 번째 AI 채점자 (Second AI rater), 표시 ✓ → 일치 (Agreement),
+  //   △ → 경미한 불일치 (Minor disagreement: 판정은 같고 사유·인용이 다름), ✗ → 주요 불일치 (Major disagreement: 판정이 다름). 화면에 보이는 글자만 바뀐다 —
   //   저장 값(판정 · 표시 · 이유 코드 · 한국어 원문 라벨)과 데이터는 그대로, 다른 세트의 화면도 그대로 (G 는 세션이 쓰는 세트).
   function modOn() { return !!G && G.flow === 'mod' && G.screen === 'ak9'; }
   var MOD_KEY = {
@@ -118,13 +118,15 @@
     'gc.ak.lineMinorHtml': 'gc.v11.lineMinorHtml', 'gc.ak.lineOkHtml': 'gc.v11.lineOkHtml', 'gc.q.noteBasis': 'gc.v11.q.noteBasis'
   };
   var MOD_JOSA = { '은': '는', '을': '를', '이': '가', '과': '와' };
-  // 'First/Second AI Rater' 는 모음으로 끝나 조사가 받침 없는 꼴 (은→는, 을→를, 이→가, 과→와, 으로→로; '이므로' · '이다' 처럼 한글이 바로
-  //   이어지는 이는 그대로). '감사합니다' · '감사드립니다' 는 인사말이라 그대로.
-  var MOD_KO_RE = /(^|[^가-힣])(AI 채점|AI 감사|감사)(?:(으로)|(은|을|이|과)(?![가-힣]))?(?!합니다|드립니다|드려)/g;
+  // 한국어 화면: 「AI 채점」 → 첫 번째 AI 채점자, 「AI 감사」 · 「감사」 → 두 번째 AI 채점자 (영어 화면: First / Second AI rater). '채점자' 는 모음으로 끝나
+  //   조사가 받침 없는 꼴 (은→는, 을→를, 이→가, 과→와, 으로→로; '이다' · '이므로' 처럼 한글이 바로 이어지는 이는 그대로). '감사합니다' ·
+  //   '감사드립니다' 는 인사말이라 그대로. 이미 바뀐 글('…AI 채점자')은 다시 바꾸지 않는다 (같은 글이 두 번 지나가도 한 번만 바뀜).
+  var MOD_KO_RE = /(^|[^가-힣])(AI 채점|AI 감사|감사)(?!자)(?:(으로)|(은|을|이|과)(?![가-힣]))?(?!합니다|드립니다|드려)/g;
+  var MOD_KO_1 = '첫 번째 AI 채점자', MOD_KO_2 = '두 번째 AI 채점자';
   function modTermsKo(s) {   // 한국어 글 (화면 문구 · 케이스의 한국어 AI 글)
     return String(s == null ? '' : s).replace(MOD_KO_RE, function (_, pre, w, ro, p) {
-      return pre + (w === 'AI 채점' ? 'First AI Rater' : 'Second AI Rater') + (ro ? '로' : p ? MOD_JOSA[p] : '');
-    }).replace(/미세한 오류/g, 'Minor disagreement').replace(/판정 보정/g, 'Major disagreement');
+      return pre + (w === 'AI 채점' ? MOD_KO_1 : MOD_KO_2) + (ro ? '로' : p ? MOD_JOSA[p] : '');
+    }).replace(/미세한 오류/g, '경미한 불일치').replace(/판정 보정/g, '주요 불일치');
   }
   // 영어 화면 문구: 이미 'First / Second AI rater' 인 곳은 그대로 (두 번 적용해도 같은 결과)
   function modTermsEn(s) {

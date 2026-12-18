@@ -402,18 +402,19 @@ async function partB(R) {
 async function terms(R) {
   const page = R.page, N = '[' + R.name + '] ', en = R.lang === 'en';
   const BAD = en ? /(?<!(?:First|Second) )AI (?:rater|audit)|AI audit|Minor error|Verdict corrected|No problem|the audit|(?:First|Second) (?:First|Second)/
-                 : /AI 채점|AI 감사|미세한 오류|판정 보정|문제 없음|Verdict corrected|(?:First|Second) (?:First|Second)/;
+                 : /AI 채점(?!자)|AI 감사|미세한 오류|판정 보정|문제 없음|Rater|[Dd]isagreement|Agreement|First AI|Second AI|(?:첫 번째|두 번째) (?:첫 번째|두 번째)|채점자자/;
   const bad = {}, seen = { first: 0, second: 0, agreement: 0, minor: 0, major: 0 }, pages = { n: 0 };
   const scan = async (where) => {
     const txt = await page.evaluate(() => document.body.innerText);
     pages.n++;
     const lines = txt.split('\n').filter(l => BAD.test(l));
     for (const l of lines) (bad[l.trim().slice(0, 140)] = bad[l.trim().slice(0, 140)] || []).push(where);
-    if (/First AI [Rr]ater/.test(txt)) seen.first++;
-    if (/Second AI [Rr]ater/.test(txt)) seen.second++;
-    if (/Agreement/.test(txt)) seen.agreement++;
-    if (/Minor disagreement/.test(txt)) seen.minor++;
-    if (/Major disagreement/.test(txt)) seen.major++;
+    const marks = await page.evaluate(() => Array.from(document.querySelectorAll('.mk')).map(e => e.textContent.replace(/^[^\wㄱ-힣]+/, '').trim()));
+    if (en ? /First AI [Rr]ater/.test(txt) : /첫 번째 AI 채점자/.test(txt)) seen.first++;
+    if (en ? /Second AI [Rr]ater/.test(txt) : /두 번째 AI 채점자/.test(txt)) seen.second++;
+    if (marks.some(m => m === (en ? 'Agreement' : '일치'))) seen.agreement++;
+    if (marks.some(m => m === (en ? 'Minor disagreement' : '경미한 불일치'))) seen.minor++;
+    if (marks.some(m => m === (en ? 'Major disagreement' : '주요 불일치'))) seen.major++;
     return txt;
   };
   R.scanHook = scan;
@@ -441,8 +442,8 @@ async function terms(R) {
       await page.click('#gcQ1 [data-q1="1"]');
       await page.waitForSelector('#gcQ2 [data-q2="1"]');
       await sleep(200); await scan(w + ' ③ Q2');
-      for (const kind of ['Major', 'Minor', 'Agreement']) {
-        if (!R['shot' + kind] && await page.evaluate(k => !!document.querySelector('.gc-ak-audit .mk') && document.querySelector('.gc-ak-audit .mk').textContent.indexOf(k) >= 0, kind)) {
+      for (const [kind, kw] of [['Major', en ? 'Major' : '주요 불일치'], ['Minor', en ? 'Minor' : '경미한 불일치'], ['Agreement', en ? 'Agreement' : '일치']]) {
+        if (!R['shot' + kind] && await page.evaluate(k => { const m = document.querySelector('.gc-ak-audit .mk'); return !!m && m.textContent.replace(/^[^\wㄱ-힣]+/, '').trim().indexOf(k) === 0; }, kw)) {
           R['shot' + kind] = 1;
           await page.evaluate(() => { const e = document.querySelector('.gc-ak-audit'); if (e) e.scrollIntoView({ block: 'start' }); });
           await shot(R, 'terms-' + kind.toLowerCase());
@@ -463,11 +464,11 @@ async function terms(R) {
   eq(N + 'summary reached', fin.screen, 'final');
   await scan('summary + end items');
   const payload = await page.evaluate(() => JSON.stringify((window.__GC_APP__.state().outbox || [])) + JSON.stringify(window.__GC_APP__.state().judgments || {}));
-  ok(N + 'stored payload keeps the canonical values (no new screen words)', !/First AI Rater|Second AI Rater|Major disagreement|Minor disagreement|First AI rater|Second AI rater/.test(payload), payload.slice(0, 120));
+  ok(N + 'stored payload keeps the canonical values (no new screen words)', !/First AI Rater|Second AI Rater|Major disagreement|Minor disagreement|First AI rater|Second AI rater|첫 번째 AI 채점자|두 번째 AI 채점자|주요 불일치|경미한 불일치/.test(payload), payload.slice(0, 120));
   console.log('TERMS seen ' + JSON.stringify(seen) + ' screens scanned ' + pages.n);
   const keys = Object.keys(bad);
   ok(N + 'no old word on any screen (' + keys.length + ' distinct lines)', keys.length === 0, keys.slice(0, 12).map(k => k + '  <= ' + [...new Set(bad[k])].slice(0, 3).join(', ')));
-  ok(N + 'First AI Rater, Second AI Rater, Agreement, Minor and Major disagreement all appear', seen.first > 0 && seen.second > 0 && seen.agreement > 0 && seen.minor > 0 && seen.major > 0, seen);
+  ok(N + 'first / second AI rater and the three marks (agreement, minor, major disagreement) all appear in this language', seen.first > 0 && seen.second > 0 && seen.agreement > 0 && seen.minor > 0 && seen.major > 0, seen);
   ok(N + 'no page errors', !R.errs.length, R.errs);
 }
 
