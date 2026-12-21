@@ -240,7 +240,7 @@ const deductTerms = (s) => String(s == null ? '' : s).replace(DEDUCT_RE, (_, pre
 const screenTerms = (s) => deductTerms(String(s == null ? '' : s).replace(/Rater(는|가)?/g, (_, p) => 'AI 채점' + (p === '는' ? '은' : p === '가' ? '이' : ''))
   .replace(/(guideline_text(?: 원문)?|guideline_quote|deduct_if)(를|가|는|와|로)?/g, (_, f, p) => FIELD_WORD[f.split(' ')[0]] + (p ? AFTER[p] : ''))
   .replace(/(항목(?:의)?\s+(?:전체\s+)?)source(?![A-Za-z_])/g, '$1가이드라인 출처')
-  .replace(/(^|[^A-Za-z_])where(?=[가-힣])/g, '$1출처 표시'));
+  .replace(/(^|[^A-Za-z_])where(?=[가-힣])/g, '$1출처 표시').replace(/Phase(?![A-Za-z_])/g, 'Step'));
 const questionText = (s) => String(s == null ? '' : s).replace(/\s*\((?=[^()]*[a-z]+_[a-z_]*(?=[가-힣]))[^()]*\)\s*$/, '');
 const FIELD_RE = /guideline_text|guideline_quote|deduct_if|항목(?:의)?\s+(?:전체\s+)?source(?![A-Za-z_])|(?:^|[^A-Za-z_])where(?=[가-힣])|next_visit/;
 const AK_PNL = { crit: 'gcAkCrit', r: 'gcAkCiteR', a: 'gcAkCiteA', critA: 'gcAkCritA' };

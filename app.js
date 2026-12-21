@@ -102,11 +102,11 @@
 
   // Delphi 확정 문항 (Phase 1–5). 문구는 i18n/ca.js 의 ca.instrument.<phase>.* (한국어 = Delphi 원문)
   var PHASES = {
-    p1: { num: 'Phase 1', items: ['1.1', '1.2'] },
-    p2: { num: 'Phase 2', items: ['2.1', '2.2', '2.3'] },
-    p3: { num: 'Phase 3', items: ['3.1', '3.2', '3.3', '3.4', '3.5', '3.6', '3.7', '3.8'] },
-    p4: { num: 'Phase 4', items: ['4.1', '4.2', '4.3'] },
-    p5: { num: 'Phase 5', items: ['5.1', '5.2', '5.3', '5.4'] }
+    p1: { num: 'Step 1', items: ['1.1', '1.2'] },
+    p2: { num: 'Step 2', items: ['2.1', '2.2', '2.3'] },
+    p3: { num: 'Step 3', items: ['3.1', '3.2', '3.3', '3.4', '3.5', '3.6', '3.7', '3.8'] },
+    p4: { num: 'Step 4', items: ['4.1', '4.2', '4.3'] },
+    p5: { num: 'Step 5', items: ['5.1', '5.2', '5.3', '5.4'] }
   };
   function phTitle(k) { return t('ca.instrument.' + k + '.title'); }
   function phStatement(k) { return t('ca.instrument.' + k + '.statement'); }
@@ -1305,9 +1305,13 @@
       '</section>'
     );
 
-    var th = function (k) { return '<span class="lg">' + esc(t('ca.pt.m' + k)) + '</span><span class="sm">-' + k + 'm</span>'; };
+    var th = function (k) {   // 12개월 전 · 25년 12월 … 현재 · 26년 12월 (PI 2026-12-21; 날짜는 임의로 정한 표시용)
+      var lab = k ? t('ca.pt.m' + k) : t('ca.pt.now');
+      return '<span class="lg">' + esc(lab) + '<small class="dt">' + esc(t('ca.pt.d' + k)) + '</small></span>' +
+        '<span class="sm">' + esc(lab) + '<small class="dt">' + esc(t('ca.pt.s' + k)) + '</small></span>';
+    };
     var head = '<tr><th class="name">' + esc(t('ca.pt.labItem')) + '</th><th>' + th(12) + '</th><th>' + th(9) + '</th><th>' +
-      th(6) + '</th><th>' + th(3) + '</th><th class="now">' + esc(t('ca.pt.now')) + '</th></tr>';
+      th(6) + '</th><th>' + th(3) + '</th><th class="now">' + th(0) + '</th></tr>';
     var rows = [], lastGroup = null;
     T2D.clinical.orderLabs(p.labs).forEach(function (lab) {   // 신체 계측·혈압이 맨 위, 그다음 혈액 검사
       if (lab.group !== lastGroup) {
@@ -1860,12 +1864,12 @@
         }).join(', ') + '</span>' : '');
     };
     return '<dl class="kv">' +
-      row('p1', 'Phase 1', score('p1')) +
+      row('p1', 'Step 1', score('p1')) +
       row('combo', esc(t('ca.recap.combo')), c.combo ? '<b>' + esc(comboNo(c.combo)) + '</b> <span class="muted small" lang="ko">' + esc(drugLine(out.combinations[c.combo - 1])) + '</span>' : '<span class="muted">' + esc(t('ca.recap.noCombo')) + '</span>') +
-      row('p2', 'Phase 2', score('p2')) +
-      row('p3', 'Phase 3', score('p3')) +
-      row('p4', 'Phase 4', score('p4')) +
-      row('p5', 'Phase 5', score('p5')) +
+      row('p2', 'Step 2', score('p2')) +
+      row('p3', 'Step 3', score('p3')) +
+      row('p4', 'Step 4', score('p4')) +
+      row('p5', 'Step 5', score('p5')) +
       '</dl>';
   }
 
@@ -1887,7 +1891,7 @@
     } else if (PHASES[st]) {
       var ph = PHASES[st], val = c.ratings[st], gap = reasonGap(c, st);
       var hint = val == null ? t('ca.dock.chooseScore') : gap === 'none' ? t('ca.dock.reasonHint') : gap === 'other' ? t('ca.dock.reasonOtherHint') : '';
-      html += '<div class="dock-kicker"><span>' + esc(t('ca.dock.phaseKicker', { num: ph.num })) + '</span><span class="req-hint">' + esc(hint) + '</span></div>' +
+      html += '<div class="dock-kicker"><span>' + esc(t('ca.dock.phaseKicker', { num: ph.num, title: phTitle(st) })) + '</span><span class="req-hint">' + esc(hint) + '</span></div>' +
         '<p class="dock-statement" id="stmt">' + esc(phStatement(st)) + '</p>' +
         '<div class="likert" role="radiogroup" aria-labelledby="stmt">' +
           SCALE.map(function (s) {

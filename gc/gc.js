@@ -180,7 +180,7 @@
   var ELIG = CFG.ELIGIBILITY;
   // 답 번호 이름·Phase 이름은 임상 수용성 평가와 같은 문구 (i18n/ca.js ca.instrument.*)
   function qLabel(q) { return t('ca.instrument.q.' + q); }
-  function phaseName(n) { return 'Phase ' + n + ' · ' + t('ca.instrument.p' + n + '.title'); }
+  function phaseName(n) { return 'Step ' + n + ' · ' + t('ca.instrument.p' + n + '.title'); }
   var PHASE_GROUPS = [
     [2, ['2.1', '2.2', '2.3']],
     [3, ['3.1', '3.2', '3.3', '3.4', '3.5', '3.6', '3.7', '3.8']],
@@ -342,7 +342,7 @@
     return t('gc.min.range', { lo: lo, hi: lo + 5 });
   }
   function nVerdicts(n) { return t(n === 1 ? 'gc.n.verdict1' : 'gc.n.verdicts', { n: n }); }
-  function comboName(n) { return n ? t('gc.combo.n', { n: n }) : 'Phase 1'; }
+  function comboName(n) { return n ? t('gc.combo.n', { n: n }) : 'Step 1'; }
   function urlPart() { var v = String(params.get('part') || '').toUpperCase(); return partVisible(partById(v)) ? v : ''; }
   var URL_PART = urlPart();
 
@@ -2897,7 +2897,7 @@
   var HAS = function (o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); };
   function rubText(s, R, self) {   // [용어] → 정의로 가는 단추, 다른 항목 번호 → 뒤에 그 이름
     var terms = R.terms || {}, names = R.names || {};
-    return String(s || '').split(/(\[[^\[\]]{1,60}\]|Q\d\.\d-\d\d)/).map(function (x, k) {
+    return String(s || '').replace(/Phase(?![A-Za-z_])/g, 'Step').split(/(\[[^\[\]]{1,60}\]|Q\d\.\d-\d\d)/).map(function (x, k) {
       if (k % 2 === 0) return esc(x);
       if (x.charAt(0) === '[') {
         var tm = x.slice(1, -1);
@@ -2971,7 +2971,7 @@
       }).join('') + '</ul>' : '') +
       ((r.elsewhere || []).length ? '<h3 class="mini">' + esc(t('gc.ak9.rub.else')) + '</h3><ul class="gc-rub-exs gc-rub-else">' +
         r.elsewhere.map(function (s1) { return '<li lang="ko">' + tx(s1) + '</li>'; }).join('') + '</ul>' : '') +
-      (q ? '<h3 class="mini">' + esc(t('gc.ak9.rub.q', { q: r.q })) + '</h3><p class="gc-rub-qt" lang="ko">' + esc(q.title) + ' <small class="gc-rub-ph">' + esc(q.phase) + '</small></p>' +
+      (q ? '<h3 class="mini">' + esc(t('gc.ak9.rub.q', { q: r.q })) + '</h3><p class="gc-rub-qt" lang="ko">' + esc(q.title) + ' <small class="gc-rub-ph">' + esc(screenTerms(q.phase)) + '</small></p>' +
         '<p class="gc-rub-exk">' + esc(t('gc.ak9.rub.basis')) + '</p><p class="gc-rub-app" lang="ko">' + tx(q.basis) + '</p>' +
         '<details class="gc-more gc-rub-qd"><summary>' + esc(t('gc.ak9.rub.scope')) + '</summary><p class="gc-rub-app" lang="ko">' + tx(q.scope) + '</p></details>' +
         ((q.elsewhere || []).length ? '<details class="gc-more gc-rub-qd"><summary>' + esc(t('gc.ak9.rub.qelse', { n: q.elsewhere.length })) + '</summary><ul class="gc-rub-exs">' +
@@ -3568,9 +3568,13 @@
       '</section>'
     );
 
-    var th = function (k) { return '<span class="lg">' + esc(t('ca.pt.m' + k)) + '</span><span class="sm">-' + k + 'm</span>'; };
+    var th = function (k) {   // 12개월 전 · 25년 12월 … 현재 · 26년 12월 (PI 2026-12-21; 날짜는 임의로 정한 표시용)
+      var lab = k ? t('ca.pt.m' + k) : t('ca.pt.now');
+      return '<span class="lg">' + esc(lab) + '<small class="dt">' + esc(t('ca.pt.d' + k)) + '</small></span>' +
+        '<span class="sm">' + esc(lab) + '<small class="dt">' + esc(t('ca.pt.s' + k)) + '</small></span>';
+    };
     var head = '<tr><th class="name">' + esc(t('ca.pt.labItem')) + '</th><th>' + th(12) + '</th><th>' + th(9) + '</th><th>' +
-      th(6) + '</th><th>' + th(3) + '</th><th class="now">' + esc(t('ca.pt.now')) + '</th></tr>';
+      th(6) + '</th><th>' + th(3) + '</th><th class="now">' + th(0) + '</th></tr>';
     var rows = [], lastGroup = null;
     T2D.clinical.orderLabs(p.labs).forEach(function (lab) {   // 신체 계측·혈압이 맨 위, 그다음 혈액 검사
       if (lab.group !== lastGroup) {
@@ -3893,6 +3897,7 @@
       return FIELD_TERMS[f.split(' ')[0]] + (p ? AFTER_CONSONANT[p] : '');
     }).replace(/(항목(?:의)?\s+(?:전체\s+)?)source(?![A-Za-z_])/g, '$1가이드라인 출처')
       .replace(/(^|[^A-Za-z_])where(?=[가-힣])/g, '$1출처 표시');
+    out = out.replace(/Phase(?![A-Za-z_])/g, 'Step');   // PI 2026-12-21: 화면 말 'Phase' → 'Step' (보고서·채점표 글의 표시만)
     out = vStyle() === 'deduct' ? deductTerms(out) : out;
     // 케이스의 AI 글은 화면 언어와 상관없이 한국어 (typeof: tools/test_gc.js 가 이 함수만 떼어 실행할 때 modOn 이 없다)
     return typeof modOn === 'function' && modOn() ? modTermsKo(out) : out;

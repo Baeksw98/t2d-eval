@@ -423,6 +423,13 @@
   (`ca.toast.resumed` / `ca.toast.restarted` kept only as legacy keys for a cached old `app.js`). GC likewise (site `gc-v7.0`): no
   resume/restart toasts, no resume-card note, concise start/choice screens (contract "Combination choice"); the top bar hides the brand
   mark below 460 px during an evaluation so the progress label never runs under it.
+- **Screen word 'Step' (PI 2026-12-21, CA site `ca-v4.0.4`, GC site `gc-v11.6`, QR texts `q9`, display only, no repaste):** every evaluator-visible 'Phase' is 'Step' —
+  `i18n/{ca,gc,qr,site}.js`, `config.js` / `app.js` labels, the About page, the QR posters (`qr/main|ca-poster-a4.pdf` re-rendered) and, for the AI / rubric texts of any
+  GC set, `screenTerms` + `rubText` (`Phase(?![A-Za-z_])` → `Step`; data, payload codes `P1…P5` / `reason_p*`, sheet columns and the backend's own labels
+  ('Phase 2–5' in GC_Summary) are unchanged). CA step titles: Step 2 = 약물 조합 요약 · Medication Combination Summary, Step 3 = 약물 선택 시 고려사항 ·
+  Pharmacotherapy Considerations (the Delphi statements are untouched); the answer dock reads 'Step 5 · 환자 교육' (`ca.dock.phaseKicker` = '{num} · {title}').
+  Lab table headers: '12개월 전 / 9개월 전 / 6개월 전 / 3개월 전 / 현재' + fixed display dates 25년 12월 … 26년 12월 (`ca.pt.m*` / `d*` / `s*`; `thead th` may wrap, `word-break: keep-all`
+  — a 320 px phone must not scroll sideways). `e2e_gc_v11.js --run=terms|terms-en` also fails on any visible 'phase'.
 - **CA prescription order (site `ca-v4.0.3`, PI 2026-12-07):** every prescription list/table shows 신규 → 유지 → 감량 → 중단 (stable
   sort, other actions between 유지 and 감량; `app.js` `rxOrder`; display only — data, payloads, in-progress sessions unchanged), as GC v8.
 - **CA shortcomings (site `ca-v4.0`, no CA backend change):** a Phase score of 1–3 asks 「부족한 점」 chips (`config.js PHASE_REASONS`,

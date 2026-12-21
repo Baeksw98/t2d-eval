@@ -13,7 +13,7 @@ window.T2D_CONFIG = {
   ENDPOINT: 'https://script.google.com/macros/s/AKfycbxPxzjMttjnyGlgwY_8AYRCMcMGN1_LLGsgShtMg0ZTcSPE3d52m3f4WALNJMuH0S1KUg/exec',
 
   STUDY_ID: 'T2D-CA-2026',
-  APP_VERSION: '2026-12-07.ca-v4.0.3',
+  APP_VERSION: '2026-12-21.ca-v4.0.4',
 
   // 연구 메타데이터 (응답과 함께 저장 → 논문 방법 기술·버전별 분석용)
   INSTRUMENT_VERSION: 'Delphi-final P1–P5 (5-point agreement) + shortcomings when ≤ 3',  // 주 평가 문항(Delphi 확정본) 버전 (+ 2026-12-01 부족한 점)
@@ -119,10 +119,10 @@ window.T2D_CONFIG = {
     {
       id: 'harm_phases', label: '위해 가능성이 있었던 부분 (해당하는 것 모두, 선택)',
       type: 'multi', required: false, showIf: { item: 'harm', minCode: 2 },
-      options: [['P1', 'Phase 1 의뢰'], ['COMBO', '후보 조합'], ['P2', 'Phase 2'], ['P3', 'Phase 3'], ['P4', 'Phase 4'], ['P5', 'Phase 5']],
+      options: [['P1', 'Step 1 의뢰'], ['COMBO', '후보 조합'], ['P2', 'Step 2'], ['P3', 'Step 3'], ['P4', 'Step 4'], ['P5', 'Step 5']],
       en: {
         label: 'Where was the potential harm? (all that apply, optional)',
-        options: ['Phase 1 referral', 'Candidate regimens', 'Phase 2', 'Phase 3', 'Phase 4', 'Phase 5']
+        options: ['Step 1 referral', 'Candidate regimens', 'Step 2', 'Step 3', 'Step 4', 'Step 5']
       }
     },
     {

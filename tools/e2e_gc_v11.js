@@ -401,8 +401,8 @@ async function partB(R) {
  *  the summary + end items) and fails if an old word is visible anywhere; the stored payload must keep its canonical (old) values. */
 async function terms(R) {
   const page = R.page, N = '[' + R.name + '] ', en = R.lang === 'en';
-  const BAD = en ? /(?<!(?:First|Second) )AI (?:rater|audit)|AI audit|Minor error|Verdict corrected|No problem|the audit|(?:First|Second) (?:First|Second)/
-                 : /AI 채점(?!자)|AI 감사|미세한 오류|판정 보정|문제 없음|Rater|[Dd]isagreement|Agreement|First AI|Second AI|(?:첫 번째|두 번째) (?:첫 번째|두 번째)|채점자자/;
+  const BAD = en ? /(?<!(?:First|Second) )AI (?:rater|audit)|AI audit|Minor error|Verdict corrected|No problem|the audit|(?:First|Second) (?:First|Second)|[Pp]hase/
+                 : /AI 채점(?!자)|AI 감사|미세한 오류|판정 보정|문제 없음|Rater|[Dd]isagreement|Agreement|First AI|Second AI|(?:첫 번째|두 번째) (?:첫 번째|두 번째)|채점자자|[Pp]hase/;
   const bad = {}, seen = { first: 0, second: 0, agreement: 0, minor: 0, major: 0 }, pages = { n: 0 };
   const scan = async (where) => {
     const txt = await page.evaluate(() => document.body.innerText);
