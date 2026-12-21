@@ -435,9 +435,9 @@
   same box (required then; also sent as `reason_<phase>_other`). Payload `notes{}`, items `note_<phase>` / `note_<phase>_items` → `Case_note_*`; combo change clears
   them; `docs/DATA_CONTRACT.md`. Backend v6.1 (sheet cell 1000 chars instead of 200) needs a repaste of `gas/Code.gs` (CA) — optional: without it the text is cut at 200
   chars in `Case_note_*` but complete in RawJSON. `tools/e2e.js` checks all of it (also the textarea is a fixed height: a focus-grow made the item chips below shift and a tap right after typing miss).
-- **CA strengths + shortcomings at every score (site `ca-v4.4`, PI 2026-12-22; display/payload only, no repaste):** after the 1–5 score every step shows 「좋았던 점」
-  (`config.js PHASE_STRENGTHS`, ids `st_*` fixed, wording = draft awaiting PI approval) then 「부족한 점」 chips, then 「관련 문항」 chips, then 「의견 (선택)」 — no helper sentences on the
-  panel (PI: fatigue; instructions belong on the intro screen). Only 1–3 points require a shortcoming; all else optional. Payload `strengths{}`, items `strength_<phase>` / `_codes`
+- **CA strengths + shortcomings at every score (site `ca-v4.4`, UX round `ca-v4.5`, PI 2026-12-22; display/payload only, no repaste):** after the 1–5 score every step shows 「좋았던 점」
+  (`config.js PHASE_STRENGTHS`, ids `st_*` fixed, wording = draft awaiting PI approval) then 「부족한 점」 chips, then 「관련 문항」 chips, then 「자유 의견」 (placeholder 「남기고 싶은 피드백을 자유롭게 적어 주세요」) — no helper sentences on the
+  panel (PI: fatigue; instructions belong on the intro screen). **Only the score is required (`ca-v4.5`: nothing is forced — no shortcoming needed at 1–3 either);** the 「기타 (직접 입력)」 chip is gone (`PHASE_REASONS.other.hidden`, code kept so old sessions resume; free text = 「자유 의견」). The 1–5 scale is one row of bare numbers with a single anchors line (`.likert button small` hidden), chips are compact and wrap (phones ≤ 700 px high: dock cap 62 %). Payload `strengths{}`, items `strength_<phase>` / `_codes`
   → `Case_strength_*`; `reasons` / `reason_*` now also at 4–5 points; cleared on a combo change; `tools/e2e.js` checks it. Contract: `docs/DATA_CONTRACT.md`.
 - **CA prescription order (site `ca-v4.0.3`, PI 2026-12-07):** every prescription list/table shows 신규 → 유지 → 감량 → 중단 (stable
   sort, other actions between 유지 and 감량; `app.js` `rxOrder`; display only — data, payloads, in-progress sessions unchanged), as GC v8.

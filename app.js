@@ -127,7 +127,7 @@
   }
   // 부족한 점·좋았던 점 칩은 1–5점 어느 점수에서나 보인다 (PI 2026-12-22). 부족한 점은 1–3점일 때만 '필수'(하나 이상), 그 밖에는 모두 선택
   function needReasons(c, k) { return PHASE_REASONS.length > 0 && c.ratings[k] != null; }
-  function reasonRequired(c, k) { return needReasons(c, k) && c.ratings[k] <= REASON_MAX; }
+  function reasonRequired() { return false; }   // PI 2026-12-22: 부족한 점·좋았던 점·문항·의견은 모두 선택 — 점수만 필수
   // 케이스의 부족한 점 { p3: { codes: [...], other: '' } } — 이 필드가 없는 이전 상태(진행 중 세션)는 빈 값으로 시작
   function reasonsOf(c, k) {
     if (!c.reasons) c.reasons = {};
@@ -153,13 +153,7 @@
     return (r && r.other) ? String(r.other) : '';
   }
   // '' = 됨(또는 묻지 않음) · 'none' = 하나도 안 고름 · 'other' = 기타를 골랐는데 내용이 없음
-  function reasonGap(c, k) {
-    if (!needReasons(c, k)) return '';
-    var codes = reasonCodes(c, k);
-    if (!codes.length) return reasonRequired(c, k) ? 'none' : '';
-    if (codes.indexOf('other') >= 0 && !noteText(c, k).trim()) return 'other';
-    return '';
-  }
+  function reasonGap() { return ''; }   // 더 이상 필수 아님 (위 reasonRequired)
   function reasonLabelsKo(codes) {
     return codes.map(function (id) { for (var i = 0; i < PHASE_REASONS.length; i++) if (PHASE_REASONS[i].id === id) return PHASE_REASONS[i].label; return id; });
   }
@@ -1963,7 +1957,7 @@
           SCALE.map(function (s) {
             var tab = (val === s.v || (val == null && s.v === 1)) ? 0 : -1;
             return '<button type="button" role="radio" tabindex="' + tab + '" data-rate="' + s.v + '" aria-checked="' + (val === s.v) + '" aria-label="' + esc(t('ca.dock.rateAria', { v: s.v, label: scaleLabel(s.v) })) + '">' +
-              s.v + '<small>' + esc(scaleLabel(s.v)) + '</small></button>';
+              s.v + '</button>';
           }).join('') +
         '</div>' +
         '<div class="likert-anchors"><span>1 ' + esc(scaleLabel(1)) + '</span>' +
@@ -2008,7 +2002,7 @@
     var picked = reasonCodes(c, k);
     var html = '<div class="ca-rs">' +
       '<p class="ca-rs-k" id="rsK">' + esc(t('ca.rs.ask')) + (reasonRequired(c, k) ? '<span class="req" aria-hidden="true">*</span>' : '') + '</p>' +
-      '<div class="chips ca-rs-chips" role="group" aria-labelledby="rsK">' + PHASE_REASONS.map(function (r) {
+      '<div class="chips ca-rs-chips" role="group" aria-labelledby="rsK">' + PHASE_REASONS.filter(function (r) { return !r.hidden; }).map(function (r) {
         return '<button type="button" class="chip" data-reason="' + esc(r.id) + '" aria-pressed="' + (picked.indexOf(r.id) >= 0) + '">' + esc(tr(r, 'label')) + '</button>';
       }).join('') + '</div>';
     return html + '</div>';

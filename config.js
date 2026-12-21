@@ -13,7 +13,7 @@ window.T2D_CONFIG = {
   ENDPOINT: 'https://script.google.com/macros/s/AKfycbxPxzjMttjnyGlgwY_8AYRCMcMGN1_LLGsgShtMg0ZTcSPE3d52m3f4WALNJMuH0S1KUg/exec',
 
   STUDY_ID: 'T2D-CA-2026',
-  APP_VERSION: '2026-12-22.ca-v4.4',
+  APP_VERSION: '2026-12-22.ca-v4.5',
 
   // 연구 메타데이터 (응답과 함께 저장 → 논문 방법 기술·버전별 분석용)
   INSTRUMENT_VERSION: 'Delphi-final P1–P5 (5-point agreement) + shortcomings when ≤ 3',  // 주 평가 문항(Delphi 확정본) 버전 (+ 2026-12-01 부족한 점)
@@ -102,7 +102,7 @@ window.T2D_CONFIG = {
     { id: 'not_individualized', label: '이 환자에게 맞지 않음 (개별화 부족)', en: { label: 'Does not fit this patient (not individualized)' } },
     { id: 'weak_rationale', label: '근거·설명이 부족함', en: { label: 'Insufficient rationale or explanation' } },
     { id: 'not_actionable', label: '실제 결정에 쓰기 어려움 (모호하거나 장황함)', en: { label: 'Hard to use for the actual decision (vague or verbose)' } },
-    { id: 'other', label: '기타 (직접 입력)', other: true, en: { label: 'Other (please specify)' } }
+    { id: 'other', label: '기타 (직접 입력)', other: true, hidden: true, en: { label: 'Other (please specify)' } }
   ],
 
   // ------------------------------------------------------------

@@ -49,7 +49,8 @@ const NOTE_P2 = 'E2E 의견 p2: ' + '가이드라인 근거는 좋으나 과정 
 const PLAN_STRENGTHS = { p2: ['st_complete', 'st_actionable'], p3: ['st_rationale'], p4: ['st_correct'], p5: ['st_individualized'] };   // '좋았던 점': optional, any score 1–5
 const OPT_REASON_P3 = 'not_actionable';   // '부족한 점' is optional at 4–5 points: p3 (4 points) keeps one chip
 const PLAN_ITEMS = { p2: ['2.1', '2.3'], p5: ['5.2'] };
-const PLAN_REASONS = { p4: { codes: ['missing', 'weak_rationale'], other: '' }, p5: { codes: ['incorrect', 'other'], other: 'E2E 기타: =SUM(A1) 용량 근거가 없음' } };
+const PLAN_REASONS = { p4: { codes: ['missing', 'weak_rationale'], other: '' }, p5: { codes: ['incorrect', 'not_actionable'], other: '' } };
+const NOTE_P5 = 'E2E 의견 p5: =SUM(A1) 용량 근거가 없음';   // free comment (no 기타 chip any more)
 // visible text with Hangul outside case content (patient record / AI output carry lang="ko"), the evaluator's name and inputs
 async function hangulInChrome(page) {
   return page.evaluate(() => {
@@ -164,15 +165,10 @@ async function runRole(browser, { base, outDir, kind, evName, role, studyType, d
     const pl = PLAN_REASONS[k];
     if (!(await page.$('.ca-rs'))) { errors.push(`${k}: score ≤ ${PR_MAX} but no shortcomings shown`); return; }
     const chips = await page.$$eval('.ca-rs-chips [data-reason]', bs => bs.map(b => b.getAttribute('data-reason') + ':' + b.textContent.trim()));
-    const want = PR.map(r => r.id + ':' + (lang === 'en' && r.en ? r.en.label : r.label));
+    const want = PR.filter(r => !r.hidden).map(r => r.id + ':' + (lang === 'en' && r.en ? r.en.label : r.label));
     if (chips.join('|') !== want.join('|')) errors.push(`${k}: shortcoming chips ${chips.join('|')}`);
-    if (strict) await blocked('ca.err.reasons');
     for (const c of pl.codes) await page.click(`.ca-rs-chips [data-reason="${c}"]`);
-    if (pl.codes.indexOf('other') >= 0) {
-      if (!(await page.evaluate(() => document.activeElement && document.activeElement.id === 'phNote'))) errors.push(`${k}: '기타' did not focus the comment box`);
-      if (strict) await blocked('ca.err.reasonOther');
-      await page.fill('#phNote', pl.other);
-    }
+    if (k === 'p5') await page.fill('#phNote', NOTE_P5);
   };
   const pickStrengths = async (k) => {
     if (!(await page.$('.ca-st'))) { errors.push(`${k}: no strengths offered`); return; }
@@ -315,7 +311,16 @@ async function runRole(browser, { base, outDir, kind, evName, role, studyType, d
         if (ci === 0) {
           await page.click('.likert button[data-rate="2"]');
           if ((await page.$$eval('.ca-rs-chips [data-reason][aria-pressed="true"]', bs => bs.length))) errors.push('p3: a shortcoming is pressed before any was chosen');
-          await blocked('ca.err.reasons');
+          // nothing but the score is required: at 2 points with no chip, no item, no comment the step can be left
+          if ((await page.$eval('[data-act="next"]', b => b.getAttribute('aria-disabled'))) === 'true') errors.push('p3: score 2 without shortcomings blocks 다음');
+          if (await page.$('.ca-rs-k .req')) errors.push('p3: shortcomings still marked required');
+          if (await page.$('.ca-rs-chips [data-reason="other"]')) errors.push('p3: the 기타 chip is still shown');
+          const lk = await page.$$eval('.likert button[data-rate]', bs => bs.map(b => b.textContent.trim()).join('|'));
+          if (lk !== '1|2|3|4|5') errors.push('likert buttons carry more than the number: ' + lk);
+          const ph = await page.$eval('#phNote', e => e.placeholder);
+          if (ph !== (lang === 'en' ? 'Please share any feedback freely' : '남기고 싶은 피드백을 자유롭게 적어 주세요')) errors.push('comment placeholder: ' + ph);
+          const lb = await page.$eval('label[for="phNote"]', e => e.textContent.trim());
+          if (lb !== (lang === 'en' ? 'Free comments' : '자유 의견')) errors.push('comment label: ' + lb);
           await page.click('.likert button[data-rate="' + score + '"]');
         }
         await page.click(`.ca-rs-chips [data-reason="${OPT_REASON_P3}"]`);
@@ -393,6 +398,7 @@ async function runRole(browser, { base, outDir, kind, evName, role, studyType, d
           if (await page.$eval('#phNote', e => e.value)) errors.push('p2: comment survived the combo change');
           await page.fill('#phNote', NOTE_P2);
         }
+        if (k === 'p5') await page.fill('#phNote', NOTE_P5);
         // the combo change also cleared the shortcomings (they are about the other regimen's answers): pick them again
         if (sc <= PR_MAX) {
           const have = await page.$$eval('.ca-rs-chips [data-reason][aria-pressed="true"]', bs => bs.length);
@@ -464,7 +470,7 @@ async function runRole(browser, { base, outDir, kind, evName, role, studyType, d
     fin.cases.forEach((cc, i) => {
       const it = cc.items || {};
       const got = Object.keys(it).filter(x => /^reason_/.test(x)).sort().join(',');
-      if (got !== 'reason_p3,reason_p3_codes,reason_p4,reason_p4_codes,reason_p5,reason_p5_codes,reason_p5_other') errors.push(`case ${i + 1} reason items [${got}]`);
+      if (got !== 'reason_p3,reason_p3_codes,reason_p4,reason_p4_codes,reason_p5,reason_p5_codes') errors.push(`case ${i + 1} reason items [${got}]`);
       PLAN_REASONS.p3 = { codes: [OPT_REASON_P3], other: '' };
       ['p3', 'p4', 'p5'].forEach(k => {
         const pl = PLAN_REASONS[k];
@@ -473,7 +479,6 @@ async function runRole(browser, { base, outDir, kind, evName, role, studyType, d
         const rs = (cc.reasons || {})[k] || {};
         if (rs.score !== { p3: 4, p4: 3, p5: 2 }[k] || JSON.stringify(rs.codes) !== JSON.stringify(pl.codes) || rs.other !== pl.other) errors.push(`case ${i + 1} reasons.${k} ${JSON.stringify(rs)}`);
       });
-      if (!it.reason_p5_other || it.reason_p5_other.value !== PLAN_REASONS.p5.other) errors.push(`case ${i + 1} reason_p5_other ${JSON.stringify(it.reason_p5_other)}`);
       // 좋았던 점: optional at every score — p2 two chips, p3 / p4 / p5 one each
       const SKO = Object.fromEntries(CFG_STRENGTHS.map(r => [r.id, r.label]));
       const sk = Object.keys(it).filter(x => /^strength_/.test(x)).sort().join(',');
@@ -492,7 +497,7 @@ async function runRole(browser, { base, outDir, kind, evName, role, studyType, d
       if (!it.note_p2_items || it.note_p2_items.value !== '2.1;2.3' || !it.note_p5_items || it.note_p5_items.value !== '5.2') errors.push(`case ${i + 1} note items ${JSON.stringify([it.note_p2_items, it.note_p5_items])}`);
       const nn = cc.notes || {};
       if (JSON.stringify([(nn.p2 || {}).items, (nn.p5 || {}).items]) !== '[["2.1","2.3"],["5.2"]]') errors.push(`case ${i + 1} notes.items ${JSON.stringify(nn)}`);
-      if (Object.keys(nn).sort().join(',') !== 'p2,p5' || nn.p2.score !== 5 || nn.p2.text !== NOTE_P2.trim() || nn.p5.score !== 2 || nn.p5.text !== PLAN_REASONS.p5.other) errors.push(`case ${i + 1} notes ${JSON.stringify(nn).slice(0, 200)}`);
+      if (Object.keys(nn).sort().join(',') !== 'p2,p5' || nn.p2.score !== 5 || nn.p2.text !== NOTE_P2.trim() || nn.p5.score !== 2 || nn.p5.text !== NOTE_P5) errors.push(`case ${i + 1} notes ${JSON.stringify(nn).slice(0, 200)}`);
     });
     const iu = (fin.end_items || {}).intent_use;
     if (!iu || iu.value !== '4 · 그렇다' || iu.code !== 4) errors.push('payload intent_use ' + JSON.stringify(iu));
@@ -542,9 +547,8 @@ async function runRole(browser, { base, outDir, kind, evName, role, studyType, d
         const R = sh.Responses || [], RH = R[0] || [], rc = n => RH.indexOf(n);
         const rows = R.filter(x => x[rc('SessionId')] === st.session_id);
         const r1 = rows[0] || [];
-        if (rc('Case_reason_p4') < 0 || rc('Case_reason_p5_other') < 0) errors.push('Responses: Case_reason_* columns missing ' + JSON.stringify(RH.filter(h => /reason/.test(h))));
-        else if (r1[rc('Case_reason_p4')] !== PLAN_REASONS.p4.codes.map(x => PR_KO[x]).join('; ') || r1[rc('Case_reason_p5_codes')] !== PLAN_REASONS.p5.codes.join(';') ||
-          r1[rc('Case_reason_p5_other')] !== PLAN_REASONS.p5.other) errors.push('Responses Case_reason_* values ' + JSON.stringify([r1[rc('Case_reason_p4')], r1[rc('Case_reason_p5_codes')], r1[rc('Case_reason_p5_other')]]));
+        if (rc('Case_reason_p4') < 0 || rc('Case_reason_p5_codes') < 0) errors.push('Responses: Case_reason_* columns missing ' + JSON.stringify(RH.filter(h => /reason/.test(h))));
+        else if (r1[rc('Case_reason_p4')] !== PLAN_REASONS.p4.codes.map(x => PR_KO[x]).join('; ') || r1[rc('Case_reason_p5_codes')] !== PLAN_REASONS.p5.codes.join(';')) errors.push('Responses Case_reason_* values ' + JSON.stringify([r1[rc('Case_reason_p4')], r1[rc('Case_reason_p5_codes')]]));
         if (rc('Case_note_p2') < 0 || r1[rc('Case_note_p2')] !== NOTE_P2.trim()) errors.push('Responses Case_note_p2 (full text, > 200 chars) ' + JSON.stringify(String(r1[rc('Case_note_p2')]).length));
         sheet = 'ok (Status=completed, Eval_ai_freq=' + row[c('Eval_ai_freq')] + '/' + row[c('Eval_ai_freq_code')] + ')';
       }

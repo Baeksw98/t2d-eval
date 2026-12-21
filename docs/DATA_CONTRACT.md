@@ -195,16 +195,15 @@ holds the full text). A combination change clears the ratings, shortcomings, com
 Sessions saved by an earlier site have no `notes`: the text of a chosen 「기타」 (`reasons[k].other`) is shown as the comment. Not part of the Delphi
 instrument; to be read next to the GC judgments of the same Step / item (the item numbers are the same as in the answer cards).
 
-**Strengths + shortcomings at every score (site `ca-v4.4`, PI requests 2026-12-22; display and payload only, no backend change).** After the 1–5 score every
+**Strengths + shortcomings at every score (site `ca-v4.4`; UX round `ca-v4.5`, PI requests 2026-12-22; display and payload only, no backend change).** After the 1–5 score every
 step shows two optional multi-select chip groups, whatever the score: 「좋았던 점」 (`config.js PHASE_STRENGTHS`, ids `st_complete` · `st_correct` ·
 `st_individualized` · `st_rationale` · `st_actionable`; wording = draft awaiting PI approval; ids are analysis codes and never change, new wording gets new ids;
-no 기타 chip) and then 「부족한 점」 (`PHASE_REASONS`, as before) — followed by 「관련 문항」 (item chips) and 「의견 (선택)」. Only the shortcomings of a score of
-1–3 are **required** (≥ 1 chip; 「기타」 needs the comment text, also at 4–5 if chosen); everything else is optional. No explanatory sentences on the panel
+no 기타 chip) and then 「부족한 점」 (`PHASE_REASONS`, as before) — followed by 「관련 문항」 (item chips) and 「의견 (선택)」. **`ca-v4.5`: only the score is required** — no chip, item tag or comment is forced at any score (a 1–3 step without shortcomings can be left; an empty `reason_*` is therefore possible at every score). The 「기타 (직접 입력)」 chip is not shown any more (`hidden`, code `other` kept for sessions saved earlier; `reason_<phase>_other` is then only present for those); free text goes to 「자유 의견」 (`notes`, `note_<phase>`). The 1–5 scale is a single row of numbers; the end labels appear once. No explanatory sentences on the panel
 (the overall-impression instruction belongs on the intro screen, not on every step). The case record adds `strengths{<phase>: {score, codes[], labels_ko[]}}` and
 `reasons` now also carries 4–5-point steps that have a chosen chip; in `items`: `strength_<phase>` = Korean labels joined by `; `, `strength_<phase>_codes` = ids
 joined by `;`, `reason_<phase>` / `_codes` (any score) → sheet columns `Case_strength_p2`, `Case_strength_p2_codes`, … (appended automatically). A combination
 change clears strengths, shortcomings, comments and item tags of the re-rated steps. Sessions saved by an earlier site have no `strengths` (nothing is sent for them);
-analysis must not read a missing `reason_*` as 'no shortcomings' for 4–5 points before `ca-v4.4` (that site did not ask).
+analysis must not read a missing `reason_*` as 'no shortcomings': before `ca-v4.4` 4–5-point steps were not asked, and since `ca-v4.5` no step is forced.
 
 `session` summary: `started_at, finished_at, total_active_ms, total_idle_ms, total_hidden_ms, total_wall_ms,
 intro_ms, final_ms, resumes, cases_completed, interruptions, send_failures, ui_lang_start, ui_lang_switches, ui_langs[]`

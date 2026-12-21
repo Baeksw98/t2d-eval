@@ -570,7 +570,7 @@ ul.clean li + li { margin-top: 4px; }
   font-size: 18px; font-weight: 800; color: var(--navy); font-variant-numeric: tabular-nums;
   display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; padding: 4px 2px;
 }
-.likert button small { display: none; font-size: 10.5px; font-weight: 600; color: var(--muted); margin-top: 3px; line-height: 1.2; }
+.likert button small { display: none !important; font-size: 10.5px; font-weight: 600; color: var(--muted); margin-top: 3px; line-height: 1.2; }
 .likert button:hover { border-color: var(--line-hover); }
 .likert button[aria-checked="true"] { background: var(--navy-bg); border-color: var(--navy-bg); color: #fff; }
 .likert button[aria-checked="true"] small { color: rgba(255,255,255,.85); }
@@ -587,9 +587,7 @@ ul.clean li + li { margin-top: 4px; }
 @media (max-height: 760px) and (max-width: 1023px) {
   .dock { padding-top: 7px; }
   .dock-inner { gap: 5px; }
-  .likert-anchors { display: none; }
   .likert button { min-height: 44px; }
-  .likert button[data-rate="1"] small, .likert button[data-rate="5"] small { display: block; font-size: 10px; margin-top: 1px; }
 }
 /* landscape phones: panel follows the content instead of covering it */
 @media (max-height: 500px) and (max-width: 1023px) {
@@ -624,14 +622,9 @@ ul.clean li + li { margin-top: 4px; }
   }
   .dock-inner { gap: 12px; }
   .dock-statement { font-size: 15.5px; }
-  .likert { grid-template-columns: 1fr; gap: 6px; }
-  .likert button {
-    min-height: 44px; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 6px 14px; font-size: 17px;
-  }
-  .likert button small { display: block; font-size: 14px; margin-top: 0; color: var(--text); font-weight: 600; }
+  .likert button { min-height: 46px; font-size: 18px; }
   .likert.combo-pick { grid-template-columns: repeat(3, 1fr); }
   .likert.combo-pick button { justify-content: center; }
-  .likert-anchors { display: none; }
   .dock-nav { grid-template-columns: auto 1fr; }
   /* 부족한 점이 열려 옆 패널이 화면보다 길어지면(가로 iPad·작은 노트북) [이전]/[다음]을 패널 아래에 고정 */
   .dock.has-rs { padding-bottom: 0; }
@@ -749,14 +742,20 @@ textarea.ca-note-ta { min-height: 64px; height: 64px; font-size: 16px; padding: 
     padding: 7px 0 calc(9px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 12px -10px rgba(0, 0, 0, .18);
   }
 }
-/* 키가 작은 휴대폰: 부족한 점 칩을 조금 작게 (한 줄에 더 들어가게) */
-@media (max-height: 760px) and (max-width: 1023px) {
+/* 휴대폰: 좋았던 점·부족한 점 칩 두 묶음이 항상 열리므로 칩을 작게 — 위쪽 답변이 더 많이 보이도록 */
+@media (max-width: 1023px) {
+  .ca-rs, .ca-st { gap: 4px; }
+  .ca-rs-chips { gap: 5px; }
   .ca-rs-chips .chip { min-height: 36px; padding: 4px 10px; font-size: 13px; }
   .ca-rs-k { font-size: 13px; }
 }
-@media (min-width: 1024px) {
-  .ca-rs-chips { flex-direction: column; align-items: stretch; }
-  .ca-rs-chips .chip { border-radius: 10px; }
+/* 키가 작은 휴대폰(SE 등): 패널을 화면의 62%까지만, 칩을 더 작게 */
+@media (max-height: 700px) and (max-width: 1023px) {
+  .ca-rs-chips .chip { min-height: 33px; padding: 3px 9px; font-size: 12.5px; }
+  .ca-note-items .chip { min-height: 34px; min-width: 34px; }
+}
+@media (max-height: 700px) and (min-height: 501px) and (max-width: 1023px) {
+  .dock.has-rs { max-height: 62vh; max-height: 62dvh; }
 }
 
 .cx-title { font-size: 14px; font-weight: 700; color: var(--muted); margin: 2px 0 8px; }
