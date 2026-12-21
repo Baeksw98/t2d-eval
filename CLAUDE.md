@@ -74,7 +74,7 @@
 - Payload values stay canonical (Korean label + code) in any UI language; every payload carries `ui_lang` and `set_id`.
 
 ## Backends and redeploys
-- `gas/Code.gs` (CA, `BACKEND_VERSION 2026-12-22.ca-backend-v6.1`; the deployed one may still be v6) and `gas/GcCode.gs` (GC, `GC_BACKEND_VERSION 2026-12-09.gc-backend-v9.6`; **deployed: v9.6 since 2026-12-13 as a new deployment** (`gc/gc-config.js` ENDPOINT `…AKfycbwoIVunoy…/exec`, same project and sheet; the old `…AKfycbwP_zsz4…/exec` still answers v8 and is no longer used) (contains v9–v9.5; until a
+- `gas/Code.gs` (CA, `BACKEND_VERSION 2026-12-22.ca-backend-v6.1`; **deployed: still `2026-11-20.ca-backend-v5`** — checked 2026-12-22 on `/exec` and in the sheet's `BackendVersion`; v6 was never pasted, so `SetId` / `UiLang` are blank in `Sessions` / `Responses` (complete in RawJSON), order balancing ignores the set and `Case_note_*` is cut at 200 chars; paste v6.1 + new version of the same deployment before the main evaluation) and `gas/GcCode.gs` (GC, `GC_BACKEND_VERSION 2026-12-09.gc-backend-v9.6`; **deployed: v9.6 since 2026-12-13 as a new deployment** (`gc/gc-config.js` ENDPOINT `…AKfycbwoIVunoy…/exec`, same project and sheet; the old `…AKfycbwP_zsz4…/exec` still answers v8 and is no longer used) (contains v9–v9.5; until a
   v9.3+ is deployed the site keeps every v7/v8/v9/v10 answer in the evaluator's outbox, and a v11 (`flow: "mod"`) answer until v9.6 is), see GC set v11) are generated with
   `python3 tools/build_gas.py` (run by build_cases). The PI pastes a generated file into Apps Script and redeploys it by hand, so always
   say whether a change needs a redeploy:
