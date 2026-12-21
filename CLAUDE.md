@@ -446,6 +446,12 @@
   근거·설명 부족 · 결정에 활용 어려움; 내용 빠짐없음 · 임상적으로 정확 · 환자에 잘 맞음 · 근거·설명 충분 · 결정에 활용 가능), two per row (five on a tablet's bottom panel);
   **stored values (`label`, ids) are unchanged**. Intro hero: 「선생님이 평가자(rater)입니다.」 + one sentence (answers vary in quality; rate by your own clinical
   judgment whether you would accept it in practice) and the bullet 「점수(1–5)만 필수입니다 …」. `chars.combo` in the case record = drug line + prescription from this version on.
+- **CA comment box under the on-screen keyboard (site `ca-v4.6.1`, 2026-12-22, found by the live walk-through; display only, no repaste):** in browsers where the
+  keyboard shrinks the page (Android in-app browsers) the panel shrinks too and the focused 「자유 의견」 box ended up behind the sticky 「이전/다음」 bar. `app.js`
+  `revealFocused` (window / visualViewport `resize`) brings the focused text box back above the bar; `.dock.has-rs` has `scroll-padding-bottom`. `tools/e2e.js`
+  (mobile, p5) shrinks the viewport with the box focused and fails if it is hidden. A keyboard that only overlays the page (iOS Safari) cannot be emulated in
+  headless Chromium — there the page layout does not change, so nothing moves. Never run `tools/e2e.js` against the live site (it writes non-test responses);
+  live checks only with `?test=1`.
 - **CA prescription order (site `ca-v4.0.3`, PI 2026-12-07):** every prescription list/table shows 신규 → 유지 → 감량 → 중단 (stable
   sort, other actions between 유지 and 감량; `app.js` `rxOrder`; display only — data, payloads, in-progress sessions unchanged), as GC v8.
 - **CA shortcomings (site `ca-v4.0`, no CA backend change):** a Phase score of 1–3 asks 「부족한 점」 chips (`config.js PHASE_REASONS`,

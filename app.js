@@ -2254,6 +2254,23 @@
   }
   if (window.ResizeObserver) new ResizeObserver(updateDockSize).observe(elDock);
   window.addEventListener('resize', updateDockSize);
+  // 화면 키보드가 올라와 화면이 줄어들면(안드로이드 인앱 브라우저 등) 패널도 줄어든다 — 입력 중인 칸이 [이전]/[다음] 막대 뒤에
+  // 가려지지 않게 패널 안에서 다시 보이게 한다 (site ca-v4.6.1). 키보드가 화면을 덮기만 하는 브라우저(iOS Safari)에서는 아무 일도 하지 않는다.
+  var revealTimer = 0;
+  function revealFocused() {
+    var a = document.activeElement;
+    if (!a || !elDock.contains(a) || !/^(TEXTAREA|INPUT)$/.test(a.tagName)) return;
+    if (getComputedStyle(elDock).position === 'static') {
+      var r = a.getBoundingClientRect();
+      if (r.top < 0 || r.bottom > window.innerHeight) { try { a.scrollIntoView({ block: 'nearest' }); } catch (_) {} }
+    } else revealInDock(a);
+  }
+  function revealSoon() {
+    clearTimeout(revealTimer);
+    revealTimer = setTimeout(function () { revealFocused(); revealTimer = setTimeout(revealFocused, 300); }, 60);
+  }
+  window.addEventListener('resize', revealSoon);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', revealSoon);
 
   function renderStale() {
     elMain.innerHTML =

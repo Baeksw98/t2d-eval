@@ -213,6 +213,8 @@ the 2.1–2.3 text of the two regimens not chosen is never shown; `chars.combo` 
 (chips and comment) is about. (3) Chips show a short wording (`short` in `PHASE_REASONS` / `PHASE_STRENGTHS`); the stored Korean values (`labels_ko`, `reason_<phase>`,
 `strength_<phase>`) and the ids are unchanged:
 
+**Site `ca-v4.6.1` (2026-12-22; display only).** With an on-screen keyboard that shrinks the page, the focused comment box stays visible above the sticky navigation bar. No payload change (`app_version` `2026-12-22.ca-v4.6.1`).
+
 | id | stored value (`label`) | screen (`short`) |
 |---|---|---|
 | `missing` | 필요한 내용이 빠짐 | 내용 누락 |

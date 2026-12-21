@@ -169,7 +169,23 @@ async function runRole(browser, { base, outDir, kind, evName, role, studyType, d
     const want = PR.filter(r => !r.hidden).map(r => r.id + ':' + scr(r));
     if (chips.join('|') !== want.join('|')) errors.push(`${k}: shortcoming chips ${chips.join('|')}`);
     for (const c of pl.codes) await page.click(`.ca-rs-chips [data-reason="${c}"]`);
-    if (k === 'p5') await page.fill('#phNote', NOTE_P5);
+    if (k === 'p5') {
+      await page.fill('#phNote', NOTE_P5);
+      if (kind === 'mobile') {
+        // on-screen keyboard in a browser that shrinks the page (Android in-app browsers): the focused comment box must stay
+        // visible above the sticky [이전]/[다음] bar (site ca-v4.6.1 — it used to end up behind the bar)
+        const vp = page.viewportSize();
+        await page.focus('#phNote');
+        await page.setViewportSize({ width: vp.width, height: vp.height - 150 });
+        await page.waitForTimeout(700);
+        const g = await page.evaluate(() => { const r = document.querySelector('#phNote').getBoundingClientRect(), d = document.querySelector('.dock'), nv = d.querySelector('.dock-nav'); return { top: r.top, bottom: r.bottom, dockTop: d.getBoundingClientRect().top, navTop: nv.getBoundingClientRect().top, sticky: getComputedStyle(nv).position === 'sticky', fixed: getComputedStyle(d).position === 'fixed', vh: innerHeight }; });
+        if (!g.fixed || !g.sticky) errors.push('p5 keyboard: the panel is not fixed with a sticky nav at ' + g.vh + 'px');
+        else if (g.top < g.dockTop - 1 || g.bottom > g.navTop + 1) errors.push('p5 keyboard: comment box hidden ' + JSON.stringify(g));
+        await page.setViewportSize(vp);
+        await page.waitForTimeout(200);
+        await page.evaluate(() => document.activeElement && document.activeElement.blur());
+      }
+    }
   };
   const pickStrengths = async (k) => {
     if (!(await page.$('.ca-st'))) { errors.push(`${k}: no strengths offered`); return; }
