@@ -13,7 +13,7 @@ window.T2D_CONFIG = {
   ENDPOINT: 'https://script.google.com/macros/s/AKfycbxPxzjMttjnyGlgwY_8AYRCMcMGN1_LLGsgShtMg0ZTcSPE3d52m3f4WALNJMuH0S1KUg/exec',
 
   STUDY_ID: 'T2D-CA-2026',
-  APP_VERSION: '2026-12-22.ca-v4.5',
+  APP_VERSION: '2026-12-22.ca-v4.6',
 
   // 연구 메타데이터 (응답과 함께 저장 → 논문 방법 기술·버전별 분석용)
   INSTRUMENT_VERSION: 'Delphi-final P1–P5 (5-point agreement) + shortcomings when ≤ 3',  // 주 평가 문항(Delphi 확정본) 버전 (+ 2026-12-01 부족한 점)
@@ -94,14 +94,15 @@ window.T2D_CONFIG = {
   //  · 응답: 케이스 items 의 reason_<phase> = 한국어 label('; ' 연결), reason_<phase>_codes = id(';' 연결),
   //    reason_<phase>_other = 기타 내용 → 응답 시트 Case_reason_p3 / Case_reason_p3_codes / Case_reason_p3_other (백엔드가 열을 자동 추가).
   //  · id 는 분석 코드이므로 바꾸지 마세요. 문구를 바꿀 때는 새 id 를 씁니다.
+  //  · 2026-12-22 (site ca-v4.6, PI 요청 「더 간결하게 … 개조식」): 칩에 보이는 말은 short, 저장되는 값(label)과 id 는 그대로 (화면 표시만 바뀜).
   // ------------------------------------------------------------
   REASON_MAX_SCORE: 3,
   PHASE_REASONS: [
-    { id: 'missing', label: '필요한 내용이 빠짐', en: { label: 'Something needed is missing' } },
-    { id: 'incorrect', label: '임상적으로 틀린 내용이 있음', en: { label: 'Contains clinically incorrect content' } },
-    { id: 'not_individualized', label: '이 환자에게 맞지 않음 (개별화 부족)', en: { label: 'Does not fit this patient (not individualized)' } },
-    { id: 'weak_rationale', label: '근거·설명이 부족함', en: { label: 'Insufficient rationale or explanation' } },
-    { id: 'not_actionable', label: '실제 결정에 쓰기 어려움 (모호하거나 장황함)', en: { label: 'Hard to use for the actual decision (vague or verbose)' } },
+    { id: 'missing', label: '필요한 내용이 빠짐', short: '내용 누락', en: { label: 'Something needed is missing', short: 'Missing content' } },
+    { id: 'incorrect', label: '임상적으로 틀린 내용이 있음', short: '임상적으로 틀림', en: { label: 'Contains clinically incorrect content', short: 'Clinically wrong' } },
+    { id: 'not_individualized', label: '이 환자에게 맞지 않음 (개별화 부족)', short: '환자에 맞지 않음', en: { label: 'Does not fit this patient (not individualized)', short: 'Poor patient fit' } },
+    { id: 'weak_rationale', label: '근거·설명이 부족함', short: '근거·설명 부족', en: { label: 'Insufficient rationale or explanation', short: 'Weak rationale' } },
+    { id: 'not_actionable', label: '실제 결정에 쓰기 어려움 (모호하거나 장황함)', short: '결정에 활용 어려움', en: { label: 'Hard to use for the actual decision (vague or verbose)', short: 'Hard to act on' } },
     { id: 'other', label: '기타 (직접 입력)', other: true, hidden: true, en: { label: 'Other (please specify)' } }
   ],
 
@@ -112,11 +113,11 @@ window.T2D_CONFIG = {
   //  · id 는 분석 코드이므로 바꾸지 마세요. 문구를 바꿀 때는 새 id 를 씁니다.
   // ------------------------------------------------------------
   PHASE_STRENGTHS: [
-    { id: 'st_complete', label: '필요한 내용이 빠짐없이 들어 있음', en: { label: 'Everything needed is covered' } },
-    { id: 'st_correct', label: '임상적으로 정확함', en: { label: 'Clinically accurate' } },
-    { id: 'st_individualized', label: '이 환자에게 잘 맞음 (개별화)', en: { label: 'Fits this patient (individualized)' } },
-    { id: 'st_rationale', label: '근거·설명이 충분함', en: { label: 'Rationale and explanation are sufficient' } },
-    { id: 'st_actionable', label: '실제 결정에 바로 쓸 수 있음', en: { label: 'Directly usable for the actual decision' } }
+    { id: 'st_complete', label: '필요한 내용이 빠짐없이 들어 있음', short: '내용 빠짐없음', en: { label: 'Everything needed is covered', short: 'Complete' } },
+    { id: 'st_correct', label: '임상적으로 정확함', short: '임상적으로 정확', en: { label: 'Clinically accurate', short: 'Clinically accurate' } },
+    { id: 'st_individualized', label: '이 환자에게 잘 맞음 (개별화)', short: '환자에 잘 맞음', en: { label: 'Fits this patient (individualized)', short: 'Fits the patient' } },
+    { id: 'st_rationale', label: '근거·설명이 충분함', short: '근거·설명 충분', en: { label: 'Rationale and explanation are sufficient', short: 'Sound rationale' } },
+    { id: 'st_actionable', label: '실제 결정에 바로 쓸 수 있음', short: '결정에 활용 가능', en: { label: 'Directly usable for the actual decision', short: 'Actionable' } }
   ],
 
   // ------------------------------------------------------------

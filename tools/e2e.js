@@ -165,7 +165,8 @@ async function runRole(browser, { base, outDir, kind, evName, role, studyType, d
     const pl = PLAN_REASONS[k];
     if (!(await page.$('.ca-rs'))) { errors.push(`${k}: score ≤ ${PR_MAX} but no shortcomings shown`); return; }
     const chips = await page.$$eval('.ca-rs-chips [data-reason]', bs => bs.map(b => b.getAttribute('data-reason') + ':' + b.textContent.trim()));
-    const want = PR.filter(r => !r.hidden).map(r => r.id + ':' + (lang === 'en' && r.en ? r.en.label : r.label));
+    const scr = r => (lang === 'en' && r.en ? (r.en.short || r.en.label) : (r.short || r.label));   // screen wording = short (ca-v4.6); stored value = label
+    const want = PR.filter(r => !r.hidden).map(r => r.id + ':' + scr(r));
     if (chips.join('|') !== want.join('|')) errors.push(`${k}: shortcoming chips ${chips.join('|')}`);
     for (const c of pl.codes) await page.click(`.ca-rs-chips [data-reason="${c}"]`);
     if (k === 'p5') await page.fill('#phNote', NOTE_P5);
@@ -173,11 +174,16 @@ async function runRole(browser, { base, outDir, kind, evName, role, studyType, d
   const pickStrengths = async (k) => {
     if (!(await page.$('.ca-st'))) { errors.push(`${k}: no strengths offered`); return; }
     const chips = await page.$$eval('.ca-st [data-strength]', bs => bs.map(b => b.getAttribute('data-strength') + ':' + b.textContent.trim()));
-    const want = (CFG_STRENGTHS || []).map(r => r.id + ':' + (lang === 'en' && r.en ? r.en.label : r.label));
+    const scr = r => (lang === 'en' && r.en ? (r.en.short || r.en.label) : (r.short || r.label));
+    const want = (CFG_STRENGTHS || []).map(r => r.id + ':' + scr(r));
     if (!want.length || chips.join('|') !== want.join('|')) errors.push(`${k}: strength chips ${chips.join('|')}`);
     // order on screen: strengths chips above the item chips above the comment box
-    const ord = await page.evaluate(() => { const y = s => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().top : null; }; return [y('.ca-st'), y('.ca-rs'), y('.ca-note-items'), y('#phNote')]; });
-    if (ord.some(v => v == null) || !(ord[0] < ord[1] && ord[1] < ord[2] && ord[2] < ord[3])) errors.push(`${k}: panel order strengths/shortcomings/items/comment ${ord.join('/')}`);
+    const ord = await page.evaluate(() => { const y = s => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().top : null; }; return [y('.ca-note-items'), y('.ca-st'), y('.ca-rs'), y('#phNote')]; });
+    if (ord.some(v => v == null) || !(ord[0] < ord[1] && ord[1] < ord[2] && ord[2] < ord[3])) errors.push(`${k}: panel order items/strengths/shortcomings/comment ${ord.join('/')}`);
+    // two chips per row on phones / the side panel (five on a tablet's bottom panel), never clipped
+    const geo = await page.evaluate(() => [...document.querySelectorAll('.ca-rs-chips')].map(g => { const bs = [...g.querySelectorAll('.chip')]; const tops = bs.map(b => Math.round(b.getBoundingClientRect().top)); return { perRow: tops.filter(t => t === tops[0]).length, clip: bs.some(b => b.scrollWidth > b.clientWidth + 1) }; }));
+    if (geo.some(g => g.clip || (g.perRow !== 2 && g.perRow !== 5))) errors.push(`${k}: chip grid ${JSON.stringify(geo)}`);
+    if (k === 'p3') { const rows = await page.$$eval('.ca-note-items .chip', bs => bs.map(b => Math.round(b.getBoundingClientRect().top))); if (!(new Set(rows).size === 2 && rows.filter(r => r === rows[0]).length === 4)) errors.push('p3: item chips not 4 + 4 ' + rows.join(',')); }
     for (const c of (PLAN_STRENGTHS[k] || [])) await page.click(`.ca-st [data-strength="${c}"]`);
     const on = await page.$$eval('.ca-st [aria-pressed="true"]', bs => bs.map(b => b.getAttribute('data-strength')));
     if (on.join('|') !== (PLAN_STRENGTHS[k] || []).join('|')) errors.push(`${k}: strengths pressed ${on.join('|')}`);
@@ -278,9 +284,11 @@ async function runRole(browser, { base, outDir, kind, evName, role, studyType, d
     await checkLang(`case ${ci + 1} combo`);
     const comboPick = (ci % 3) + 1;
     await page.waitForTimeout(500);
-    // opening the prescription details must NOT select the card
-    await page.click(`.combo-card[data-combo="${comboPick}"] .cc-rx summary`);
-    if ((await page.evaluate(() => window.__T2D_APP__.state().stepIdx)) !== 2) errors.push('details toggle advanced the step');
+    // combo boxes show the regimen + prescription only (ca-v4.6): no 2.1–2.3 prose, nothing folded; the chosen regimen's text follows in Step 2
+    {
+      const cc = await page.evaluate(() => [...document.querySelectorAll('.combo-card')].map(c => ({ rx: c.querySelectorAll('.cc-rxlist .rx').length, chips: c.querySelectorAll('.cc-drugs .drug').length, prose: !!c.querySelector('.cc-points, .pt-text'), folded: !!c.querySelector('details') })));
+      if (cc.length !== 3 || cc.some(x => !x.rx || x.rx !== x.chips || x.prose || x.folded)) errors.push('combo cards: ' + JSON.stringify(cc));
+    }
     await page.click(`.combo-card[data-combo="${comboPick}"] .cc-drugs`);   // tap the box → fly to top → Phase 2
     if (detail && ci === 0) { await page.waitForTimeout(330); await snap(`c${ci + 1}_combo_flying`); }
     await page.waitForFunction(() => window.__T2D_APP__.state().stepIdx === 3);

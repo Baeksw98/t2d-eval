@@ -117,6 +117,8 @@
   var REASON_MAX = Number(CFG.REASON_MAX_SCORE) || 0;
   // 4–5점: '좋았던 점'(선택, 여러 개) — config.js PHASE_STRENGTHS. c.strengths[k] = { codes: [] }
   var PHASE_STRENGTHS = CFG.PHASE_STRENGTHS || [];
+  // 칩에 보이는 말 = short (간결한 개조식, PI 2026-12-22); 저장되는 한국어 값(labels_ko, reason_* / strength_*)은 label 그대로
+  function chipLabel(r) { return tr(r, 'short') || tr(r, 'label'); }
   function needStrengths(c, k) { return PHASE_STRENGTHS.length > 0 && c.ratings[k] != null; }
   function strengthCodes(c, k) {
     var r = (c.strengths || {})[k], codes = (r && r.codes) || [];
@@ -751,7 +753,7 @@
     };
     return {
       vignette: textLen(DATA.patients[out.patient]), p1: textLen(out.phase_1),
-      combo: textLen(out.combinations.map(function (x) { return [drugLine(x), x.answers['2.1'], x.answers['2.2'], x.answers['2.3']]; })),
+      combo: textLen(out.combinations.map(function (x) { return [drugLine(x), x.prescription]; })),   // ca-v4.6: 조합 화면 = 처방만
       p2: phaseChars('p2'), p3: phaseChars('p3'), p4: phaseChars('p4'), p5: phaseChars('p5')
     };
   }
@@ -1134,7 +1136,7 @@
     Array.prototype.forEach.call(elMain.querySelectorAll('.combo-card, .combo-toolbar, .case-head, h1, .lead'), function (el) {
       if (el !== cardEl) el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' });
     });
-    Array.prototype.forEach.call(clone.querySelectorAll('.cc-points, .cc-rx, .cc-cta'), function (el) {
+    Array.prototype.forEach.call(clone.querySelectorAll('.cc-cta'), function (el) {
       el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' });
     });
     setTimeout(function () {
@@ -1451,17 +1453,15 @@
     return rxOrder(cb.prescription).filter(function (rx) { return rx.decision !== '중단'; }).map(function (rx) { return rx.drug; }).join(' + ');
   }
   function comboNo(n) { return t('ca.combo.no', { n: n }); }
-  var POINTS = [['2.1', 'ca.combo.eff', 'eff'], ['2.2', 'ca.combo.safe', 'safe'], ['2.3', 'ca.combo.feas', 'feas']];
+  // 조합 선택 화면의 박스 = 조합 번호 + 약물 구성 + 처방 상세만 (PI 2026-12-22, site ca-v4.6: 「설명이 너무 길어요 … 그냥 이것만 나오면」).
+  //   효과·안전성·실행 가능성 설명(2.1–2.3)은 조합을 고른 뒤 Step 2 에서 전문으로 나온다. 화면 표시만 — 데이터·응답은 그대로
   function comboCardHTML(cb, n, c) {
     var on = c.combo === n;
     var tab = (on || (c.combo == null && n === 1)) ? 0 : -1;
     return '<article class="combo-card" role="radio" tabindex="' + tab + '" data-combo="' + n + '" aria-checked="' + on + '" aria-labelledby="cbno' + n + '">' +
       '<header class="cc-head"><span class="cc-no" id="cbno' + n + '">' + esc(comboNo(n)) + '</span><span class="radio-dot" aria-hidden="true"></span></header>' +
       drugChipsHTML(cb) +
-      '<ul class="cc-points">' + POINTS.map(function (pt) {
-        return '<li class="pt ' + pt[2] + '"><span class="pt-label">' + esc(t(pt[1])) + '</span><span class="pt-text" lang="ko">' + esc(cb.answers[pt[0]]) + '</span></li>';
-      }).join('') + '</ul>' +
-      '<details class="cc-rx"><summary>' + esc(t('ca.combo.rxDetails')) + '</summary>' + rxListHTML(cb.prescription) + '</details>' +
+      '<div class="cc-rxlist">' + rxListHTML(cb.prescription) + '</div>' +
       '<div class="cc-cta">' + (on ? '<span class="cc-sel">' + esc(t('ca.combo.selected')) + '</span>' : '') + esc(t('ca.combo.cta')) + ' <span aria-hidden="true">→</span></div>' +
       '</article>';
   }
@@ -1593,6 +1593,7 @@
         '<h1>' + esc(t('ca.intro.title')) + '</h1>' +
         '<p class="sub">' + esc(t('ca.intro.sub')) + '</p>' +
         '<p class="desc">' + esc(t('ca.intro.desc')) + '</p>' +
+        '<div class="rater-note"><b>' + esc(t('ca.intro.raterTitle')) + '</b><span>' + esc(t('ca.intro.raterBody')) + '</span></div>' +
       '</section>' +
 
       '<section class="card">' +
@@ -1602,6 +1603,7 @@
           [1, 2, 3, 4, 5].map(function (i) { return '<li><span>' + t('ca.intro.flow' + i + 'Html') + '</span></li>'; }).join('') +
         '</ol>' +
         '<ul class="clean small muted" style="margin-top:14px">' +
+          '<li>' + esc(t('ca.intro.optional')) + '</li>' +
           '<li>' + esc(t('ca.intro.time', tv)) + '</li>' +
           '<li>' + t('ca.intro.patientBtnHtml') + '</li>' +
           '<li>' + esc(t('ca.intro.resume')) + '</li>' +
@@ -1916,11 +1918,11 @@
       return '<b>' + esc(t('ca.recap.points', { v: v })) + '</b> <span class="muted small">' + esc(scaleLabel(v)) + '</span>' +
         (rc.length ? '<span class="recap-rs">' + esc(t('ca.recap.reasons')) + ' ' + rc.map(function (id) {
           var r = PHASE_REASONS.filter(function (x) { return x.id === id; })[0];
-          return esc(tr(r, 'label'));
+          return esc(chipLabel(r));
         }).join(', ') + '</span>' : '') +
         (needStrengths(c, k) && strengthCodes(c, k).length ? '<span class="recap-rs recap-st">' + esc(t('ca.recap.strengths')) + ' ' + strengthCodes(c, k).map(function (id) {
           var r = PHASE_STRENGTHS.filter(function (x) { return x.id === id; })[0];
-          return esc(tr(r, 'label'));
+          return esc(chipLabel(r));
         }).join(', ') + '</span>' : '');
     };
     return '<dl class="kv">' +
@@ -1963,7 +1965,7 @@
         '<div class="likert-anchors"><span>1 ' + esc(scaleLabel(1)) + '</span>' +
           (val != null ? '<span class="sel">' + val + ' · ' + esc(scaleLabel(val)) + '</span>' : '') +
           '<span>' + esc(scaleLabel(5)) + ' 5</span></div>' +
-        (needStrengths(c, st) ? strengthsHTML(c, st) : '') + (needReasons(c, st) ? reasonsHTML(c, st) : '') + noteHTML(c, st) +
+        noteItemsHTML(c, st) + (needStrengths(c, st) ? strengthsHTML(c, st) : '') + (needReasons(c, st) ? reasonsHTML(c, st) : '') + noteHTML(c, st) +
         nav(t(st === 'p5' ? 'ca.dock.nextComment' : 'ca.dock.next'), stepComplete());
     } else if (st === 'combo') {
       html += '<div class="dock-kicker"><span>' + esc(t('ca.combo.title')) + '</span><span class="req-hint">' + (c.combo == null ? esc(t('ca.dock.comboHint')) : '') + '</span></div>' +
@@ -2003,7 +2005,7 @@
     var html = '<div class="ca-rs">' +
       '<p class="ca-rs-k" id="rsK">' + esc(t('ca.rs.ask')) + (reasonRequired(c, k) ? '<span class="req" aria-hidden="true">*</span>' : '') + '</p>' +
       '<div class="chips ca-rs-chips" role="group" aria-labelledby="rsK">' + PHASE_REASONS.filter(function (r) { return !r.hidden; }).map(function (r) {
-        return '<button type="button" class="chip" data-reason="' + esc(r.id) + '" aria-pressed="' + (picked.indexOf(r.id) >= 0) + '">' + esc(tr(r, 'label')) + '</button>';
+        return '<button type="button" class="chip" data-reason="' + esc(r.id) + '" aria-pressed="' + (picked.indexOf(r.id) >= 0) + '">' + esc(chipLabel(r)) + '</button>';
       }).join('') + '</div>';
     return html + '</div>';
   }
@@ -2030,7 +2032,7 @@
     var picked = strengthCodes(c, k);
     return '<div class="ca-st"><p class="ca-rs-k" id="stK">' + esc(t('ca.st.ask')) + '</p>' +
       '<div class="chips ca-rs-chips" role="group" aria-labelledby="stK">' + PHASE_STRENGTHS.map(function (r) {
-        return '<button type="button" class="chip" data-strength="' + esc(r.id) + '" aria-pressed="' + (picked.indexOf(r.id) >= 0) + '">' + esc(tr(r, 'label')) + '</button>';
+        return '<button type="button" class="chip" data-strength="' + esc(r.id) + '" aria-pressed="' + (picked.indexOf(r.id) >= 0) + '">' + esc(chipLabel(r)) + '</button>';
       }).join('') + '</div></div>';
   }
   function toggleNoteItem(q) {
@@ -2054,11 +2056,16 @@
   // 자유 의견 (선택) — 점수 1–5 모두, 항상 열려 있음. '기타'를 고르면 이 칸에 내용을 적는다
   function noteHTML(c, k) {
     var other = reasonHasOther(c, k) && needReasons(c, k);
-    return '<div class="ca-note"><p class="ca-note-q" id="noteQ">' + esc(t('ca.note.items')) + '</p>' +
-      '<div class="chips ca-note-items" role="group" aria-labelledby="noteQ">' + noteItemsSel(c, k) + '</div>' +
+    return '<div class="ca-note">' +
       '<label class="ca-note-k" for="phNote">' + esc(t('ca.note.label')) + '</label>' +
       '<textarea class="input ca-note-ta" id="phNote" data-ugc rows="1" maxlength="' + NOTE_MAX + '" placeholder="' + esc(t(other ? 'ca.note.phOther' : 'ca.note.ph')) + '">' +
       esc(noteText(c, k)) + '</textarea></div>';
+  }
+  // 관련 문항 — 점수 바로 아래 (PI 2026-12-22: 관련 문항 → 좋았던 점 → 부족한 점 → 자유 의견). 문항이 많으면(7개 이상) 두 줄로 고르게 나눈다 (3.1–3.4 / 3.5–3.8)
+  function noteItemsHTML(c, k) {
+    var n = PHASES[k].items.length, cols = n > 6 ? Math.ceil(n / 2) : n;
+    return '<div class="ca-ni"><p class="ca-rs-k" id="noteQ">' + esc(t('ca.note.items')) + '</p>' +
+      '<div class="chips ca-note-items" role="group" aria-labelledby="noteQ" style="--cols:' + cols + '">' + noteItemsSel(c, k) + '</div></div>';
   }
   function noteItemsSel(c, k) {
     var picked = noteItems(c, k);

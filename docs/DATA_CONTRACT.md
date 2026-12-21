@@ -205,6 +205,30 @@ joined by `;`, `reason_<phase>` / `_codes` (any score) → sheet columns `Case_s
 change clears strengths, shortcomings, comments and item tags of the re-rated steps. Sessions saved by an earlier site have no `strengths` (nothing is sent for them);
 analysis must not read a missing `reason_*` as 'no shortcomings': before `ca-v4.4` 4–5-point steps were not asked, and since `ca-v4.5` no step is forced.
 
+**Site `ca-v4.6` (PI requests 2026-12-22; display only, no backend change).** (1) The combination-choice screen shows, per candidate regimen, only its number,
+drug chips and prescription (drug, class, dose · frequency, 용량 조절, 급여·비용, 대체 약제); the explanation items 2.1–2.3 are no longer on that screen and are read
+for the chosen regimen in Step 2. Consequences for analysis: the regimen choice (`combo`, `combo_*` metrics) from `ca-v4.6` on is made from the prescriptions alone, and
+the 2.1–2.3 text of the two regimens not chosen is never shown; `chars.combo` = characters of the drug lines + prescriptions (before: drug lines + 2.1–2.3).
+(2) Panel order: score → 「관련 문항」 → 「좋았던 점」 → 「부족한 점」 → 「자유 의견」; `note_<phase>_items` therefore tags the items the whole feedback of the step
+(chips and comment) is about. (3) Chips show a short wording (`short` in `PHASE_REASONS` / `PHASE_STRENGTHS`); the stored Korean values (`labels_ko`, `reason_<phase>`,
+`strength_<phase>`) and the ids are unchanged:
+
+| id | stored value (`label`) | screen (`short`) |
+|---|---|---|
+| `missing` | 필요한 내용이 빠짐 | 내용 누락 |
+| `incorrect` | 임상적으로 틀린 내용이 있음 | 임상적으로 틀림 |
+| `not_individualized` | 이 환자에게 맞지 않음 (개별화 부족) | 환자에 맞지 않음 |
+| `weak_rationale` | 근거·설명이 부족함 | 근거·설명 부족 |
+| `not_actionable` | 실제 결정에 쓰기 어려움 (모호하거나 장황함) | 결정에 활용 어려움 |
+| `st_complete` | 필요한 내용이 빠짐없이 들어 있음 | 내용 빠짐없음 |
+| `st_correct` | 임상적으로 정확함 | 임상적으로 정확 |
+| `st_individualized` | 이 환자에게 잘 맞음 (개별화) | 환자에 잘 맞음 |
+| `st_rationale` | 근거·설명이 충분함 | 근거·설명 충분 |
+| `st_actionable` | 실제 결정에 바로 쓸 수 있음 | 결정에 활용 가능 |
+
+(4) The intro's first card states the evaluator's role: 「선생님이 평가자(rater)입니다. AI 답변에는 좋은 것도, 부족한 것도 있습니다. 실제 진료에서 이 답변을
+받았다면 받아들일지, 선생님의 임상적 판단으로 평가해 주십시오.」 (the consent text is unchanged).
+
 `session` summary: `started_at, finished_at, total_active_ms, total_idle_ms, total_hidden_ms, total_wall_ms,
 intro_ms, final_ms, resumes, cases_completed, interruptions, send_failures, ui_lang_start, ui_lang_switches, ui_langs[]`
 

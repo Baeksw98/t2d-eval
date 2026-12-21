@@ -439,6 +439,13 @@
   (`config.js PHASE_STRENGTHS`, ids `st_*` fixed, wording = draft awaiting PI approval) then 「부족한 점」 chips, then 「관련 문항」 chips, then 「자유 의견」 (placeholder 「남기고 싶은 피드백을 자유롭게 적어 주세요」) — no helper sentences on the
   panel (PI: fatigue; instructions belong on the intro screen). **Only the score is required (`ca-v4.5`: nothing is forced — no shortcoming needed at 1–3 either);** the 「기타 (직접 입력)」 chip is gone (`PHASE_REASONS.other.hidden`, code kept so old sessions resume; free text = 「자유 의견」). The 1–5 scale is one row of bare numbers with a single anchors line (`.likert button small` hidden), chips are compact and wrap (phones ≤ 700 px high: dock cap 62 %). Payload `strengths{}`, items `strength_<phase>` / `_codes`
   → `Case_strength_*`; `reasons` / `reason_*` now also at 4–5 points; cleared on a combo change; `tools/e2e.js` checks it. Contract: `docs/DATA_CONTRACT.md`.
+- **CA combination boxes, panel order, short chips, rater note (site `ca-v4.6`, PI 2026-12-22; display only, no repaste):** the combination-choice boxes show only
+  조합 n + drug chips + the prescription (dose, 용량 조절, 급여·비용, 대체 약제; nothing folded) — the 2.1–2.3 prose (효과·안전성·실행 가능성) appears only for the chosen
+  regimen in Step 2 (PI: 「설명이 너무 길어요 … 그냥 이것만 나오면」; the CDSS text is never summarised by us). Panel order: score → 「관련 문항」 (7+ items in two even rows:
+  3.1–3.4 / 3.5–3.8, `--cols`) → 「좋았던 점」 → 「부족한 점」 → 「자유 의견」. Chips show the `short` wording (`config.js`: 내용 누락 · 임상적으로 틀림 · 환자에 맞지 않음 ·
+  근거·설명 부족 · 결정에 활용 어려움; 내용 빠짐없음 · 임상적으로 정확 · 환자에 잘 맞음 · 근거·설명 충분 · 결정에 활용 가능), two per row (five on a tablet's bottom panel);
+  **stored values (`label`, ids) are unchanged**. Intro hero: 「선생님이 평가자(rater)입니다.」 + one sentence (answers vary in quality; rate by your own clinical
+  judgment whether you would accept it in practice) and the bullet 「점수(1–5)만 필수입니다 …」. `chars.combo` in the case record = drug line + prescription from this version on.
 - **CA prescription order (site `ca-v4.0.3`, PI 2026-12-07):** every prescription list/table shows 신규 → 유지 → 감량 → 중단 (stable
   sort, other actions between 유지 and 감량; `app.js` `rxOrder`; display only — data, payloads, in-progress sessions unchanged), as GC v8.
 - **CA shortcomings (site `ca-v4.0`, no CA backend change):** a Phase score of 1–3 asks 「부족한 점」 chips (`config.js PHASE_REASONS`,

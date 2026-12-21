@@ -302,6 +302,12 @@ p { margin: 0; }
 .hero h1 { font-size: 24px; margin-top: 6px; }
 .hero .sub { opacity: .8; font-size: 14px; margin-top: 2px; }
 .hero p.desc { margin-top: 12px; font-size: 15px; opacity: .92; }
+/* 첫 화면: 평가자가 rater 라는 점 (PI 2026-12-22, ca-v4.6) */
+.hero .rater-note {
+  position: relative; z-index: 1; margin-top: 14px; padding: 12px 14px; border-radius: 12px; display: grid; gap: 4px;
+  background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .24); font-size: 15px; line-height: 1.6;
+}
+.hero .rater-note b { font-size: 16px; color: #ffd2b3; }
 .flow { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; counter-reset: flow; }
 .flow li {
   counter-increment: flow; display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start;
@@ -512,16 +518,10 @@ ul.clean li + li { margin-top: 4px; }
 .drug.stop { background: var(--drug-stop-bg); border-style: dashed; }
 .drug.stop b { color: var(--drug-stop-ink); text-decoration: line-through; text-decoration-color: rgba(196,66,58,.6); }
 .drug.stop em { background: var(--red); color: #fff; }
-.cc-points { list-style: none; margin: 0; padding: 12px 0 0; display: grid; gap: 10px; border-top: 1px solid var(--line); }
-.pt { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; font-size: 14.5px; line-height: 1.65; }
-.pt-label { display: inline-flex; align-items: flex-start; gap: 7px; font-size: 12.5px; font-weight: 800; padding-top: 2px; }
-.pt-label::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; background: currentColor; }
-.pt.eff .pt-label { color: var(--teal-ink); }
-.pt.safe .pt-label { color: var(--pt-safe); }
-.pt.feas .pt-label { color: var(--pt-feas); }
-.pt-text { color: var(--text); }
-.cc-rx summary { cursor: pointer; font-size: 13.5px; font-weight: 700; color: var(--teal-ink); padding: 10px 0; margin: -6px 0; }
-.cc-rx .rx-list { margin-top: 8px; }
+/* 조합 선택 박스 = 조합 번호 + 약물 구성 + 처방 상세 (ca-v4.6; 설명 2.1–2.3 은 Step 2 에서) */
+.cc-rxlist { border-top: 1px solid var(--line); padding-top: 10px; }
+.cc-rxlist .rx-list { gap: 6px; }
+.cc-rxlist .rx { padding: 9px 11px; }
 .cc-cta {
   margin-top: auto; display: flex; align-items: center; justify-content: flex-end; gap: 8px;
   padding-top: 10px; border-top: 1px dashed var(--line); font-size: 14.5px; font-weight: 800; color: var(--orange-ink);
@@ -718,8 +718,11 @@ details.more-comment[open] > summary::after { transform: rotate(180deg); }
 .ca-rs-k { font-size: 13.5px; font-weight: 800; color: var(--navy); margin: 0; }
 .ca-rs-k .req { color: var(--orange-ink); margin-left: 2px; }
 .ca-rs-k small { font-size: 12px; font-weight: 600; color: var(--muted); }
-.ca-rs-chips { gap: 6px; }
-.ca-rs-chips .chip { min-height: 40px; padding: 5px 12px; font-size: 13.5px; line-height: 1.3; text-align: left; }
+.ca-ni { display: grid; gap: 6px; padding-top: 6px; border-top: 1px dashed var(--line-2); }
+/* 좋았던 점 · 부족한 점: 한 줄에 두 칸 (PI 2026-12-22, ca-v4.6). 넓은 아래쪽 패널(태블릿)은 한 줄에 다섯 칸 */
+.chips.ca-rs-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.ca-rs-chips .chip { min-height: 40px; min-width: 0; padding: 5px 6px; font-size: 13.5px; line-height: 1.3; justify-content: center; text-align: center; white-space: normal; }
+@media (min-width: 768px) and (max-width: 1023px) { .chips.ca-rs-chips { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 textarea.ca-rs-other { min-height: 42px; height: 42px; font-size: 16px; padding: 8px 12px; line-height: 1.5; }
 textarea.ca-rs-other:focus { height: 72px; }
 /* 단계별 자유 의견 (선택) — 점수 1–5 모두, 항상 열려 있음 */
@@ -727,8 +730,8 @@ textarea.ca-rs-other:focus { height: 72px; }
 .ca-note-k { font-size: 13.5px; font-weight: 800; color: var(--navy); margin: 0; }
 /* 높이는 고정(포커스로 키우지 않음): 글을 쓰다 아래 문항 칩을 누를 때 칸이 줄어들며 칩이 밀려 탭이 빗나가는 것을 막는다 */
 textarea.ca-note-ta { min-height: 64px; height: 64px; font-size: 16px; padding: 8px 12px; line-height: 1.5; resize: none; }
-.ca-note-q { font-size: 12.5px; font-weight: 600; color: var(--muted); margin: 4px 0 0; }
-.ca-note-items { gap: 4px; flex-wrap: wrap; }
+/* 관련 문항: 7개 이상이면 두 줄로 고르게 (--cols = 한 줄의 칸 수; 3.1–3.4 / 3.5–3.8) */
+.chips.ca-note-items { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(40px, max-content)); gap: 6px; justify-content: start; }
 .ca-note-items .chip { min-height: 38px; min-width: 38px; padding: 3px 6px; font-size: 13.5px; font-weight: 700; justify-content: center; }
 .recap-rs { display: block; font-size: 12.5px; color: var(--text-2); margin-top: 2px; }
 /* 휴대폰: 부족한 점이 열려 아래 패널이 길어져도 화면을 넘지 않게 (패널 안에서 스크롤) */
@@ -745,13 +748,14 @@ textarea.ca-note-ta { min-height: 64px; height: 64px; font-size: 16px; padding: 
 /* 휴대폰: 좋았던 점·부족한 점 칩 두 묶음이 항상 열리므로 칩을 작게 — 위쪽 답변이 더 많이 보이도록 */
 @media (max-width: 1023px) {
   .ca-rs, .ca-st { gap: 4px; }
-  .ca-rs-chips { gap: 5px; }
-  .ca-rs-chips .chip { min-height: 36px; padding: 4px 10px; font-size: 13px; }
+  .chips.ca-rs-chips { gap: 5px; }
+  .ca-rs-chips .chip { min-height: 36px; padding: 4px 6px; font-size: 13px; }
+  .ca-ni { gap: 4px; }
   .ca-rs-k { font-size: 13px; }
 }
 /* 키가 작은 휴대폰(SE 등): 패널을 화면의 62%까지만, 칩을 더 작게 */
 @media (max-height: 700px) and (max-width: 1023px) {
-  .ca-rs-chips .chip { min-height: 33px; padding: 3px 9px; font-size: 12.5px; }
+  .ca-rs-chips .chip { min-height: 33px; padding: 3px 5px; font-size: 12.5px; }
   .ca-note-items .chip { min-height: 34px; min-width: 34px; }
 }
 @media (max-height: 700px) and (min-height: 501px) and (max-width: 1023px) {
