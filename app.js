@@ -115,6 +115,16 @@
   // Phase 점수가 REASON_MAX 이하이면 '부족한 점'(여러 개, 하나 이상 필수; '기타'는 내용 필수) — config.js PHASE_REASONS
   var PHASE_REASONS = CFG.PHASE_REASONS || [];
   var REASON_MAX = Number(CFG.REASON_MAX_SCORE) || 0;
+  // 4–5점: '좋았던 점'(선택, 여러 개) — config.js PHASE_STRENGTHS. c.strengths[k] = { codes: [] }
+  var PHASE_STRENGTHS = CFG.PHASE_STRENGTHS || [];
+  function needStrengths(c, k) { return PHASE_STRENGTHS.length > 0 && REASON_MAX > 0 && c.ratings[k] != null && c.ratings[k] > REASON_MAX; }
+  function strengthCodes(c, k) {
+    var r = (c.strengths || {})[k], codes = (r && r.codes) || [];
+    return PHASE_STRENGTHS.filter(function (x) { return codes.indexOf(x.id) >= 0; }).map(function (x) { return x.id; });
+  }
+  function strengthLabelsKo(codes) {
+    return codes.map(function (id) { for (var i = 0; i < PHASE_STRENGTHS.length; i++) if (PHASE_STRENGTHS[i].id === id) return PHASE_STRENGTHS[i].label; return id; });
+  }
   function needReasons(c, k) { return PHASE_REASONS.length > 0 && c.ratings[k] != null && c.ratings[k] <= REASON_MAX; }
   // 케이스의 부족한 점 { p3: { codes: [...], other: '' } } — 이 필드가 없는 이전 상태(진행 중 세션)는 빈 값으로 시작
   function reasonsOf(c, k) {
@@ -765,6 +775,7 @@
       comment: c.comment,
       items: caseItemsOut(c),
       reasons: caseReasonsOut(c),
+      strengths: caseStrengthsOut(c),
       notes: caseNotesOut(c),
       chars: contentChars(out, c.combo),
       combo_exposure: {
@@ -802,6 +813,17 @@
     });
     return out;
   }
+  // 좋았던 점 { p3: { score, codes, labels_ko } } — 점수가 4–5점인 단계만, 고른 것만
+  function caseStrengthsOut(c) {
+    var out = {};
+    PHASE_KEYS.forEach(function (k) {
+      if (!needStrengths(c, k)) return;
+      var codes = strengthCodes(c, k);
+      if (!codes.length) return;
+      out[k] = { score: c.ratings[k], codes: codes, labels_ko: strengthLabelsKo(codes) };
+    });
+    return out;
+  }
   // 단계별 자유 의견 { p3: { score, text } } — 쓴 것만 (점수 유무와 무관)
   function caseNotesOut(c) {
     var out = {};
@@ -820,6 +842,11 @@
       items['reason_' + k] = { value: rs[k].labels_ko.join('; '), code: '' };
       items['reason_' + k + '_codes'] = { value: rs[k].codes.join(';'), code: '' };
       if (rs[k].other) items['reason_' + k + '_other'] = { value: rs[k].other, code: '' };
+    });
+    var ss = caseStrengthsOut(c);
+    Object.keys(ss).forEach(function (k) {
+      items['strength_' + k] = { value: ss[k].labels_ko.join('; '), code: '' };
+      items['strength_' + k + '_codes'] = { value: ss[k].codes.join(';'), code: '' };
     });
     var ns = caseNotesOut(c);
     Object.keys(ns).forEach(function (k) {
@@ -1150,6 +1177,7 @@
         if (c.reasons && c.reasons[k]) delete c.reasons[k];   // 부족한 점도 새 조합 기준으로 다시 고른다
         if (c.notes && c.notes[k] != null) delete c.notes[k];   // 자유 의견도 (이전 조합에 대한 말이므로)
         if (c.note_items && c.note_items[k]) delete c.note_items[k];
+        if (c.strengths && c.strengths[k]) delete c.strengths[k];
         // 새 조합 기준으로 첫 응답 시간·변경 횟수를 다시 센다 (이전 값은 *_prev 로 보존)
         var sm = stepMetrics(c, k);
         sm.history.push(['reset', Math.round(sm.active_ms + sm.idle_ms)]);
@@ -1893,6 +1921,10 @@
         (rc.length ? '<span class="recap-rs">' + esc(t('ca.recap.reasons')) + ' ' + rc.map(function (id) {
           var r = PHASE_REASONS.filter(function (x) { return x.id === id; })[0];
           return esc(tr(r, 'label'));
+        }).join(', ') + '</span>' : '') +
+        (needStrengths(c, k) && strengthCodes(c, k).length ? '<span class="recap-rs recap-st">' + esc(t('ca.recap.strengths')) + ' ' + strengthCodes(c, k).map(function (id) {
+          var r = PHASE_STRENGTHS.filter(function (x) { return x.id === id; })[0];
+          return esc(tr(r, 'label'));
         }).join(', ') + '</span>' : '');
     };
     return '<dl class="kv">' +
@@ -1925,6 +1957,7 @@
       var hint = val == null ? t('ca.dock.chooseScore') : gap === 'none' ? t('ca.dock.reasonHint') : gap === 'other' ? t('ca.dock.reasonOtherHint') : '';
       html += '<div class="dock-kicker"><span>' + esc(t('ca.dock.phaseKicker', { num: ph.num, title: phTitle(st) })) + '</span><span class="req-hint">' + esc(hint) + '</span></div>' +
         '<p class="dock-statement" id="stmt">' + esc(phStatement(st)) + '</p>' +
+        '<p class="dock-overall">' + esc(t('ca.dock.overall')) + '</p>' +
         '<div class="likert" role="radiogroup" aria-labelledby="stmt">' +
           SCALE.map(function (s) {
             var tab = (val === s.v || (val == null && s.v === 1)) ? 0 : -1;
@@ -1935,7 +1968,7 @@
         '<div class="likert-anchors"><span>1 ' + esc(scaleLabel(1)) + '</span>' +
           (val != null ? '<span class="sel">' + val + ' · ' + esc(scaleLabel(val)) + '</span>' : '') +
           '<span>' + esc(scaleLabel(5)) + ' 5</span></div>' +
-        (needReasons(c, st) ? reasonsHTML(c, st) : '') + noteHTML(c, st) +
+        (needReasons(c, st) ? reasonsHTML(c, st) : needStrengths(c, st) ? strengthsHTML(c, st) : '') + noteHTML(c, st) +
         nav(t(st === 'p5' ? 'ca.dock.nextComment' : 'ca.dock.next'), stepComplete());
     } else if (st === 'combo') {
       html += '<div class="dock-kicker"><span>' + esc(t('ca.combo.title')) + '</span><span class="req-hint">' + (c.combo == null ? esc(t('ca.dock.comboHint')) : '') + '</span></div>' +
@@ -1979,6 +2012,32 @@
       }).join('') + '</div>';
     return html + '</div>';
   }
+  function toggleStrength(code) {
+    if (staleTab) return;
+    var c = curCase(), k = curStep();
+    if (!PHASES[k] || !needStrengths(c, k) || !PHASE_STRENGTHS.some(function (x) { return x.id === code; })) return;
+    tick();
+    if (!c.strengths) c.strengths = {};
+    if (!c.strengths[k]) c.strengths[k] = { codes: [] };
+    var cur = strengthCodes(c, k), at = cur.indexOf(code);
+    if (at >= 0) cur.splice(at, 1); else cur.push(code);
+    c.strengths[k].codes = PHASE_STRENGTHS.filter(function (x) { return cur.indexOf(x.id) >= 0; }).map(function (x) { return x.id; });
+    var m = stepMetrics(c, k);
+    m.history.push(['strength:' + (at >= 0 ? '-' : '+') + code, Math.round(m.active_ms + m.idle_ms)]);
+    m.ui_lang = uiLang(); noteLang(m);
+    save();
+    var dockTop = elDock.scrollTop;
+    renderDock();
+    elDock.scrollTop = dockTop;
+    var b = elDock.querySelector('[data-strength="' + code + '"]'); if (b) b.focus({ preventScroll: true });
+  }
+  function strengthsHTML(c, k) {
+    var picked = strengthCodes(c, k);
+    return '<div class="ca-st"><p class="ca-rs-k" id="stK">' + esc(t('ca.st.ask')) + ' <small>' + esc(t('ca.rs.multi')) + '</small></p>' +
+      '<div class="chips ca-rs-chips" role="group" aria-labelledby="stK">' + PHASE_STRENGTHS.map(function (r) {
+        return '<button type="button" class="chip" data-strength="' + esc(r.id) + '" aria-pressed="' + (picked.indexOf(r.id) >= 0) + '">' + esc(tr(r, 'label')) + '</button>';
+      }).join('') + '</div></div>';
+  }
   function toggleNoteItem(q) {
     if (staleTab) return;
     var c = curCase(), k = curStep();
@@ -2000,11 +2059,11 @@
   // 자유 의견 (선택) — 점수 1–5 모두, 항상 열려 있음. '기타'를 고르면 이 칸에 내용을 적는다
   function noteHTML(c, k) {
     var other = reasonHasOther(c, k) && needReasons(c, k);
-    return '<div class="ca-note' + (needReasons(c, k) ? '' : ' solo') + '"><label class="ca-note-k" for="phNote">' + esc(t('ca.note.label')) + '</label>' +
+    return '<div class="ca-note"><p class="ca-note-q" id="noteQ">' + esc(t('ca.note.items')) + '</p>' +
+      '<div class="chips ca-note-items" role="group" aria-labelledby="noteQ">' + noteItemsSel(c, k) + '</div>' +
+      '<label class="ca-note-k" for="phNote">' + esc(t('ca.note.label')) + '</label>' +
       '<textarea class="input ca-note-ta" id="phNote" data-ugc rows="1" maxlength="' + NOTE_MAX + '" placeholder="' + esc(t(other ? 'ca.note.phOther' : 'ca.note.ph')) + '">' +
-      esc(noteText(c, k)) + '</textarea>' +
-      '<p class="ca-note-q" id="noteQ">' + esc(t('ca.note.items')) + '</p>' +
-      '<div class="chips ca-note-items" role="group" aria-labelledby="noteQ">' + noteItemsSel(c, k) + '</div></div>';
+      esc(noteText(c, k)) + '</textarea></div>';
   }
   function noteItemsSel(c, k) {
     var picked = noteItems(c, k);
@@ -2018,6 +2077,7 @@
     if (!b) return;
     if (b.hasAttribute('data-rate')) { setRating(curStep(), Number(b.getAttribute('data-rate'))); return; }
     if (b.hasAttribute('data-reason')) { toggleReason(b.getAttribute('data-reason')); return; }
+    if (b.hasAttribute('data-strength')) { toggleStrength(b.getAttribute('data-strength')); return; }
     if (b.hasAttribute('data-noteitem')) { toggleNoteItem(b.getAttribute('data-noteitem')); return; }
     if (b.hasAttribute('data-combo')) { setCombo(Number(b.getAttribute('data-combo'))); return; }
     var act = b.getAttribute('data-act');

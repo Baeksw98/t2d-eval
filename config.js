@@ -13,7 +13,7 @@ window.T2D_CONFIG = {
   ENDPOINT: 'https://script.google.com/macros/s/AKfycbxPxzjMttjnyGlgwY_8AYRCMcMGN1_LLGsgShtMg0ZTcSPE3d52m3f4WALNJMuH0S1KUg/exec',
 
   STUDY_ID: 'T2D-CA-2026',
-  APP_VERSION: '2026-12-22.ca-v4.2',
+  APP_VERSION: '2026-12-22.ca-v4.3',
 
   // 연구 메타데이터 (응답과 함께 저장 → 논문 방법 기술·버전별 분석용)
   INSTRUMENT_VERSION: 'Delphi-final P1–P5 (5-point agreement) + shortcomings when ≤ 3',  // 주 평가 문항(Delphi 확정본) 버전 (+ 2026-12-01 부족한 점)
@@ -103,6 +103,20 @@ window.T2D_CONFIG = {
     { id: 'weak_rationale', label: '근거·설명이 부족함', en: { label: 'Insufficient rationale or explanation' } },
     { id: 'not_actionable', label: '실제 결정에 쓰기 어려움 (모호하거나 장황함)', en: { label: 'Hard to use for the actual decision (vague or verbose)' } },
     { id: 'other', label: '기타 (직접 입력)', other: true, en: { label: 'Other (please specify)' } }
+  ],
+
+  // ------------------------------------------------------------
+  // Phase 점수가 REASON_MAX_SCORE 보다 높으면(4–5점) 같은 자리에 '좋았던 점'을 묻습니다 (2026-12-22, PI 요청; 문구는 초안 — PI 승인 전).
+  //  · 여러 개 선택, 모두 선택 사항(안 골라도 넘어감), 기타 없음(아래 '의견' 칸을 쓰면 됨).
+  //  · 응답: 케이스 items 의 strength_<phase> = 한국어 label('; ' 연결), strength_<phase>_codes = id(';' 연결) → 시트 Case_strength_p3 / Case_strength_p3_codes.
+  //  · id 는 분석 코드이므로 바꾸지 마세요. 문구를 바꿀 때는 새 id 를 씁니다.
+  // ------------------------------------------------------------
+  PHASE_STRENGTHS: [
+    { id: 'st_complete', label: '필요한 내용이 빠짐없이 들어 있음', en: { label: 'Everything needed is covered' } },
+    { id: 'st_correct', label: '임상적으로 정확함', en: { label: 'Clinically accurate' } },
+    { id: 'st_individualized', label: '이 환자에게 잘 맞음 (개별화)', en: { label: 'Fits this patient (individualized)' } },
+    { id: 'st_rationale', label: '근거·설명이 충분함', en: { label: 'Rationale and explanation are sufficient' } },
+    { id: 'st_actionable', label: '실제 결정에 바로 쓸 수 있음', en: { label: 'Directly usable for the actual decision' } }
   ],
 
   // ------------------------------------------------------------

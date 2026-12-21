@@ -435,6 +435,10 @@
   same box (required then; also sent as `reason_<phase>_other`). Payload `notes{}`, items `note_<phase>` / `note_<phase>_items` → `Case_note_*`; combo change clears
   them; `docs/DATA_CONTRACT.md`. Backend v6.1 (sheet cell 1000 chars instead of 200) needs a repaste of `gas/Code.gs` (CA) — optional: without it the text is cut at 200
   chars in `Case_note_*` but complete in RawJSON. `tools/e2e.js` checks all of it (also the textarea is a fixed height: a focus-grow made the item chips below shift and a tap right after typing miss).
+- **CA strengths + overall impression (site `ca-v4.3`, PI 2026-12-22; display/payload only, no repaste):** a score of 4–5 asks an optional multi-select 「좋았던 점」
+  (`config.js PHASE_STRENGTHS`, ids `st_*` fixed, wording = draft awaiting PI approval); panel order score → type chips (1–3 shortcomings / 4–5 strengths) → 「관련 문항」 chips → 「의견 (선택)」;
+  hint 「전체적인 인상을 기준으로 1–5점을 주세요.」 (`ca.dock.overall`). Payload `strengths{}`, items `strength_<phase>` / `_codes` → `Case_strength_*`; cleared on a combo change;
+  `tools/e2e.js` checks it. Contract: `docs/DATA_CONTRACT.md`.
 - **CA prescription order (site `ca-v4.0.3`, PI 2026-12-07):** every prescription list/table shows 신규 → 유지 → 감량 → 중단 (stable
   sort, other actions between 유지 and 감량; `app.js` `rxOrder`; display only — data, payloads, in-progress sessions unchanged), as GC v8.
 - **CA shortcomings (site `ca-v4.0`, no CA backend change):** a Phase score of 1–3 asks 「부족한 점」 chips (`config.js PHASE_REASONS`,

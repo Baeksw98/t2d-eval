@@ -721,7 +721,7 @@ details.more-comment[open] > summary { margin-bottom: 8px; }
 details.more-comment[open] > summary::after { transform: rotate(180deg); }
 @media (prefers-reduced-motion: reduce) { details.more-comment > summary::after { transition: none; } }
 /* 부족한 점 (Phase 점수 1–3점) — 점수 바로 아래 */
-.ca-rs { display: grid; gap: 6px; padding-top: 6px; border-top: 1px dashed var(--line-2); }
+.ca-rs, .ca-st { display: grid; gap: 6px; padding-top: 6px; border-top: 1px dashed var(--line-2); }
 .ca-rs-k { font-size: 13.5px; font-weight: 800; color: var(--navy); margin: 0; }
 .ca-rs-k .req { color: var(--orange-ink); margin-left: 2px; }
 .ca-rs-k small { font-size: 12px; font-weight: 600; color: var(--muted); }
@@ -734,6 +734,7 @@ textarea.ca-rs-other:focus { height: 72px; }
 .ca-note-k { font-size: 13.5px; font-weight: 800; color: var(--navy); margin: 0; }
 /* 높이는 고정(포커스로 키우지 않음): 글을 쓰다 아래 문항 칩을 누를 때 칸이 줄어들며 칩이 밀려 탭이 빗나가는 것을 막는다 */
 textarea.ca-note-ta { min-height: 64px; height: 64px; font-size: 16px; padding: 8px 12px; line-height: 1.5; resize: none; }
+.dock-overall { margin: -2px 0 2px; font-size: 12.5px; line-height: 1.4; color: var(--muted); font-weight: 600; }
 .ca-note-q { font-size: 12.5px; font-weight: 600; color: var(--muted); margin: 4px 0 0; }
 .ca-note-items { gap: 4px; flex-wrap: wrap; }
 .ca-note-items .chip { min-height: 38px; min-width: 38px; padding: 3px 6px; font-size: 13.5px; font-weight: 700; justify-content: center; }
