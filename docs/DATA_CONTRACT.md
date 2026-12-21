@@ -184,6 +184,17 @@ unchanged. Sessions saved by an earlier site have no `reasons`: a 1–3 score of
 for them; steps already passed are not re-asked. The free comments (case 「기타 의견 (선택)」 and the final overall comment) are folded in a
 `<details>` (open when text exists).
 
+**Step comment + item tags (site `ca-v4.2`, PI request 2026-12-22; backend v6.1 `2026-12-22.ca-backend-v6.1`).** Every step (Step 1–5, any score
+1–5) has an always-open optional box 「의견 (선택)」 (≤ 1000 chars; not required, the evaluator can go on without it) and, under it, optional
+multi-select chips with the step's item numbers (Step 2: 2.1 · 2.2 · 2.3; Step 3: 3.1–3.8; …) = which items the comment is about. 「기타」 of the
+shortcomings now has no text field of its own: it requires the comment box to be non-empty (and the same text is sent as `reason_<phase>_other`, as
+before). The case record adds `notes{<phase>: {score|null, text, items[]}}` (only steps with text or tagged items) and, in `items`: `note_<phase>` =
+text, `note_<phase>_items` = item numbers joined by `;` (e.g. `2.1;2.3`, in item order) → sheet columns `Case_note_p2`, `Case_note_p2_items`, …
+(appended automatically; backend v6.1 keeps `note_*` / `reason_*_other` values up to 1000 chars in the sheet, v6 cut them at 200 — RawJSON always
+holds the full text). A combination change clears the ratings, shortcomings, comments and item tags of the steps that had been rated.
+Sessions saved by an earlier site have no `notes`: the text of a chosen 「기타」 (`reasons[k].other`) is shown as the comment. Not part of the Delphi
+instrument; to be read next to the GC judgments of the same Step / item (the item numbers are the same as in the answer cards).
+
 `session` summary: `started_at, finished_at, total_active_ms, total_idle_ms, total_hidden_ms, total_wall_ms,
 intro_ms, final_ms, resumes, cases_completed, interruptions, send_failures, ui_lang_start, ui_lang_switches, ui_langs[]`
 

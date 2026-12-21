@@ -42,6 +42,10 @@ const CFG_CA = (() => { const w = {}; new Function('window', fs.readFileSync(pat
 const PR = CFG_CA.PHASE_REASONS, PR_MAX = CFG_CA.REASON_MAX_SCORE;
 const PR_KO = Object.fromEntries(PR.map(r => [r.id, r.label]));
 // deterministic shortcomings per phase score ≤ 3 (p4 = 3: two reasons; p5 = 2: 'other' + text)
+// optional free comment on a 5-point step (PI 2026-12-22): always open, any score; 450 chars > the old 200-char column limit
+const NOTE_P2 = 'E2E 의견 p2: ' + '가이드라인 근거는 좋으나 과정 설명이 불충분함. '.repeat(18);
+// which items (2.1 · 2.2 …) the comment is about: multi-select chips under the box, any score
+const PLAN_ITEMS = { p2: ['2.1', '2.3'], p5: ['5.2'] };
 const PLAN_REASONS = { p4: { codes: ['missing', 'weak_rationale'], other: '' }, p5: { codes: ['incorrect', 'other'], other: 'E2E 기타: =SUM(A1) 용량 근거가 없음' } };
 // visible text with Hangul outside case content (patient record / AI output carry lang="ko"), the evaluator's name and inputs
 async function hangulInChrome(page) {
@@ -162,9 +166,21 @@ async function runRole(browser, { base, outDir, kind, evName, role, studyType, d
     if (strict) await blocked('ca.err.reasons');
     for (const c of pl.codes) await page.click(`.ca-rs-chips [data-reason="${c}"]`);
     if (pl.codes.indexOf('other') >= 0) {
-      if (!(await page.evaluate(() => document.activeElement && document.activeElement.id === 'rsOther'))) errors.push(`${k}: '기타' did not focus its text field`);
+      if (!(await page.evaluate(() => document.activeElement && document.activeElement.id === 'phNote'))) errors.push(`${k}: '기타' did not focus the comment box`);
       if (strict) await blocked('ca.err.reasonOther');
-      await page.fill('#rsOther', pl.other);
+      await page.fill('#phNote', pl.other);
+    }
+  };
+  const pickNoteItems = async (k) => {
+    const chips = await page.$$eval('.ca-note-items [data-noteitem]', bs => bs.map(b => b.getAttribute('data-noteitem')));
+    const want = { p2: ['2.1', '2.2', '2.3'], p3: ['3.1', '3.2', '3.3', '3.4', '3.5', '3.6', '3.7', '3.8'], p4: ['4.1', '4.2', '4.3'], p5: ['5.1', '5.2', '5.3', '5.4'] }[k];
+    if (chips.join('|') !== want.join('|')) errors.push(`${k}: note item chips ${chips.join('|')}`);
+    for (const q of (PLAN_ITEMS[k] || [])) { await page.click(`.ca-note-items [data-noteitem="${q}"]`); }
+    if (PLAN_ITEMS[k]) {
+      const on = await page.$$eval('.ca-note-items [aria-pressed="true"]', bs => bs.map(b => b.getAttribute('data-noteitem')));
+      if (on.join('|') !== PLAN_ITEMS[k].join('|')) errors.push(`${k}: note items pressed ${on.join('|')}`);
+      const txt = await page.$eval('#phNote', e => e.value);
+      if (k === 'p2' && !txt) errors.push('p2: the comment text was lost when an item was tagged');
     }
   };
   const clickBack = async () => { await page.waitForTimeout(500); await page.click('[data-act="back"]'); };
@@ -273,8 +289,11 @@ async function runRole(browser, { base, outDir, kind, evName, role, studyType, d
       }
       const score = { p2: 5, p3: 4, p4: 3, p5: 2 }[k];
       await page.click(`.likert button[data-rate="${score}"]`);
+      if (!(await page.$('#phNote'))) errors.push(`${k}: the comment box is not open at score ${score}`);
+      if (k === 'p2') { await page.fill('#phNote', NOTE_P2); await page.click(`.likert button[data-rate="${score}"]`); }   // the text survives a re-render
       if (score <= PR_MAX) await pickReasons(k, ci === 0);
-      else if (await page.$('.ca-rs')) errors.push(`${k}: shortcomings shown for score ${score}`);
+      if (ci === 0 || PLAN_ITEMS[k]) await pickNoteItems(k);
+      if (score > PR_MAX && await page.$('.ca-rs')) errors.push(`${k}: shortcomings shown for score ${score}`);
       if (ci === 0 && k === 'p3') {   // 2 → shortcomings appear, back to 4 → gone (and not sent)
         await page.click('.likert button[data-rate="2"]');
         if (!(await page.$('.ca-rs'))) errors.push('p3: score 2 did not show the shortcomings');
@@ -349,11 +368,19 @@ async function runRole(browser, { base, outDir, kind, evName, role, studyType, d
         await page.waitForSelector('.likert button[data-rate]');
         const sc = { p2: 5, p3: 4, p4: 3, p5: 2 }[k];
         await page.click(`.likert button[data-rate="${sc}"]`);
+        if (k === 'p2') {   // the combo change also cleared the comment typed for the other regimen's answers
+          if (await page.$eval('#phNote', e => e.value)) errors.push('p2: comment survived the combo change');
+          await page.fill('#phNote', NOTE_P2);
+        }
         // the combo change also cleared the shortcomings (they are about the other regimen's answers): pick them again
         if (sc <= PR_MAX) {
           const have = await page.$$eval('.ca-rs-chips [data-reason][aria-pressed="true"]', bs => bs.length);
           if (have) errors.push(`${k}: shortcomings survived the combo change`);
           await pickReasons(k, false);
+        }
+        if (k === 'p2' || k === 'p5') {
+          if ((await page.$$('.ca-note-items [aria-pressed="true"]')).length) errors.push(`${k}: tagged items survived the combo change`);
+          await pickNoteItems(k);
         }
         await clickNext();
       }
@@ -423,6 +450,14 @@ async function runRole(browser, { base, outDir, kind, evName, role, studyType, d
       });
       if (!it.reason_p5_other || it.reason_p5_other.value !== PLAN_REASONS.p5.other) errors.push(`case ${i + 1} reason_p5_other ${JSON.stringify(it.reason_p5_other)}`);
       if ((cc.reasons || {}).p3) errors.push(`case ${i + 1}: p3 (4 points) still sends shortcomings`);
+      // optional comments: p2 (5 points, free text only) + p5 ('기타' text), nothing for the steps left empty
+      const nk = Object.keys(it).filter(x => /^note_/.test(x)).sort().join(',');
+      if (nk !== 'note_p2,note_p2_items,note_p5,note_p5_items') errors.push(`case ${i + 1} note items [${nk}]`);
+      if (!it.note_p2 || it.note_p2.value !== NOTE_P2.trim()) errors.push(`case ${i + 1} note_p2 ${JSON.stringify(it.note_p2 && it.note_p2.value.slice(0, 30))}`);
+      if (!it.note_p2_items || it.note_p2_items.value !== '2.1;2.3' || !it.note_p5_items || it.note_p5_items.value !== '5.2') errors.push(`case ${i + 1} note items ${JSON.stringify([it.note_p2_items, it.note_p5_items])}`);
+      const nn = cc.notes || {};
+      if (JSON.stringify([(nn.p2 || {}).items, (nn.p5 || {}).items]) !== '[["2.1","2.3"],["5.2"]]') errors.push(`case ${i + 1} notes.items ${JSON.stringify(nn)}`);
+      if (Object.keys(nn).sort().join(',') !== 'p2,p5' || nn.p2.score !== 5 || nn.p2.text !== NOTE_P2.trim() || nn.p5.score !== 2 || nn.p5.text !== PLAN_REASONS.p5.other) errors.push(`case ${i + 1} notes ${JSON.stringify(nn).slice(0, 200)}`);
     });
     const iu = (fin.end_items || {}).intent_use;
     if (!iu || iu.value !== '4 · 그렇다' || iu.code !== 4) errors.push('payload intent_use ' + JSON.stringify(iu));
@@ -475,6 +510,7 @@ async function runRole(browser, { base, outDir, kind, evName, role, studyType, d
         if (rc('Case_reason_p4') < 0 || rc('Case_reason_p5_other') < 0) errors.push('Responses: Case_reason_* columns missing ' + JSON.stringify(RH.filter(h => /reason/.test(h))));
         else if (r1[rc('Case_reason_p4')] !== PLAN_REASONS.p4.codes.map(x => PR_KO[x]).join('; ') || r1[rc('Case_reason_p5_codes')] !== PLAN_REASONS.p5.codes.join(';') ||
           r1[rc('Case_reason_p5_other')] !== PLAN_REASONS.p5.other) errors.push('Responses Case_reason_* values ' + JSON.stringify([r1[rc('Case_reason_p4')], r1[rc('Case_reason_p5_codes')], r1[rc('Case_reason_p5_other')]]));
+        if (rc('Case_note_p2') < 0 || r1[rc('Case_note_p2')] !== NOTE_P2.trim()) errors.push('Responses Case_note_p2 (full text, > 200 chars) ' + JSON.stringify(String(r1[rc('Case_note_p2')]).length));
         sheet = 'ok (Status=completed, Eval_ai_freq=' + row[c('Eval_ai_freq')] + '/' + row[c('Eval_ai_freq_code')] + ')';
       }
     }

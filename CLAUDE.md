@@ -74,7 +74,7 @@
 - Payload values stay canonical (Korean label + code) in any UI language; every payload carries `ui_lang` and `set_id`.
 
 ## Backends and redeploys
-- `gas/Code.gs` (CA, `BACKEND_VERSION …ca-backend-v6`) and `gas/GcCode.gs` (GC, `GC_BACKEND_VERSION 2026-12-09.gc-backend-v9.6`; **deployed: v9.6 since 2026-12-13 as a new deployment** (`gc/gc-config.js` ENDPOINT `…AKfycbwoIVunoy…/exec`, same project and sheet; the old `…AKfycbwP_zsz4…/exec` still answers v8 and is no longer used) (contains v9–v9.5; until a
+- `gas/Code.gs` (CA, `BACKEND_VERSION 2026-12-22.ca-backend-v6.1`; the deployed one may still be v6) and `gas/GcCode.gs` (GC, `GC_BACKEND_VERSION 2026-12-09.gc-backend-v9.6`; **deployed: v9.6 since 2026-12-13 as a new deployment** (`gc/gc-config.js` ENDPOINT `…AKfycbwoIVunoy…/exec`, same project and sheet; the old `…AKfycbwP_zsz4…/exec` still answers v8 and is no longer used) (contains v9–v9.5; until a
   v9.3+ is deployed the site keeps every v7/v8/v9/v10 answer in the evaluator's outbox, and a v11 (`flow: "mod"`) answer until v9.6 is), see GC set v11) are generated with
   `python3 tools/build_gas.py` (run by build_cases). The PI pastes a generated file into Apps Script and redeploys it by hand, so always
   say whether a change needs a redeploy:
@@ -430,6 +430,11 @@
   Pharmacotherapy Considerations (the Delphi statements are untouched); the answer dock reads 'Step 5 · 환자 교육' (`ca.dock.phaseKicker` = '{num} · {title}').
   Lab table headers: '12개월 전 / 9개월 전 / 6개월 전 / 3개월 전 / 현재' + fixed display dates 25년 12월 … 26년 12월 (`ca.pt.m*` / `d*` / `s*`; `thead th` may wrap, `word-break: keep-all`
   — a 320 px phone must not scroll sideways). `e2e_gc_v11.js --run=terms|terms-en` also fails on any visible 'phase'.
+- **CA step comment + item tags (site `ca-v4.2`, PI 2026-12-22; backend `ca-backend-v6.1`):** every step 1–5 has an always-open optional 「의견 (선택)」 box (≤ 1000)
+  and multi-select item chips (2.1 · 2.2 …: which item the comment is about, for comparison with the GC judgments); shortcomings (1–3) unchanged, 「기타」 uses the
+  same box (required then; also sent as `reason_<phase>_other`). Payload `notes{}`, items `note_<phase>` / `note_<phase>_items` → `Case_note_*`; combo change clears
+  them; `docs/DATA_CONTRACT.md`. Backend v6.1 (sheet cell 1000 chars instead of 200) needs a repaste of `gas/Code.gs` (CA) — optional: without it the text is cut at 200
+  chars in `Case_note_*` but complete in RawJSON. `tools/e2e.js` checks all of it (also the textarea is a fixed height: a focus-grow made the item chips below shift and a tap right after typing miss).
 - **CA prescription order (site `ca-v4.0.3`, PI 2026-12-07):** every prescription list/table shows 신규 → 유지 → 감량 → 중단 (stable
   sort, other actions between 유지 and 감량; `app.js` `rxOrder`; display only — data, payloads, in-progress sessions unchanged), as GC v8.
 - **CA shortcomings (site `ca-v4.0`, no CA backend change):** a Phase score of 1–3 asks 「부족한 점」 chips (`config.js PHASE_REASONS`,

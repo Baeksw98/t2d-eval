@@ -13,7 +13,7 @@ window.T2D_CONFIG = {
   ENDPOINT: 'https://script.google.com/macros/s/AKfycbxPxzjMttjnyGlgwY_8AYRCMcMGN1_LLGsgShtMg0ZTcSPE3d52m3f4WALNJMuH0S1KUg/exec',
 
   STUDY_ID: 'T2D-CA-2026',
-  APP_VERSION: '2026-12-21.ca-v4.0.4',
+  APP_VERSION: '2026-12-22.ca-v4.2',
 
   // 연구 메타데이터 (응답과 함께 저장 → 논문 방법 기술·버전별 분석용)
   INSTRUMENT_VERSION: 'Delphi-final P1–P5 (5-point agreement) + shortcomings when ≤ 3',  // 주 평가 문항(Delphi 확정본) 버전 (+ 2026-12-01 부족한 점)
@@ -87,7 +87,9 @@ window.T2D_CONFIG = {
 
   // ------------------------------------------------------------
   // Phase 점수가 REASON_MAX_SCORE 이하(1–3점)이면 점수 바로 아래에 '부족한 점'을 묻습니다 (2026-12-01, PI 승인 문구).
-  //  · 여러 개 선택, 하나 이상 필수. '기타'를 고르면 내용(200자 이내) 필수. 4–5점이면 묻지 않습니다(고른 이유는 보내지 않음).
+  //  · 여러 개 선택, 하나 이상 필수. '기타'를 고르면 내용 필수 — 내용은 아래 '의견' 칸에 적습니다. 4–5점이면 유형은 묻지 않습니다.
+  //  · 2026-12-22 (site ca-v4.1, PI 요청): 모든 단계(점수 1–5)에 '의견 (선택)' 자유 입력 칸을 항상 열어 둡니다(1000자, 안 써도 넘어감).
+  //    응답: 케이스 items 의 note_<phase> + 케이스 payload 의 notes{} → 시트 Case_note_p3 (백엔드 v6.1: 1000자까지). 기타를 고르면 같은 내용이 reason_<phase>_other 에도 들어갑니다.
   //  · Delphi 주 문항(Phase 1–5 문장과 1–5점 척도)은 그대로입니다.
   //  · 응답: 케이스 items 의 reason_<phase> = 한국어 label('; ' 연결), reason_<phase>_codes = id(';' 연결),
   //    reason_<phase>_other = 기타 내용 → 응답 시트 Case_reason_p3 / Case_reason_p3_codes / Case_reason_p3_other (백엔드가 열을 자동 추가).

@@ -127,12 +127,25 @@
     return PHASE_REASONS.filter(function (x) { return codes.indexOf(x.id) >= 0; }).map(function (x) { return x.id; });
   }
   function reasonHasOther(c, k) { return reasonCodes(c, k).indexOf('other') >= 0; }
+  // 단계별 자유 의견(선택) c.notes[k] — 점수와 상관없이 항상 열려 있음 (PI 2026-12-22).
+  // 이 필드가 없는 이전 세션: '기타' 칸에 쓴 내용(reasons[k].other)을 그대로 이어 쓴다.
+  var NOTE_MAX = 1000;
+  // 의견이 어느 문항(2.1 · 2.2 …)에 대한 것인지 — 여러 개 선택(선택 사항), 문항 순서대로 저장. c.note_items[k] = ['2.1', '2.3']
+  function noteItems(c, k) {
+    var sel = (c.note_items || {})[k] || [];
+    return (PHASES[k] ? PHASES[k].items : []).filter(function (q) { return sel.indexOf(q) >= 0; });
+  }
+  function noteText(c, k) {
+    if (c.notes && c.notes[k] != null) return String(c.notes[k]);
+    var r = (c.reasons || {})[k];
+    return (r && r.other) ? String(r.other) : '';
+  }
   // '' = 됨(또는 묻지 않음) · 'none' = 하나도 안 고름 · 'other' = 기타를 골랐는데 내용이 없음
   function reasonGap(c, k) {
     if (!needReasons(c, k)) return '';
     var codes = reasonCodes(c, k);
     if (!codes.length) return 'none';
-    if (codes.indexOf('other') >= 0 && !String(((c.reasons || {})[k] || {}).other || '').trim()) return 'other';
+    if (codes.indexOf('other') >= 0 && !noteText(c, k).trim()) return 'other';
     return '';
   }
   function reasonLabelsKo(codes) {
@@ -752,6 +765,7 @@
       comment: c.comment,
       items: caseItemsOut(c),
       reasons: caseReasonsOut(c),
+      notes: caseNotesOut(c),
       chars: contentChars(out, c.combo),
       combo_exposure: {
         seen: (cm.combo_seen || [false, false, false]).slice(),
@@ -784,7 +798,17 @@
       var codes = reasonCodes(c, k);
       if (!codes.length) return;
       out[k] = { score: c.ratings[k], codes: codes, labels_ko: reasonLabelsKo(codes),
-        other: codes.indexOf('other') >= 0 ? String(c.reasons[k].other || '').trim().slice(0, 200) : '' };
+        other: codes.indexOf('other') >= 0 ? noteText(c, k).trim().slice(0, NOTE_MAX) : '' };
+    });
+    return out;
+  }
+  // 단계별 자유 의견 { p3: { score, text } } — 쓴 것만 (점수 유무와 무관)
+  function caseNotesOut(c) {
+    var out = {};
+    PHASE_KEYS.forEach(function (k) {
+      var txt = noteText(c, k).trim(), qs = noteItems(c, k);
+      if (!txt && !qs.length) return;
+      out[k] = { score: c.ratings[k] == null ? null : c.ratings[k], text: txt.slice(0, NOTE_MAX), items: qs };
     });
     return out;
   }
@@ -796,6 +820,11 @@
       items['reason_' + k] = { value: rs[k].labels_ko.join('; '), code: '' };
       items['reason_' + k + '_codes'] = { value: rs[k].codes.join(';'), code: '' };
       if (rs[k].other) items['reason_' + k + '_other'] = { value: rs[k].other, code: '' };
+    });
+    var ns = caseNotesOut(c);
+    Object.keys(ns).forEach(function (k) {
+      if (ns[k].text) items['note_' + k] = { value: ns[k].text, code: '' };
+      if (ns[k].items.length) items['note_' + k + '_items'] = { value: ns[k].items.join(';'), code: '' };
     });
     return items;
   }
@@ -945,7 +974,7 @@
         var st0 = curStep(), gap = PHASES[st0] && curCase().ratings[st0] != null ? reasonGap(curCase(), st0) : '';
         toast(t(gap === 'none' ? 'ca.err.reasons' : gap === 'other' ? 'ca.err.reasonOther' : st0 === 'combo' ? 'ca.err.combo' : st0 === 'comment' ? 'ca.err.caseItems' : 'ca.err.rating'));
         if (gap) {
-          var tg = gap === 'other' ? $('rsOther') : elDock.querySelector('[data-reason]');
+          var tg = gap === 'other' ? $('phNote') : elDock.querySelector('[data-reason]');
           if (tg) { try { tg.focus({ preventScroll: true }); } catch (_) {} revealInDock(tg); }
         }
         return;
@@ -1040,16 +1069,17 @@
     var hadFocus = elDock.contains(document.activeElement), dockTop = elDock.scrollTop;
     renderDock();
     elDock.scrollTop = dockTop;   // 칩을 누를 때 패널이 맨 위로 튀지 않게
-    var ta = (code === 'other' && at < 0) ? $('rsOther') : null;
+    var ta = (code === 'other' && at < 0 && !noteText(c, k).trim()) ? $('phNote') : null;
     if (ta) { try { ta.focus({ preventScroll: true }); } catch (_) {} revealInDock(ta); }
     else if (hadFocus) { var b = elDock.querySelector('[data-reason="' + code + '"]'); if (b) b.focus(); }
   }
   // 기타 내용 입력: 저장 + [다음]·안내만 갱신 (입력 칸은 다시 그리지 않음 — 포커스 유지)
   elDock.addEventListener('input', function (e) {
-    if (e.target.id !== 'rsOther' || staleTab || !S || S.screen !== 'case') return;
+    if (e.target.id !== 'phNote' || staleTab || !S || S.screen !== 'case') return;
     var c = curCase(), k = curStep();
     if (!PHASES[k]) return;
-    reasonsOf(c, k).other = e.target.value;
+    if (!c.notes) c.notes = {};
+    c.notes[k] = e.target.value;
     saveSoon();
     var nb = elDock.querySelector('[data-act="next"]'), hint = elDock.querySelector('.dock-kicker .req-hint');
     var done = stepComplete();
@@ -1118,6 +1148,8 @@
       rated.forEach(function (k) {
         c.ratings[k] = null;
         if (c.reasons && c.reasons[k]) delete c.reasons[k];   // 부족한 점도 새 조합 기준으로 다시 고른다
+        if (c.notes && c.notes[k] != null) delete c.notes[k];   // 자유 의견도 (이전 조합에 대한 말이므로)
+        if (c.note_items && c.note_items[k]) delete c.note_items[k];
         // 새 조합 기준으로 첫 응답 시간·변경 횟수를 다시 센다 (이전 값은 *_prev 로 보존)
         var sm = stepMetrics(c, k);
         sm.history.push(['reset', Math.round(sm.active_ms + sm.idle_ms)]);
@@ -1876,7 +1908,7 @@
   function renderDock() {
     if (!S || S.screen !== 'case') { elDock.innerHTML = ''; elDock.classList.remove('has-rs'); return; }
     var c = curCase(), st = curStep();
-    elDock.classList.toggle('has-rs', !!(PHASES[st] && needReasons(c, st)));   // 부족한 점이 열린 패널 (styles.css: 휴대폰 높이 제한)
+    elDock.classList.toggle('has-rs', !!PHASES[st]);   // 단계 평가 패널: 부족한 점·의견 칸이 있어 길 수 있음 (styles.css: 휴대폰 높이 제한)
     var back = S.stepIdx > 0 ? '<button type="button" class="btn btn-ghost" data-act="back">' + esc(t('ca.dock.back')) + '</button>' : '';
     var nav = function (label, enabled, accent) {
       return '<div class="dock-nav' + (back ? '' : ' single') + '">' + back +
@@ -1903,7 +1935,7 @@
         '<div class="likert-anchors"><span>1 ' + esc(scaleLabel(1)) + '</span>' +
           (val != null ? '<span class="sel">' + val + ' · ' + esc(scaleLabel(val)) + '</span>' : '') +
           '<span>' + esc(scaleLabel(5)) + ' 5</span></div>' +
-        (needReasons(c, st) ? reasonsHTML(c, st) : '') +
+        (needReasons(c, st) ? reasonsHTML(c, st) : '') + noteHTML(c, st) +
         nav(t(st === 'p5' ? 'ca.dock.nextComment' : 'ca.dock.next'), stepComplete());
     } else if (st === 'combo') {
       html += '<div class="dock-kicker"><span>' + esc(t('ca.combo.title')) + '</span><span class="req-hint">' + (c.combo == null ? esc(t('ca.dock.comboHint')) : '') + '</span></div>' +
@@ -1945,12 +1977,40 @@
       '<div class="chips ca-rs-chips" role="group" aria-labelledby="rsK">' + PHASE_REASONS.map(function (r) {
         return '<button type="button" class="chip" data-reason="' + esc(r.id) + '" aria-pressed="' + (picked.indexOf(r.id) >= 0) + '">' + esc(tr(r, 'label')) + '</button>';
       }).join('') + '</div>';
-    if (picked.indexOf('other') >= 0) {
-      html += '<label class="sr-only" for="rsOther">' + esc(t('ca.rs.otherLabel')) + '</label>' +
-        '<textarea class="input ca-rs-other" id="rsOther" rows="1" maxlength="200" placeholder="' + esc(t('ca.rs.otherPh')) + '">' +
-        esc(((c.reasons || {})[k] || {}).other || '') + '</textarea>';
-    }
     return html + '</div>';
+  }
+  function toggleNoteItem(q) {
+    if (staleTab) return;
+    var c = curCase(), k = curStep();
+    if (!PHASES[k] || PHASES[k].items.indexOf(q) < 0) return;
+    tick();
+    if (!c.note_items) c.note_items = {};
+    var cur = noteItems(c, k), at = cur.indexOf(q);
+    if (at >= 0) cur.splice(at, 1); else cur.push(q);
+    c.note_items[k] = cur;
+    var m = stepMetrics(c, k);
+    m.history.push(['noteitem:' + (at >= 0 ? '-' : '+') + q, Math.round(m.active_ms + m.idle_ms)]);
+    m.ui_lang = uiLang(); noteLang(m);
+    save();
+    var dockTop = elDock.scrollTop;
+    renderDock();
+    elDock.scrollTop = dockTop;
+    var b = elDock.querySelector('[data-noteitem="' + q + '"]'); if (b) b.focus({ preventScroll: true });
+  }
+  // 자유 의견 (선택) — 점수 1–5 모두, 항상 열려 있음. '기타'를 고르면 이 칸에 내용을 적는다
+  function noteHTML(c, k) {
+    var other = reasonHasOther(c, k) && needReasons(c, k);
+    return '<div class="ca-note' + (needReasons(c, k) ? '' : ' solo') + '"><label class="ca-note-k" for="phNote">' + esc(t('ca.note.label')) + '</label>' +
+      '<textarea class="input ca-note-ta" id="phNote" data-ugc rows="1" maxlength="' + NOTE_MAX + '" placeholder="' + esc(t(other ? 'ca.note.phOther' : 'ca.note.ph')) + '">' +
+      esc(noteText(c, k)) + '</textarea>' +
+      '<p class="ca-note-q" id="noteQ">' + esc(t('ca.note.items')) + '</p>' +
+      '<div class="chips ca-note-items" role="group" aria-labelledby="noteQ">' + noteItemsSel(c, k) + '</div></div>';
+  }
+  function noteItemsSel(c, k) {
+    var picked = noteItems(c, k);
+    return PHASES[k].items.map(function (q) {
+      return '<button type="button" class="chip" data-noteitem="' + esc(q) + '" aria-pressed="' + (picked.indexOf(q) >= 0) + '" aria-label="' + esc(q + ' ' + qLabel(q)) + '" title="' + esc(qLabel(q)) + '">' + esc(q) + '</button>';
+    }).join('');
   }
   elDock.addEventListener('click', function (e) {
     if (!elDrawer.hidden || staleTab) return;
@@ -1958,6 +2018,7 @@
     if (!b) return;
     if (b.hasAttribute('data-rate')) { setRating(curStep(), Number(b.getAttribute('data-rate'))); return; }
     if (b.hasAttribute('data-reason')) { toggleReason(b.getAttribute('data-reason')); return; }
+    if (b.hasAttribute('data-noteitem')) { toggleNoteItem(b.getAttribute('data-noteitem')); return; }
     if (b.hasAttribute('data-combo')) { setCombo(Number(b.getAttribute('data-combo'))); return; }
     var act = b.getAttribute('data-act');
     if (act === 'next') goNext();

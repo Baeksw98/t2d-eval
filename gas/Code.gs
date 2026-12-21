@@ -27,7 +27,7 @@
 // CONFIG
 // ============================================================
 var SPREADSHEET_ID = '1-R-BZKkhyaTSHvHssM5sazwjq-KKQqfjzIqAhFMbS10';            // 시트에서 [확장 프로그램 → Apps Script]로 만든 경우 비워 둠. script.google.com 에서 따로 만든 경우 시트 ID 입력
-var BACKEND_VERSION = '2026-11-21.ca-backend-v6';
+var BACKEND_VERSION = '2026-12-22.ca-backend-v6.1';
 var EXPECTED_STUDY_ID = 'T2D-CA-2026';
 
 var SHEET = {
@@ -604,7 +604,8 @@ function itemCols_(items, prefix) {
   Object.keys(items || {}).forEach(function (k) {
     if (!/^[A-Za-z0-9_]{1,40}$/.test(k)) return;
     var it = items[k] || {};
-    o[prefix + k] = short_(it.value, 200);
+    // 단계별 자유 의견(note_*, reason_*_other)은 최대 1000자까지 (v6.1; 그 밖의 보조 문항 값은 200자)
+    o[prefix + k] = short_(it.value, /^(note_|reason_.*_other$)/.test(k) ? 1000 : 200);
     if (it.code !== '' && it.code !== undefined && it.code !== null) o[prefix + k + '_code'] = Number(it.code) || '';
   });
   return o;

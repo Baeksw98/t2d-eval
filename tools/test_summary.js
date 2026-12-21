@@ -856,7 +856,7 @@ function runSession(env, o, cases) {
 (function v6Protocol() {
   const env = makeEnv();
   env.ctx.setup();
-  eq('BACKEND_VERSION v6', env.ctx.BACKEND_VERSION, '2026-11-21.ca-backend-v6');
+  eq('BACKEND_VERSION v6', env.ctx.BACKEND_VERSION, '2026-12-22.ca-backend-v6.1');
   ['Responses', 'PhaseLong', 'Sessions', 'Visits'].forEach(n => {
     const h = read(env.SS, n)[0];
     ok(n + ': has UiLang and SetId columns', h.indexOf('UiLang') >= 0 && h.indexOf('SetId') >= 0, h.slice(-6).join(','));
@@ -1050,7 +1050,7 @@ function runSession(env, o, cases) {
   names.forEach(n => { before[n] = read(SS, n) || []; });
   // ---- paste v6 over it (no setup) ----
   const v6 = project(CODE, 'Code.gs');
-  eq('redeploy: v6 runs on the v5 spreadsheet', v6.ctx.BACKEND_VERSION, '2026-11-21.ca-backend-v6');
+  eq('redeploy: v6 runs on the v5 spreadsheet', v6.ctx.BACKEND_VERSION, '2026-12-22.ca-backend-v6.1');
   ['A', 'B'].forEach(id => {
     const o = Object.assign({}, P[id], { order: keys });
     const r2 = v6.post(caPayload(o.sid, 'case', Object.assign({}, o, { extra: { case: o.cases[1], session: sess(o, 2) } })));

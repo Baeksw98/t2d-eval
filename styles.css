@@ -729,6 +729,14 @@ details.more-comment[open] > summary::after { transform: rotate(180deg); }
 .ca-rs-chips .chip { min-height: 40px; padding: 5px 12px; font-size: 13.5px; line-height: 1.3; text-align: left; }
 textarea.ca-rs-other { min-height: 42px; height: 42px; font-size: 16px; padding: 8px 12px; line-height: 1.5; }
 textarea.ca-rs-other:focus { height: 72px; }
+/* 단계별 자유 의견 (선택) — 점수 1–5 모두, 항상 열려 있음 */
+.ca-note { display: grid; gap: 4px; padding-top: 6px; border-top: 1px dashed var(--line-2); }
+.ca-note-k { font-size: 13.5px; font-weight: 800; color: var(--navy); margin: 0; }
+/* 높이는 고정(포커스로 키우지 않음): 글을 쓰다 아래 문항 칩을 누를 때 칸이 줄어들며 칩이 밀려 탭이 빗나가는 것을 막는다 */
+textarea.ca-note-ta { min-height: 64px; height: 64px; font-size: 16px; padding: 8px 12px; line-height: 1.5; resize: none; }
+.ca-note-q { font-size: 12.5px; font-weight: 600; color: var(--muted); margin: 4px 0 0; }
+.ca-note-items { gap: 4px; flex-wrap: wrap; }
+.ca-note-items .chip { min-height: 38px; min-width: 38px; padding: 3px 6px; font-size: 13.5px; font-weight: 700; justify-content: center; }
 .recap-rs { display: block; font-size: 12.5px; color: var(--text-2); margin-top: 2px; }
 /* 휴대폰: 부족한 점이 열려 아래 패널이 길어져도 화면을 넘지 않게 (패널 안에서 스크롤) */
 @media (max-width: 1023px) and (min-height: 501px) {
