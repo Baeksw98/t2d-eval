@@ -13,7 +13,7 @@ window.T2D_CONFIG = {
   ENDPOINT: 'https://script.google.com/macros/s/AKfycbxPxzjMttjnyGlgwY_8AYRCMcMGN1_LLGsgShtMg0ZTcSPE3d52m3f4WALNJMuH0S1KUg/exec',
 
   STUDY_ID: 'T2D-CA-2026',
-  APP_VERSION: '2026-12-22.ca-v4.3',
+  APP_VERSION: '2026-12-22.ca-v4.4',
 
   // 연구 메타데이터 (응답과 함께 저장 → 논문 방법 기술·버전별 분석용)
   INSTRUMENT_VERSION: 'Delphi-final P1–P5 (5-point agreement) + shortcomings when ≤ 3',  // 주 평가 문항(Delphi 확정본) 버전 (+ 2026-12-01 부족한 점)
@@ -106,7 +106,7 @@ window.T2D_CONFIG = {
   ],
 
   // ------------------------------------------------------------
-  // Phase 점수가 REASON_MAX_SCORE 보다 높으면(4–5점) 같은 자리에 '좋았던 점'을 묻습니다 (2026-12-22, PI 요청; 문구는 초안 — PI 승인 전).
+  // '좋았던 점' — 1–5점 어느 점수에서나 선택 사항으로 묻습니다 (2026-12-22, PI 요청; 문구는 초안 — PI 승인 전). 화면 순서: 좋았던 점 → 부족한 점.
   //  · 여러 개 선택, 모두 선택 사항(안 골라도 넘어감), 기타 없음(아래 '의견' 칸을 쓰면 됨).
   //  · 응답: 케이스 items 의 strength_<phase> = 한국어 label('; ' 연결), strength_<phase>_codes = id(';' 연결) → 시트 Case_strength_p3 / Case_strength_p3_codes.
   //  · id 는 분석 코드이므로 바꾸지 마세요. 문구를 바꿀 때는 새 id 를 씁니다.

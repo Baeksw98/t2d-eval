@@ -46,7 +46,8 @@ const PR_KO = Object.fromEntries(PR.map(r => [r.id, r.label]));
 // optional free comment on a 5-point step (PI 2026-12-22): always open, any score; 450 chars > the old 200-char column limit
 const NOTE_P2 = 'E2E 의견 p2: ' + '가이드라인 근거는 좋으나 과정 설명이 불충분함. '.repeat(18);
 // which items (2.1 · 2.2 …) the comment is about: multi-select chips under the box, any score
-const PLAN_STRENGTHS = { p2: ['st_complete', 'st_actionable'], p3: ['st_rationale'] };   // scores 5 / 4 → '좋았던 점'
+const PLAN_STRENGTHS = { p2: ['st_complete', 'st_actionable'], p3: ['st_rationale'], p4: ['st_correct'], p5: ['st_individualized'] };   // '좋았던 점': optional, any score 1–5
+const OPT_REASON_P3 = 'not_actionable';   // '부족한 점' is optional at 4–5 points: p3 (4 points) keeps one chip
 const PLAN_ITEMS = { p2: ['2.1', '2.3'], p5: ['5.2'] };
 const PLAN_REASONS = { p4: { codes: ['missing', 'weak_rationale'], other: '' }, p5: { codes: ['incorrect', 'other'], other: 'E2E 기타: =SUM(A1) 용량 근거가 없음' } };
 // visible text with Hangul outside case content (patient record / AI output carry lang="ko"), the evaluator's name and inputs
@@ -174,13 +175,13 @@ async function runRole(browser, { base, outDir, kind, evName, role, studyType, d
     }
   };
   const pickStrengths = async (k) => {
-    if (!(await page.$('.ca-st'))) { errors.push(`${k}: score > ${PR_MAX} but no strengths shown`); return; }
+    if (!(await page.$('.ca-st'))) { errors.push(`${k}: no strengths offered`); return; }
     const chips = await page.$$eval('.ca-st [data-strength]', bs => bs.map(b => b.getAttribute('data-strength') + ':' + b.textContent.trim()));
     const want = (CFG_STRENGTHS || []).map(r => r.id + ':' + (lang === 'en' && r.en ? r.en.label : r.label));
     if (!want.length || chips.join('|') !== want.join('|')) errors.push(`${k}: strength chips ${chips.join('|')}`);
     // order on screen: strengths chips above the item chips above the comment box
-    const ord = await page.evaluate(() => { const y = s => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().top : -1; }; return [y('.ca-st'), y('.ca-note-items'), y('#phNote')]; });
-    if (!(ord[0] >= 0 && ord[0] < ord[1] && ord[1] < ord[2])) errors.push(`${k}: panel order strengths/items/comment ${ord.join('/')}`);
+    const ord = await page.evaluate(() => { const y = s => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().top : null; }; return [y('.ca-st'), y('.ca-rs'), y('.ca-note-items'), y('#phNote')]; });
+    if (ord.some(v => v == null) || !(ord[0] < ord[1] && ord[1] < ord[2] && ord[2] < ord[3])) errors.push(`${k}: panel order strengths/shortcomings/items/comment ${ord.join('/')}`);
     for (const c of (PLAN_STRENGTHS[k] || [])) await page.click(`.ca-st [data-strength="${c}"]`);
     const on = await page.$$eval('.ca-st [aria-pressed="true"]', bs => bs.map(b => b.getAttribute('data-strength')));
     if (on.join('|') !== (PLAN_STRENGTHS[k] || []).join('|')) errors.push(`${k}: strengths pressed ${on.join('|')}`);
@@ -305,17 +306,21 @@ async function runRole(browser, { base, outDir, kind, evName, role, studyType, d
       await page.click(`.likert button[data-rate="${score}"]`);
       if (!(await page.$('#phNote'))) errors.push(`${k}: the comment box is not open at score ${score}`);
       if (k === 'p2') { await page.fill('#phNote', NOTE_P2); await page.click(`.likert button[data-rate="${score}"]`); }   // the text survives a re-render
-      if (score <= PR_MAX) await pickReasons(k, ci === 0); else await pickStrengths(k);
+      await pickStrengths(k);
+      if (score <= PR_MAX) await pickReasons(k, ci === 0);
+      else if (!(await page.$('.ca-rs'))) errors.push(`${k}: shortcomings not offered at score ${score}`);
       if (ci === 0 || PLAN_ITEMS[k]) await pickNoteItems(k);
       if (detail && ci === 0 && (k === 'p3' || k === 'p2')) await snap(`c1_${k}_picked`);
-      if (score > PR_MAX && await page.$('.ca-rs')) errors.push(`${k}: shortcomings shown for score ${score}`);
-      if (score <= PR_MAX && await page.$('.ca-st')) errors.push(`${k}: strengths shown for score ${score}`);
-      if (ci === 0 && k === 'p3') {   // 2 → shortcomings appear, back to 4 → gone (and not sent)
-        await page.click('.likert button[data-rate="2"]');
-        if (!(await page.$('.ca-rs'))) errors.push('p3: score 2 did not show the shortcomings');
-        await page.click('.ca-rs-chips [data-reason="not_actionable"]');
-        await page.click(`.likert button[data-rate="${score}"]`);
-        if (await page.$('.ca-rs')) errors.push('p3: shortcomings still shown after changing 2 → 4');
+      if (k === 'p3') {   // 4 points: shortcomings optional — one chip may be kept; at 2 points they are required again, back at 4 the chip is still there
+        if (ci === 0) {
+          await page.click('.likert button[data-rate="2"]');
+          if ((await page.$$eval('.ca-rs-chips [data-reason][aria-pressed="true"]', bs => bs.length))) errors.push('p3: a shortcoming is pressed before any was chosen');
+          await blocked('ca.err.reasons');
+          await page.click('.likert button[data-rate="' + score + '"]');
+        }
+        await page.click(`.ca-rs-chips [data-reason="${OPT_REASON_P3}"]`);
+        const on = await page.$$eval('.ca-rs-chips [data-reason][aria-pressed="true"]', bs => bs.map(b => b.getAttribute('data-reason')));
+        if (on.join('|') !== OPT_REASON_P3) errors.push('p3: optional shortcoming ' + on.join('|'));
       }
       await checkLang(`case ${ci + 1} ${k}`);
       if (detail && ci === 0 && k === 'p5') await snap('c1_p5_reasons');
@@ -349,7 +354,7 @@ async function runRole(browser, { base, outDir, kind, evName, role, studyType, d
     const fold = await page.evaluate(() => { const d = document.querySelector('details.more-comment'); return d ? { open: d.open, sum: d.querySelector('summary').textContent.trim() } : null; });
     if (!fold || fold.open || fold.sum !== T(lang, 'ca.wrap.comment')) errors.push('case comment not folded as ' + T(lang, 'ca.wrap.comment') + ': ' + JSON.stringify(fold));
     const recap = await page.$$eval('.recap-rs:not(.recap-st)', els => els.map(e => e.textContent.trim()));
-    if (recap.length !== 2) errors.push('case recap shows ' + recap.length + ' shortcoming lines (expected p4, p5)');
+    if (recap.length !== 3) errors.push('case recap shows ' + recap.length + ' shortcoming lines (expected p3, p4, p5)');
     // secondary items: case 1 → minor harm in P3+P4, would prescribe with modification
     if (ci === 0) {
       await page.click('#caseItems .seg[data-field="harm"] button >> nth=1');
@@ -394,10 +399,9 @@ async function runRole(browser, { base, outDir, kind, evName, role, studyType, d
           if (have) errors.push(`${k}: shortcomings survived the combo change`);
           await pickReasons(k, false);
         }
-        if (sc > PR_MAX) {
-          if ((await page.$$('.ca-st [aria-pressed="true"]')).length) errors.push(`${k}: strengths survived the combo change`);
-          await pickStrengths(k);
-        }
+        if ((await page.$$('.ca-st [aria-pressed="true"]')).length) errors.push(`${k}: strengths survived the combo change`);
+        await pickStrengths(k);
+        if (k === 'p3') await page.click(`.ca-rs-chips [data-reason="${OPT_REASON_P3}"]`);
         if (k === 'p2' || k === 'p5') {
           if ((await page.$$('.ca-note-items [aria-pressed="true"]')).length) errors.push(`${k}: tagged items survived the combo change`);
           await pickNoteItems(k);
@@ -460,27 +464,27 @@ async function runRole(browser, { base, outDir, kind, evName, role, studyType, d
     fin.cases.forEach((cc, i) => {
       const it = cc.items || {};
       const got = Object.keys(it).filter(x => /^reason_/.test(x)).sort().join(',');
-      if (got !== 'reason_p4,reason_p4_codes,reason_p5,reason_p5_codes,reason_p5_other') errors.push(`case ${i + 1} reason items [${got}]`);
-      ['p4', 'p5'].forEach(k => {
+      if (got !== 'reason_p3,reason_p3_codes,reason_p4,reason_p4_codes,reason_p5,reason_p5_codes,reason_p5_other') errors.push(`case ${i + 1} reason items [${got}]`);
+      PLAN_REASONS.p3 = { codes: [OPT_REASON_P3], other: '' };
+      ['p3', 'p4', 'p5'].forEach(k => {
         const pl = PLAN_REASONS[k];
         if (!it['reason_' + k] || it['reason_' + k].value !== pl.codes.map(x => PR_KO[x]).join('; ')) errors.push(`case ${i + 1} reason_${k} ${JSON.stringify(it['reason_' + k])}`);
         if (!it['reason_' + k + '_codes'] || it['reason_' + k + '_codes'].value !== pl.codes.join(';')) errors.push(`case ${i + 1} reason_${k}_codes ${JSON.stringify(it['reason_' + k + '_codes'])}`);
         const rs = (cc.reasons || {})[k] || {};
-        if (rs.score !== { p4: 3, p5: 2 }[k] || JSON.stringify(rs.codes) !== JSON.stringify(pl.codes) || rs.other !== pl.other) errors.push(`case ${i + 1} reasons.${k} ${JSON.stringify(rs)}`);
+        if (rs.score !== { p3: 4, p4: 3, p5: 2 }[k] || JSON.stringify(rs.codes) !== JSON.stringify(pl.codes) || rs.other !== pl.other) errors.push(`case ${i + 1} reasons.${k} ${JSON.stringify(rs)}`);
       });
       if (!it.reason_p5_other || it.reason_p5_other.value !== PLAN_REASONS.p5.other) errors.push(`case ${i + 1} reason_p5_other ${JSON.stringify(it.reason_p5_other)}`);
-      if ((cc.reasons || {}).p3) errors.push(`case ${i + 1}: p3 (4 points) still sends shortcomings`);
-      // 좋았던 점 (4–5 points): p2 two chips, p3 one chip; nothing for the 1–3 steps
+      // 좋았던 점: optional at every score — p2 two chips, p3 / p4 / p5 one each
       const SKO = Object.fromEntries(CFG_STRENGTHS.map(r => [r.id, r.label]));
       const sk = Object.keys(it).filter(x => /^strength_/.test(x)).sort().join(',');
-      if (sk !== 'strength_p2,strength_p2_codes,strength_p3,strength_p3_codes') errors.push(`case ${i + 1} strength items [${sk}]`);
-      ['p2', 'p3'].forEach(k => {
+      if (sk !== 'strength_p2,strength_p2_codes,strength_p3,strength_p3_codes,strength_p4,strength_p4_codes,strength_p5,strength_p5_codes') errors.push(`case ${i + 1} strength items [${sk}]`);
+      ['p2', 'p3', 'p4', 'p5'].forEach(k => {
         const codes = PLAN_STRENGTHS[k], ss = (cc.strengths || {})[k] || {};
         if (!it['strength_' + k + '_codes'] || it['strength_' + k + '_codes'].value !== codes.join(';')) errors.push(`case ${i + 1} strength_${k}_codes ${JSON.stringify(it['strength_' + k + '_codes'])}`);
         if (!it['strength_' + k] || it['strength_' + k].value !== codes.map(x => SKO[x]).join('; ')) errors.push(`case ${i + 1} strength_${k} ${JSON.stringify(it['strength_' + k])}`);
-        if (ss.score !== { p2: 5, p3: 4 }[k] || JSON.stringify(ss.codes) !== JSON.stringify(codes)) errors.push(`case ${i + 1} strengths.${k} ${JSON.stringify(ss)}`);
+        if (ss.score !== { p2: 5, p3: 4, p4: 3, p5: 2 }[k] || JSON.stringify(ss.codes) !== JSON.stringify(codes)) errors.push(`case ${i + 1} strengths.${k} ${JSON.stringify(ss)}`);
       });
-      if (Object.keys(cc.strengths || {}).sort().join(',') !== 'p2,p3') errors.push(`case ${i + 1} strengths keys ${Object.keys(cc.strengths || {})}`);
+      if (Object.keys(cc.strengths || {}).sort().join(',') !== 'p2,p3,p4,p5') errors.push(`case ${i + 1} strengths keys ${Object.keys(cc.strengths || {})}`);
       // optional comments: p2 (5 points, free text only) + p5 ('기타' text), nothing for the steps left empty
       const nk = Object.keys(it).filter(x => /^note_/.test(x)).sort().join(',');
       if (nk !== 'note_p2,note_p2_items,note_p5,note_p5_items') errors.push(`case ${i + 1} note items [${nk}]`);

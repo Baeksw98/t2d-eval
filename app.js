@@ -117,7 +117,7 @@
   var REASON_MAX = Number(CFG.REASON_MAX_SCORE) || 0;
   // 4–5점: '좋았던 점'(선택, 여러 개) — config.js PHASE_STRENGTHS. c.strengths[k] = { codes: [] }
   var PHASE_STRENGTHS = CFG.PHASE_STRENGTHS || [];
-  function needStrengths(c, k) { return PHASE_STRENGTHS.length > 0 && REASON_MAX > 0 && c.ratings[k] != null && c.ratings[k] > REASON_MAX; }
+  function needStrengths(c, k) { return PHASE_STRENGTHS.length > 0 && c.ratings[k] != null; }
   function strengthCodes(c, k) {
     var r = (c.strengths || {})[k], codes = (r && r.codes) || [];
     return PHASE_STRENGTHS.filter(function (x) { return codes.indexOf(x.id) >= 0; }).map(function (x) { return x.id; });
@@ -125,7 +125,9 @@
   function strengthLabelsKo(codes) {
     return codes.map(function (id) { for (var i = 0; i < PHASE_STRENGTHS.length; i++) if (PHASE_STRENGTHS[i].id === id) return PHASE_STRENGTHS[i].label; return id; });
   }
-  function needReasons(c, k) { return PHASE_REASONS.length > 0 && c.ratings[k] != null && c.ratings[k] <= REASON_MAX; }
+  // 부족한 점·좋았던 점 칩은 1–5점 어느 점수에서나 보인다 (PI 2026-12-22). 부족한 점은 1–3점일 때만 '필수'(하나 이상), 그 밖에는 모두 선택
+  function needReasons(c, k) { return PHASE_REASONS.length > 0 && c.ratings[k] != null; }
+  function reasonRequired(c, k) { return needReasons(c, k) && c.ratings[k] <= REASON_MAX; }
   // 케이스의 부족한 점 { p3: { codes: [...], other: '' } } — 이 필드가 없는 이전 상태(진행 중 세션)는 빈 값으로 시작
   function reasonsOf(c, k) {
     if (!c.reasons) c.reasons = {};
@@ -154,7 +156,7 @@
   function reasonGap(c, k) {
     if (!needReasons(c, k)) return '';
     var codes = reasonCodes(c, k);
-    if (!codes.length) return 'none';
+    if (!codes.length) return reasonRequired(c, k) ? 'none' : '';
     if (codes.indexOf('other') >= 0 && !noteText(c, k).trim()) return 'other';
     return '';
   }
@@ -1957,7 +1959,6 @@
       var hint = val == null ? t('ca.dock.chooseScore') : gap === 'none' ? t('ca.dock.reasonHint') : gap === 'other' ? t('ca.dock.reasonOtherHint') : '';
       html += '<div class="dock-kicker"><span>' + esc(t('ca.dock.phaseKicker', { num: ph.num, title: phTitle(st) })) + '</span><span class="req-hint">' + esc(hint) + '</span></div>' +
         '<p class="dock-statement" id="stmt">' + esc(phStatement(st)) + '</p>' +
-        '<p class="dock-overall">' + esc(t('ca.dock.overall')) + '</p>' +
         '<div class="likert" role="radiogroup" aria-labelledby="stmt">' +
           SCALE.map(function (s) {
             var tab = (val === s.v || (val == null && s.v === 1)) ? 0 : -1;
@@ -1968,7 +1969,7 @@
         '<div class="likert-anchors"><span>1 ' + esc(scaleLabel(1)) + '</span>' +
           (val != null ? '<span class="sel">' + val + ' · ' + esc(scaleLabel(val)) + '</span>' : '') +
           '<span>' + esc(scaleLabel(5)) + ' 5</span></div>' +
-        (needReasons(c, st) ? reasonsHTML(c, st) : needStrengths(c, st) ? strengthsHTML(c, st) : '') + noteHTML(c, st) +
+        (needStrengths(c, st) ? strengthsHTML(c, st) : '') + (needReasons(c, st) ? reasonsHTML(c, st) : '') + noteHTML(c, st) +
         nav(t(st === 'p5' ? 'ca.dock.nextComment' : 'ca.dock.next'), stepComplete());
     } else if (st === 'combo') {
       html += '<div class="dock-kicker"><span>' + esc(t('ca.combo.title')) + '</span><span class="req-hint">' + (c.combo == null ? esc(t('ca.dock.comboHint')) : '') + '</span></div>' +
@@ -2006,7 +2007,7 @@
   function reasonsHTML(c, k) {
     var picked = reasonCodes(c, k);
     var html = '<div class="ca-rs">' +
-      '<p class="ca-rs-k" id="rsK">' + esc(t('ca.rs.ask')) + '<span class="req" aria-hidden="true">*</span> <small>' + esc(t('ca.rs.multi')) + '</small></p>' +
+      '<p class="ca-rs-k" id="rsK">' + esc(t('ca.rs.ask')) + (reasonRequired(c, k) ? '<span class="req" aria-hidden="true">*</span>' : '') + '</p>' +
       '<div class="chips ca-rs-chips" role="group" aria-labelledby="rsK">' + PHASE_REASONS.map(function (r) {
         return '<button type="button" class="chip" data-reason="' + esc(r.id) + '" aria-pressed="' + (picked.indexOf(r.id) >= 0) + '">' + esc(tr(r, 'label')) + '</button>';
       }).join('') + '</div>';
@@ -2033,7 +2034,7 @@
   }
   function strengthsHTML(c, k) {
     var picked = strengthCodes(c, k);
-    return '<div class="ca-st"><p class="ca-rs-k" id="stK">' + esc(t('ca.st.ask')) + ' <small>' + esc(t('ca.rs.multi')) + '</small></p>' +
+    return '<div class="ca-st"><p class="ca-rs-k" id="stK">' + esc(t('ca.st.ask')) + '</p>' +
       '<div class="chips ca-rs-chips" role="group" aria-labelledby="stK">' + PHASE_STRENGTHS.map(function (r) {
         return '<button type="button" class="chip" data-strength="' + esc(r.id) + '" aria-pressed="' + (picked.indexOf(r.id) >= 0) + '">' + esc(tr(r, 'label')) + '</button>';
       }).join('') + '</div></div>';

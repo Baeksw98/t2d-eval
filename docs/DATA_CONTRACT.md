@@ -195,15 +195,16 @@ holds the full text). A combination change clears the ratings, shortcomings, com
 Sessions saved by an earlier site have no `notes`: the text of a chosen 「기타」 (`reasons[k].other`) is shown as the comment. Not part of the Delphi
 instrument; to be read next to the GC judgments of the same Step / item (the item numbers are the same as in the answer cards).
 
-**Strengths + overall impression (site `ca-v4.3`, PI request 2026-12-22; display and payload only, no backend change).** A Step score of 4–5 asks an optional
-multi-select 「좋았던 점」 (`config.js PHASE_STRENGTHS`, ids `st_complete` · `st_correct` · `st_individualized` · `st_rationale` · `st_actionable`; the wording is a
-draft awaiting PI approval — the ids are analysis codes and never change, new wording gets new ids; no 기타 chip, the comment box covers it) in the place where
-a score of 1–3 asks the shortcomings. Panel order: score → type chips (shortcomings for 1–3, strengths for 4–5) → 「관련 문항」 item chips → 「의견 (선택)」.
-The 1–5 scale carries the instruction 「전체적인 인상을 기준으로 1–5점을 주세요.」 (the score is the overall impression of the step; the chips and the comment
-refine it). The case record adds `strengths{<phase>: {score, codes[], labels_ko[]}}` (only 4–5-point steps with at least one chip) and, in `items`:
-`strength_<phase>` = Korean labels joined by `; `, `strength_<phase>_codes` = ids joined by `;` → sheet columns `Case_strength_p2`, `Case_strength_p2_codes`, … (appended
-automatically). Strengths are sent only while the step score is 4–5 (a score changed to ≤ 3 hides and does not send them); a combination change clears them (as the shortcomings). Sessions saved by an earlier site have
-no `strengths` (nothing is sent for them).
+**Strengths + shortcomings at every score (site `ca-v4.4`, PI requests 2026-12-22; display and payload only, no backend change).** After the 1–5 score every
+step shows two optional multi-select chip groups, whatever the score: 「좋았던 점」 (`config.js PHASE_STRENGTHS`, ids `st_complete` · `st_correct` ·
+`st_individualized` · `st_rationale` · `st_actionable`; wording = draft awaiting PI approval; ids are analysis codes and never change, new wording gets new ids;
+no 기타 chip) and then 「부족한 점」 (`PHASE_REASONS`, as before) — followed by 「관련 문항」 (item chips) and 「의견 (선택)」. Only the shortcomings of a score of
+1–3 are **required** (≥ 1 chip; 「기타」 needs the comment text, also at 4–5 if chosen); everything else is optional. No explanatory sentences on the panel
+(the overall-impression instruction belongs on the intro screen, not on every step). The case record adds `strengths{<phase>: {score, codes[], labels_ko[]}}` and
+`reasons` now also carries 4–5-point steps that have a chosen chip; in `items`: `strength_<phase>` = Korean labels joined by `; `, `strength_<phase>_codes` = ids
+joined by `;`, `reason_<phase>` / `_codes` (any score) → sheet columns `Case_strength_p2`, `Case_strength_p2_codes`, … (appended automatically). A combination
+change clears strengths, shortcomings, comments and item tags of the re-rated steps. Sessions saved by an earlier site have no `strengths` (nothing is sent for them);
+analysis must not read a missing `reason_*` as 'no shortcomings' for 4–5 points before `ca-v4.4` (that site did not ask).
 
 `session` summary: `started_at, finished_at, total_active_ms, total_idle_ms, total_hidden_ms, total_wall_ms,
 intro_ms, final_ms, resumes, cases_completed, interruptions, send_failures, ui_lang_start, ui_lang_switches, ui_langs[]`
