@@ -293,6 +293,31 @@ Answer values never depend on the UI language: `evaluator.fields`, `items`, `end
   completed cases stay in Responses and are handled by the existing duplicate rule (same evaluator + same set + same Type + a case
   rated again → the session that completed every case first is kept; v6.2: sessions with different cases are both kept).
 
+### Auto-save of a fully scored case (site `ca-v4.8`, PI request 2026-12-22) — no backend change
+PI: 「꼭 제출 안눌러도 서버에 저장되도록 … 그거 안누른다고 수집이 안되는건 안좋은것같아요」 and, for counting, 「Step 1–5 전부 입력, 제출만 안 함
+→ 이건 제출한걸로 봐야죠」. Before `ca-v4.8` a case reached the server only with the last [다음] of the case (the screen after Step 5).
+- **What is sent:** as soon as the combination and all five Step scores of the current case are entered, the site sends the ordinary
+  `case` payload with `case.auto_saved = true`, `case.completed_at` = the time of the auto-save and the item
+  `items.save_mode = { value: '자동 저장', code: 1 }`. The submitted payload ([다음]) has `auto_saved = false`,
+  `save_mode = { value: '제출', code: 2 }` and the real completion time. `session.cases_completed` of an auto-save counts that case.
+- **When:** (1) the moment the last missing score is entered; (2) at a step change when anything of the case changed since
+  (chips, 자유 의견, the items of the last screen, a changed score); (3) when the page is left (`visibilitychange` hidden / `pagehide`:
+  the same payload goes to the outbox and by `sendBeacon`); (4) when the page is opened again on a case that is fully scored and was
+  never sent — this also stores the case of a session started with an earlier site version. Nothing is shown to the evaluator.
+- **Sheets (works with every backend since v5):** the row of Responses / PhaseLong is found by `SessionId` + `CaseKey` and overwritten,
+  so one case = one row; the later submitted payload replaces the auto-saved one. New column **`Case_save_mode`** (+ `_code`):
+  `자동 저장` (1) = never submitted, `제출` (2) = submitted; blank = submitted with a site version before `ca-v4.8`.
+  `CaseCompletedAt` is filled, so the Summary counts an auto-saved case as a completed case (the PI's rule above); analyse
+  `Case_save_mode = 자동 저장` separately as a sensitivity check. `Sessions.Status` stays `in_progress`.
+- **Not answered = blank:** the items of the last screen (`Case_harm`, `Case_would_prescribe`, `CaseComment`) are blank in an auto-saved
+  row unless the evaluator reached them. An optional item that an earlier auto-save sent and the evaluator removed afterwards is sent
+  with an empty value, so its cell does not keep the old value (the backend overwrites only the columns it receives).
+- **Combination change:** changing the combination clears the scores of Steps 2–5; nothing is sent until all five are entered again,
+  so until then the server keeps the auto-saved row of the earlier combination.
+- **Partly scored cases** are never stored as a case. The `progress` ping carries `progress.current = { case_key, combo, ratings }`
+  (the scores entered so far) — kept in **RawJSON** only.
+- Test: `node tools/e2e_autosave.js <mock url>` (mock server only).
+
 ### Case data (site side, `tools/build_cases.py`)
 - `data/cases.js` → `window.T2D_DATA = {data_version, set_id, patients{}, outputs{}}` (active set); archives `data/sets/<id>/cases.js`.
 - `data/design.js` → `window.T2D_DESIGN = {set_id, data_version, gc_data_version, status, title{ko,en}, units[{key, patient, model}],

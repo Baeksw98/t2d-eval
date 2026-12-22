@@ -2575,6 +2575,13 @@ async function checkV9MethodStart(R, label, o) {
   await shot(R, label + ' start', true);
 }
 // consent → (Part) → 시작: the v9 session and its gc_start
+// site gc-v11.7 (PI 2026-12-22): ?restart=1 (the landing card) on a session in progress asks 이어서 하기 / 처음부터 다시 하기 first.
+//   처음부터 다시 하기 + the confirm (accepted by the page's dialog handler) = the former card result (blank start screen, restart_of)
+async function cardAskRestart(R, page, label) {
+  await page.waitForSelector('#resumeAsk', { timeout: 15000 });
+  R.check(!!(await lsGet(page, 'gc:state:v2')), `[${label}] ?restart=1 asks first: the session is still stored`);
+  await page.click('#restartBtn');
+}
 async function startV9(R, label, part, test = true) {   // test: the landing card links to gc/?restart=1 (no test=1) → a real session
   const page = R.page;
   if (part) await page.click(`.part-card[data-part="${part}"]`);
@@ -2742,13 +2749,14 @@ async function runBeGoCard(browser) {
       return { card: q('.pick-card.gc').getAttribute('href'), hint: h && !h.hidden ? h.textContent.trim() : null,
         cont: q('#resume .resume.gc a:not([data-restart])') && q('#resume .resume.gc a:not([data-restart])').getAttribute('href') };
     });
-    // a session of an archived set: the banner's 「이어서 하기」 = plain gc/ (it asks there); the card always starts over
-    R.check(L.card === '/gc/?restart=1&src=e2e' && L.hint === '누르면 처음부터 새로 시작합니다' && L.cont === '/gc/?src=e2e', `[be-go-card] landing ${JSON.stringify(L)}`);
+    // a session of an archived set: the banner's 「이어서 하기」 = plain gc/ (it asks there); the card asks too (site gc-v11.7) → 처음부터 다시 하기
+    R.check(L.card === '/gc/?restart=1&src=e2e' && L.hint === null && L.cont === '/gc/?src=e2e', `[be-go-card] landing ${JSON.stringify(L)}`);
     await shot(R, 'be-go-card landing');
     await Promise.all([page.waitForURL(u => new URL(u).pathname === '/gc/'), page.click('.pick-card.gc')]);
+    await cardAskRestart(R, page, 'be-go-card');
     await page.waitForSelector('#eligCard', { timeout: 15000 });
     await sleep(500);
-    R.check(!(await page.$('#resumeAsk')) && (await page.evaluate(() => location.search)) === '?src=e2e', `[be-go-card] the card → the start screen without the question`);
+    R.check(!(await page.$('#resumeAsk')) && (await page.evaluate(() => location.search)) === '?src=e2e', `[be-go-card] the card → question → 처음부터 다시 하기 → the start screen`);
     const rec = (await rsGet(page)) || {}, pf = rec.pf || {};
     R.check((await lsGet(page, 'gc:state:v2')) === null && rec.of === s0.session_id && rec.ev === s0.evaluator_id && pf.blank === true && Object.keys(pf).sort().join() === 'blank,name',
       `[be-go-card] the v8 session cleared; record ${JSON.stringify(rec)}`);

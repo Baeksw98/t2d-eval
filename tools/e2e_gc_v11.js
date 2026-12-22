@@ -30,7 +30,10 @@ const RUNS = {
   partb: { w: 390, h: 844, theme: 'light', lang: 'ko' },                 // Part A → 「Part B 이어서 검증하기」 → Part B (preview: sends nothing)
   terms: { w: 390, h: 844, theme: 'light', lang: 'ko' },   // PI 2026-12-18: First / Second AI Rater, Agreement / Minor / Major disagreement on every screen (preview)
   'terms-en': { w: 390, h: 844, theme: 'light', lang: 'en' },
-  'be-partb': { w: 390, h: 844, theme: 'light', lang: 'ko', real: true }   // the same on a real backend (mock, or --live: IsTest rows)
+  'be-partb': { w: 390, h: 844, theme: 'light', lang: 'ko', real: true },   // the same on a real backend (mock, or --live: IsTest rows)
+  // site gc-v11.7 (PI 2026-12-22): ?restart=1 (the landing GC card) with a session in progress asks 이어서 하기 / 처음부터 다시 하기 first
+  'card-ask': { w: 390, h: 844, theme: 'light', lang: 'ko' },              // preview link
+  'be-card-ask': { w: 390, h: 844, theme: 'light', lang: 'ko', real: true }   // the landing page's card on a mock whose gc_set is v11 (never --live)
 };
 
 async function open(browser, R) {
@@ -258,6 +261,97 @@ async function resume(R) {
   ok(N + 'no page errors', !R.errs.length, R.errs);
 }
 
+/** ?restart=1 (the landing GC card · the banner's 처음부터 다시) on a session in progress: the question first (site gc-v11.7).
+ *  이어서 하기 → the same session where it stopped; 처음부터 다시 하기 (+ confirm) → the former card result: the session cleared,
+ *  a BLANK start screen, the next session's restart_of = the cleared one. Preview: by link. Real (mock only): through the landing page. */
+async function cardAsk(R) {
+  const page = R.page, N = '[' + R.name + '] ';
+  if (R.real && LIVE) { ok(N + 'never run against the live site', false); return; }
+  const KEY = 'gc:state:v2', REC = R.real ? 'gc:restart:v2' : 'gc:preview:restart:v2';
+  const stored = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null'), KEY);
+  const viaCard = async () => {
+    if (!R.real) { await page.goto(`${BASE}/gc/?preview=${SET}&restart=1&src=e2e`); return; }
+    await page.goto(`${BASE}/?src=e2e`, { waitUntil: 'networkidle' });
+    const L = await page.evaluate(() => ({ card: document.querySelector('.pick-card.gc').getAttribute('href'),
+      hint: !document.getElementById('pcGcRestart').hidden, banner: (document.querySelector('#resume .resume.gc') || {}).innerText || '' }));
+    ok(N + 'landing: the GC card links to gc/?restart=1, no "starts over" hint while a session is in progress, the banner offers it',
+      /^\/?gc\/\?restart=1/.test(L.card) && !L.hint && /이어서 하기/.test(L.banner), L);
+    await page.click('.pick-card.gc');
+  };
+  await start(R, { part: 'A' });
+  await sleep(450);
+  await page.click('[data-act="next"]'); await waitNav(R);
+  await pickGo(R, 1);
+  await answerItem(R);
+  await page.click('[data-act="next"]'); await waitNav(R);
+  await answerItem(R);
+  await sleep(1200);
+  const s0 = await stored();
+  ok(N + 'a session in progress is stored', !!s0 && s0.screen === 'eval', s0 && s0.screen);
+
+  // 1) the card → the question, nothing cleared
+  await viaCard();
+  await page.waitForSelector('#resumeAsk');
+  const q = await page.evaluate(() => ({ title: document.getElementById('resumeTitle').innerText.trim(),
+    btns: Array.from(document.querySelectorAll('#resumeAsk button')).map(b => (b.querySelector('.gc-resume-bt') || b).innerText.trim()), url: location.search }));
+  eq(N + 'card on a session in progress: the question 「하던 검증이 있습니다」 with both choices', [q.title, q.btns], ['하던 검증이 있습니다', ['이어서 하기', '처음부터 다시 하기']]);
+  const s1 = await stored();
+  ok(N + 'nothing cleared while the question shows; ?restart=1 removed from the address', !!s1 && s1.session_id === s0.session_id && !/restart=1/.test(q.url) &&
+    (await page.evaluate((k) => localStorage.getItem(k), REC)) === null, q.url);
+  await shot(R, 'ask');
+  // 2) 이어서 하기 → the same session, the same step
+  await page.click('#resumeBtn');
+  await page.waitForFunction(() => window.__GC_APP__.state() && window.__GC_APP__.state().screen === 'eval' && !document.getElementById('resumeAsk'));
+  const a2 = await page.evaluate(() => { const s = window.__GC_APP__.state(); return { id: s.session_id, idx: s.stepIdx, n: Object.keys(s.judgments || {}).length }; });
+  eq(N + '이어서 하기: the same session at the same step with its answers', [a2.id, a2.idx, a2.n >= 2], [s0.session_id, s0.stepIdx, true]);
+  await sleep(1200);
+
+  // 3) the card again → 처음부터 다시 하기 (cancel keeps it; confirm clears it) → a blank start screen
+  await viaCard();
+  await page.waitForSelector('#resumeAsk');
+  page.once('dialog', d => d.dismiss());
+  await page.click('#restartBtn');
+  await sleep(500);
+  ok(N + '처음부터 다시 하기 → 취소: the session is kept', ((await stored()) || {}).session_id === s0.session_id && !!(await page.$('#resumeAsk')));
+  page.once('dialog', d => d.accept());
+  await page.click('#restartBtn');
+  await page.waitForSelector('#eligCard');
+  const rec = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null'), REC);
+  ok(N + '처음부터 다시 하기 → 확인: the session is cleared', (await stored()) === null);
+  ok(N + 'restart record: blank start screen' + (R.real ? ' + restart_of = the cleared session' : ''),
+    !!rec && rec.pf && rec.pf.blank === true && !rec.pf.fields && rec.of === (R.real ? s0.session_id : ''), rec);
+  await page.click('[data-elig="yes"]');
+  await page.waitForSelector('#evaluatorCard');
+  const blank = await page.evaluate(() => ({ name: document.getElementById('evName').value,
+    on: document.querySelectorAll('#profileFields .seg button[aria-pressed="true"], #profileFields .seg button.on').length,
+    part: document.querySelectorAll('.part-card[aria-checked="true"], .part-card.on').length,
+    consent: !!(document.getElementById('evConsent') || {}).checked }));
+  eq(N + 'the start screen is blank (no name, no profile answer, no Part, consent unchecked)', blank, { name: '', on: 0, part: 0, consent: false });
+  ok(N + 'no toast', !(await page.evaluate(() => { const t = document.getElementById('toast'); return t && !t.hidden && t.innerText.trim(); })));
+
+  // 4) the next session carries restart_of (real sessions; a preview sends nothing)
+  if (R.real) {
+    await page.fill('#evName', 'E2E 검증자');
+    const fields = await page.$$eval('#profileFields .seg[data-field]', els => els.map(e => e.getAttribute('data-field')));
+    for (const [i, f] of fields.entries()) await page.click(`#profileFields .seg[data-field="${f}"] button >> nth=${(i + 1) % 3}`);
+    if (await page.$('#evConsent')) await page.check('#evConsent');
+    await page.click('.part-card[data-part="A"]');
+    await page.click('#startBtn');
+    await page.waitForFunction(() => { const s = window.__GC_APP__.state(); return s && s.screen === 'eval' && s.order; });
+    const s3 = await page.evaluate(() => { const s = window.__GC_APP__.state(); return { id: s.session_id, of: (s.entry || {}).restart_of, ev: s.evaluator_id }; });
+    eq(N + 'the new session: restart_of = the cleared session, the same evaluator id for the same name', [s3.of, s3.ev], [s0.session_id, s0.evaluator_id]);
+    await page.waitForFunction(() => !window.__GC_APP__.state().outbox.length, null, { timeout: 20000 }).catch(() => {});
+    const sh = await (await fetch(BASE + '/__sheets?app=gc')).json();
+    const t = sh.GC_Sessions || [], h = t[0] || [], row = t.slice(1).map(r => Object.fromEntries(h.map((k, i) => [k, r[i]]))).find(r => r.SessionId === s3.id);
+    ok(N + 'GC_Sessions.RestartOf of the new session = the cleared session', !!row && row.RestartOf === s0.session_id, row && row.RestartOf);
+    // a second card tap right after: the new session is in progress → asked again (not cleared)
+    await viaCard();
+    await page.waitForSelector('#resumeAsk');
+    ok(N + 'card on the new session: asked again, not cleared', ((await stored()) || {}).session_id === s3.id);
+  }
+  ok(N + 'no page errors', !R.errs.length, R.errs);
+}
+
 /** backend mode (a mock whose gc_set is v11): a real session through the real backend code (v9.6) */
 async function beMod(R) {
   const page = R.page, N = '[' + R.name + '] ';
@@ -479,7 +573,7 @@ async function terms(R) {
     const R = Object.assign({ name: n }, RUNS[n]);
     try {
       await open(browser, R);
-      if (n === 'resume') await resume(R); else if (n === 'be-mod') await beMod(R); else if (n === 'partb' || n === 'be-partb') await partB(R); else if (n === 'terms' || n === 'terms-en') await terms(R); else await flow(R);
+      if (n === 'resume') await resume(R); else if (n === 'card-ask' || n === 'be-card-ask') await cardAsk(R); else if (n === 'be-mod') await beMod(R); else if (n === 'partb' || n === 'be-partb') await partB(R); else if (n === 'terms' || n === 'terms-en') await terms(R); else await flow(R);
     } catch (e) {
       fails++; console.log('FAIL [' + n + '] exception — ' + (e && e.message || e)); if (process.env.E2E_STACK) console.log(String(e && e.stack).split('\n').slice(0, 8).join('\n'));
     }

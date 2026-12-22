@@ -13,12 +13,13 @@
  *      GC  'gc:draft:v2'            (gc/gc.js: next-Part continuation saved before its session starts; has .linked)
  *      GC  'gc:state:v2:unsent'     (gc/gc.js UNSENT_KEY: answers of a session cleared by 처음부터 다시 하기 / ?restart=1, not yet sent)
  *    GC in progress (eval/final) gets the same two actions (site gc-v7.0): 이어서 하기 → gc/?resume=1 (resumes without gc.js's
- *    '하던 검증이 있습니다' question) and 처음부터 다시 → gc/?restart=1 (gc.js clears the session without asking). Without a GC item, a non-empty GC unsent queue gets an item → gc/ (opening /gc/ sends it). The GC card itself links
+ *    '하던 검증이 있습니다' question) and 처음부터 다시 → gc/?restart=1 (since site gc-v11.7 gc.js asks 이어서 하기 / 처음부터 다시 하기 first, as for the card). Without a GC item, a non-empty GC unsent queue gets an item → gc/ (opening /gc/ sends it). The GC card itself links
  *    to gc/?restart=1 (index.html; PI 2026-12-06: 「이어서 하기를 누르는 게 아니면 … 무조건 다 초기화되어서 새로 시작」): a click on
- *    it always starts anew — gc.js clears a session in progress (eval/final), a finished session (done), a next-Part continuation
+ *    it starts anew — for a session in progress (eval/final) gc.js first asks 이어서 하기 / 처음부터 다시 하기 (site gc-v11.7,
+ *    PI 2026-12-22); without asking it clears a finished session (done), a next-Part continuation
  *    (draft or its stopped start) and a parked old-method session (gc:parked:v2:*), unsent answers kept for sending, and opens a
  *    blank start screen (PI 「완전 초기화」: no prefill, no 'Part A 완료', no link) — and while this browser holds such a GC state
- *    (any set, not a preview) the card shows #pcGcRestart ("누르면 처음부터 새로 시작합니다"). Only the banner's 이어서 하기 continues.
+ *    (any set, not a preview; not for a session in progress) the card shows #pcGcRestart ("누르면 처음부터 새로 시작합니다").
  *    The active GC set = data/design.js gc_set_id (written when the GC set differs from the CA set), else its set_id; without
  *    design.js no set is compared (as before). A GC state of another (archived) set — e.g. a v6 session after the switch to v7:
  *      - eval/final: 이어서 하기 → plain gc/ (no ?resume=1), so /gc/ asks the question with the 'method changed' line (decision D8);
@@ -227,13 +228,15 @@
     return out;
   }
 
-  // the GC card (gc/?restart=1) starts anew whenever this browser holds a GC validation it would clear: a session in progress
-  // (eval/final), a finished one (done), a next-Part continuation (draft, or its start that stopped) or a parked old-method session
-  // (gc:parked:v2:*) — not a preview (PI 2026-12-06 「완전 초기화」)
+  // the GC card (gc/?restart=1) starts anew without a question whenever this browser holds a GC validation it would clear: a
+  // finished one (done), a next-Part continuation (draft, or its start that stopped) or a parked old-method session
+  // (gc:parked:v2:*) — not a preview (PI 2026-12-06 「완전 초기화」). A session in progress (eval/final) is asked about first
+  // (이어서 하기 / 처음부터 다시 하기, site gc-v11.7, PI 2026-12-22), so it shows no hint — also when a parked session exists beside it
   function gcCardRestarts() {
     var gs = read(GC_KEY);
     if (gs && gs.v === 2 && !gs.preview) {
-      if (gs.screen === 'eval' || gs.screen === 'final' || gs.screen === 'done') return true;
+      if (gs.screen === 'eval' || gs.screen === 'final') return false;   // gc.js asks first (site gc-v11.7) — no hint
+      if (gs.screen === 'done') return true;
       if (gs.screen === 'starting' && gs.linked_session_id) return true;
     }
     var d = read(GC_DRAFT_KEY);

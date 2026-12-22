@@ -264,7 +264,8 @@ const SITE_PAGES = ['/', '/about/', '/qr/', '/qr/main/', '/qr/ca/', '/qr/gc/'];
       // the GC card's hint also shows for a finished session, a next-Part draft, a stopped continuation start or a parked old-method
       //   session (PI 2026-12-06 「완전 초기화」: the card clears those too — only the banner's 「이어서 하기」 continues); never for
       //   unsent answers alone
-      const caOpen = (RESTART[name] || []).includes('ca'), gcOpen = (RESTART[name] || []).includes('gc') || GC_CARD_NEW.has(name);
+      // a GC session in progress (eval/final): gc.js asks 이어서 하기 / 처음부터 다시 하기 first (site gc-v11.7, PI 2026-12-22) → no hint
+      const caOpen = (RESTART[name] || []).includes('ca'), gcOpen = !(RESTART[name] || []).includes('gc') && GC_CARD_NEW.has(name);
       const rs = await p.$$eval('#resume a[data-restart]', as => as.map(a => [a.getAttribute('href'), a.textContent.trim()]));
       ok(JSON.stringify(rs) === JSON.stringify(wantRs), `${name}: start-over action ${JSON.stringify(rs)}`);
       ok(!(await p.isVisible('#pcCaRestart')), `${name}: no "starts over" hint on the CA card (/ca/?restart=1 asks first, site ca-v4.7)${caOpen ? '' : ''}`);
@@ -286,7 +287,7 @@ const SITE_PAGES = ['/', '/about/', '/qr/', '/qr/main/', '/qr/ca/', '/qr/gc/'];
     }
   }
 
-  // --- the GC banner's two actions navigate to gc/?resume=1 and gc/?restart=1 (gc.js then resumes / restarts without asking);
+  // --- the GC banner's two actions navigate to gc/?resume=1 (gc.js resumes without asking) and gc/?restart=1 (gc.js asks first, site gc-v11.7);
   //     for a session of an archived set the continue action is plain gc/ (gc.js asks, with the 'method changed' line — decision D8) ---
   for (const [set, sel, want] of [[GCSET, '#resume .resume.gc a:not([data-restart])', '?resume=1&src=qr'], [GCSET, '#resume .resume.gc a[data-restart]', '?restart=1&src=qr'],
     [OLDSET, '#resume .resume.gc a:not([data-restart])', '?src=qr'], [OLDSET, '#resume .resume.gc a[data-restart]', '?restart=1&src=qr']]) {
@@ -298,7 +299,7 @@ const SITE_PAGES = ['/', '/about/', '/qr/', '/qr/main/', '/qr/ca/', '/qr/gc/'];
     ok(u.pathname === '/gc/' && u.search === want, `GC banner (set ${set}) ${sel.includes(':not') ? '이어서 하기' : '처음부터 다시'} → ${u.pathname}${u.search}`);
     await c.close();
   }
-  // --- the GC card itself → gc/?restart=1 for a session of the active set and of an archived set (gc.js clears an unfinished one) ---
+  // --- the GC card itself → gc/?restart=1 for a session of the active set and of an archived set (gc.js asks about an unfinished one) ---
   for (const set of [GCSET, OLDSET]) {
     const c = await mk({ seed: { 'gc:state:v2': { v: 2, screen: 'eval', part: 'A', set_id: set, outbox: [] } } });
     const p = await c.newPage();

@@ -8,7 +8,10 @@
   `gc/?resume=1` / `gc/?restart=1` — a session of an archived GC set: 이어서 하기 → plain `gc/`, which asks; an archived next-Part draft:
   「가이드라인 부합도 검증 방식이 바뀌었습니다」 → `gc/`; preview sessions are not listed —, site `gc-v7.0`, see "GC restart"). Both cards
   start over: the GC card links to `gc/?restart=1` (PI request 2026-12-06 「이어서 하기를 누르는 게 아니면 … 무조건 다 초기화되어서
-  새로 시작」 + 「완전 초기화」 for a finished session too): whatever GC state of any set is stored — unfinished, finished (`done`), a
+  새로 시작」 + 「완전 초기화」 for a finished session too). **Since site `gc-v11.7` (PI 2026-12-22) a GC session in progress (`eval` /
+  `final`) is asked about first** — the card (and the banner's 처음부터 다시) shows 「하던 검증이 있습니다」 → 「이어서 하기」 / 「처음부터 다시
+  하기」 (+ confirm) = the result below, and the card shows no hint then (`gc.js` `CARD_ASK`; `e2e_gc_v11.js --run=card-ask|be-card-ask`).
+  Otherwise whatever GC state of any set is stored — finished (`done`), a
   next-Part draft, a stopped start, a parked old-method session — is cleared without a question, unsent answers kept and sent, and
   the start screen is BLANK (nothing prefilled, no Part marked done, no link — the same physician may take Part A again; only
   `restart_of` from an unfinished session and the evaluator id for the same name are kept, never shown); hint 「누르면 처음부터 새로
@@ -22,7 +25,7 @@
   behaviour: `app.js` clears the unfinished CA session, moves its
   unsent outbox to `t2d-ca:T2D-CA-2026:v3:unsent` (sent on the next `/ca/` visit), keeps a finished (`done`) session (other-Type
   continuation), and the next session's `entry.restart_of` = the cleared session id (RawJSON only). Plain `/ca/` and reloads still resume
-  without a question. The CA card no longer shows the hint `#pcCaRestart` (`assets/site.js?v=2026-12-22.r12`). `tools/e2e_restart.js`.
+  without a question. The CA card no longer shows the hint `#pcCaRestart` (`assets/site.js?v=2026-12-22.r13`). `tools/e2e_restart.js`.
   Source: root `index.html`. Root URLs that target CA (`?type=`, `?reset=1`, `?test=1` with no track param,
   `?track=ca`) go straight to `/ca/` keeping query+hash; `?track=gc` → `/gc/`. The printed CA QR (`/?src=qr`) opens the landing.
 - `/ca/` = clinical acceptability (CA) evaluation. Treat it as LIVE with real physicians: any push to `main` reaches respondents immediately.
@@ -439,6 +442,14 @@
   Backend v5 (pasted 2026-12-02) stores it; v6 (2026-12-03, never pasted) keeps every v5 column and appends the audit-2 / stratum columns
   and summary [4-8]–[4-12] (weighted N/n estimates), used only by sets with two audits; v7 (2026-12-04) adds the audit order columns
   (`AuditOrder`, `PreAuditAudit2Agree`, `AuditPattern`, `AuditPatternSource`) and [4-13].
+- **CA auto-save (site `ca-v4.8`, PI 2026-12-22 「꼭 제출 안눌러도 서버에 저장되도록」; no repaste — works on the deployed backend v5):** a case
+  whose combination and Step 1–5 scores are all entered is sent as an ordinary `case` payload without the last [다음]
+  (`case.auto_saved`, `completed_at` = the auto-save time, item `save_mode` → sheet column `Case_save_mode` 자동 저장 / 제출; blank =
+  submitted before v4.8) — at the fifth score, at a step change or when the page is left if anything changed, and when a stopped
+  session is opened again (also sessions of earlier versions). The backend overwrites the row by SessionId + CaseKey, so the real
+  [다음] replaces it; the Summary counts it as a completed case (PI: 「이건 제출한걸로 봐야죠」); items an earlier auto-save sent and the
+  evaluator removed are sent blank. `progress.current` (scores so far) → RawJSON only. `app.js` `autoSaveCase` / `buildCaseRecord(i, auto)`;
+  `docs/DATA_CONTRACT.md` "Auto-save"; `node tools/e2e_autosave.js <mock url>` (mock only).
 - **CA toasts (site `ca-v4.0.2`, PI 2026-12-06):** no toast after an auto-resume or after the landing card cleared a session
   (`ca.toast.resumed` / `ca.toast.restarted` kept only as legacy keys for a cached old `app.js`). GC likewise (site `gc-v7.0`): no
   resume/restart toasts, no resume-card note, concise start/choice screens (contract "Combination choice"); the top bar hides the brand
@@ -527,7 +538,7 @@ Every evaluation screen must let the respondent take in the information quickly 
   waited for), `lc1`,
   `peer-rules` (static: the cite rules on the shared cases), `peers` / `peers-se` / `peers-desk` (together every cited judgment's
   pop-up, all 32; `peers-desk` also the dialog by keyboard) / `peers-en` —; `lc1`, `card-new`, `preview-guard`, `live-done`,
-  `live-draft`, `restart-info`, `draft-guard` also open real links of the active set and print SKIPPED unless the server's `gc_set` is
+  `live-draft`, `restart-info`, `draft-guard`, `tabs-race` also open real links of the active set and print SKIPPED unless the server's `gc_set` is
   v7 (since v8: run them on a copy with `gc_set` v7 and its own mock),
   `--backend` on a mock whose `gc_set` is v7: `be-a-b`, `be-restart`, `be-card` (the landing GC card starts over, also after a finished Part with unsent answers; 「이어서 하기」 continues), `be-inflight`, `be-askflush`, `be-live-v6`, `be-live-inflight`, `be-start-race` (two windows on one next-Part start screen: one
   start, one server row), `be-safety`) / `tools/e2e_gc_v8.js` (set v8: preview mode on any mock — `tr-data` (static: every English

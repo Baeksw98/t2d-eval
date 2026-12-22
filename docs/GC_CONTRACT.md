@@ -1073,6 +1073,14 @@ D1–D9 of the v7 restart review (2026-12-06) are marked where they apply.
   once. Before, the second window's reload settled the first window's start: that window stopped and the server kept a session that
   only started. e2e runs `draft-guard` (preview), `be-start-race` (backend).
 - **Links:** `/gc/?resume=1` resumes without asking (no toast since 2026-12-06; a `done` session is shown as it is).
+  **Since site `gc-v11.7` (PI 2026-12-22: 「신규 시작하겠습니까? 아니면 이어서 하겠습니까를 항상 … 묻는」 — a physician who tapped the
+  card must not lose a validation in progress): `/gc/?restart=1` on a session at `eval` / `final` of the link's kind first shows the
+  question 「하던 검증이 있습니다」 (the same card as on plain `/gc/`; nothing is cleared, `CARD_ASK`). 「이어서 하기」 resumes;
+  「처음부터 다시 하기」 + the confirm = the result described below (session cleared with `restart_of`, drafts and parked sessions
+  retired, blank start screen — `restartNowFresh` → `cardRestartRest`). The landing card shows no 「누르면 처음부터 새로 시작합니다」 hint
+  for a session in progress. Everything else below is unchanged (a finished session, a next-Part draft, a stopped start and parked
+  sessions are cleared without a question). e2e: `tools/e2e_gc_v11.js --run=card-ask` (preview) / `--run=be-card-ask` (landing page →
+  card, real session on the mock).**
   `/gc/?restart=1` (the landing card, the banner's 「처음부터 다시」) starts over without the question and without the confirm, before
   any set is loaded (so also for an archived-set session; after `separatePreview` and `retireArchived`, before `parkForLink`), and
   only a session or draft of the link's kind: `?preview=…&restart=1` never drops a real session (it shows the question about it), and

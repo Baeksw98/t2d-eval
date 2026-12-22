@@ -30,7 +30,9 @@
  *   고른 조합의 것만 셉니다. AI 의 인용은 문장 끝 표시 대신 원문 자리에 표시합니다 (① 답변 · 감점 기준 · 가이드라인 발췌).
  *   보낼 때 백엔드가 v9.3 이상이라고 답해야 보낸 것으로 칩니다 (backendOk; 이전 백엔드면 보관함에 남아 나중에 다시 보냄).
  * 하던 검증 (모든 세트, docs/GC_CONTRACT.md "Restart (처음부터 다시)"): 진행 중인 세션(eval/final)을 다시 열면 먼저
- *   「이어서 하기」 / 「처음부터 다시 하기」를 묻습니다. ?resume=1 = 묻지 않고 이어서, ?restart=1 (첫 화면의 카드) = 묻지 않고 처음부터
+ *   「이어서 하기」 / 「처음부터 다시 하기」를 묻습니다. ?resume=1 = 묻지 않고 이어서. ?restart=1 (첫 화면의 카드 · 배너의 「처음부터 다시」):
+ *   진행 중인 세션(eval/final)이 있으면 같은 질문을 먼저 합니다 (site gc-v11.7, PI 2026-12-22: 카드를 누른 선생님의 검증이 말없이
+ *   지워지지 않도록 — 「처음부터 다시 하기」를 고르면 아래의 빈 시작 화면). 그 밖에는 묻지 않고 처음부터
  *   — 마친 세션 · 다음 Part 초안 · 멈춘 다음 Part 시작 · 미뤄 둔 예전 방식 세션도 (PI 2026-12-06 「이어서 하기를 누르는 게 아니면
  *   무조건 다 초기화」 + 「완전 초기화」: 빈 시작 화면 — 이름·정보·Part 를 채우지 않고 마친 Part 도 '완료'로 두지 않으며 잇지 않음;
  *   진행 중이던 세션의 restart_of 와 같은 이름의 evaluator_id 만 기록에 남김 — restartFromLink · noteFresh · retireParked ·
@@ -75,8 +77,9 @@
     var keep = new URLSearchParams(location.search); keep.delete('reset');   // src·site·wave·test·part 는 유지
     history.replaceState(null, '', location.pathname + (keep.toString() ? '?' + keep.toString() : ''));
   }
-  // 하던 검증: 진행 중인 세션(eval/final)을 열면 먼저 묻는다 (askResume). ?resume=1 = 묻지 않고 이어서 · ?restart=1 = 묻지 않고 시작 화면부터
-  //   새로 (확인 창 없음; 첫 화면의 카드 — 마친 세션 · 이어서 하기 초안도 정리하고 새로, 보내지 못한 응답은 보관함으로 — restartFromLink).
+  // 하던 검증: 진행 중인 세션(eval/final)을 열면 먼저 묻는다 (askResume). ?resume=1 = 묻지 않고 이어서 · ?restart=1 (첫 화면의 카드) =
+  //   진행 중인 세션이 있으면 역시 먼저 묻고 (site gc-v11.7, CARD_ASK), 없으면 묻지 않고 시작 화면부터 새로 (마친 세션 · 이어서 하기
+  //   초안도 정리하고 새로, 보내지 못한 응답은 보관함으로 — restartFromLink).
   //   두 값은 주소에서 지운다 (다시 불러와도 되풀이하지 않도록).
   //   gc:resume_once (sessionStorage) = 앱이 스스로 다시 불러오기 직전에 남기는 그 세션 id — 그 한 번은 묻지 않는다.
   var UNSENT_KEY = STORE_KEY + ':unsent';   // 처음부터 다시 할 때 아직 보내지 못한 답을 옮겨 두는 곳 (flushUnsent 가 하나씩 보냄)
@@ -6352,6 +6355,7 @@
       return;
     }
     noteRestart(old);
+    if (CARD_ASK) { CARD_ASK = false; cardRestartRest(); }   // 카드로 연 페이지: 예전 카드와 같이 빈 시작 화면 (gc-v11.7)
     var reload = setOf(G, DATA) !== ACTIVE_SET || (PREVIEW_SET && PREVIEW_SET !== setOf(G, DATA));
     if (reload) { leaveAfterFlush(function () { location.reload(); }); return; }
     askResume = false;
@@ -6917,6 +6921,11 @@
   //   · 정리했다는 안내(토스트)는 띄우지 않는다 (PI 2026-12-06: 안심시키는 설명 없이 시작 화면만)
   // 다른 창이 지금 시작하는 중이라 아무것도 정리하지 않고 기다리는 카드 링크: 기다림 뒤 다시 불러올 때 처음부터 다시 정리한다 (gc:restart_once)
   var RESTART_PENDING = false;
+  // 카드 링크(?restart=1)로 열었는데 진행 중인 세션(eval/final)이 있어 지우지 않고 먼저 묻는 중 (site gc-v11.7, PI 2026-12-22 「신규
+  //   시작하겠습니까? 아니면 이어서 하겠습니까를 항상 … 묻는」): boot 가 '하던 검증이 있습니다'(askResume)를 띄운다. 「이어서 하기」 = 그대로
+  //   이어서 (아무것도 정리하지 않음). 「처음부터 다시 하기」(확인) = 예전 카드와 같은 결과 — 세션을 지우고(restart_of) 초안 · 보관된
+  //   세션도 정리한 뒤 빈 시작 화면 (restartNowFresh → cardRestartRest)
+  var CARD_ASK = false;
   function reloadForRestart() {
     ssSet(RESTART_ONCE_SS, JSON.stringify({ kind: RESTART_KIND, at: Date.now() }));
     location.reload();
@@ -6926,10 +6935,8 @@
     var s0 = readStored();
     if (s0 && s0.v === 2) {
       if (!!s0.preview !== !!PREVIEW_SET) return;
-      if (s0.screen === 'eval' || s0.screen === 'final') {
-        if (!dropSession(s0)) return;
-        noteRestart(s0);
-      } else if (s0.screen === 'done') {
+      if (s0.screen === 'eval' || s0.screen === 'final') { CARD_ASK = true; return; }   // 지우기 전에 먼저 묻는다 (gc-v11.7)
+      if (s0.screen === 'done') {
         if (!dropSession(s0)) return;
         noteFresh(s0, true);
       } else if (s0.screen === 'starting') {
@@ -6937,6 +6944,10 @@
         settleStarting(s0);   // 다음 Part 이어서 하기였으면 그 초안으로 (아래에서 정리), 첫 검증이면 지우기만
       }
     }
+    cardRestartRest();
+  }
+  // 카드로 새로 시작할 때의 나머지 정리: 이 링크 종류의 이어서 하기 초안 · (실제 링크) 보관된 세션 → 빈 시작 화면의 기록
+  function cardRestartRest() {
     var at = pageDraftAt(), d = at.d;   // 이 링크 종류의 초안 (미리 보기 초안은 옮겨 둔 자리에 있을 수도 — writeDraftSlot)
     if (d && d.linked && !!d.preview === !!PREVIEW_SET) retireDraft(d, at.key);
     if (!PREVIEW_SET) retireParked();

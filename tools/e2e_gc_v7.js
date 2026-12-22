@@ -998,6 +998,13 @@ async function fillProfile(R) {
   for (const [i, f] of fields.entries()) await page.click(`#profileFields .seg[data-field="${f}"] button >> nth=${(i + 1) % 3}`);
   if (await page.$('#evConsent')) await page.check('#evConsent');
 }
+// site gc-v11.7 (PI 2026-12-22): ?restart=1 (the landing card) on a session in progress asks 이어서 하기 / 처음부터 다시 하기 first.
+//   처음부터 다시 하기 + the confirm (accepted by the page's dialog handler) = the former card result (blank start screen, restart_of)
+async function cardAskRestart(R, page, label) {
+  await page.waitForSelector('#resumeAsk', { timeout: 15000 });
+  R.check(!!(await lsGet(page, 'gc:state:v2')), `[${label}] ?restart=1 asks first: the session is still stored`);
+  await page.click('#restartBtn');
+}
 // the start screen after the landing card (?restart=1, PI 「완전 초기화」): blank — no name, no profile answer, consent unchecked, no
 // Part selected or marked done, no 「검증 방식이 바뀌었습니다」, no parked-session card, no continuation notice
 async function checkBlankStart(R, label) {
@@ -3143,8 +3150,9 @@ async function runRestart(browser) {
     R.check(s4.session_id !== sess.sessionId && s4.preview && !(s4.entry || {}).restart_of && s4.evaluator_id !== sess.evaluatorId,
       `[(e)] new preview session: restart_of ${(s4.entry || {}).restart_of} evaluator ${s4.evaluator_id === sess.evaluatorId ? 'same' : 'new'}`);
     R.check(!(await rsGet(page, true)) && !(await rsGet(page, false)), `[(e)] the restart record was not used up when the session started`);
-    // (c) ?restart=1 on a session in progress: the start screen without asking + toast, the parameter removed
+    // (c) ?restart=1 on a session in progress: the question first (site gc-v11.7), then the start screen, no toast, the parameter removed
     await page.goto(`${BASE}/gc/?preview=${SET}&restart=1&src=e2e`);
+    await cardAskRestart(R, page, '(c) ?restart=1');
     await page.waitForSelector('#eligCard', { timeout: 15000 });
     await sleep(500);
     const t5 = await toastText(page), loc5 = await page.evaluate(() => location.search);
@@ -3243,6 +3251,7 @@ async function runTabs(browser) {
     const p3 = watchPage(R, await R.ctx.newPage());
     R.page = p3;
     await p3.goto(`${BASE}/gc/?preview=${SET}&restart=1&src=e2e`);
+    await cardAskRestart(R, p3, 'tabs (f)');
     await p3.waitForSelector('#eligCard', { timeout: 15000 });
     await sleep(400);
     R.check((await toastText(p3)) === '' && (await lsGet(p3, 'gc:state:v2')) === null, `[tabs (f)] ?restart=1: toast "${await toastText(p3)}"`);
@@ -3296,6 +3305,7 @@ async function runBfcache() {
     await page.evaluate(() => { window.__e2eDoc = 'X'; });
     // the same tab: ?restart=1 → a blank start screen (PI 「완전 초기화」) → session Y on Part A, one judgment
     await page.goto(`${BASE}/gc/?preview=${SET}&restart=1&src=e2e`);
+    await cardAskRestart(R, page, 'bfcache ?restart=1');
     await page.waitForSelector('#eligCard', { timeout: 15000 });
     await checkBlankStart(R, 'bfcache ?restart=1');
     await fillStart(R, 'A');
@@ -4803,6 +4813,7 @@ async function runBeRestart(browser) {
     // ?restart=1 → a BLANK start screen (the landing card, PI 「완전 초기화」); the same name typed → the same evaluator id; the next
     //   session's restart_of = the second session (kept in the record, never shown)
     await page.goto(`${BASE}/gc/?test=1&restart=1&src=e2e`);
+    await cardAskRestart(R, page, 'be-restart ?restart=1');
     await page.waitForSelector('#eligCard', { timeout: 15000 });
     await sleep(400);
     const rr = (await rsGet(page, false)) || {};
@@ -4844,14 +4855,15 @@ async function runBeCard(browser) {
   };
   const viaCard = async (label, oldId, evId) => {
     const L = await landing(label);
-    R.check(L.card === '/gc/?restart=1&src=e2e' && L.hint === '누르면 처음부터 새로 시작합니다' && L.cont === '/gc/?resume=1&src=e2e' &&
-      L.restart === '/gc/?restart=1&src=e2e', `[${label}] landing ${JSON.stringify(L)}`);
+    R.check(L.card === '/gc/?restart=1&src=e2e' && L.hint === null && L.cont === '/gc/?resume=1&src=e2e' &&
+      L.restart === '/gc/?restart=1&src=e2e', `[${label}] landing (no hint for a session in progress: the card asks) ${JSON.stringify(L)}`);
     await shot(R, `${label} landing`);
     await Promise.all([page.waitForURL(u => new URL(u).pathname === '/gc/'), page.click('.pick-card.gc')]);
+    await cardAskRestart(R, page, label);
     await page.waitForSelector('#eligCard', { timeout: 15000 });
     await sleep(500);
     const loc = await page.evaluate(() => location.search);
-    R.check(!(await page.$('#resumeAsk')) && loc === '?src=e2e', `[${label}] card → the start screen without the question (address ${loc})`);
+    R.check(!(await page.$('#resumeAsk')) && loc === '?src=e2e', `[${label}] card → question → 처음부터 다시 하기 → the start screen (address ${loc})`);
     R.check((await toastText(page)) === '', `[${label}] toast "${await toastText(page)}"`);
     const rec0 = (await rsGet(page, false)) || {};
     R.check((await lsGet(page, 'gc:state:v2')) === null && rec0.of === oldId && rec0.ev === evId && blankRec(rec0),
@@ -5284,7 +5296,8 @@ async function runBeSafety(browser) {
 }
 
 // preview runs that also open REAL links of the active set: meaningful only while the server's gc_set is v7 (else SKIPPED)
-const REAL_SET_RUNS = ['lc1', 'card-new', 'preview-guard', 'live-done', 'live-draft', 'restart-info', 'draft-guard'];
+// ('tabs-race' starts real ?test=1 sessions with the v7 flow: it stopped at its first step on a v11 server — added 2026-12-22)
+const REAL_SET_RUNS = ['lc1', 'card-new', 'preview-guard', 'live-done', 'live-draft', 'restart-info', 'draft-guard', 'tabs-race'];
 
 // ---------------------------------------------------------------------------------------------------------------------------
 (async () => {

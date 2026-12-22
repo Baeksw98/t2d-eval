@@ -581,6 +581,7 @@
       }
       pauseComboDwell();
       sendProgress();
+      autoSaveCase(true);
     } else {
       T.lastInteract = performance.now();
       resumeComboDwell();
@@ -589,7 +590,7 @@
     save();
   });
   var unloading = false;
-  window.addEventListener('pagehide', function () { unloading = true; tick(); pauseComboDwell(); sendProgress(); save(); });
+  window.addEventListener('pagehide', function () { unloading = true; tick(); pauseComboDwell(); sendProgress(); autoSaveCase(true); save(); });
   window.addEventListener('pageshow', function () { unloading = false; });
   setInterval(function () { tick(); saveSoon(); }, 1000);
 
@@ -670,7 +671,48 @@
       furthest_case: (S.furthest || {}).case || 1, furthest_step: (S.furthest || {}).step || 'vignette',
       partial_ratings_n: countRatings(), last_activity_at: nowIso()
     };
+    // ca-v4.8: 지금 케이스에 넣은 점수·조합 (제출 전이라도 남도록 — 서버는 RawJSON 에만 기록)
+    if (S.screen === 'case' && curCase()) p.progress.current = { case_key: curCase().key, combo: curCase().combo, ratings: curCase().ratings };
     beacon(p);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 자동 저장 (site ca-v4.8, PI 2026-12-22 「꼭 제출 안눌러도 서버에 저장되도록」): 조합과 Step 1–5 점수를 모두 넣은 케이스는 마지막 화면의
+  // [다음]을 누르지 않아도 서버에 케이스 응답으로 보낸다 (action 'case', case.auto_saved = true, items.save_mode = 자동 저장 → 시트
+  // Case_save_mode; completed_at = 저장한 때). 서버는 SessionId + CaseKey 로 같은 행을 덮어쓰므로 나중에 [다음]으로 낸 응답
+  // (save_mode = 제출)이 그 자리를 대신한다. 보내는 때: 다섯 번째 점수를 넣은 순간 · 그 뒤 내용이 바뀐 채 단계를 옮길 때 ·
+  // 화면을 떠날 때(beacon 도 함께). 조합을 바꿔 점수가 지워지면 다시 다 넣을 때까지 보내지 않는다 (서버에는 앞 조합의 응답이 남음).
+  // ---------------------------------------------------------------------------
+  function caseScored(c) {
+    return !!c && c.combo != null && PHASE_KEYS.every(function (k) { return c.ratings[k] != null; });
+  }
+  function caseSig(c) {
+    return JSON.stringify([c.combo, c.ratings, c.reasons || {}, c.strengths || {}, c.notes || {}, c.note_items || {}, c.items || {}, c.comment || '']);
+  }
+  // 이 케이스의 보내지 않은 자동 저장분을 보관함에서 뺀다 (새 응답이 대신함). 지금 보내는 중인 맨 앞 것은 그대로 둔다
+  function dropAutoQueued(key) {
+    for (var k = S.outbox.length - 1; k >= 0; k--) {
+      var x = S.outbox[k];
+      if (x && x.action === 'case' && x['case'] && x['case'].auto_saved && x['case'].case_key === key && !(flushing && k === 0)) S.outbox.splice(k, 1);
+    }
+  }
+  function autoSaveCase(leaving) {
+    if (!S || staleTab || S.screen !== 'case' || !S.order || !CFG.ENDPOINT) return;
+    var c = curCase();
+    if (!c || c.completed_at || !caseScored(c)) return;
+    var sig = caseSig(c);
+    if (c.auto_sig === sig) return;
+    c.auto_sig = sig;
+    var p = basePayload('case');
+    p['case'] = buildCaseRecord(S.caseIdx, true);
+    p.device = S.device;
+    p.session = sessionSummary();
+    p.session.cases_completed = Math.max(p.session.cases_completed, S.caseIdx + 1);
+    dropAutoQueued(c.key);
+    S.outbox.push(p);
+    save();
+    if (leaving) beacon(p);   // 창을 닫으면 fetch 는 끊길 수 있다 — 같은 응답(msg_id)을 beacon 으로도 (서버는 같은 행을 덮어씀)
+    else flush();
   }
   var viewSent = false;
   function sendView() {
@@ -767,12 +809,26 @@
       p2: phaseChars('p2'), p3: phaseChars('p3'), p4: phaseChars('p4'), p5: phaseChars('p5')
     };
   }
-  function buildCaseRecord(i) {
+  // auto = 자동 저장분 (autoSaveCase): completed_at = 지금, auto_saved, items.save_mode = 자동 저장 (제출한 응답 = 제출)
+  function buildCaseRecord(i, auto) {
     var c = S.cases[i];
     var out = DATA.outputs[c.key];
     var comboName = c.combo ? out.combinations[c.combo - 1].name : '';
     var cm = c.metrics;
+    var items = caseItemsOut(c);
+    items.save_mode = auto ? { value: '자동 저장', code: 1 } : { value: '제출', code: 2 };
+    // 앞서 자동 저장으로 보낸 보조 항목(부족한 점·좋았던 점·의견 …) 가운데 지금은 없는 것: 빈 값으로 보내 시트의 그 칸을 지운다
+    // (서버는 받은 열만 덮어쓰므로, 지운 선택이 시트에 남지 않게)
+    var sentKeys = c.auto_items || {};
+    Object.keys(sentKeys).forEach(function (k) { if (!items[k]) items[k] = { value: '', code: sentKeys[k] ? 0 : '' }; });
+    if (auto) {
+      var ks = {};
+      Object.keys(sentKeys).forEach(function (k) { ks[k] = sentKeys[k]; });
+      Object.keys(items).forEach(function (k) { var cd = items[k] && items[k].code; ks[k] = ks[k] || (cd !== '' && cd != null ? 1 : 0); });
+      c.auto_items = ks;
+    }
     return {
+      auto_saved: !!auto,
       case_index: i + 1, case_key: c.key, patient_id: out.patient, model: out.model, model_name: out.model_name,
       ratings: c.ratings, combo_choice: c.combo, combo_name: comboName,
       combo_rank_ai: c.combo, combo_key: c.combo ? c.key + '_C' + c.combo : '',
@@ -781,7 +837,7 @@
       global_case_order: (S.prev_cases || 0) + i + 1,
       patient_seen_prior: (S.prev_patients || []).indexOf(out.patient) >= 0,
       comment: c.comment,
-      items: caseItemsOut(c),
+      items: items,
       reasons: caseReasonsOut(c),
       strengths: caseStrengthsOut(c),
       notes: caseNotesOut(c),
@@ -796,7 +852,7 @@
       ui_langs: (cm.ui_langs || []).slice(),
       ui_lang_mixed: (cm.ui_langs || []).length > 1,
       interruptions: sumSteps(c, 'interruptions'),
-      started_at: c.started_at, completed_at: c.completed_at,
+      started_at: c.started_at, completed_at: auto ? nowIso() : c.completed_at,
       metrics: {
         steps: c.metrics.steps,
         combo_resets: c.metrics.combo_resets,
@@ -913,6 +969,7 @@
     noteLang(c.metrics);
     T.lastInteract = performance.now();
     save();
+    autoSaveCase();   // 점수를 다 넣은 케이스: 바뀐 내용이 있으면 서버에 (ca-v4.8)
     render();
     window.scrollTo(0, 0);
     try { elMain.focus({ preventScroll: true }); } catch (_) {}
@@ -1026,6 +1083,7 @@
       p.case = buildCaseRecord(S.caseIdx);
       p.device = S.device;
       p.session = sessionSummary();
+      dropAutoQueued(c.key);   // 아직 보내지 않은 자동 저장분은 이 응답이 대신한다
       if (S.caseIdx < nCases() - 1) {
         S.caseIdx += 1; S.stepIdx = 0;
         enqueue(p);
@@ -1073,8 +1131,10 @@
     else m.changes += 1;
     m.history.push([v, Math.round(m.active_ms + m.idle_ms)]);
     m.ui_lang = uiLang(); noteLang(m);
+    var wasScored = caseScored(c);
     c.ratings[key] = v;
     save();
+    if (!wasScored) autoSaveCase();   // 마지막 남은 점수를 넣은 순간 한 번 (그 뒤 바뀐 내용은 단계를 옮기거나 떠날 때)
     var hadFocus = elDock.contains(document.activeElement), dockTop = elDock.scrollTop;
     renderDock();
     elDock.scrollTop = dockTop;   // 같은 단계: 패널 안 스크롤 위치 유지
@@ -2459,6 +2519,7 @@
     render();
     if (S && S.screen === 'case') { var m = stepMetrics(curCase(), curStep()); m.visits += 1; noteLang(curCase().metrics); save(); }
     if (S && S.screen !== 'done') { noteLang(S); save(); }
+    autoSaveCase();   // 점수를 다 넣고 멈춘 케이스(이전 버전에서 시작한 평가 포함): 돌아온 지금 서버에 (ca-v4.8)
     if (S) flush();
     flushUnsent();
     booted = true;
