@@ -83,7 +83,7 @@
 - Payload values stay canonical (Korean label + code) in any UI language; every payload carries `ui_lang` and `set_id`.
 
 ## Backends and redeploys
-- `gas/Code.gs` (CA, `BACKEND_VERSION 2026-12-22.ca-backend-v6.2`; **deployed: still `2026-11-20.ca-backend-v5`** — checked 2026-12-22 17:23 KST on `/exec` and in the sheet's `BackendVersion`; v6 was never pasted, so `SetId` / `UiLang` are blank in `Sessions` / `Responses` (complete in RawJSON), order balancing ignores the set and `Case_note_*` is cut at 200 chars; **the PI pastes v6.2 as a new version of the same deployment, then runs `removeTestResponses`** — see "CA test / study-team responses") and `gas/GcCode.gs` (GC, `GC_BACKEND_VERSION 2026-12-09.gc-backend-v9.6`; **deployed: v9.6 since 2026-12-13 as a new deployment** (`gc/gc-config.js` ENDPOINT `…AKfycbwoIVunoy…/exec`, same project and sheet; the old `…AKfycbwP_zsz4…/exec` still answers v8 and is no longer used) (contains v9–v9.5; until a
+- `gas/Code.gs` (CA, `BACKEND_VERSION 2026-12-22.ca-backend-v6.2`; **deployed: still `2026-11-20.ca-backend-v5`** — checked 2026-12-22 17:23 KST on `/exec` and in the sheet's `BackendVersion`; v6 (`2026-11-21.ca-backend-v6`) sits in the Apps Script editor — the live Summary sheet names it, the 10-min trigger runs the editor code — but was never deployed as a version, so `SetId` / `UiLang` are blank in `Sessions` / `Responses` (complete in RawJSON), order balancing ignores the set and `Case_note_*` is cut at 200 chars; **the PI pastes v6.2 as a new version of the same deployment, then runs `removeTestResponses`** — see "CA test / study-team responses") and `gas/GcCode.gs` (GC, `GC_BACKEND_VERSION 2026-12-09.gc-backend-v9.6`; **deployed: v9.6 since 2026-12-13 as a new deployment** (`gc/gc-config.js` ENDPOINT `…AKfycbwoIVunoy…/exec`, same project and sheet; the old `…AKfycbwP_zsz4…/exec` still answers v8 and is no longer used) (contains v9–v9.5; until a
   v9.3+ is deployed the site keeps every v7/v8/v9/v10 answer in the evaluator's outbox, and a v11 (`flow: "mod"`) answer until v9.6 is), see GC set v11) are generated with
   `python3 tools/build_gas.py` (run by build_cases). The PI pastes a generated file into Apps Script and redeploys it by hand, so always
   say whether a change needs a redeploy:
@@ -106,6 +106,18 @@
 - A blank `SetId` = the set in `DataVersion` (`rowSet_`), v1 only when that is blank too. Summary duplicate rule: a later session of
   the same evaluator + set + Type is a duplicate only if it rates a case already rated in an included session.
 - The senior endocrinologist's earlier sessions (sets v1 / v4, site v3.6–v4.0.4) stay in the sheet: v1 rows are `other_set`.
+- **Dry run on a copy of the real sheet (2026-12-22, downloaded 19:50 KST; local, in memory — the sheet itself only read):** v6.2's
+  `removeTestResponses` removes Sessions 22 · Responses 15 · PhaseLong 75 · RawJSON 110 · Visits 31 (8 test devices) and keeps
+  Sessions 69 · Responses 59 · PhaseLong 295 · RawJSON 285 · Visits 100 = 35 evaluators (the senior endocrinologist + 29 residents +
+  5 specialists); no kept cell changes except the filled blanks (`SetId` v4 67 / v1 2 sessions), no device holds both removed and kept
+  sessions, 30 `deleteRows` calls, a second run removes nothing. Summary afterwards: 19 evaluators · 30 sessions · 54 cases (48 since
+  the start + the senior endocrinologist's 6 earlier v4 cases; 2 duplicate, 3 `other_set`). The 285 kept payloads replayed through
+  v6.2 give the same Sessions / Responses / PhaseLong cells as the deployed v5 wrote (only `SequenceIndex` of 17 start-only sessions
+  differs — a new balanced draw); `evaluatorCode_` is unchanged, so codes continue (next E042). The stored RawJSON payloads carry the
+  server's `_evc` cache — delete it before replaying one. New real rows only add to the kept counts.
+- Order for the PI (collection keeps running): paste + 저장 → run `previewTestCleanup` (log = the numbers above; also proves the paste
+  runs before it serves anyone) → ✏️ 새 버전 → `/exec` shows v6.2 → run `removeTestResponses`. During the run responses get `busy`
+  and the device re-sends them (`app.js` `flush`); a first-screen visit in that window is not logged.
 - Paste: `gas/Code.gs` 전체 바꾸기 → 저장 → 배포 관리 → ✏️ on the existing deployment → 새 버전 (same `/exec`; never 새 배포) → `/exec`
   shows `"backend":"2026-12-22.ca-backend-v6.2"` → run `removeTestResponses`. Unit tests: `tools/test_summary.js` section 10.
 
