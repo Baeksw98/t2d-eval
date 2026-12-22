@@ -83,7 +83,7 @@
 - Payload values stay canonical (Korean label + code) in any UI language; every payload carries `ui_lang` and `set_id`.
 
 ## Backends and redeploys
-- `gas/Code.gs` (CA, `BACKEND_VERSION 2026-12-22.ca-backend-v6.2`; **deployed: still `2026-11-20.ca-backend-v5`** — checked 2026-12-22 17:23 KST on `/exec` and in the sheet's `BackendVersion`; v6 (`2026-11-21.ca-backend-v6`) sits in the Apps Script editor — the live Summary sheet names it, the 10-min trigger runs the editor code — but was never deployed as a version, so `SetId` / `UiLang` are blank in `Sessions` / `Responses` (complete in RawJSON), order balancing ignores the set and `Case_note_*` is cut at 200 chars; **the PI pastes v6.2 as a new version of the same deployment, then runs `removeTestResponses`** — see "CA test / study-team responses") and `gas/GcCode.gs` (GC, `GC_BACKEND_VERSION 2026-12-09.gc-backend-v9.6`; **deployed: v9.6 since 2026-12-13 as a new deployment** (`gc/gc-config.js` ENDPOINT `…AKfycbwoIVunoy…/exec`, same project and sheet; the old `…AKfycbwP_zsz4…/exec` still answers v8 and is no longer used) (contains v9–v9.5; until a
+- `gas/Code.gs` (CA, `BACKEND_VERSION 2026-12-22.ca-backend-v6.2`; **deployed: v6.2 since 2026-12-22 20:30 KST** — Apps Script version 8 on the existing deployment (`config.js` ENDPOINT `…AKfycbxPxzjM…/exec`, checked on `/exec`); v5 served the site until then: rows written before 20:30 carry `BackendVersion` v5, their blank `SetId` / `UiLang` cells were filled by `removeTestResponses`, and their `Case_note_*` text is cut at 200 chars (complete in RawJSON). In 배포 관리 every deployment is titled 「제목 없음」 — the live one is the ID starting `AKfycbxPxzjM`; a second active deployment `…AKfycbwaYBTx…` (version 7, made as 새 배포 by mistake on 2026-12-22) also answers v6.2 and is not used — see "CA test / study-team responses") and `gas/GcCode.gs` (GC, `GC_BACKEND_VERSION 2026-12-09.gc-backend-v9.6`; **deployed: v9.6 since 2026-12-13 as a new deployment** (`gc/gc-config.js` ENDPOINT `…AKfycbwoIVunoy…/exec`, same project and sheet; the old `…AKfycbwP_zsz4…/exec` still answers v8 and is no longer used) (contains v9–v9.5; until a
   v9.3+ is deployed the site keeps every v7/v8/v9/v10 answer in the evaluator's outbox, and a v11 (`flow: "mod"`) answer until v9.6 is), see GC set v11) are generated with
   `python3 tools/build_gas.py` (run by build_cases). The PI pastes a generated file into Apps Script and redeploys it by hand, so always
   say whether a change needs a redeploy:
@@ -106,6 +106,12 @@
 - A blank `SetId` = the set in `DataVersion` (`rowSet_`), v1 only when that is blank too. Summary duplicate rule: a later session of
   the same evaluator + set + Type is a duplicate only if it rates a case already rated in an included session.
 - The senior endocrinologist's earlier sessions (sets v1 / v4, site v3.6–v4.0.4) stay in the sheet: v1 rows are `other_set`.
+- **Done 2026-12-22 20:31 KST:** the PI ran `removeTestResponses` on the live sheet (removed Sessions 22 · Responses 15 · PhaseLong 75 ·
+  RawJSON 110 · Visits 31, as the dry run below). Checked against the dry run on a fresh download: every expected row is there, in the
+  same order, with identical cells (only 3 Sessions rows differ — later real activity); no test / study-team row is left in the five
+  sheets; no blank `SetId` / `UiLang` in Sessions / Responses / PhaseLong (4 old Visits whose set cannot be told stay blank); Summary
+  rebuilt by v6.2. The backup copy ('… (백업 2026-12-22 20:31:19)', the PI's Drive) still holds the removed rows. The function is
+  idempotent: run it again whenever test rows pile up (live checks with `?test=1`).
 - **Dry run on a copy of the real sheet (2026-12-22, downloaded 19:50 KST; local, in memory — the sheet itself only read):** v6.2's
   `removeTestResponses` removes Sessions 22 · Responses 15 · PhaseLong 75 · RawJSON 110 · Visits 31 (8 test devices) and keeps
   Sessions 69 · Responses 59 · PhaseLong 295 · RawJSON 285 · Visits 100 = 35 evaluators (the senior endocrinologist + 29 residents +
