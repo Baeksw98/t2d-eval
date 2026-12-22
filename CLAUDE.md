@@ -482,7 +482,9 @@
   `revealFocused` (window / visualViewport `resize`) brings the focused text box back above the bar; `.dock.has-rs` has `scroll-padding-bottom`. `tools/e2e.js`
   (mobile, p5) shrinks the viewport with the box focused and fails if it is hidden. A keyboard that only overlays the page (iOS Safari) cannot be emulated in
   headless Chromium — there the page layout does not change, so nothing moves. Never run `tools/e2e.js` against the live site (it writes non-test responses);
-  live checks only with `?test=1`.
+  live checks only with `?test=1`. **A Playwright `route` abort of the Apps Script URL does not stop the page-leave `sendBeacon`:** the
+  live checks of 2026-12-22 left three IsTest `Sessions` rows (name 테스트점검, 17:50 / 18:46 / 18:47 KST; no Responses rows). In a live
+  check also stub `navigator.sendBeacon` with `addInitScript` (return true), or check on the mock only.
 - **CA prescription order (site `ca-v4.0.3`, PI 2026-12-07):** every prescription list/table shows 신규 → 유지 → 감량 → 중단 (stable
   sort, other actions between 유지 and 감량; `app.js` `rxOrder`; display only — data, payloads, in-progress sessions unchanged), as GC v8.
 - **CA shortcomings (site `ca-v4.0`, no CA backend change):** a Phase score of 1–3 asks 「부족한 점」 chips (`config.js PHASE_REASONS`,
