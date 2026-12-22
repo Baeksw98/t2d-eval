@@ -267,7 +267,7 @@ const SITE_PAGES = ['/', '/about/', '/qr/', '/qr/main/', '/qr/ca/', '/qr/gc/'];
       const caOpen = (RESTART[name] || []).includes('ca'), gcOpen = (RESTART[name] || []).includes('gc') || GC_CARD_NEW.has(name);
       const rs = await p.$$eval('#resume a[data-restart]', as => as.map(a => [a.getAttribute('href'), a.textContent.trim()]));
       ok(JSON.stringify(rs) === JSON.stringify(wantRs), `${name}: start-over action ${JSON.stringify(rs)}`);
-      ok((await p.isVisible('#pcCaRestart')) === caOpen, `${name}: CA card "starts over" hint ${caOpen ? 'shown' : 'hidden'}`);
+      ok(!(await p.isVisible('#pcCaRestart')), `${name}: no "starts over" hint on the CA card (/ca/?restart=1 asks first, site ca-v4.7)${caOpen ? '' : ''}`);
       ok((await p.getAttribute('.pick-card.ca', 'href')) === '/ca/?restart=1&src=qr', `${name}: CA card links to /ca/?restart=1`);
       ok((await p.isVisible('#pcGcRestart')) === gcOpen, `${name}: GC card "starts over" hint ${gcOpen ? 'shown' : 'hidden'}`);
       if (gcOpen) ok((await p.innerText('#pcGcRestart')).trim() === (/-en$/.test(name) ? 'Starts over from the beginning' : '누르면 처음부터 새로 시작합니다'),

@@ -279,6 +279,11 @@ Answer values never depend on the UI language: `evaluator.fields`, `items`, `end
 ### Continue or start over (site v3.9, `APP_VERSION 2026-11-24.ca-v3.9`) — no backend change
 - Landing `/`: for a CA session saved at `case`/`final` the banner offers 이어서 하기 (`/ca/`) and 처음부터 다시 (`/ca/?restart=1`); the
   「임상 수용성 평가」 card always links to `/ca/?restart=1`.
+- **Question before a restart (site `ca-v4.7`, PI request 2026-12-22):** `/ca/?restart=1` with a saved session at `case` / `final` first
+  shows the dialog 「하던 평가가 있습니다」 ('Type A · 케이스 1/2' or '… · 마지막 설문') with 「이어서 하기」 / 「처음부터 다시 하기」; the app
+  does not boot until one is tapped (no timing, saving or sending meanwhile; a reload asks again). 이어서 하기 = a plain `/ca/` resume
+  (nothing cleared, no `restart_of`); 처음부터 다시 하기 = the rule below. No question when nothing is in progress (new visitor, `intro`,
+  `done`). Payloads and sheets are unchanged.
 - `/ca/?restart=1`: a saved session whose `screen` is not `done` is removed from `t2d-ca:T2D-CA-2026:v3`; its unsent `outbox` items move to
   `t2d-ca:T2D-CA-2026:v3:unsent` (deduplicated by `msg_id`) and are POSTed unchanged on this and later `/ca/` visits (boot, `online`,
   every 30 s), each removed once the server answers ok. A `done` session is kept. The parameter is then removed from the URL.

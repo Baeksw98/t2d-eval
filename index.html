@@ -79,9 +79,9 @@
       </div>
 
       <div class="pick-grid" id="choose" role="list">
-        <!-- ?restart=1: a click on either card always starts that evaluation from the beginning (app.js / gc/gc.js clear an
-             unfinished session without asking — its unsent answers are kept and sent — and keep a finished one; PI requests
-             2026-11-24 CA, 2026-12-06 GC). Continuing is only the '이어서 하기' banner above (assets/site.js). -->
+        <!-- ?restart=1: a click on a card starts that evaluation from the beginning (unsent answers are kept and sent).
+             CA (site ca-v4.7, PI 2026-12-22): app.js first asks 이어서 하기 / 처음부터 다시 하기 when an evaluation is in
+             progress, and keeps a finished one. GC (PI 2026-12-06): gc/gc.js clears without asking. -->
         <a class="pick-card ca" href="ca/?restart=1" data-carry role="listitem" aria-describedby="pcCa">
           <span class="pc-icon" aria-hidden="true"><svg class="ic"><use href="assets/icons.svg#i-ca"/></svg></span>
           <span class="pc-body">
@@ -118,6 +118,6 @@
   </footer>
 
   <script src="data/design.js?v=v4.cbb08b4c"></script>
-  <script src="assets/site.js?v=2026-12-09.r11"></script>
+  <script src="assets/site.js?v=2026-12-22.r12"></script>
 </body>
 </html>

@@ -5,8 +5,9 @@
  *      CA  't2d-ca:T2D-CA-2026:v3'  (app.js: STORE_KEY = 't2d-ca:' + STUDY_ID + ':v3', screen intro → case → final → done)
  *      CA  't2d-ca:T2D-CA-2026:v3:unsent' (app.js UNSENT_KEY: answers of a session cleared by ?restart=1, not yet sent)
  *    CA in progress (case/final) gets two actions: 이어서 하기 → ca/ and 처음부터 다시 → ca/?restart=1. The CA card itself
- *    links to ca/?restart=1 (index.html), so a click on it always starts over; while an unfinished CA assessment is saved,
- *    the card shows #pcCaRestart ("누르면 처음부터 새로 시작합니다"). app.js does the clearing (a finished session is kept).
+ *    links to ca/?restart=1 (index.html). Since site ca-v4.7 (PI 2026-12-22) app.js asks 이어서 하기 / 처음부터 다시 하기
+ *    before it clears an evaluation in progress (card and banner alike), so the card no longer shows #pcCaRestart
+ *    ("누르면 처음부터 새로 시작합니다"). A finished session is kept.
  *    The banner is re-read on 'pageshow' (back/forward cache), so it never offers a session that was cleared meanwhile.
  *      GC  'gc:state:v2'            (gc/gc.js: screen starting → eval → final → done; v2 = two-question instrument, 2026-12-01)
  *      GC  'gc:draft:v2'            (gc/gc.js: next-Part continuation saved before its session starts; has .linked)
@@ -248,7 +249,7 @@
   function renderResume() {
     if (!zone || !I) return;
     var items = findResumes();
-    if (caRestartHint) caRestartHint.hidden = !items.some(function (r) { return r.track === 'ca' && r.restart; });
+    if (caRestartHint) caRestartHint.hidden = true;   // site ca-v4.7: /ca/?restart=1 asks before clearing an evaluation in progress
     if (gcRestartHint) gcRestartHint.hidden = !gcCardRestarts();
     if (!items.length) { zone.hidden = true; zone.innerHTML = ''; return; }
     zone.innerHTML = '<h2 class="sr-only">' + esc(t('site.resume.h')) + '</h2>' + items.map(function (r) {

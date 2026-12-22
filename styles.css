@@ -767,3 +767,17 @@ textarea.ca-note-ta { min-height: 64px; height: 64px; font-size: 16px; padding: 
 .cx-k { min-width: 7.5em; }
 .pt-stat .v small { font-size: 12px; font-weight: 600; color: var(--muted); margin-left: 4px; }
 @media (max-width: 420px) { .pt-stats { grid-template-columns: 1fr 1fr; } }
+
+/* ?restart=1 + an evaluation in progress: 이어서 하기 / 처음부터 다시 하기 (app.js askRestart, site ca-v4.7) */
+.ask-ov {
+  position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center;
+  padding: 20px; background: rgba(10, 20, 32, .55);
+}
+.ask-card {
+  width: 100%; max-width: 360px; background: var(--card); color: var(--text); border: 1px solid var(--line);
+  border-radius: var(--radius); box-shadow: var(--shadow-lift); padding: 22px 20px 18px; text-align: center;
+}
+.ask-card h2 { margin: 0; font-size: 19px; line-height: 1.35; color: var(--navy); word-break: keep-all; }
+.ask-where { margin: 8px 0 0; font-size: 14.5px; color: var(--muted); }
+.ask-act { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
+.ask-act .btn { width: 100%; min-height: 48px; font-size: 16px; }

@@ -14,9 +14,15 @@
   `restart_of` from an unfinished session and the evaluator id for the same name are kept, never shown); hint 「누르면 처음부터 새로
   시작합니다」 `#pcGcRestart` while one is stored; plain `/gc/` still asks; contract "Restart" → Landing / Links).
   The CA card links to
-  `ca/?restart=1`, so it always starts over (PI request 2026-11-24): `app.js` clears an unfinished CA session (intro/case/final), moves its
+  `ca/?restart=1` (PI request 2026-11-24: start over). **Since site `ca-v4.7` (PI 2026-12-22 — residents who re-scanned the QR and
+  tapped the card lost their evaluation in progress) `app.js` first asks** 「하던 평가가 있습니다」 'Type A · 케이스 1/2' →
+  「이어서 하기」 (resumes, as plain `/ca/`) / 「처음부터 다시 하기」 when the stored session is at `case` / `final` (`askRestart`, a
+  blocking dialog `#askRestart` shown before the app boots; the banner's 처음부터 다시 asks too; no question for a new visitor, an
+  `intro` state or a finished session; `?restart=1` stays in the URL until a button is tapped). 처음부터 다시 하기 = the former
+  behaviour: `app.js` clears the unfinished CA session, moves its
   unsent outbox to `t2d-ca:T2D-CA-2026:v3:unsent` (sent on the next `/ca/` visit), keeps a finished (`done`) session (other-Type
-  continuation), and the next session's `entry.restart_of` = the cleared session id (RawJSON only). Plain `/ca/` and reloads still resume.
+  continuation), and the next session's `entry.restart_of` = the cleared session id (RawJSON only). Plain `/ca/` and reloads still resume
+  without a question. The CA card no longer shows the hint `#pcCaRestart` (`assets/site.js?v=2026-12-22.r12`). `tools/e2e_restart.js`.
   Source: root `index.html`. Root URLs that target CA (`?type=`, `?reset=1`, `?test=1` with no track param,
   `?track=ca`) go straight to `/ca/` keeping query+hash; `?track=gc` → `/gc/`. The printed CA QR (`/?src=qr`) opens the landing.
 - `/ca/` = clinical acceptability (CA) evaluation. Treat it as LIVE with real physicians: any push to `main` reaches respondents immediately.

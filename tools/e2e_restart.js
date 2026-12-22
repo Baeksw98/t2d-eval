@@ -5,8 +5,8 @@
  *   node tools/mock_gas_server.js 8787   then   node tools/e2e_restart.js http://localhost:8787 [shotsDir]
  * Checks
  *  1. Banner 이어서 하기 resumes the same session at the same case (no reset).
- *  2. The CA card on the landing page clears an unfinished session: /ca/ shows a fresh intro, the URL loses ?restart=1, a toast
- *     says so, a reload does not clear again, a second tab that still showed the old session stops (stale screen), and the
+ *  2. The CA card on the landing page first asks 이어서 하기 / 처음부터 다시 하기 (site ca-v4.7, PI 2026-12-22): 이어서 하기 keeps the
+ *     session; 처음부터 다시 하기 clears it: /ca/ shows a fresh intro, the URL loses ?restart=1, no toast, a reload does not clear again, a second tab that still showed the old session stops (stale screen), and the
  *     next session's start payload carries entry.restart_of = the cleared session id. The completed case of the cleared
  *     session stays on the server (Responses).
  *  3. 처음부터 다시 (banner) while the server is unreachable: the cleared session's unsent payloads move to
@@ -96,7 +96,7 @@ const rowsOf = (dump, name) => {   // [{col: value}] from the mock dump (first r
   await landing();
   await snap('landing_in_progress');
   ok(/진행 중인 임상 수용성 평가가 있습니다/.test(await page.innerText('#resume')) && /케이스 2\/2/.test(await page.innerText('#resume')), 'landing: banner for the case in progress');
-  ok(await page.isVisible('#pcCaRestart'), 'landing: CA card says it starts over');
+  ok(!(await page.isVisible('#pcCaRestart')), 'landing: no "starts over" hint on the CA card (it asks first, site ca-v4.7)');
   await page.click('#resume a:not([data-restart])');
   await page.waitForSelector('.pt-head');
   let s = await st();
@@ -108,9 +108,37 @@ const rowsOf = (dump, name) => {   // [{col: value}] from the mock dump (first r
   await tab2.goto(base + '/ca/?src=e2e');
   await tab2.waitForSelector('.pt-head');
 
-  // ---- 2. the CA card starts over ----
+  // ---- 2a. the CA card asks first; 이어서 하기 keeps the session (site ca-v4.7) ----
   await landing();
   await page.click('.pick-card.ca');
+  await page.waitForSelector('#askRestart');
+  ok(/restart=1/.test(page.url()) && (await stored(KEY)) && !(await st()), 'card: question shown, nothing cleared, app not started yet');
+  ok((await page.innerText('#askRestart')).replace(/\s+/g, ' ').trim() === '하던 평가가 있습니다 Type A · 케이스 2/2 이어서 하기 처음부터 다시 하기',
+    'question text: ' + (await page.innerText('#askRestart')).replace(/\s+/g, ' '));
+  const box = await page.evaluate(() => { const r = document.querySelector('.ask-card').getBoundingClientRect(); return { l: r.left, r: innerWidth - r.right, sw: document.documentElement.scrollWidth, iw: innerWidth }; });
+  ok(box.l >= 16 && box.r >= 16 && box.sw <= box.iw, 'question card inside the screen ' + JSON.stringify(box));
+  await snap('ask_restart');
+  await page.reload();
+  await page.waitForSelector('#askRestart');
+  ok(!!(await stored(KEY)), 'reload while the question shows: asked again, nothing cleared');
+  await wait(500);
+  await page.click('#askResume');
+  await page.waitForSelector('.pt-head');
+  s = await st();
+  ok(s.session_id === s1 && s.caseIdx === 1 && !(await page.isVisible('#askRestart')), 'question → 이어서 하기: same session, case 2');
+  ok(!/restart=1/.test(page.url()) && /[?&]src=e2e/.test(page.url()), 'question → 이어서 하기: ?restart=1 stripped, src kept: ' + page.url());
+  await tab2.waitForTimeout(600);
+  ok(await tab2.isVisible('#takeOverBtn'), 'the other tab stops once this tab resumed (as on a plain /ca/ resume)');
+  await tab2.click('#takeOverBtn');
+  await tab2.waitForSelector('.pt-head');
+
+  // ---- 2b. the CA card → 처음부터 다시 하기 starts over ----
+  await landing();
+  await page.click('.pick-card.ca');
+  await page.waitForSelector('#askRestart');
+  await page.click('#askNew', { delay: 20 }).catch(() => {});   // a tap within 400 ms of the question is ignored (ghost tap of the card)
+  await wait(500);
+  if (await page.isVisible('#askRestart')) await page.click('#askNew');
   await page.waitForSelector('#evName');
   ok(!(await st()), 'card: no session in memory (fresh intro)');
   ok(!(await stored(KEY)), 'card: saved CA session removed');
@@ -141,6 +169,10 @@ const rowsOf = (dump, name) => {   // [{col: value}] from the mock dump (first r
   const pendingIds = s.outbox.map(x => x.msg_id);
   await landing();
   await page.click('#resume a[data-restart]');
+  await page.waitForSelector('#askRestart');          // the banner's 처음부터 다시 asks too
+  ok((await page.innerText('.ask-where')).trim() === 'Type A · 케이스 2/2', 'banner 처음부터 다시: question ' + (await page.innerText('.ask-where')));
+  await wait(500);
+  await page.click('#askNew');
   await page.waitForSelector('#evName');
   const un = JSON.parse((await stored(UNSENT)) || '[]');
   ok(pendingIds.every(id => un.some(x => x.msg_id === id)), '처음부터 다시: unsent payloads moved to the :unsent key (' + un.length + ')');
@@ -171,6 +203,7 @@ const rowsOf = (dump, name) => {   // [{col: value}] from the mock dump (first r
   ok(!(await page.isVisible('#resume')) && !(await page.isVisible('#pcCaRestart')), 'landing after a finished session: no banner, no hint');
   await page.click('.pick-card.ca');
   await page.waitForSelector('[data-next-type]');
+  ok(!(await page.isVisible('#askRestart')), 'card after a finished session: no question');
   s = await st();
   ok(s && s.screen === 'done' && s.session_id === done, 'card after a finished session: done screen kept (other Type offered)');
   await snap('ca_done_kept');
@@ -187,7 +220,24 @@ const rowsOf = (dump, name) => {   // [{col: value}] from the mock dump (first r
   ok(startL && startL.entry && !('restart_of' in startL.entry), 'a later session (other Type) carries no restart_of');
   await page.goto(base + '/ca/?src=e2e');
   await page.waitForSelector('.pt-head');
-  ok((await st()).session_id === linked, 'plain /ca/ resumes the session in progress');
+  ok((await st()).session_id === linked && !(await page.isVisible('#askRestart')), 'plain /ca/ resumes the session in progress without a question');
+
+  // ---- 6. the question in English, dark theme, 320 px ----
+  await landing();
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto(base + '/ca/?restart=1&lang=en&src=e2e');
+  await page.waitForSelector('#askRestart');
+  const typeL = await page.evaluate(k => JSON.parse(localStorage.getItem(k)).study_type, KEY);
+  ok((await page.innerText('#askRestart')).replace(/\s+/g, ' ').trim() === `You have an evaluation in progress Type ${typeL} · Case 1/2 Continue Start over`,
+    'EN question: ' + (await page.innerText('#askRestart')).replace(/\s+/g, ' '));
+  const box2 = await page.evaluate(() => { const r = document.querySelector('.ask-card').getBoundingClientRect(); const b = document.querySelector('#askNew').getBoundingClientRect(); return { l: r.left, r: innerWidth - r.right, sw: document.documentElement.scrollWidth, iw: innerWidth, bh: b.height, bottom: b.bottom, ih: innerHeight, theme: document.documentElement.getAttribute('data-theme') }; });
+  ok(box2.l >= 16 && box2.r >= 16 && box2.sw <= box2.iw && box2.bh >= 44 && box2.bottom <= box2.ih, '320 px: card and both buttons on screen ' + JSON.stringify(box2));
+  await snap('ask_restart_en_dark_320');
+  await wait(500);
+  await page.click('#askResume');
+  await page.waitForSelector('.pt-head');
+  ok((await st()).session_id === linked, 'EN question → Continue: the same session');
 
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   await browser.close();

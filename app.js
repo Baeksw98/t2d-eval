@@ -27,13 +27,18 @@
     stripParam('reset');
   }
   // ?restart=1 — 처음 화면(/)의 「임상 수용성 평가」 카드와 이어서 하기 배너의 「처음부터 다시」가 붙인다.
-  // 끝나지 않은 평가(screen intro·case·final)는 지우고 처음부터 시작한다. 아직 보내지 못한 응답은 UNSENT_KEY 로 옮겨 마저 보낸다.
+  // 끝나지 않은 평가(screen intro·case·final)를 지우고 처음부터 시작한다 (clearForRestart). 아직 보내지 못한 응답은 UNSENT_KEY 로 옮겨 마저 보낸다.
   // 끝난 평가(done)는 그대로 둔다: 완료 화면에서 다른 Type 을 이어서 하거나 미전송 응답을 보내야 하기 때문.
   // 버린 세션의 session_id → 다음 세션의 entry.restart_of (RawJSON 에만 남음, 백엔드 변경 없음).
   // 시작 화면을 새로고침해도 남도록 이 탭의 sessionStorage 에 두고, 다음 세션이 시작되면 지운다.
+  //
+  // 진행 중인 평가(screen case·final)가 있으면 지우기 전에 먼저 묻는다 (site ca-v4.7, PI 2026-12-22: QR 을 다시 찍거나 카드를
+  // 눌러 들어온 평가자의 평가가 말없이 초기화되지 않도록): 「이어서 하기」 → 그대로 이어서, 「처음부터 다시 하기」 → 아래와 같이 지운다.
+  // 질문은 askRestart() (파일 끝, boot 전에) 가 띄운다. 그동안 ?restart=1 은 주소에 남아 있어 새로고침해도 다시 묻는다.
   var RESTART_SS = 't2d-ca:restart_of';
   var RESTART_OF = null;   // 지웠다는 안내(토스트)는 띄우지 않는다 (PI 2026-12-06: 안심시키는 설명 없이)
-  if (params.get('restart') === '1') {
+  var ASK_RESTART = null;  // 진행 중인 평가의 저장 상태 (물어볼 때만)
+  function clearForRestart() {
     try {
       var oldRaw = localStorage.getItem(STORE_KEY), old = null;
       try { old = oldRaw ? JSON.parse(oldRaw) : null; } catch (_) { old = null; }
@@ -52,7 +57,12 @@
         try { sessionStorage.setItem(RESTART_SS, RESTART_OF); } catch (_) {}
       }
     } catch (_) {}
-    stripParam('restart');
+  }
+  if (params.get('restart') === '1') {
+    var inProg = null;
+    try { inProg = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch (_) { inProg = null; }
+    if (inProg && inProg.v === 1 && (inProg.screen === 'case' || inProg.screen === 'final')) ASK_RESTART = inProg;
+    else { clearForRestart(); stripParam('restart'); }
   }
   if (!RESTART_OF) { try { RESTART_OF = sessionStorage.getItem(RESTART_SS) || null; } catch (_) {} }
 
@@ -2453,5 +2463,54 @@
     flushUnsent();
     booted = true;
   }
-  ensureI18n(function () { ensureSet(boot); });
+  // ?restart=1 + 진행 중인 평가: 이어서 할지 처음부터 다시 할지 먼저 묻는다 (위 ASK_RESTART). 고르기 전에는 앱을 시작하지 않는다
+  // (시간 측정·저장·전송 없음). 다른 탭에서 그사이 끝냈거나 지웠으면 고른 뒤 저장된 상태를 다시 읽으므로 그대로 따른다.
+  function askRestart(cb) {
+    var old = ASK_RESTART;
+    if (!old) { cb(); return; }
+    ASK_RESTART = null;
+    I18N = window.T2D || {};
+    pinSessionLang(old);
+    var tx = function (key, ko, vars) {   // 사전이 아직 옛 버전(캐시)이면 한국어 기본 문구
+      var s = t(key, vars);
+      if (s !== key) return s;
+      return ko.replace(/\{(\w+)\}/g, function (m, k) { return vars && vars[k] != null ? vars[k] : m; });
+    };
+    var n = (old.order || []).length || 2, i = Math.min((old.caseIdx || 0) + 1, n);
+    var where = old.screen === 'final'
+      ? tx('ca.ask.final', 'Type {type} · 마지막 설문', { type: old.study_type || '' })
+      : tx('ca.ask.case', 'Type {type} · 케이스 {i}/{n}', { type: old.study_type || '', i: i, n: n });
+    var ov = document.createElement('div');
+    ov.className = 'ask-ov'; ov.id = 'askRestart';
+    ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-labelledby', 'askTitle');
+    ov.innerHTML =
+      '<div class="ask-card">' +
+        '<h2 id="askTitle">' + esc(tx('ca.ask.title', '하던 평가가 있습니다')) + '</h2>' +
+        '<p class="ask-where">' + esc(where) + '</p>' +
+        '<div class="ask-act">' +
+          '<button type="button" class="btn btn-primary" id="askResume">' + esc(tx('ca.ask.resume', '이어서 하기')) + '</button>' +
+          '<button type="button" class="btn btn-ghost" id="askNew">' + esc(tx('ca.ask.restart', '처음부터 다시 하기')) + '</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(ov);
+    var bResume = document.getElementById('askResume'), bNew = document.getElementById('askNew');
+    var shownAt = performance.now(), chosen = false;
+    var choose = function (restart) {
+      if (chosen || performance.now() - shownAt < 400) return;   // 카드를 누른 손가락의 두 번째 탭이 버튼에 닿지 않도록
+      chosen = true;
+      if (restart) { clearForRestart(); if (RESTART_OF) ENTRY.restart_of = RESTART_OF; }
+      stripParam('restart');
+      if (ov.parentNode) ov.parentNode.removeChild(ov);
+      cb();
+    };
+    bResume.addEventListener('click', function () { choose(false); });
+    bNew.addEventListener('click', function () { choose(true); });
+    ov.addEventListener('keydown', function (e) {   // 두 버튼 안에서만 Tab 이동
+      if (e.key !== 'Tab') return;
+      e.preventDefault();
+      (document.activeElement === bResume ? bNew : bResume).focus();
+    });
+    try { bResume.focus(); } catch (_) {}
+  }
+  ensureI18n(function () { askRestart(function () { ensureSet(boot); }); });
 })();
