@@ -126,6 +126,12 @@
   and the device re-sends them (`app.js` `flush`); a first-screen visit in that window is not logged.
 - Paste: `gas/Code.gs` 전체 바꾸기 → 저장 → 배포 관리 → ✏️ on the existing deployment → 새 버전 (same `/exec`; never 새 배포) → `/exec`
   shows `"backend":"2026-12-22.ca-backend-v6.2"` → run `removeTestResponses`. Unit tests: `tools/test_summary.js` section 10.
+- **Live test of v6.2 (2026-12-22 22:03 KST, PI approved):** two `?test=1` sessions (name 테스트점검, R2) on the live site — a full
+  Type A (auto-save, then [다음]; chips, an item tag, a 300-char comment stored whole in `Case_note_p3`, end item, submit) and a
+  Type B stopped after the fifth score (stored as 자동 저장). 8 POSTs answered `{"ok":true}`, all IsTest: Sessions 2 · Responses 3 ·
+  PhaseLong 15 · RawJSON 8 · Visits 2 — out of the Summary, removed by the next `removeTestResponses`. Real rows unchanged.
+- Interim analyses that carry model names or evaluator codes (e.g. the group report of 2026-12-22: R1 / R2 / R3 / specialists) are
+  research-team files: never in the repo or on the site.
 
 ## Language and theme (all pages)
 - `assets/i18n.js` (header comment = API contract) loads synchronously in `<head>` before stylesheets; dictionaries `i18n/{site,qr,ca,gc}.js`
