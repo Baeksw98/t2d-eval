@@ -27,7 +27,7 @@
  * 케이스 세트 · 모델 · 화면 언어 (백엔드 v6)
  *  · 모델은 자료(Responses.Model, 없으면 CaseKey 의 '_' 뒤)에서 읽는다. 모델별 표는 모델 수와 관계없이 만들고,
  *    모델 간 짝 비교([5])는 분석 자료에 모델이 정확히 2개일 때만 만든다.
- *  · 세트(SetId, 빈칸 = v1): 기본은 분석 가능한 완료 케이스가 가장 많은 세트 하나만 분석(다른 세트 = other_set 제외).
+ *  · 세트(SetId; 빈칸이면 DataVersion 으로 판단, 그래도 없으면 v1): 기본은 분석 가능한 완료 케이스가 가장 많은 세트 하나만 분석(다른 세트 = other_set 제외).
  *    스크립트 속성 SUMMARY_SET = <세트 ID> 이면 그 세트, all 이면 모든 세트. 이 스크립트를 다시 붙여넣을 필요 없음.
  *  · 화면 언어(UiLang, 빈칸 = ko): 참여 흐름 [1] 에 언어별 행, 영어 응답이 있으면 하위군 [7] 에 언어별 행.
  */
@@ -249,7 +249,7 @@ function sm_load_(ss, includeTests) {
     var ordv = sm_num_(sm_sf_(s, 'SessionOrdinal'));
     s.ordinal = sm_fin_(ordv) ? ordv : (sm_str_(sm_sf_(s, 'LinkedSessionId')) ? 2 : NaN);
     s.intent = sm_item_(sm_sf_(s, 'End_intent_use'), sm_sf_(s, 'End_intent_use_code'), null).code;
-    s.setId = setId_(sm_sf_(s, 'SetId')) || 'v1';
+    s.setId = rowSet_(sm_sf_(s, 'SetId'), sm_sf_(s, 'DataVersion')) || 'v1';
     s.uiLang = uiLang_(sm_sf_(s, 'UiLangStart')) || uiLang_(sm_sf_(s, 'UiLang')) || 'ko';
     s.reason = '';
   });
@@ -277,7 +277,14 @@ function sm_load_(ss, includeTests) {
     var arr = groups[g];
     if (arr.length < 2) return;
     arr.sort(sm_attemptCmp_);
-    arr.forEach(function (s, i) { s.dupGroup = arr.length; if (i > 0) s.reason = 'duplicate'; });
+    // 반복 = 앞선(포함된) 세션에서 이미 평가한 케이스를 다시 평가한 세션. 같은 Type 이라도 겹치는 케이스가 없으면
+    // (Type 의 나머지 케이스를 새 세션에서 이어서 한 경우) 반복이 아니므로 함께 포함한다. (v6.2)
+    var seenKeys = {};
+    arr.forEach(function (s, i) {
+      s.dupGroup = arr.length;
+      if (i > 0 && s.cases.some(function (c) { return sm_has_(seenKeys, c.key); })) { s.reason = 'duplicate'; return; }
+      s.cases.forEach(function (c) { seenKeys[c.key] = 1; });
+    });
   });
   D.pool.forEach(function (s) { if (s.reason) sm_addExcl_(D.excl[s.reason], s); });
 
@@ -491,7 +498,7 @@ function sm_rules_() {
     '케이스는 CaseCompletedAt 이 기록된 경우에만 집계합니다(중도 이탈 세션이라도 완료한 케이스는 포함).',
     'Wave 가 pilot 인 세션은 주 분석에서 제외(IncludedInAnalysis=0, ExclusionReason=pilot)하되 참여 흐름 [1] 에는 셉니다.',
     '평가자 식별: EvaluatorCode → 없으면 EvaluatorId → 없으면 정규화한 성명(공백 제거·소문자) + "|" + EvaluatorRole.',
-    '같은 평가자가 같은 StudyType 을 2회 이상 응답(완료 케이스 ≥ 1)하면 가장 먼저 완료한 세션만 포함합니다(모든 케이스를 완료한 세션 우선, 완료 시각 = FinishedAt, 없으면 마지막 CaseCompletedAt). 나머지는 ExclusionReason=duplicate.',
+    '같은 평가자가 같은 StudyType 의 같은 케이스를 2회 이상 응답(완료 케이스 ≥ 1)하면 가장 먼저 완료한 세션만 포함합니다(모든 케이스를 완료한 세션 우선, 완료 시각 = FinishedAt, 없으면 마지막 CaseCompletedAt). 나머지는 ExclusionReason=duplicate. 같은 Type 이라도 겹치는 케이스가 없는 세션(나머지 케이스를 새 세션에서 이어서 한 경우)은 반복이 아니므로 함께 포함합니다.',
     '세션 완료 = Status=completed 또는 완료 케이스 수 ≥ 제시 케이스 수(Order, 없으면 ' + SM_CASES_DEFAULT + ').',
     '수용(Acceptable) = 점수 ≥ 4. 이 요약의 I-CVI 는 수용 비율과 같습니다.',
     '품질 플래그(제외하지 않고 보고·민감도 분석에만 사용): SpeederFlag(Phase) = 글자 수/표시 시간 > ' + R.cps + '자/초 또는 표시 시간 < ' + R.minSec +
@@ -503,7 +510,7 @@ function sm_rules_() {
     '배경 문항은 사이트 v3.4(2026-11-19)부터 직군별 항목(레지던트 연차 / 전문의 주 분야·경력) + AI 사용 빈도(ai_freq) 1문항입니다. ' +
       'v3.3 까지의 문항(레지던트 전공 major, 진료량 t2d_volume, AI 도구 사용 빈도 ai_use, AI 신뢰 ai_trust)은 응답한 평가자가 있을 때만 "(v3.3 이전 문항)"으로 표시하며, ' +
       '척도가 다른 ai_use 코드는 ai_freq 에 합치지 않습니다. 버전 때문에 묻지 않은 문항은 "' + SM_NOT_ASKED + '" 행으로 인원만 표시하고 % 분모에서 뺍니다.',
-    '케이스 세트(SetId, 빈칸 = v1): 기본은 분석 가능한 완료 케이스(테스트·파일럿 제외)가 가장 많은 세트 하나만 분석합니다(같으면 더 최근에 시작된 세트). ' +
+    '케이스 세트(SetId; 빈칸이면 DataVersion 으로 판단, 그래도 없으면 v1): 기본은 분석 가능한 완료 케이스(테스트·파일럿 제외)가 가장 많은 세트 하나만 분석합니다(같으면 더 최근에 시작된 세트). ' +
       '스크립트 속성 SUMMARY_SET 에 세트 ID 를 넣으면 그 세트, all 을 넣으면 모든 세트를 함께 분석합니다. 다른 세트의 세션은 ExclusionReason=other_set 으로 ' +
       '주 분석에서 빼되 참여 흐름 [1] 에는 셉니다. 중복 판정은 같은 세트·같은 StudyType 안에서만 합니다(세트마다 Type 구성이 다름).',
     '모델은 자료에서 읽습니다(Model 컬럼 = cases/models.json 의 code, 없으면 CaseKey 의 "_" 뒤). 모델별 표는 모델 수와 관계없이, 모델 간 짝 비교 [5] 는 분석 자료에 모델이 정확히 2개일 때만 만듭니다.',
@@ -546,7 +553,7 @@ function sm_s0_(o, D) {
   o.add(['분석 포함 세션 수', D.inc.sessions.length]);
   o.add(['분석 포함 완료 케이스 수', D.inc.cases.length]);
   o.add(['분석 포함 Phase 평정 수', sm_scored_(D.inc.phases).length]);
-  o.add(['분석 케이스 세트 (SetId, 빈칸 = v1)', D.set.id === '*' ? '모든 세트' : D.set.id, D.set.how]);
+  o.add(['분석 케이스 세트 (SetId, 빈칸이면 DataVersion 으로 판단)', D.set.id === '*' ? '모든 세트' : D.set.id, D.set.how]);
   o.add(['AnalysisLong 행 수 (테스트 외 완료 케이스 × Phase)', D.phases.length]);
   var fs = D.pool.map(function (s) { return s.firstSeen; }).filter(sm_fin_);
   o.add(['데이터 기간 (Sessions.FirstSeenAt, 테스트 제외)', fs.length ? new Date(Math.min.apply(null, fs)) : '', '~',
@@ -557,7 +564,7 @@ function sm_s0_(o, D) {
     D.includeTests ? '테스트 포함 모드 — 제외하지 않음' : 'IsTest=TRUE — Summary·AnalysisLong 모두에서 제외']);
   o.add(['pilot', D.excl.pilot.sessions, D.excl.pilot.cases, D.excl.pilot.phases, 'Wave=pilot — 주 분석 제외(IncludedInAnalysis=0), 참여 흐름에는 포함']);
   o.add(['other_set', D.excl.other_set.sessions, D.excl.other_set.cases, D.excl.other_set.phases, '분석 세트(' + (D.set.id === '*' ? '모든 세트' : D.set.id) + ')가 아닌 케이스 세트 — 주 분석 제외, 참여 흐름에는 포함']);
-  o.add(['duplicate', D.excl.duplicate.sessions, D.excl.duplicate.cases, D.excl.duplicate.phases, '같은 평가자의 같은 세트·같은 Type 반복 — 첫 완료 세션만 포함']);
+  o.add(['duplicate', D.excl.duplicate.sessions, D.excl.duplicate.cases, D.excl.duplicate.phases, '같은 평가자의 같은 세트·같은 Type 에서 같은 케이스 반복 — 첫 완료 세션만 포함']);
   o.add(['미완료 케이스 행', '', D.incompleteRows, '', 'CaseCompletedAt 없음 — 집계하지 않음']);
   o.add(['완료 케이스가 없는 세션', D.pool.filter(function (s) { return !s.cases.length; }).length, 0, 0, '시작 후 이탈 — [1] 참여 흐름 참고']);
   o.gap();
@@ -1265,7 +1272,7 @@ function sm_s15_(o, D) {
   t.push('Phase 2–5 는 평가자가 선택한 치료 조합에 해당하는 AI 답변을 제시하는 적응형(adaptive) 구조이다.');
   t.push('평정 문항은 응답해야 다음 화면으로 넘어갈 수 있는 강제 응답(forced response)으로 설정하였고, 자유 의견은 선택 응답이었다.');
   t.push((D.includeTests ? '시험 응답도 포함하여 집계하였다. ' : '시험 응답 ' + D.excl.test.sessions + '개 세션은 분석에서 제외하였다. ') +
-    '같은 평가자가 같은 Type 을 반복 응답한 ' + D.excl.duplicate.sessions + '개 세션은 최초 완료 세션만 남기고 제외하였으며, 파일럿 세션 ' +
+    '같은 평가자가 같은 Type 의 같은 케이스를 반복 응답한 ' + D.excl.duplicate.sessions + '개 세션은 최초 완료 세션만 남기고 제외하였으며, 파일럿 세션 ' +
     D.excl.pilot.sessions + '개는 주 분석에서 제외하였다.' +
     (D.excl.other_set.sessions ? ' 다른 케이스 세트의 세션 ' + D.excl.other_set.sessions + '개는 이 분석에서 제외하였다.' : ''));
   t.push('최종 분석에는 평가자 ' + D.inc.evals.length + '명이 완료한 ' + D.inc.cases.length + '개 케이스의 Phase 평정 ' +
@@ -1468,7 +1475,7 @@ function sm_cbDefs_() {
   a('Interruptions', '화면 이탈(중단) 횟수', '정수');
   a('UiLang', '응답을 보낼 때의 화면 언어 (빈칸 = ko: 백엔드 v6 이전 행). 선택지 값은 언어와 관계없이 한국어 원문 + code', 'ko / en');
   a('UiLangs', '화면이 보인 언어들 (Responses: 이 케이스, Sessions: 이 세션)', 'ko · en · ko;en (2개 = 언어를 바꿔 가며 응답)');
-  a('SetId', '케이스 세트 (cases/sets/<id>.json; 빈칸 = v1: 백엔드 v6 이전 행)', '예: v1');
+  a('SetId', '케이스 세트 (cases/sets/<id>.json; 빈칸 = 백엔드 v6 이전 행: DataVersion 으로 판단, 없으면 v1)', '예: v1');
   a('Visits.UiLang', '첫 화면을 열었을 때의 화면 언어', 'ko / en');
   a('UiLangStart', '세션을 시작한 화면 언어', 'ko / en (빈칸 = ko)');
   a('UiLangSwitches', '세션 중 화면 언어를 바꾼 횟수', '정수');

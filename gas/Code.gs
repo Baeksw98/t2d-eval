@@ -20,6 +20,10 @@
  *   모델은 자료(Model 컬럼)에서 읽으므로 케이스·모델·세트를 바꿔도 이 스크립트를 다시 붙여넣을 필요가 없습니다.
  *   선택지 값은 화면 언어와 관계없이 항상 한국어 원문 + code 로 저장됩니다.
  *
+ * 테스트·연구진 응답 (v6.2): ?test=1 링크의 응답과, 연구진이 점검용으로 쓴 이름(TEST_NAME_HASHES · 스크립트 속성 TEST_NAMES)의
+ *   응답은 IsTest = TRUE 로 저장되어 순서 균형·Summary 에 들어가지 않습니다. 이미 쌓인 것은 함수 removeTestResponses 로
+ *   지웁니다(백업 사본을 먼저 만들고, 실제 응답은 건드리지 않음). 미리 보기만: previewTestCleanup.
+ *
  * 모든 쓰기는 (SessionId[, CaseKey]) 기준 upsert 이므로 같은 요청이 재전송되어도 중복 행이 생기지 않습니다.
  */
 
@@ -27,7 +31,7 @@
 // CONFIG
 // ============================================================
 var SPREADSHEET_ID = '1-R-BZKkhyaTSHvHssM5sazwjq-KKQqfjzIqAhFMbS10';            // 시트에서 [확장 프로그램 → Apps Script]로 만든 경우 비워 둠. script.google.com 에서 따로 만든 경우 시트 ID 입력
-var BACKEND_VERSION = '2026-12-22.ca-backend-v6.1';
+var BACKEND_VERSION = '2026-12-22.ca-backend-v6.2';
 var EXPECTED_STUDY_ID = 'T2D-CA-2026';
 
 var SHEET = {
@@ -138,6 +142,8 @@ function doPost(e) {
     if (!p || VALID_ACTIONS.indexOf(p.action) < 0) return json_({ ok: false, error: 'bad request' });
     if (!UUID_RE.test(String(p.session_id || ''))) return json_({ ok: false, error: 'bad session id' });
     if (EXPECTED_STUDY_ID && p.study_id !== EXPECTED_STUDY_ID) return json_({ ok: false, error: 'unknown study' });
+    // 연구진 점검용 이름으로 들어온 응답은 ?test=1 이 없어도 테스트로 저장 (RawJSON 에 test_by_name 으로 남김)
+    if (!p.is_test && isTestName_(p.evaluator && p.evaluator.name)) { p.is_test = true; p.test_by_name = true; }
 
     ss = ss_();
     var db = {};   // 요청 단위 시트 캐시: 시트마다 1번만 읽고, 끝에서 한 번에 쓴다
@@ -199,7 +205,7 @@ function handleView_(body) {
     var sh = sheet_(ss_(), SHEET.VISITS, visitsHeaders_());
     sh.appendRow([new Date(), p.visit_id, short_(p.device_id), short_(en.src), short_(en.site), short_(en.wave),
       short_(en.type_param || ''), short_(p.form_factor), short_(en.in_app), short_(en.referrer_origin, 120),
-      !!p.is_test, short_(p.app_version), uiLang_(p.ui_lang), setId_(p.set_id)].map(cell_));
+      !!p.is_test || isTestDevice_(p.device_id), short_(p.app_version), uiLang_(p.ui_lang), setId_(p.set_id)].map(cell_));
     sh.getRange(sh.getLastRow(), 1).setNumberFormat(TIME_FMT);   // ReceivedAt: 초 단위
     return json_({ ok: true });
   } catch (err) {
@@ -225,6 +231,66 @@ function setId_(v) {
 }
 /** 세트가 같은지: 빈칸 = v1 */
 function sameSet_(a, b) { return (setId_(a) || 'v1') === (setId_(b) || 'v1'); }
+/**
+ * DataVersion → 케이스 세트: 'v4.ca-56e63193' → v4, 세트 v1 의 '2026-11-18.v1' → v1, 그 밖 = ''.
+ * 백엔드 v5 가 SetId 를 비워 둔 행(2026-12-22 까지의 응답)의 세트를 알아내는 데 쓴다.
+ */
+function setFromDataVersion_(dv) {
+  var s = String(dv == null ? '' : dv).trim();
+  var m = /^(.+)\.ca-[0-9A-Za-z]+$/.exec(s);
+  if (m) return setId_(m[1]);
+  return /^\d{4}-\d{2}-\d{2}\.v1$/.test(s) ? 'v1' : '';
+}
+/** 행의 세트: SetId → 비어 있으면 DataVersion 에서 → 그래도 없으면 '' (= v1 로 해석) */
+function rowSet_(setId, dataVersion) { return setId_(setId) || setFromDataVersion_(dataVersion); }
+
+// ------------------------------------------------------------
+// 테스트·연구진 응답 (v6.2)
+//  · ?test=1 링크 → 사이트가 is_test 를 보냄
+//  · 연구진이 점검하면서 ?test=1 없이 넣은 이름 → 아래 목록. 이름 자체는 코드에 두지 않고
+//    SHA-256(공백 제거 · 소문자) 앞 16자리만 둔다. 추가: 스크립트 속성 TEST_NAMES 에 이름을 쉼표로 구분해 적는다
+//    (다시 붙여넣을 필요 없음).
+//  · 테스트 기기(테스트·연구진 세션만 있던 기기, removeTestResponses 가 스크립트 속성 TEST_DEVICES 에 기록)의
+//    첫 화면 방문은 Visits 에 IsTest = TRUE 로 남는다.
+// ------------------------------------------------------------
+var TEST_NAME_HASHES = ['597b4d223664fc31', '47fa054952fa320f', '9c6b9b1b1627f312', 'dc7c811b9561739d'];
+var testNameCache_ = null;
+
+function normName_(v) { return String(v == null ? '' : v).replace(/\s+/g, '').toLowerCase(); }
+
+function sha256Hex_(s) {
+  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8);
+  return bytes.map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
+}
+
+function testNameSet_() {
+  if (testNameCache_) return testNameCache_;
+  var o = { hash: {}, name: {} };
+  TEST_NAME_HASHES.forEach(function (h) { o.hash[h] = 1; });
+  var extra = '';
+  try { extra = PropertiesService.getScriptProperties().getProperty('TEST_NAMES') || ''; } catch (eP) { extra = ''; }
+  String(extra).split(/[,;\n]/).forEach(function (x) { x = normName_(x); if (x) o.name[x] = 1; });
+  testNameCache_ = o;
+  return o;
+}
+
+function isTestName_(name) {
+  var n = normName_(name);
+  if (!n) return false;
+  var s = testNameSet_();
+  return s.name[n] === 1 || s.hash[sha256Hex_(n).slice(0, 16)] === 1;
+}
+
+function testDeviceList_() {
+  var v = '';
+  try { v = PropertiesService.getScriptProperties().getProperty('TEST_DEVICES') || ''; } catch (eP) { v = ''; }
+  return String(v).split(',').filter(function (x) { return x !== ''; });
+}
+
+function isTestDevice_(id) {
+  var d = short_(id);
+  return d !== '' && testDeviceList_().indexOf(d) >= 0;
+}
 /** 모든 응답 행 공통: 보낼 때의 화면 언어 · 케이스 세트 */
 function langSetCols_(p) { return { UiLang: uiLang_(p.ui_lang), SetId: setId_(p.set_id) }; }
 
@@ -288,7 +354,7 @@ function handleStart_(ss, db, p) {
  * 균형 배정: 실제(비테스트) 세션 중 응답이 1건 이상 들어온 세션(in_progress/completed)과
  * 최근 2시간 이내 시작한 세션(started, 진행 중일 가능성)을 순서별로 세어 가장 적은 순서를 배정.
  * 동률이면 순환 카운터 순서를 따른다. → 중도 이탈자가 Latin square 균형을 깨지 않음.
- * 같은 케이스 세트(SetId, 빈칸 = v1) · 같은 Type 안에서만 센다 (세트마다 Type 구성이 다름). v1 의 카운터 이름은 이전과 같다.
+ * 같은 케이스 세트(SetId, 빈칸이면 DataVersion 으로 판단, 그래도 없으면 v1) · 같은 Type 안에서만 센다 (세트마다 Type 구성이 다름). v1 의 카운터 이름은 이전과 같다.
  */
 function nextBalancedSeq_(t, n, studyType, setId) {
   var props = PropertiesService.getScriptProperties();
@@ -303,7 +369,8 @@ function nextBalancedSeq_(t, n, studyType, setId) {
     var test = isTrue_(r[t.map.IsTest - 1]);
     if (test) return;
     if (t.map.StudyType && String(r[t.map.StudyType - 1]) !== String(studyType)) return;   // 같은 Type 안에서만 균형
-    if (t.map.SetId && !sameSet_(r[t.map.SetId - 1], sid)) return;                           // 같은 케이스 세트 안에서만
+    // 같은 케이스 세트 안에서만 (SetId 가 빈 이전 행은 DataVersion 으로 판단)
+    if (t.map.SetId && !sameSet_(rowSet_(r[t.map.SetId - 1], t.map.DataVersion ? r[t.map.DataVersion - 1] : ''), sid)) return;
     var raw = r[t.map.SequenceIndex - 1];
     var seq = Number(raw);
     if (raw === '' || isNaN(seq) || seq < 0 || seq >= n) return;
@@ -837,6 +904,248 @@ function showCounter() {
   SpreadsheetApp.getUi().alert('지금까지 순서 배정을 요청한 실제 평가자 수: ' + c + '\n(배정은 응답이 들어온 세션 수가 가장 적은 순서부터 이루어집니다.)');
 }
 
+
+// ============================================================
+// 테스트·연구진 응답 정리 (v6.2) — 수집 중에도 실행할 수 있다
+// ============================================================
+/**
+ * 미리 보기: 무엇이 지워지고 무엇이 채워질지 실행 로그에만 적는다. 시트·속성은 아무것도 바꾸지 않는다.
+ */
+function previewTestCleanup() { return cleanTestResponses_(true); }
+
+/**
+ * 테스트·연구진 응답 삭제 + 빈 SetId / UiLang 채우기 (여러 번 실행해도 결과가 같다)
+ *  1) 지금 스프레드시트 전체를 '… (백업 yyyy-MM-dd HH:mm:ss)' 사본으로 내 드라이브에 저장
+ *  2) Sessions · Responses · PhaseLong · RawJSON · Visits 에서
+ *       IsTest = TRUE 인 세션, 연구진 점검용 이름(TEST_NAME_HASHES · 스크립트 속성 TEST_NAMES)의 세션과 그 세션의 모든 행,
+ *       테스트 기기(테스트·연구진 세션만 있는 기기)의 방문 기록
+ *     만 행 단위로 지운다. 실제 응답 행의 다른 값은 건드리지 않는다. 평가자 코드(E001…)·순서 카운터도 그대로 둔다.
+ *  3) 백엔드 v5 가 비워 둔 SetId · UiLang 칸을 RawJSON 원문(set_id, ui_lang)과 DataVersion 으로 채운다 (빈칸만; 있는 값은 그대로)
+ *  4) 테스트 기기 목록을 스크립트 속성 TEST_DEVICES 에 적고, Summary · AnalysisLong · Codebook 을 다시 만든다
+ *  응답 저장과 같은 잠금 안에서 실행하므로 그동안 들어온 응답은 잠깐 기다렸다가 저장된다(기기가 자동으로 다시 보냄).
+ *  실행: Apps Script 편집기 위쪽 함수 목록에서 removeTestResponses 선택 → [실행] → 실행 로그 확인
+ */
+function removeTestResponses() { return cleanTestResponses_(false); }
+
+function cleanTestResponses_(dry) {
+  dry = dry === true;
+  var ss = ss_();
+  var out = { dry: dry, backup: '', sessions: {}, removed: {}, kept: {}, filled: {}, testDevices: 0 };
+  if (!dry) {
+    var stamp = Utilities.formatDate(new Date(), TIME_ZONE, 'yyyy-MM-dd HH:mm:ss');
+    out.backup = ss.copy(ss.getName() + ' (백업 ' + stamp + ')').getUrl();
+    Logger.log('💾 백업 사본: ' + out.backup);
+  }
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    var T = {};
+    dataSheets_().forEach(function (x) { T[x[0]] = mt_read_(ss, x[0], x[1], dry); });
+    var S = T[SHEET.SESS], R = T[SHEET.RESP], L = T[SHEET.LONG], W = T[SHEET.RAW], V = T[SHEET.VISITS];
+
+    // ---- 1) 지울 세션: IsTest = TRUE 또는 연구진 점검용 이름 ----
+    var bad = {};
+    [S, R, L].forEach(function (t) {
+      t.rows.forEach(function (r) {
+        if (isTrue_(mt_get_(t, r, 'IsTest')) || isTestName_(mt_get_(t, r, 'EvaluatorName'))) bad[String(mt_get_(t, r, 'SessionId'))] = 1;
+      });
+    });
+    W.rows.forEach(function (r) { if (isTrue_(mt_get_(W, r, 'IsTest'))) bad[String(mt_get_(W, r, 'SessionId'))] = 1; });
+    delete bad[''];
+
+    // ---- 2) 테스트 기기 · 지울 방문 ----
+    var devBad = {}, devGood = {}, visitBad = {};
+    S.rows.forEach(function (r) {
+      var dev = String(mt_get_(S, r, 'DeviceId')), vis = String(mt_get_(S, r, 'VisitId'));
+      if (bad[String(mt_get_(S, r, 'SessionId'))] === 1) {
+        if (dev) devBad[dev] = 1;
+        if (vis) visitBad[vis] = 1;
+        var who = String(mt_get_(S, r, 'EvaluatorName')) + (isTrue_(mt_get_(S, r, 'IsTest')) ? ' (IsTest)' : '') + ' · ' + String(mt_get_(S, r, 'EvaluatorCode'));
+        out.sessions[who] = (out.sessions[who] || 0) + 1;
+      } else if (dev) devGood[dev] = 1;
+    });
+    var testDev = {};
+    testDeviceList_().forEach(function (d) { if (devGood[d] !== 1) testDev[d] = 1; });
+    Object.keys(devBad).forEach(function (d) { if (devGood[d] !== 1) testDev[d] = 1; });
+    out.testDevices = Object.keys(testDev).length;
+
+    var del = {};
+    [S, R, L, W].forEach(function (t) {
+      del[t.name] = t.rows.map(function (r) {
+        return bad[String(mt_get_(t, r, 'SessionId'))] === 1 || (t !== S && isTrue_(mt_get_(t, r, 'IsTest')));
+      });
+    });
+    del[V.name] = V.rows.map(function (r) {
+      return isTrue_(mt_get_(V, r, 'IsTest')) || visitBad[String(mt_get_(V, r, 'VisitId'))] === 1 || testDev[String(mt_get_(V, r, 'DeviceId'))] === 1;
+    });
+    [S, R, L, W, V].forEach(function (t) {
+      var n = del[t.name].filter(function (x) { return x; }).length;
+      out.removed[t.name] = n;
+      out.kept[t.name] = t.rows.length - n;
+      t.keep = t.rows.filter(function (r, i) { return !del[t.name][i]; });
+    });
+
+    // ---- 3) 빈 SetId · UiLang 채우기 (남는 행만; RawJSON 원문 → DataVersion 순) ----
+    var info = mt_rawInfo_(W, bad);
+    var sessSet = {}, visitSet = {}, appSet = {};
+    var fills = {};   // 시트 이름 → { 컬럼 이름: 채운 칸 수 }
+    var fill = function (t, r, col, val) {
+      if (!t.map[col] || val === '' || val === null || val === undefined) return;
+      var cur = r[t.map[col] - 1];
+      if (!(cur === '' || cur === null || cur === undefined)) return;
+      r[t.map[col] - 1] = val;
+      (fills[t.name] = fills[t.name] || {})[col] = (fills[t.name][col] || 0) + 1;
+    };
+    S.keep.forEach(function (r) {
+      var sid = String(mt_get_(S, r, 'SessionId')), I = info[sid] || {};
+      fill(S, r, 'SetId', I.set || setFromDataVersion_(mt_get_(S, r, 'DataVersion')));
+      fill(S, r, 'UiLang', I.lang || '');
+      fill(S, r, 'UiLangStart', I.start || '');
+      fill(S, r, 'UiLangs', I.langs || '');
+      fill(S, r, 'UiLangSwitches', I.sw === undefined ? '' : I.sw);
+      var set = setId_(mt_get_(S, r, 'SetId'));
+      if (!set) return;
+      sessSet[sid] = set;
+      var vis = String(mt_get_(S, r, 'VisitId')), app = String(mt_get_(S, r, 'AppVersion'));
+      if (vis) visitSet[vis] = set;
+      if (app) { appSet[app] = appSet[app] || {}; appSet[app][set] = (appSet[app][set] || 0) + 1; }
+    });
+    R.keep.forEach(function (r) {
+      var sid = String(mt_get_(R, r, 'SessionId')), I = info[sid] || {};
+      var c = (I.cases || {})[String(mt_get_(R, r, 'CaseKey'))] || {};
+      fill(R, r, 'SetId', sessSet[sid] || I.set || setFromDataVersion_(mt_get_(R, r, 'DataVersion')));
+      fill(R, r, 'UiLang', c.lang || '');
+      fill(R, r, 'UiLangs', c.langs || '');
+      if (!sessSet[sid] && setId_(mt_get_(R, r, 'SetId'))) sessSet[sid] = setId_(mt_get_(R, r, 'SetId'));
+    });
+    L.keep.forEach(function (r) {
+      var sid = String(mt_get_(L, r, 'SessionId')), I = info[sid] || {};
+      var c = (I.cases || {})[String(mt_get_(L, r, 'CaseKey'))] || {};
+      fill(L, r, 'SetId', sessSet[sid] || I.set || '');
+      fill(L, r, 'UiLang', (c.steps || {})[String(mt_get_(L, r, 'Phase')).toUpperCase()] || c.lang || '');
+    });
+    // Visits: 그 방문에서 시작한 세션의 세트 → 없으면 같은 AppVersion 의 세션들이 모두 한 세트일 때 그 세트
+    V.keep.forEach(function (r) {
+      var set = visitSet[String(mt_get_(V, r, 'VisitId'))] || '';
+      if (!set) {
+        var a = appSet[String(mt_get_(V, r, 'AppVersion'))], ks = a ? Object.keys(a) : [];
+        if (ks.length === 1) set = ks[0];
+      }
+      fill(V, r, 'SetId', set);
+    });
+    out.filled = fills;
+
+    // ---- 4) 기록 ----
+    if (!dry) {
+      [S, R, L, W, V].forEach(function (t) {
+        mt_deleteRows_(t.sh, del[t.name]);
+        var cols = fills[t.name] || {};
+        Object.keys(cols).forEach(function (col) {
+          if (!t.keep.length) return;
+          var c = t.map[col];
+          t.sh.getRange(2, c, t.keep.length, 1).setValues(t.keep.map(function (r) { return [cell_(r[c - 1])]; }));
+        });
+      });
+      var devs = Object.keys(testDev);
+      PropertiesService.getScriptProperties().setProperty('TEST_DEVICES', devs.slice(Math.max(devs.length - 200, 0)).join(','));
+      SpreadsheetApp.flush();
+    }
+  } finally {
+    try { lock.releaseLock(); } catch (eRel) {}
+  }
+
+  var names = Object.keys(out.sessions).sort();
+  Logger.log((dry ? '🔎 미리 보기 (바꾼 것 없음)' : '🗑️ 삭제 완료') + ' — 지우는 세션: ' +
+    (names.length ? names.map(function (k) { return k + ' ' + out.sessions[k] + '개'; }).join(' / ') : '없음'));
+  Logger.log('   지우는 행: ' + mt_counts_(out.removed) + ' · 테스트 기기 ' + out.testDevices + '대');
+  Logger.log('   남는 행: ' + mt_counts_(out.kept));
+  Logger.log('   채우는 빈칸: ' + (Object.keys(out.filled).length ? Object.keys(out.filled).map(function (n) { return n + ' ' + mt_counts_(out.filled[n]); }).join(' / ') : '없음'));
+  if (!dry) {
+    try { buildSummary(false); } catch (eSum) { Logger.log('⚠️ 요약 시트 갱신 실패(다음 응답 후 자동 갱신): ' + eSum); }
+    Logger.log('✅ 끝. 백업은 위 링크에 있습니다.');
+  }
+  return out;
+}
+
+function mt_counts_(o) { return Object.keys(o).map(function (k) { return k + ' ' + o[k]; }).join(', ') || '0'; }
+
+/** 시트 전체를 한 번 읽는다. dry = true 면 헤더도 추가하지 않는다(없는 시트는 빈 표). */
+function mt_read_(ss, name, headers, dry) {
+  var sh = dry ? ss.getSheetByName(name) : sheet_(ss, name, headers);
+  var t = { name: name, sh: sh, map: {}, rows: [], keep: [] };
+  if (!sh) return t;
+  var lr = sh.getLastRow(), lc = sh.getLastColumn();
+  if (lr < 1 || lc < 1) return t;
+  var v = sh.getRange(1, 1, lr, lc).getValues();
+  v[0].forEach(function (h, i) { if (h !== '' && !t.map[String(h)]) t.map[String(h)] = i + 1; });
+  t.rows = v.slice(1);
+  return t;
+}
+
+function mt_get_(t, r, col) {
+  var c = t.map[col];
+  var v = c ? r[c - 1] : '';
+  return (v === null || v === undefined) ? '' : v;
+}
+
+/** 표시된 자료 행(0 = 시트 2행)을 아래에서부터 연속 구간 단위로 지운다. 지운 행 수를 돌려준다. */
+function mt_deleteRows_(sh, del) {
+  var total = del.filter(function (x) { return x; }).length;
+  if (!sh || !total) return 0;
+  // 고정된 헤더 행 아래에 행이 하나는 남아 있어야 한다
+  var spare = sh.getMaxRows() - 1 - total;
+  if (spare < 1) sh.insertRowsAfter(sh.getMaxRows(), 1 - spare);
+  for (var i = del.length - 1; i >= 0; i--) {
+    if (!del[i]) continue;
+    var j = i;
+    while (j > 0 && del[j - 1]) j--;
+    sh.deleteRows(j + 2, i - j + 1);
+    i = j;
+  }
+  return total;
+}
+
+/**
+ * RawJSON 원문에서 남는 세션의 set_id · ui_lang 을 읽는다 (백엔드가 시트에 적는 규칙과 같게):
+ *   { set, lang, start, langs, sw, cases: { CaseKey: { at, lang, langs, steps: { P1: 'en' } } } }
+ * 원문이 잘려 JSON 으로 읽을 수 없으면 set_id 만 찾는다.
+ */
+function mt_rawInfo_(W, bad) {
+  var info = {};
+  W.rows.forEach(function (r) {
+    var sid = String(mt_get_(W, r, 'SessionId'));
+    if (!sid || bad[sid] === 1) return;
+    var txt = String(mt_get_(W, r, 'Payload'));
+    if (!txt) return;
+    var I = info[sid] = info[sid] || { set: '', lang: '', start: '', langs: '', cases: {} };
+    var p = null;
+    try { p = JSON.parse(txt); } catch (eJ) { p = null; }
+    if (!p || typeof p !== 'object') {
+      var m = /"set_id":"([^"]*)"/.exec(txt);
+      if (m && setId_(m[1])) I.set = setId_(m[1]);
+      return;
+    }
+    if (setId_(p.set_id)) I.set = setId_(p.set_id);
+    if (uiLang_(p.ui_lang)) I.lang = uiLang_(p.ui_lang);
+    var s = p.session;
+    if (s && typeof s === 'object') {
+      if (uiLang_(s.ui_lang_start)) I.start = uiLang_(s.ui_lang_start);
+      if (uiLangs_(s.ui_langs)) I.langs = uiLangs_(s.ui_langs);
+      if (typeof s.ui_lang_switches === 'number') I.sw = s.ui_lang_switches;
+    }
+    var cs = p.action === 'case' ? [p['case']] : (p.action === 'finish' && Array.isArray(p.cases) ? p.cases : []);
+    cs.forEach(function (c) {
+      if (!c || !c.case_key) return;
+      var at = String(c.completed_at || ''), prev = I.cases[c.case_key];
+      if (prev && prev.at === at && p.action === 'finish') return;   // finish 에 다시 실린 같은 케이스는 시트에서도 다시 쓰지 않는다
+      var steps = (c.metrics && c.metrics.steps) || {}, st = {};
+      PHASE_KEYS.forEach(function (k) { if (steps[k] && uiLang_(steps[k].ui_lang)) st[k.toUpperCase()] = uiLang_(steps[k].ui_lang); });
+      I.cases[c.case_key] = { at: at, lang: uiLang_(p.ui_lang), langs: uiLangs_(c.ui_langs), steps: st };
+    });
+  });
+  return info;
+}
+
 // ============================================================
 // SUMMARY / ANALYSIS (gas/src/summary.gs)
 // ============================================================
@@ -866,7 +1175,7 @@ function showCounter() {
  * 케이스 세트 · 모델 · 화면 언어 (백엔드 v6)
  *  · 모델은 자료(Responses.Model, 없으면 CaseKey 의 '_' 뒤)에서 읽는다. 모델별 표는 모델 수와 관계없이 만들고,
  *    모델 간 짝 비교([5])는 분석 자료에 모델이 정확히 2개일 때만 만든다.
- *  · 세트(SetId, 빈칸 = v1): 기본은 분석 가능한 완료 케이스가 가장 많은 세트 하나만 분석(다른 세트 = other_set 제외).
+ *  · 세트(SetId; 빈칸이면 DataVersion 으로 판단, 그래도 없으면 v1): 기본은 분석 가능한 완료 케이스가 가장 많은 세트 하나만 분석(다른 세트 = other_set 제외).
  *    스크립트 속성 SUMMARY_SET = <세트 ID> 이면 그 세트, all 이면 모든 세트. 이 스크립트를 다시 붙여넣을 필요 없음.
  *  · 화면 언어(UiLang, 빈칸 = ko): 참여 흐름 [1] 에 언어별 행, 영어 응답이 있으면 하위군 [7] 에 언어별 행.
  */
@@ -1088,7 +1397,7 @@ function sm_load_(ss, includeTests) {
     var ordv = sm_num_(sm_sf_(s, 'SessionOrdinal'));
     s.ordinal = sm_fin_(ordv) ? ordv : (sm_str_(sm_sf_(s, 'LinkedSessionId')) ? 2 : NaN);
     s.intent = sm_item_(sm_sf_(s, 'End_intent_use'), sm_sf_(s, 'End_intent_use_code'), null).code;
-    s.setId = setId_(sm_sf_(s, 'SetId')) || 'v1';
+    s.setId = rowSet_(sm_sf_(s, 'SetId'), sm_sf_(s, 'DataVersion')) || 'v1';
     s.uiLang = uiLang_(sm_sf_(s, 'UiLangStart')) || uiLang_(sm_sf_(s, 'UiLang')) || 'ko';
     s.reason = '';
   });
@@ -1116,7 +1425,14 @@ function sm_load_(ss, includeTests) {
     var arr = groups[g];
     if (arr.length < 2) return;
     arr.sort(sm_attemptCmp_);
-    arr.forEach(function (s, i) { s.dupGroup = arr.length; if (i > 0) s.reason = 'duplicate'; });
+    // 반복 = 앞선(포함된) 세션에서 이미 평가한 케이스를 다시 평가한 세션. 같은 Type 이라도 겹치는 케이스가 없으면
+    // (Type 의 나머지 케이스를 새 세션에서 이어서 한 경우) 반복이 아니므로 함께 포함한다. (v6.2)
+    var seenKeys = {};
+    arr.forEach(function (s, i) {
+      s.dupGroup = arr.length;
+      if (i > 0 && s.cases.some(function (c) { return sm_has_(seenKeys, c.key); })) { s.reason = 'duplicate'; return; }
+      s.cases.forEach(function (c) { seenKeys[c.key] = 1; });
+    });
   });
   D.pool.forEach(function (s) { if (s.reason) sm_addExcl_(D.excl[s.reason], s); });
 
@@ -1330,7 +1646,7 @@ function sm_rules_() {
     '케이스는 CaseCompletedAt 이 기록된 경우에만 집계합니다(중도 이탈 세션이라도 완료한 케이스는 포함).',
     'Wave 가 pilot 인 세션은 주 분석에서 제외(IncludedInAnalysis=0, ExclusionReason=pilot)하되 참여 흐름 [1] 에는 셉니다.',
     '평가자 식별: EvaluatorCode → 없으면 EvaluatorId → 없으면 정규화한 성명(공백 제거·소문자) + "|" + EvaluatorRole.',
-    '같은 평가자가 같은 StudyType 을 2회 이상 응답(완료 케이스 ≥ 1)하면 가장 먼저 완료한 세션만 포함합니다(모든 케이스를 완료한 세션 우선, 완료 시각 = FinishedAt, 없으면 마지막 CaseCompletedAt). 나머지는 ExclusionReason=duplicate.',
+    '같은 평가자가 같은 StudyType 의 같은 케이스를 2회 이상 응답(완료 케이스 ≥ 1)하면 가장 먼저 완료한 세션만 포함합니다(모든 케이스를 완료한 세션 우선, 완료 시각 = FinishedAt, 없으면 마지막 CaseCompletedAt). 나머지는 ExclusionReason=duplicate. 같은 Type 이라도 겹치는 케이스가 없는 세션(나머지 케이스를 새 세션에서 이어서 한 경우)은 반복이 아니므로 함께 포함합니다.',
     '세션 완료 = Status=completed 또는 완료 케이스 수 ≥ 제시 케이스 수(Order, 없으면 ' + SM_CASES_DEFAULT + ').',
     '수용(Acceptable) = 점수 ≥ 4. 이 요약의 I-CVI 는 수용 비율과 같습니다.',
     '품질 플래그(제외하지 않고 보고·민감도 분석에만 사용): SpeederFlag(Phase) = 글자 수/표시 시간 > ' + R.cps + '자/초 또는 표시 시간 < ' + R.minSec +
@@ -1342,7 +1658,7 @@ function sm_rules_() {
     '배경 문항은 사이트 v3.4(2026-11-19)부터 직군별 항목(레지던트 연차 / 전문의 주 분야·경력) + AI 사용 빈도(ai_freq) 1문항입니다. ' +
       'v3.3 까지의 문항(레지던트 전공 major, 진료량 t2d_volume, AI 도구 사용 빈도 ai_use, AI 신뢰 ai_trust)은 응답한 평가자가 있을 때만 "(v3.3 이전 문항)"으로 표시하며, ' +
       '척도가 다른 ai_use 코드는 ai_freq 에 합치지 않습니다. 버전 때문에 묻지 않은 문항은 "' + SM_NOT_ASKED + '" 행으로 인원만 표시하고 % 분모에서 뺍니다.',
-    '케이스 세트(SetId, 빈칸 = v1): 기본은 분석 가능한 완료 케이스(테스트·파일럿 제외)가 가장 많은 세트 하나만 분석합니다(같으면 더 최근에 시작된 세트). ' +
+    '케이스 세트(SetId; 빈칸이면 DataVersion 으로 판단, 그래도 없으면 v1): 기본은 분석 가능한 완료 케이스(테스트·파일럿 제외)가 가장 많은 세트 하나만 분석합니다(같으면 더 최근에 시작된 세트). ' +
       '스크립트 속성 SUMMARY_SET 에 세트 ID 를 넣으면 그 세트, all 을 넣으면 모든 세트를 함께 분석합니다. 다른 세트의 세션은 ExclusionReason=other_set 으로 ' +
       '주 분석에서 빼되 참여 흐름 [1] 에는 셉니다. 중복 판정은 같은 세트·같은 StudyType 안에서만 합니다(세트마다 Type 구성이 다름).',
     '모델은 자료에서 읽습니다(Model 컬럼 = cases/models.json 의 code, 없으면 CaseKey 의 "_" 뒤). 모델별 표는 모델 수와 관계없이, 모델 간 짝 비교 [5] 는 분석 자료에 모델이 정확히 2개일 때만 만듭니다.',
@@ -1385,7 +1701,7 @@ function sm_s0_(o, D) {
   o.add(['분석 포함 세션 수', D.inc.sessions.length]);
   o.add(['분석 포함 완료 케이스 수', D.inc.cases.length]);
   o.add(['분석 포함 Phase 평정 수', sm_scored_(D.inc.phases).length]);
-  o.add(['분석 케이스 세트 (SetId, 빈칸 = v1)', D.set.id === '*' ? '모든 세트' : D.set.id, D.set.how]);
+  o.add(['분석 케이스 세트 (SetId, 빈칸이면 DataVersion 으로 판단)', D.set.id === '*' ? '모든 세트' : D.set.id, D.set.how]);
   o.add(['AnalysisLong 행 수 (테스트 외 완료 케이스 × Phase)', D.phases.length]);
   var fs = D.pool.map(function (s) { return s.firstSeen; }).filter(sm_fin_);
   o.add(['데이터 기간 (Sessions.FirstSeenAt, 테스트 제외)', fs.length ? new Date(Math.min.apply(null, fs)) : '', '~',
@@ -1396,7 +1712,7 @@ function sm_s0_(o, D) {
     D.includeTests ? '테스트 포함 모드 — 제외하지 않음' : 'IsTest=TRUE — Summary·AnalysisLong 모두에서 제외']);
   o.add(['pilot', D.excl.pilot.sessions, D.excl.pilot.cases, D.excl.pilot.phases, 'Wave=pilot — 주 분석 제외(IncludedInAnalysis=0), 참여 흐름에는 포함']);
   o.add(['other_set', D.excl.other_set.sessions, D.excl.other_set.cases, D.excl.other_set.phases, '분석 세트(' + (D.set.id === '*' ? '모든 세트' : D.set.id) + ')가 아닌 케이스 세트 — 주 분석 제외, 참여 흐름에는 포함']);
-  o.add(['duplicate', D.excl.duplicate.sessions, D.excl.duplicate.cases, D.excl.duplicate.phases, '같은 평가자의 같은 세트·같은 Type 반복 — 첫 완료 세션만 포함']);
+  o.add(['duplicate', D.excl.duplicate.sessions, D.excl.duplicate.cases, D.excl.duplicate.phases, '같은 평가자의 같은 세트·같은 Type 에서 같은 케이스 반복 — 첫 완료 세션만 포함']);
   o.add(['미완료 케이스 행', '', D.incompleteRows, '', 'CaseCompletedAt 없음 — 집계하지 않음']);
   o.add(['완료 케이스가 없는 세션', D.pool.filter(function (s) { return !s.cases.length; }).length, 0, 0, '시작 후 이탈 — [1] 참여 흐름 참고']);
   o.gap();
@@ -2104,7 +2420,7 @@ function sm_s15_(o, D) {
   t.push('Phase 2–5 는 평가자가 선택한 치료 조합에 해당하는 AI 답변을 제시하는 적응형(adaptive) 구조이다.');
   t.push('평정 문항은 응답해야 다음 화면으로 넘어갈 수 있는 강제 응답(forced response)으로 설정하였고, 자유 의견은 선택 응답이었다.');
   t.push((D.includeTests ? '시험 응답도 포함하여 집계하였다. ' : '시험 응답 ' + D.excl.test.sessions + '개 세션은 분석에서 제외하였다. ') +
-    '같은 평가자가 같은 Type 을 반복 응답한 ' + D.excl.duplicate.sessions + '개 세션은 최초 완료 세션만 남기고 제외하였으며, 파일럿 세션 ' +
+    '같은 평가자가 같은 Type 의 같은 케이스를 반복 응답한 ' + D.excl.duplicate.sessions + '개 세션은 최초 완료 세션만 남기고 제외하였으며, 파일럿 세션 ' +
     D.excl.pilot.sessions + '개는 주 분석에서 제외하였다.' +
     (D.excl.other_set.sessions ? ' 다른 케이스 세트의 세션 ' + D.excl.other_set.sessions + '개는 이 분석에서 제외하였다.' : ''));
   t.push('최종 분석에는 평가자 ' + D.inc.evals.length + '명이 완료한 ' + D.inc.cases.length + '개 케이스의 Phase 평정 ' +
@@ -2307,7 +2623,7 @@ function sm_cbDefs_() {
   a('Interruptions', '화면 이탈(중단) 횟수', '정수');
   a('UiLang', '응답을 보낼 때의 화면 언어 (빈칸 = ko: 백엔드 v6 이전 행). 선택지 값은 언어와 관계없이 한국어 원문 + code', 'ko / en');
   a('UiLangs', '화면이 보인 언어들 (Responses: 이 케이스, Sessions: 이 세션)', 'ko · en · ko;en (2개 = 언어를 바꿔 가며 응답)');
-  a('SetId', '케이스 세트 (cases/sets/<id>.json; 빈칸 = v1: 백엔드 v6 이전 행)', '예: v1');
+  a('SetId', '케이스 세트 (cases/sets/<id>.json; 빈칸 = 백엔드 v6 이전 행: DataVersion 으로 판단, 없으면 v1)', '예: v1');
   a('Visits.UiLang', '첫 화면을 열었을 때의 화면 언어', 'ko / en');
   a('UiLangStart', '세션을 시작한 화면 언어', 'ko / en (빈칸 = ko)');
   a('UiLangSwitches', '세션 중 화면 언어를 바꾼 횟수', '정수');

@@ -20,6 +20,10 @@
  *   모델은 자료(Model 컬럼)에서 읽으므로 케이스·모델·세트를 바꿔도 이 스크립트를 다시 붙여넣을 필요가 없습니다.
  *   선택지 값은 화면 언어와 관계없이 항상 한국어 원문 + code 로 저장됩니다.
  *
+ * 테스트·연구진 응답 (v6.2): ?test=1 링크의 응답과, 연구진이 점검용으로 쓴 이름(TEST_NAME_HASHES · 스크립트 속성 TEST_NAMES)의
+ *   응답은 IsTest = TRUE 로 저장되어 순서 균형·Summary 에 들어가지 않습니다. 이미 쌓인 것은 함수 removeTestResponses 로
+ *   지웁니다(백업 사본을 먼저 만들고, 실제 응답은 건드리지 않음). 미리 보기만: previewTestCleanup.
+ *
  * 모든 쓰기는 (SessionId[, CaseKey]) 기준 upsert 이므로 같은 요청이 재전송되어도 중복 행이 생기지 않습니다.
  */
 
@@ -27,7 +31,7 @@
 // CONFIG
 // ============================================================
 var SPREADSHEET_ID = '1-R-BZKkhyaTSHvHssM5sazwjq-KKQqfjzIqAhFMbS10';            // 시트에서 [확장 프로그램 → Apps Script]로 만든 경우 비워 둠. script.google.com 에서 따로 만든 경우 시트 ID 입력
-var BACKEND_VERSION = '2026-12-22.ca-backend-v6.1';
+var BACKEND_VERSION = '2026-12-22.ca-backend-v6.2';
 var EXPECTED_STUDY_ID = 'T2D-CA-2026';
 
 var SHEET = {
@@ -138,6 +142,8 @@ function doPost(e) {
     if (!p || VALID_ACTIONS.indexOf(p.action) < 0) return json_({ ok: false, error: 'bad request' });
     if (!UUID_RE.test(String(p.session_id || ''))) return json_({ ok: false, error: 'bad session id' });
     if (EXPECTED_STUDY_ID && p.study_id !== EXPECTED_STUDY_ID) return json_({ ok: false, error: 'unknown study' });
+    // 연구진 점검용 이름으로 들어온 응답은 ?test=1 이 없어도 테스트로 저장 (RawJSON 에 test_by_name 으로 남김)
+    if (!p.is_test && isTestName_(p.evaluator && p.evaluator.name)) { p.is_test = true; p.test_by_name = true; }
 
     ss = ss_();
     var db = {};   // 요청 단위 시트 캐시: 시트마다 1번만 읽고, 끝에서 한 번에 쓴다
@@ -199,7 +205,7 @@ function handleView_(body) {
     var sh = sheet_(ss_(), SHEET.VISITS, visitsHeaders_());
     sh.appendRow([new Date(), p.visit_id, short_(p.device_id), short_(en.src), short_(en.site), short_(en.wave),
       short_(en.type_param || ''), short_(p.form_factor), short_(en.in_app), short_(en.referrer_origin, 120),
-      !!p.is_test, short_(p.app_version), uiLang_(p.ui_lang), setId_(p.set_id)].map(cell_));
+      !!p.is_test || isTestDevice_(p.device_id), short_(p.app_version), uiLang_(p.ui_lang), setId_(p.set_id)].map(cell_));
     sh.getRange(sh.getLastRow(), 1).setNumberFormat(TIME_FMT);   // ReceivedAt: 초 단위
     return json_({ ok: true });
   } catch (err) {
@@ -225,6 +231,66 @@ function setId_(v) {
 }
 /** 세트가 같은지: 빈칸 = v1 */
 function sameSet_(a, b) { return (setId_(a) || 'v1') === (setId_(b) || 'v1'); }
+/**
+ * DataVersion → 케이스 세트: 'v4.ca-56e63193' → v4, 세트 v1 의 '2026-11-18.v1' → v1, 그 밖 = ''.
+ * 백엔드 v5 가 SetId 를 비워 둔 행(2026-12-22 까지의 응답)의 세트를 알아내는 데 쓴다.
+ */
+function setFromDataVersion_(dv) {
+  var s = String(dv == null ? '' : dv).trim();
+  var m = /^(.+)\.ca-[0-9A-Za-z]+$/.exec(s);
+  if (m) return setId_(m[1]);
+  return /^\d{4}-\d{2}-\d{2}\.v1$/.test(s) ? 'v1' : '';
+}
+/** 행의 세트: SetId → 비어 있으면 DataVersion 에서 → 그래도 없으면 '' (= v1 로 해석) */
+function rowSet_(setId, dataVersion) { return setId_(setId) || setFromDataVersion_(dataVersion); }
+
+// ------------------------------------------------------------
+// 테스트·연구진 응답 (v6.2)
+//  · ?test=1 링크 → 사이트가 is_test 를 보냄
+//  · 연구진이 점검하면서 ?test=1 없이 넣은 이름 → 아래 목록. 이름 자체는 코드에 두지 않고
+//    SHA-256(공백 제거 · 소문자) 앞 16자리만 둔다. 추가: 스크립트 속성 TEST_NAMES 에 이름을 쉼표로 구분해 적는다
+//    (다시 붙여넣을 필요 없음).
+//  · 테스트 기기(테스트·연구진 세션만 있던 기기, removeTestResponses 가 스크립트 속성 TEST_DEVICES 에 기록)의
+//    첫 화면 방문은 Visits 에 IsTest = TRUE 로 남는다.
+// ------------------------------------------------------------
+var TEST_NAME_HASHES = ['597b4d223664fc31', '47fa054952fa320f', '9c6b9b1b1627f312', 'dc7c811b9561739d'];
+var testNameCache_ = null;
+
+function normName_(v) { return String(v == null ? '' : v).replace(/\s+/g, '').toLowerCase(); }
+
+function sha256Hex_(s) {
+  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8);
+  return bytes.map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
+}
+
+function testNameSet_() {
+  if (testNameCache_) return testNameCache_;
+  var o = { hash: {}, name: {} };
+  TEST_NAME_HASHES.forEach(function (h) { o.hash[h] = 1; });
+  var extra = '';
+  try { extra = PropertiesService.getScriptProperties().getProperty('TEST_NAMES') || ''; } catch (eP) { extra = ''; }
+  String(extra).split(/[,;\n]/).forEach(function (x) { x = normName_(x); if (x) o.name[x] = 1; });
+  testNameCache_ = o;
+  return o;
+}
+
+function isTestName_(name) {
+  var n = normName_(name);
+  if (!n) return false;
+  var s = testNameSet_();
+  return s.name[n] === 1 || s.hash[sha256Hex_(n).slice(0, 16)] === 1;
+}
+
+function testDeviceList_() {
+  var v = '';
+  try { v = PropertiesService.getScriptProperties().getProperty('TEST_DEVICES') || ''; } catch (eP) { v = ''; }
+  return String(v).split(',').filter(function (x) { return x !== ''; });
+}
+
+function isTestDevice_(id) {
+  var d = short_(id);
+  return d !== '' && testDeviceList_().indexOf(d) >= 0;
+}
 /** 모든 응답 행 공통: 보낼 때의 화면 언어 · 케이스 세트 */
 function langSetCols_(p) { return { UiLang: uiLang_(p.ui_lang), SetId: setId_(p.set_id) }; }
 
@@ -288,7 +354,7 @@ function handleStart_(ss, db, p) {
  * 균형 배정: 실제(비테스트) 세션 중 응답이 1건 이상 들어온 세션(in_progress/completed)과
  * 최근 2시간 이내 시작한 세션(started, 진행 중일 가능성)을 순서별로 세어 가장 적은 순서를 배정.
  * 동률이면 순환 카운터 순서를 따른다. → 중도 이탈자가 Latin square 균형을 깨지 않음.
- * 같은 케이스 세트(SetId, 빈칸 = v1) · 같은 Type 안에서만 센다 (세트마다 Type 구성이 다름). v1 의 카운터 이름은 이전과 같다.
+ * 같은 케이스 세트(SetId, 빈칸이면 DataVersion 으로 판단, 그래도 없으면 v1) · 같은 Type 안에서만 센다 (세트마다 Type 구성이 다름). v1 의 카운터 이름은 이전과 같다.
  */
 function nextBalancedSeq_(t, n, studyType, setId) {
   var props = PropertiesService.getScriptProperties();
@@ -303,7 +369,8 @@ function nextBalancedSeq_(t, n, studyType, setId) {
     var test = isTrue_(r[t.map.IsTest - 1]);
     if (test) return;
     if (t.map.StudyType && String(r[t.map.StudyType - 1]) !== String(studyType)) return;   // 같은 Type 안에서만 균형
-    if (t.map.SetId && !sameSet_(r[t.map.SetId - 1], sid)) return;                           // 같은 케이스 세트 안에서만
+    // 같은 케이스 세트 안에서만 (SetId 가 빈 이전 행은 DataVersion 으로 판단)
+    if (t.map.SetId && !sameSet_(rowSet_(r[t.map.SetId - 1], t.map.DataVersion ? r[t.map.DataVersion - 1] : ''), sid)) return;
     var raw = r[t.map.SequenceIndex - 1];
     var seq = Number(raw);
     if (raw === '' || isNaN(seq) || seq < 0 || seq >= n) return;

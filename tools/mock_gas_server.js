@@ -93,6 +93,18 @@ class Sheet {
     this.cells[this.getLastRow()] = vals.slice(); return this;
   }
   setFrozenRows() {} clear() { this.cells = []; } autoResizeColumns() {}
+  insertRowsAfter() {}
+  deleteRows(row, n) {
+    if (row < 2 || n < 1) throw new Error(`bad deleteRows ${row},${n}`);
+    this.cells.splice(row - 1, n);
+    const f = {};
+    Object.keys(this.formats || {}).forEach(k => {
+      const [r, c] = k.split(':').map(Number);
+      if (r < row) f[k] = this.formats[k]; else if (r >= row + n) f[(r - n) + ':' + c] = this.formats[k];
+    });
+    this.formats = f;
+    return this;
+  }
 }
 let ssSeq = 0;
 class Spreadsheet {

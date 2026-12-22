@@ -31,6 +31,11 @@ Conventions
   `Case_<id>` (+ `_code`), end-of-session items → `End_<id>` (+ `_code`). The backend appends missing headers
   (so `Eval_ai_freq`/`_code` appear by themselves on the first v3.4 row, with no backend redeploy).
 - Test sessions: `IsTest = TRUE` (URL `?test=1`, or site without ENDPOINT). Excluded from Summary/AnalysisLong.
+  **Backend v6.2 (`2026-12-22.ca-backend-v6.2`):** a response whose evaluator name is a study-team name is stored as a test too
+  (`IsTest = TRUE`, `T` code, random order, not counted in order balancing; the stored payload gets `test_by_name: true`). Names are
+  compared without spaces and case; the backend holds only the first 16 hex digits of their SHA-256 (`TEST_NAME_HASHES`), more names
+  come from the script property `TEST_NAMES` (comma / semicolon / line separated — no repaste). View beacons from the devices in the
+  script property `TEST_DEVICES` (written by `removeTestResponses`) are stored with `IsTest = TRUE`.
 
 ## Item ids used by the Summary (config.js)
 Evaluator profile since site v3.4 (`APP_VERSION 2026-11-19.ca-v3.4`):
@@ -71,6 +76,20 @@ StartedAt, FinishedAt, ConsentAt, CaseStartedAt, CaseCompletedAt, LastActivityAt
 (client ISO strings are converted), shown as `yyyy-mm-dd hh:mm:ss` in the spreadsheet time zone `Asia/Seoul`; the value keeps
 milliseconds. `resetAllResponses()` (run from the Apps Script editor) backs up the whole spreadsheet as a copy, clears the five
 response sheets to their headers, resets EvaluatorCode/sequence counters and rebuilds Summary (Concordance is kept).
+
+**Removing test / study-team responses (backend v6.2, `gas/src/maintenance.gs`; run from the Apps Script editor).**
+`previewTestCleanup()` only logs what would change. `removeTestResponses()` first copies the whole spreadsheet (backup), then, under
+the script lock (a response arriving meanwhile gets `busy` and is re-sent by the site):
+1. deletes from Sessions / Responses / PhaseLong / RawJSON the rows with `IsTest = TRUE` and every row of a session whose
+   `EvaluatorName` is a study-team name; from Visits the `IsTest` rows, the visits of those sessions (`VisitId`) and of test devices
+   (a device whose sessions are all test / study-team). Rows are deleted, never rewritten: the other evaluators' cells are untouched;
+2. fills blank `SetId` / `UiLang` / `UiLangs` / `UiLangStart` / `UiLangSwitches` cells (rows stored by backend v5) from the RawJSON
+   payloads, else `SetId` from `DataVersion` (`<set>.ca-<hash>` → the set, `yyyy-mm-dd.v1` → v1); Visits `SetId` from the session of
+   the same `VisitId`, else from the `AppVersion` when every session of that version is one set;
+3. writes `TEST_DEVICES`, rebuilds Summary. Evaluator codes and order counters are kept (codes of removed evaluators are not
+   reused). Running it again changes nothing.
+The same rule is used when reading: a blank `SetId` counts as the set in `DataVersion` (order balancing, Summary), v1 only when that
+is blank too.
 
 
 ### Visits (one row per intro page view, no PII) — action `view`
@@ -144,7 +163,9 @@ ScrollAtFirstRating, Chars, CharsPerSec, Visits, HarmInPhase, UiLang, SetId`
 - **Which case set the Summary analyses (v6):** by default the set with the most analysable completed cases (test and pilot
   excluded; tie → the set started most recently). Script property `SUMMARY_SET` = a set id analyses that set, `all` analyses every
   set together. Sessions of other sets get `ExclusionReason = other_set` (still counted in the participation flow [1]); duplicates are
-  judged within the same set + Type. Per-model tables are built for any number of models; the within-evaluator model comparison [5]
+  judged within the same set + Type: a later session is a duplicate only if it rates a case an earlier (included) session of that
+  evaluator already rated (v6.2 — before, any second session of the same Type; a session that only rates the Type's remaining case
+  is now included). Per-model tables are built for any number of models; the within-evaluator model comparison [5]
   only when the analysed data has exactly 2 models (difference = later model code − earlier, alphabetically: v1 = gpt − deepseek).
   [1] has rows per `UiLang` (session start language) and, when there is more than one set, per `SetId`; [7] adds a language subgroup
   when English ratings exist. The CA `Concordance` sheet may carry an optional `SetId` column (rows of other sets are ignored).
@@ -264,8 +285,8 @@ Answer values never depend on the UI language: `evaluator.fields`, `items`, `end
 - The next session started in that tab carries `entry.restart_of` = the cleared `session_id` (`'unknown'` if it had none) in every payload
   of that session (kept in sessionStorage `t2d-ca:restart_of` across reloads of the intro; later sessions do not carry it). Backend v6
   does not have a column for it: it is in **RawJSON** only. The cleared session stays in Sessions (Status `started`/`in_progress`); its
-  completed cases stay in Responses and are handled by the existing duplicate rule (same evaluator + same set + same Type → the session
-  that completed every case first is kept).
+  completed cases stay in Responses and are handled by the existing duplicate rule (same evaluator + same set + same Type + a case
+  rated again → the session that completed every case first is kept; v6.2: sessions with different cases are both kept).
 
 ### Case data (site side, `tools/build_cases.py`)
 - `data/cases.js` → `window.T2D_DATA = {data_version, set_id, patients{}, outputs{}}` (active set); archives `data/sets/<id>/cases.js`.

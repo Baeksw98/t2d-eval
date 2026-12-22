@@ -74,7 +74,7 @@
 - Payload values stay canonical (Korean label + code) in any UI language; every payload carries `ui_lang` and `set_id`.
 
 ## Backends and redeploys
-- `gas/Code.gs` (CA, `BACKEND_VERSION 2026-12-22.ca-backend-v6.1`; **deployed: still `2026-11-20.ca-backend-v5`** — checked 2026-12-22 on `/exec` and in the sheet's `BackendVersion`; v6 was never pasted, so `SetId` / `UiLang` are blank in `Sessions` / `Responses` (complete in RawJSON), order balancing ignores the set and `Case_note_*` is cut at 200 chars; paste v6.1 + new version of the same deployment before the main evaluation) and `gas/GcCode.gs` (GC, `GC_BACKEND_VERSION 2026-12-09.gc-backend-v9.6`; **deployed: v9.6 since 2026-12-13 as a new deployment** (`gc/gc-config.js` ENDPOINT `…AKfycbwoIVunoy…/exec`, same project and sheet; the old `…AKfycbwP_zsz4…/exec` still answers v8 and is no longer used) (contains v9–v9.5; until a
+- `gas/Code.gs` (CA, `BACKEND_VERSION 2026-12-22.ca-backend-v6.2`; **deployed: still `2026-11-20.ca-backend-v5`** — checked 2026-12-22 17:23 KST on `/exec` and in the sheet's `BackendVersion`; v6 was never pasted, so `SetId` / `UiLang` are blank in `Sessions` / `Responses` (complete in RawJSON), order balancing ignores the set and `Case_note_*` is cut at 200 chars; **the PI pastes v6.2 as a new version of the same deployment, then runs `removeTestResponses`** — see "CA test / study-team responses") and `gas/GcCode.gs` (GC, `GC_BACKEND_VERSION 2026-12-09.gc-backend-v9.6`; **deployed: v9.6 since 2026-12-13 as a new deployment** (`gc/gc-config.js` ENDPOINT `…AKfycbwoIVunoy…/exec`, same project and sheet; the old `…AKfycbwP_zsz4…/exec` still answers v8 and is no longer used) (contains v9–v9.5; until a
   v9.3+ is deployed the site keeps every v7/v8/v9/v10 answer in the evaluator's outbox, and a v11 (`flow: "mod"`) answer until v9.6 is), see GC set v11) are generated with
   `python3 tools/build_gas.py` (run by build_cases). The PI pastes a generated file into Apps Script and redeploys it by hand, so always
   say whether a change needs a redeploy:
@@ -85,6 +85,20 @@
 - New sheet columns are appended at the right end (existing positions never move). `UiLang`/`SetId` blank in old rows = ko / v1.
 - CA Summary analyses one set (most completed cases, or script property `SUMMARY_SET` = id | `all`); per-model tables for any number of
   models, paired model comparison only with exactly 2. GC summary groups adjudication/concordance by set.
+
+## CA test / study-team responses (backend v6.2, PI request 2026-12-22)
+- Real data collection started 2026-12-22 (residents via QR). **Never run `resetAllResponses` on the CA sheet again**; the sheet is
+  read-only for Claude (the PI runs Apps Script functions).
+- `gas/src/maintenance.gs`: `previewTestCleanup()` (log only) / `removeTestResponses()` (backup copy → deletes `IsTest` rows and every
+  row of study-team sessions from Sessions / Responses / PhaseLong / RawJSON / Visits → fills blank `SetId` / `UiLang*` cells left by
+  backend v5 → `TEST_DEVICES` → Summary). Idempotent; safe during collection (script lock; a response arriving meanwhile is re-sent).
+- From v6.2 a response under a study-team name is stored as a test by itself (`isTestName_`: SHA-256 prefixes in `TEST_NAME_HASHES`,
+  more names in script property `TEST_NAMES`). **No study-team name may appear in the repo** (hashes only; tests use made-up names).
+- A blank `SetId` = the set in `DataVersion` (`rowSet_`), v1 only when that is blank too. Summary duplicate rule: a later session of
+  the same evaluator + set + Type is a duplicate only if it rates a case already rated in an included session.
+- The senior endocrinologist's earlier sessions (sets v1 / v4, site v3.6–v4.0.4) stay in the sheet: v1 rows are `other_set`.
+- Paste: `gas/Code.gs` 전체 바꾸기 → 저장 → 배포 관리 → ✏️ on the existing deployment → 새 버전 (same `/exec`; never 새 배포) → `/exec`
+  shows `"backend":"2026-12-22.ca-backend-v6.2"` → run `removeTestResponses`. Unit tests: `tools/test_summary.js` section 10.
 
 ## Language and theme (all pages)
 - `assets/i18n.js` (header comment = API contract) loads synchronously in `<head>` before stylesheets; dictionaries `i18n/{site,qr,ca,gc}.js`

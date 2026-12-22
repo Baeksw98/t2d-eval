@@ -83,6 +83,18 @@ class Sheet {
   }
   appendRow(vals) { this.cells[this.getLastRow()] = vals.slice(); return this; }
   setFrozenRows() {} clear() { this.cells = []; } autoResizeColumns() {}
+  insertRowsAfter() {}
+  deleteRows(row, n) {
+    if (row < 2 || n < 1) throw new Error(`bad deleteRows ${row},${n}`);
+    this.cells.splice(row - 1, n);
+    const f = {};
+    Object.keys(this.formats || {}).forEach(k => {
+      const [r, c] = k.split(':').map(Number);
+      if (r < row) f[k] = this.formats[k]; else if (r >= row + n) f[(r - n) + ':' + c] = this.formats[k];
+    });
+    this.formats = f;
+    return this;
+  }
 }
 class Spreadsheet {
   static copies = 0;
@@ -856,7 +868,7 @@ function runSession(env, o, cases) {
 (function v6Protocol() {
   const env = makeEnv();
   env.ctx.setup();
-  eq('BACKEND_VERSION v6', env.ctx.BACKEND_VERSION, '2026-12-22.ca-backend-v6.1');
+  eq('BACKEND_VERSION v6', env.ctx.BACKEND_VERSION, '2026-12-22.ca-backend-v6.2');
   ['Responses', 'PhaseLong', 'Sessions', 'Visits'].forEach(n => {
     const h = read(env.SS, n)[0];
     ok(n + ': has UiLang and SetId columns', h.indexOf('UiLang') >= 0 && h.indexOf('SetId') >= 0, h.slice(-6).join(','));
@@ -1050,7 +1062,7 @@ function runSession(env, o, cases) {
   names.forEach(n => { before[n] = read(SS, n) || []; });
   // ---- paste v6 over it (no setup) ----
   const v6 = project(CODE, 'Code.gs');
-  eq('redeploy: v6 runs on the v5 spreadsheet', v6.ctx.BACKEND_VERSION, '2026-12-22.ca-backend-v6.1');
+  eq('redeploy: v6 runs on the v5 spreadsheet', v6.ctx.BACKEND_VERSION, '2026-12-22.ca-backend-v6.2');
   ['A', 'B'].forEach(id => {
     const o = Object.assign({}, P[id], { order: keys });
     const r2 = v6.post(caPayload(o.sid, 'case', Object.assign({}, o, { extra: { case: o.cases[1], session: sess(o, 2) } })));
@@ -1098,6 +1110,202 @@ function runSession(env, o, cases) {
   const hBefore = names.map(n => (read(SS, n)[0] || []).join('|'));
   v6.ctx.setup();
   ok('redeploy: running setup() afterwards changes no headers', names.every((n, i) => (read(SS, n)[0] || []).join('|') === hBefore[i]));
+})();
+
+// =====================================================================
+// 10) Backend v6.2: test / study-team responses — removeTestResponses on the sheet the deployed v5 backend filled
+//     (SetId / UiLang blank), the name-based test flag, test devices, set from DataVersion
+// =====================================================================
+(function testCleanupV62() {
+  let old = null;
+  try { old = require('child_process').execSync('git -C ' + JSON.stringify(ROOT) + ' show 9e8509f:gas/Code.gs', { stdio: ['ignore', 'pipe', 'ignore'] }).toString('utf8'); }
+  catch (e) { console.log('SKIP git history not available: v6.2 cleanup check'); return; }
+  const SS = new Spreadsheet();
+  SS.name = 'CA 응답';
+  const props = {};
+  const svc = makeEnv().ctx;
+  const logs = [];
+  const project = (code, file) => {
+    const ctx = {};
+    ['LockService', 'ScriptApp', 'Utilities', 'ContentService', 'console', 'JSON', 'Math', 'Date', 'String', 'Number', 'Object', 'Array', 'isNaN']
+      .forEach(k => { ctx[k] = svc[k]; });
+    ctx.Logger = { log: m => logs.push(String(m)) };
+    ctx.SpreadsheetApp = { flush() {}, getActiveSpreadsheet: () => SS, openById: () => SS, getUi: () => ({ alert() {}, createMenu() { return { addItem() { return this; }, addSeparator() { return this; }, addToUi() {} }; } }) };
+    ctx.PropertiesService = { getScriptProperties: () => ({ getProperty: k => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = String(v); }, deleteProperty: k => { delete props[k]; }, getProperties: () => Object.assign({}, props) }) };
+    vm.createContext(ctx);
+    vm.runInContext(code, ctx, { filename: file });
+    return { ctx, post: p => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(p) } }).getContent()) };
+  };
+  const v5 = project(old, 'Code-v5.gs');
+  v5.ctx.setup();
+  const V4 = 'v4.ca-0a1b2c3d', NEWAPP = '2026-12-22.ca-v4.6.1', OLDAPP = '2026-11-20.ca-v3.6';
+  const view = (be, dev, vis, o) => be.ctx.doPost({ postData: { contents: JSON.stringify(Object.assign({ action: 'view', study_id: 'T2D-CA-2026', visit_id: vis, device_id: dev,
+    entry: { src: 'qr' }, form_factor: 'mobile', is_test: false, app_version: NEWAPP, ui_lang: 'ko', set_id: 'v4' }, o || {})) } });
+  // one session through a backend: start (+ view), n cases, optionally finish
+  const sess = (be, o) => {
+    const sid = uuid(), dev = o.dev || 'dev-' + sid.slice(0, 8), vis = uuid();
+    const v4 = o.set !== 'v1';
+    const base = Object.assign({ name: o.name, type: o.type || 'A', dv: v4 ? V4 : '2026-11-18.v1', set: v4 ? 'v4' : null, lang: v4 ? (o.lang || 'ko') : null, test: !!o.test }, {});
+    const ex = (x) => Object.assign({ device_id: dev, visit_id: vis, app_version: v4 ? NEWAPP : OLDAPP }, x || {});
+    view(be, dev, vis, { is_test: !!o.test, app_version: v4 ? NEWAPP : OLDAPP });
+    const st = be.post(caPayload(sid, 'start', Object.assign({}, base, { extra: ex() })));
+    const keys = (o.keys || ['P011_claude', 'P051_glm']).slice();
+    const session = (n, fin) => Object.assign({ started_at: new Date().toISOString(), total_active_ms: 600000, total_idle_ms: 0, total_hidden_ms: 0, total_wall_ms: 600000,
+      resumes: 0, cases_completed: n, interruptions: 0, send_failures: 0 }, v4 ? { ui_lang_start: base.lang, ui_lang_switches: 0, ui_langs: [base.lang] } : {}, fin ? { finished_at: new Date().toISOString() } : {});
+    const cs = keys.slice(0, o.cases || 0).map((k, i) => {
+      const c = caCase(k, i + 1, [4, 4, 3, 4, 5], base.lang || 'ko');
+      if (!v4) { delete c.ui_langs; delete c.ui_lang_mixed; Object.keys(c.metrics.steps).forEach(s => { delete c.metrics.steps[s].ui_lang; }); }
+      return c;
+    });
+    const o2 = Object.assign({}, base, { seq: st.seq_index, order: keys });
+    cs.forEach((c, i) => be.post(caPayload(sid, 'case', Object.assign({}, o2, { extra: ex({ case: c, session: session(i + 1) }) }))));
+    if (o.finish) be.post(caPayload(sid, 'finish', Object.assign({}, o2, { extra: ex({ cases: cs, session: session(cs.length, true), end_items: { intent_use: { value: '4 · 그렇다', code: 4 } }, overall_comment: '' }) })));
+    return { sid, dev, vis, seq: st.seq_index, name: o.name };
+  };
+  // ---- the live sheet under v5 ----
+  const real = {
+    en: sess(v5, { name: '김실제', cases: 2, finish: true, lang: 'en' }),
+    ko: sess(v5, { name: '이실제', cases: 1 }),
+    st: sess(v5, { name: '최시작', cases: 0 }),
+    old: sess(v5, { name: '박옛날', set: 'v1', cases: 2, finish: true, keys: ['P051_deepseek', 'P011_gpt'] })
+  };
+  const piDev = 'dev-pi-phone';
+  const junk = [
+    sess(v5, { name: '점검담당', cases: 2, finish: true, dev: piDev }),
+    sess(v5, { name: 'Study Tester', cases: 1, dev: piDev }),
+    sess(v5, { name: '홍길동', cases: 0, set: 'v1' }),
+    sess(v5, { name: 'We', cases: 0 }),
+    sess(v5, { name: '테스트점검', cases: 2, finish: true, test: true }),
+    // the study team's name on a device a real evaluator also used: that device is not a test device
+    sess(v5, { name: '점검 담당', cases: 0, dev: real.ko.dev })
+  ];
+  view(v5, piDev, uuid());                          // the PI's phone opens the page again (no session)
+  view(v5, 'dev-bounce', uuid());                   // a visitor who never started
+  view(v5, real.ko.dev, uuid());                    // a real evaluator's second visit
+  const names = ['Sessions', 'Responses', 'PhaseLong', 'RawJSON', 'Visits'];
+  const snap = () => JSON.stringify(names.map(n => SS.getSheetByName(n).cells));
+  const cnt = () => Object.fromEntries(names.map(n => [n, objsOf(SS, n).length]));
+  const before = cnt();
+  eq('v6.2 fixture: the v5 sheet holds real + study-team + test rows', JSON.stringify(before), JSON.stringify({ Sessions: 10, Responses: 10, PhaseLong: 50, RawJSON: 24, Visits: 13 }));
+  ok('v6.2 fixture: v5 left SetId blank on every row', ['Sessions', 'Responses', 'PhaseLong'].every(n => objsOf(SS, n).every(x => !x.SetId)));
+
+  // ---- v6.2 pasted over it (no setup) ----
+  // the study team's real names are only in the backend as hashes; this fixture adds two made-up names the same way
+  const h16 = n => crypto.createHash('sha256').update(n, 'utf8').digest('hex').slice(0, 16);
+  const v62 = () => { const b = project(CODE, 'Code.gs'); b.ctx.TEST_NAME_HASHES.push(h16('점검담당'), h16('studytester')); return b; };
+  const be = v62();
+  ok('TEST_NAME_HASHES: hashes only (16 hex digits), no name in the backend source', be.ctx.TEST_NAME_HASHES.length >= 4 && be.ctx.TEST_NAME_HASHES.every(x => /^[0-9a-f]{16}$/.test(x)));
+  ok('isTestName_: listed names (spaces / case ignored), nobody else',
+    ['점검담당', '점검 담당', 'Study Tester', 'study  tester', '홍길동', 'We', ' we '].every(n => be.ctx.isTestName_(n)) &&
+    ['김실제', '점검', 'Tester', 'Wendy', '', null, undefined, '홍길순'].every(n => !be.ctx.isTestName_(n)));
+  eq('setFromDataVersion_', JSON.stringify(['v4.ca-56e63193', 'v2.ca-b75853b4', '2026-11-18.v1', 'v4.1.ca-00ff00ff', '', 'x', 'v4.gc-1234abcd', null].map(be.ctx.setFromDataVersion_)),
+    JSON.stringify(['v4', 'v2', 'v1', 'v4.1', '', '', '', '']));
+  // before any clean-up: a new v4 evaluator is balanced against the v5 rows of set v4 (blank SetId → DataVersion), study-team rows included for now
+  const S0 = objsOf(SS, 'Sessions');
+  const cA = [0, 1].map(i => S0.filter(x => x.IsTest !== true && x.StudyType === 'A' && x.DataVersion === V4 && Number(x.SequenceIndex) === i).length);
+  const nb = be.post(caPayload(uuid(), 'start', { name: '새평가자', dv: V4, set: 'v4', extra: { app_version: NEWAPP, device_id: 'dev-new0' } }));
+  ok('blank-SetId rows count for their DataVersion set in the order balance (' + cA.join('/') + ' → ' + nb.seq_index + ')', nb.ok && cA[nb.seq_index] === Math.min.apply(null, cA));
+
+  // ---- preview: nothing changes ----
+  const s0 = snap(), p0 = JSON.stringify(props), copies0 = (Spreadsheet.copied || []).length;
+  const pv = be.ctx.previewTestCleanup();
+  ok('previewTestCleanup: sheets and script properties untouched, no backup copy', snap() === s0 && JSON.stringify(props) === p0 && (Spreadsheet.copied || []).length === copies0);
+  const expRemoved = { Sessions: 6, Responses: 5, PhaseLong: 25, RawJSON: 13, Visits: 7 };
+  eq('previewTestCleanup: rows to remove', JSON.stringify(pv.removed), JSON.stringify(expRemoved));
+  eq('previewTestCleanup: one test device (the shared device is not one)', pv.testDevices, 1 + 3);   // PI phone + the devices of 홍길동 / We / 테스트점검
+  ok('previewTestCleanup: the log names who is removed', logs.some(l => /미리 보기/.test(l) && /점검담당 · E\d+ 1개/.test(l) && /테스트점검 \(IsTest\)/.test(l)), logs.join(' | '));
+
+  // ---- the clean-up ----
+  const keepIds = [real.en.sid, real.ko.sid, real.st.sid, real.old.sid];
+  const rowsOf = (n) => objsOf(SS, n);
+  const beforeRows = Object.fromEntries(names.map(n => [n, rowsOf(n)]));
+  const res = be.ctx.removeTestResponses();
+  eq('removeTestResponses: removed rows = the preview', JSON.stringify(res.removed), JSON.stringify(expRemoved));
+  const copy = (Spreadsheet.copied || [])[(Spreadsheet.copied || []).length - 1];
+  ok('removeTestResponses: backup copy made first, with every row', (Spreadsheet.copied || []).length === copies0 + 1 && /백업/.test(copy.name) &&
+    names.every(n => objsOf(copy, n).length === (n === 'Sessions' ? before[n] + 1 : n === 'RawJSON' ? before[n] + 1 : before[n])), copy && copy.name);
+  const after = cnt();
+  eq('removeTestResponses: rows left', JSON.stringify(after), JSON.stringify({ Sessions: 5, Responses: 5, PhaseLong: 25, RawJSON: 12, Visits: 6 }));
+  ok('no row of a study-team / test session is left in any sheet', names.every(n => rowsOf(n).every(x =>
+    x.IsTest !== true && !be.ctx.isTestName_(x.EvaluatorName) && junk.every(j => x.SessionId !== j.sid && x.VisitId !== j.vis))));
+  ok('Visits: the PI phone\'s visits are gone, the shared device\'s and the bounce visit stay',
+    !rowsOf('Visits').some(x => x.DeviceId === piDev) && rowsOf('Visits').filter(x => x.DeviceId === real.ko.dev).length === 2 && rowsOf('Visits').some(x => x.DeviceId === 'dev-bounce'));
+  // real rows: every cell as before, except the filled blanks
+  const FILL = ['SetId', 'UiLang', 'UiLangs', 'UiLangStart', 'UiLangSwitches'];
+  ['Sessions', 'Responses', 'PhaseLong', 'RawJSON', 'Visits'].forEach(n => {
+    const key = x => n === 'Visits' ? x.VisitId : n === 'RawJSON' ? x.MsgId : [x.SessionId, x.CaseKey || '', x.Phase || ''].join('|');
+    const was = Object.fromEntries(beforeRows[n].map(x => [key(x), x]));
+    const now = rowsOf(n);
+    ok('removeTestResponses ' + n + ': ' + now.length + ' real row(s) in the same order, no other cell changed',
+      now.map(key).join(',') === beforeRows[n].filter(x => now.some(y => key(y) === key(x))).map(key).join(',') &&
+      now.every(x => { const w = was[key(x)]; return w && Object.keys(x).every(k => String(x[k]) === String(w[k]) || (FILL.indexOf(k) >= 0 && (w[k] === '' || w[k] === undefined))); }));
+  });
+  const S = rowsOf('Sessions'), R = rowsOf('Responses'), L = rowsOf('PhaseLong'), V = rowsOf('Visits');
+  const sOf = id => S.find(x => x.SessionId === id);
+  eq('filled Sessions.SetId: v4 / v4 / v4 (started only) / v1 (from DataVersion)', [real.en, real.ko, real.st, real.old].map(r => sOf(r.sid).SetId).join(','), 'v4,v4,v4,v1');
+  eq('filled Sessions.UiLang / UiLangStart / UiLangs / UiLangSwitches (English session)', [sOf(real.en.sid).UiLang, sOf(real.en.sid).UiLangStart, sOf(real.en.sid).UiLangs, sOf(real.en.sid).UiLangSwitches].join('|'), 'en|en|en|0');
+  eq('Sessions of the earlier site (no ui_lang in the payload): UiLang stays blank (= ko)', sOf(real.old.sid).UiLang || '-', '-');
+  eq('filled Responses: SetId / UiLang / UiLangs', R.map(x => [x.EvaluatorName, x.SetId, x.UiLang || '-', x.UiLangs || '-'].join(':')).sort().join(','),
+    ['김실제:v4:en:en', '김실제:v4:en:en', '박옛날:v1:-:-', '박옛날:v1:-:-', '이실제:v4:ko:ko'].sort().join(','));
+  ok('filled PhaseLong: SetId of the session, UiLang of the Phase', L.length === 25 && L.every(x => x.SetId === (x.SessionId === real.old.sid ? 'v1' : 'v4') &&
+    (x.UiLang || '-') === (x.SessionId === real.en.sid ? 'en' : x.SessionId === real.ko.sid ? 'ko' : '-')));
+  eq('filled Visits.SetId: the session\'s set; visits without a session → the set of that AppVersion', V.map(x => x.SetId || '-').join(','), 'v4,v4,v4,v1,v4,v4');
+  const shS = SS.getSheetByName('Sessions'), cSet = shS.cells[0].indexOf('SetId');
+  ok('filled cells are written as text (apostrophe marker)', shS.cells.slice(1).every(r => r[cSet] === "'v4" || r[cSet] === "'v1"));
+  eq('script property TEST_DEVICES = the test devices', (props.TEST_DEVICES || '').split(',').sort().join(','), [piDev, junk[2].dev, junk[3].dev, junk[4].dev].sort().join(','));
+  ok('evaluator codes and order counters are kept', Object.keys(props).some(k => /^EVC_/.test(k)) && Object.keys(props).some(k => /^SEQ_COUNTER/.test(k)) &&
+    sOf(real.en.sid).EvaluatorCode === beforeRows.Sessions.find(x => x.SessionId === real.en.sid).EvaluatorCode);
+  const sum = read(SS, 'Summary') || [];
+  ok('Summary rebuilt: analyses set v4', sum.some(r => /분석 케이스 세트/.test(String(r[0])) && String(r[1]) === 'v4'), JSON.stringify(sum.slice(0, 12)));
+  const AL = objsOf(SS, 'AnalysisLong');
+  ok('AnalysisLong: only the real evaluators\' ratings (25 rows), sets v4 and v1', AL.length === 25 && AL.every(x => keepIds.indexOf(x.SessionId) >= 0 || !x.SessionId));
+  // ---- idempotent ----
+  const s1 = snap();
+  const again = be.ctx.removeTestResponses();
+  ok('second run: nothing to remove, nothing to fill, data sheets identical', Object.values(again.removed).every(n => n === 0) && Object.keys(again.filled).length === 0 && snap() === s1,
+    JSON.stringify([again.removed, again.filled]));
+
+  // ---- from now on ----
+  const be2 = v62();   // a new execution (the name list is read once per execution)
+  const t1 = sess(be2, { name: '점검 담당', cases: 1, dev: 'dev-new-laptop' });
+  const row1 = objsOf(SS, 'Sessions').find(x => x.SessionId === t1.sid);
+  ok('a study-team name without ?test=1 is stored as a test (IsTest, T code) in every sheet', row1.IsTest === true && /^T\d{3}$/.test(row1.EvaluatorCode) &&
+    objsOf(SS, 'Responses').filter(x => x.SessionId === t1.sid).every(x => x.IsTest === true) && objsOf(SS, 'PhaseLong').filter(x => x.SessionId === t1.sid).length === 5 &&
+    objsOf(SS, 'RawJSON').filter(x => x.SessionId === t1.sid).every(x => x.IsTest === true && /"test_by_name":true/.test(x.Payload)));
+  props.TEST_NAMES = '임시 점검, Demo User';
+  const be3 = v62();
+  ok('script property TEST_NAMES adds names without a repaste', be3.ctx.isTestName_('임시점검') && be3.ctx.isTestName_('demo user') && !be3.ctx.isTestName_('임시'));
+  view(be3, piDev, uuid()); view(be3, 'dev-someone', uuid());
+  const lastV = objsOf(SS, 'Visits').slice(-2);
+  eq('a visit from a test device is stored as IsTest, any other device is not', lastV.map(x => x.IsTest).join(','), 'true,false');
+  const realNew = sess(be3, { name: '정신규', cases: 1 });
+  const rn = objsOf(SS, 'Sessions').find(x => x.SessionId === realNew.sid);
+  ok('a new real evaluator: not a test, next E code, SetId v4', rn.IsTest === false && /^E\d{3}$/.test(rn.EvaluatorCode) && rn.SetId === 'v4' &&
+    !beforeRows.Sessions.some(x => x.EvaluatorCode === rn.EvaluatorCode), JSON.stringify([rn.IsTest, rn.EvaluatorCode, rn.SetId]));
+  const again2 = be3.ctx.removeTestResponses();
+  eq('a later run removes exactly the new test rows', JSON.stringify(again2.removed), JSON.stringify({ Sessions: 1, Responses: 1, PhaseLong: 5, RawJSON: 2, Visits: 2 }));
+  ok('…and keeps the new real evaluator', objsOf(SS, 'Sessions').some(x => x.SessionId === realNew.sid) && objsOf(SS, 'Responses').some(x => x.SessionId === realNew.sid));
+
+  // ---- Summary: the same Type in two sessions with different cases is not a repeat; the same case again is ----
+  const e3 = makeEnv();
+  e3.ctx.setup();
+  const oC = { name: '한사람', type: 'C', dv: V4, set: 'v4' };
+  runSession(e3, oC, [['P011_glm', [4, 4, 4, 4, 4], 'ko']]);
+  runSession(e3, oC, [['P051_gpt', [4, 2, 3, 3, 4], 'ko']]);
+  const dupRow = () => { e3.ctx.buildSummary(false); return (read(e3.SS, 'Summary') || []).find(r => r[0] === 'duplicate'); };
+  eq('Summary: two sessions of one Type with different cases → both included (no duplicate)', dupRow()[1], 0);
+  eq('…and both cases are in the analysis', objsOf(e3.SS, 'AnalysisLong').filter(x => String(x.IncludedInAnalysis) === '1').length, 10);
+  runSession(e3, oC, [['P051_gpt', [5, 5, 5, 5, 5], 'ko']]);
+  eq('Summary: the same case rated again in a third session → that session is the duplicate', dupRow().slice(1, 3).join(','), '1,1');
+  ok('…the first rating of the case is the one kept', objsOf(e3.SS, 'AnalysisLong').filter(x => x.CaseKey === 'P051_gpt' && String(x.IncludedInAnalysis) === '1' && x.Phase === 'P2').map(x => x.Score).join(',') === '2');
+
+  // ---- a sheet with test rows only ----
+  const e2 = makeEnv();
+  e2.ctx.setup();
+  runSession(e2, { name: '테스트만', test: true }, [['P051_deepseek', [4, 4, 4, 4, 4], 'ko']]);
+  const r2 = e2.ctx.removeTestResponses();
+  ok('test rows only: every data row removed, headers kept, summary builds', r2.removed.Sessions === 1 && objsOf(e2.SS, 'Sessions').length === 0 && objsOf(e2.SS, 'RawJSON').length === 0 &&
+    (read(e2.SS, 'Sessions')[0] || []).indexOf('SetId') >= 0 && (read(e2.SS, 'Summary') || []).length > 0);
 })();
 
 // ---------------- GC backend v9 (gas/GcCode.gs; set v7 = Part kind audit_check) — tools/test_gc_v9.js ----------------
