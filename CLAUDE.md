@@ -132,6 +132,14 @@
   PhaseLong 15 · RawJSON 8 · Visits 2 — out of the Summary, removed by the next `removeTestResponses`. Real rows unchanged.
 - Interim analyses that carry model names or evaluator codes (e.g. the group report of 2026-12-22: R1 / R2 / R3 / specialists) are
   research-team files: never in the repo or on the site.
+- **Main analysis = the main collection only (PI decision 2026-12-23, 'for now'):** the senior endocrinologist's pre-start v4
+  responses (6 completed cases in 10 sessions first seen before 2026-12-22 12:30 KST) are left out and shown only as a sensitivity
+  analysis. The backend Summary still counts them (55 cases on 2026-12-22 = 49 of the main collection + 6) — it has no start-date
+  option. Without a backend change: `Wave` = `pilot` in those Sessions rows, then `buildSummary` (checked locally on a copy of the
+  sheet: 18 evaluators · 26 sessions · 49 cases · 245 ratings, the analysis's numbers; reason `pilot`, still in the participation
+  flow). The PI edits the sheet, never Claude; a later payload of such a session writes `Wave` back (`core.gs`).
+- Status check 2026-12-23 09:25 KST: no response since the live test (22:03); Sessions / Responses / PhaseLong / RawJSON identical
+  to the 22:04 download, one new visit; `/exec` v6.2, site `ca-v4.8` / `gc-v11.7`, GC `/exec` v9.6.
 
 ## Language and theme (all pages)
 - `assets/i18n.js` (header comment = API contract) loads synchronously in `<head>` before stylesheets; dictionaries `i18n/{site,qr,ca,gc}.js`
