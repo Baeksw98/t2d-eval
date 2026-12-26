@@ -539,15 +539,19 @@
   `data/design.js` = the CA set's archive + the GC set's Parts (`gc`, `gc_set_id`, `gc_data_version`) whenever `gc_set` ≠ `set`, so the
   landing/QR/About show the live GC times.
 
-- **GC set v12 = patient-wise final decision (built 2026-12-27, PREVIEW ONLY, waits for the PI's approval; `docs/GC_CONTRACT.md` "Final decision — set
+- **GC set v12 = patient-wise final decision (built 2026-12-27, PI approved opening it as soon as backend v10.1 is pasted, preview only until then; `docs/GC_CONTRACT.md` "Final decision — set
   v12"):** own page `/gc/final/` (`fin.js`, `fin.css`, `i18n.js`, `data/`), `/gc/` and set v11 untouched and still live. Pick one of 12 patients →
   record + 4 CDSS answers → per disagreement of the two AI raters (**154 = all 101 major + 53 of the 317 minor**, PI 2026-12-27: fewest items a human must see) the final verdict (minor: also whose basis is
-  right). `T2D_FEATURES.gc_final: false`; preview `/gc/final/?preview=1`. Backend **v10** (`2026-12-27.gc-backend-v10`, `gas/gc/gc_final.gs`: sheets
+  right). **Types A–F (PI 2026-12-27): one evaluator = one Type = 2 patients, 23–29 items** (A P004+P014 · B P006+P011 · C P010+P194 · D P020+P054 · E P027+P029 ·
+  F P051+P196; the most even pairing); inside a patient the medication combinations come from the fewest disagreements to the most. Link `?type=A`.
+  `T2D_FEATURES.gc_final: false`; preview `/gc/final/?preview=1`, test `?test=1`. Setting it to `true` switches the whole site (landing card, `/gc/` → `/gc/final/`, QR texts) by itself —
+  PI approved it for as soon as `/exec` shows v10.1; then bump `features.js?v=` and re-render `qr/gc-poster-a4.pdf`. Backend **v10.1** (`2026-12-27.gc-backend-v10.1`, `gas/gc/gc_final.gs`: sheets
   `GC_Final`, `GC_FinalPatients`, `GC_FinalSummary`) must be pasted before opening it; until then the deployed v9.6 serves v11 as before.
   Never commit the source documents or the letter → model table (they name the models). The 53 = 18 where the second rater's own
   independent first scoring had the other verdict + 9 deducted for different conditions + 26 read by hand (`cases/expert/gc_final_minor.json`); the other 264
   keep the verdict both AIs reached independently (contract "Which minors are judged"). Data: `tools/build_gc_final.py`; tests:
-  `tools/e2e_gc_final.js` (mock only).
+  `tools/e2e_gc_final.js`, `tools/e2e_gc_open.js` (the switch; mock only; site `gc-v11.8` = v11.7 + the switch, nothing visible while it is off).
+  `tools/e2e_gc_v11.js` takes one run per call (`--run=a,b` runs nothing) and its `be-mod` needs a fresh mock.
 
 ## Survey UX principle (standing request from the PI)
 Every evaluation screen must let the respondent take in the information quickly and do the required evaluation right away:

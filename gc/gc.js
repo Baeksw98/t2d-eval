@@ -4753,7 +4753,29 @@
 
   // 영어 문장 안에 넣는 설명은 소문자로 시작 ('Met (does not meet …)')
   function lcFirst(x) { x = String(x || ''); return uiLang() === 'en' ? x.charAt(0).toLowerCase() + x.slice(1) : x; }
+  // 세트 v12 공개 (T2D_FEATURES.gc_final): 새 검증은 최종 판정 화면(/gc/final/)에서 시작한다. 남은 답을 먼저 보내고 옮긴다 (8초까지;
+  //   더 걸리면 보관함에 남고, 첫 화면의 '보내기' 가 이 페이지를 다시 연다). 진행 중인 세션 · 다음 Part 이어서 하기는 여기서 마친다.
+  var leaving = false;
+  function toFinal() {
+    var F = window.T2D_FEATURES;
+    if (!F || F.gc_final !== true || PREVIEW_SET || draft.linked) return false;
+    elMain.innerHTML = '';
+    if (leaving) return true;
+    leaving = true;
+    retireParked();   // unsent answers of a session parked by an older link join the queue below
+    var t0 = Date.now(), q = new URLSearchParams(location.search), gone = false;
+    ['resume', 'part'].forEach(function (k) { q.delete(k); });
+    if (URL_RESTART) q.set('restart', '1');   // taken off the address at load
+    var out = function () { if (gone) return; gone = true; location.replace('final/' + (String(q) ? '?' + q : '')); };
+    (function go() {
+      if (readUnsent().length && Date.now() - t0 < 8000) { flushUnsent(); setTimeout(go, 250); return; }
+      // down to this page's first history entry, so that one 「뒤로」 leaves the next page (the up-to-6 entries of the v8+ screens)
+      if (histDepth > 0) { window.addEventListener('popstate', out); setTimeout(out, 800); history.go(-histDepth); } else out();
+    })();
+    return true;
+  }
   function renderIntro() {
+    if (toFinal()) return;
     if (isTracks()) { renderIntroT(); return; }
     var linked = !!draft.linked;
     var lp = partById(draft.part);

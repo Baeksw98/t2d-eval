@@ -1,21 +1,32 @@
 /* /gc/final/ (set v12: patient → whole material → final decision per disagreement).
- *   node tools/e2e_gc_final.js <base url> [--run=name,…] [--dev=iphone,se-dark,ipad,desk-en] [--patients=P004,…] [--shots=dir]        runs: preview, all, backend, old, tabs, closed
+ *   node tools/e2e_gc_final.js <base url> [--run=name,…] [--dev=iphone,se-dark,ipad,desk-en] [--patients=P004,…] [--shots=dir]        runs: preview, types, resume, all, backend, old, tabs, closed
  * preview (no POST): iphone / 320 dark / iPad / desktop EN, layout, blinding, back button, resume · all: every item of every patient
- * renders · backend: a real test session on the mock (tools/mock_gas_server.js) → GC_Final · old: a backend that rejects the action
+ * renders (and the group position label) · types: Type A–F (picker, ?type=, cards, switching, hash, order of the items, finished notices) ·
+ * resume: the question a new tab asks · backend: a real test session on the mock (tools/mock_gas_server.js) → GC_Final · old: a backend that rejects the action
  * keeps the answers on the device · tabs: two tabs merge · closed: without the flag the page is shut. Never run it on the live site. */
 const { chromium, devices } = require('playwright');
 const fs = require('fs'), path = require('path');
 const BASE = (process.argv[2] || 'http://localhost:8123').replace(/\/$/, ''), arg = k => (process.argv.find(a => a.startsWith('--' + k + '=')) || '').split('=')[1];
 if (/asclep\.org/.test(BASE)) { console.error('not on the live site'); process.exit(2); }
-const RUNS = (arg('run') || 'preview,all,backend,old,tabs,closed').split(','), SHOTS = arg('shots');
+const RUNS = (arg('run') || 'preview,types,resume,all,backend,old,tabs,closed').split(','), SHOTS = arg('shots');
 const INDEX = JSON.parse(fs.readFileSync(path.join(__dirname, '../gc/final/data/index.json')));
-const BLIND = /claude|anthropic|fable|haiku|sonnet|opus|openai|gpt|deep\s*seek|glm|kimi/i, WORDS = /\bRater\b|Phase(?![a-z])|\bundefined\b|\[object|\bNaN\b|SPEC|보정기준|\bgf\.[a-z]|\bca\.[a-z]+\.|\bMet\b/;
+const data = id => JSON.parse(fs.readFileSync(path.join(__dirname, '../gc/final/data', id + '.json')));
+const tyOf = id => INDEX.types.find(x => x.id === id), ptOf = id => INDEX.patients.find(x => x.id === id);
+const SIZES = { A: 26, B: 24, C: 27, D: 29, E: 25, F: 23 };
+// the order rule, on its own (not the builder's code): combinations from the fewest disagreements; ties: no combination (c 0) first, fewer Major, letter, number; inside one, question order
+function ordered(items) {
+  const g = {}; items.forEach(x => (g[x.m + '|' + x.c] = g[x.m + '|' + x.c] || []).push(x));
+  const maj = l => l.filter(x => x.sev === 'major').length, qn = q => q.split('.').reduce((a, v) => a * 100 + +v, 0);
+  return Object.values(g).sort((a, b) => a.length - b.length || (a[0].c !== 0) - (b[0].c !== 0) || maj(a) - maj(b) || a[0].m.localeCompare(b[0].m) || a[0].c - b[0].c)
+    .flatMap(l => l.slice().sort((x, y) => qn(x.q) - qn(y.q) || (x.el < y.el ? -1 : x.el > y.el ? 1 : 0) || (x.id < y.id ? -1 : 1)));
+}
+const BLIND = /claude|anthropic|fable|haiku|sonnet|opus|openai|gpt|deep\s*seek|glm|kimi/i, WORDS = /\bRater\b|Phase(?![a-z])|\bundefined\b|\[object|\bNaN\b|SPEC|보정기준|\bgf\.[a-z]|\bca\.[a-z]+\.|\bMet\b|[Hh]uman rater|1단계(?:에서는| 판정| 채점|의 감점|가 틀)|근거 ID|###|감점\(감점\)|Q\d\.\d|\d+명 가운데 \d+명/;
 let fails = 0, oks = 0;
 const ok = (n, c, x) => { if (c) oks++; else { fails++; console.log('✗ ' + n + (x === undefined ? '' : '  → ' + JSON.stringify(x).slice(0, 300))); } };
 const KEY = 'gc:final:v1', PKEY = 'gc:final:preview:v1';
 
 async function page(br, opt, errs) {
-  const c = await br.newContext(opt || {}), p = await c.newPage();
+  const c = await br.newContext(opt || {}), p = await c.newPage(); p.setDefaultTimeout(8000);
   p.on('pageerror', e => errs.push(String(e))); p.on('console', m => { if (m.type() === 'error' && !/ERR_|Failed to load|400|500/.test(m.text())) errs.push(m.text()); });
   await p.route(/jsdelivr/, r => r.abort());
   return p;
@@ -25,12 +36,14 @@ async function check(p, n) {
   const m = BLIND.exec(r.t) || WORDS.exec(r.t); ok(n + ': words', !m, m && r.t.slice(Math.max(0, m.index - 40), m.index + 40)); ok(n + ': no sideways scroll', r.sw <= r.w, [r.sw, r.w]);
 }
 const shot = (p, n) => SHOTS ? p.screenshot({ path: path.join(SHOTS, n + '.png'), fullPage: false }) : null;
-async function begin(p, q) {
+async function begin(p, q, ty) {
   await p.goto(BASE + '/gc/final/' + q); await p.waitForSelector('input[name=elig]');
   await p.click('label:has(input[name=elig][value=yes])'); await p.click('[data-act=start]');
   ok('start refuses missing fields', (await p.textContent('#err')).length > 5);
-  await p.fill('#evName', '시험평가'); for (const f of await p.$$('#evCard fieldset')) await (await f.$('label')).click();
-  await p.check('#evConsent'); await p.click('[data-act=start]'); await p.waitForSelector('.gf-pc');
+  await p.fill('#evName', '시험평가'); for (const f of await p.$$('#evCard fieldset:has(input[type=radio])')) await (await f.$('label')).click();
+  await p.check('#evConsent'); await p.click('[data-act=start]');
+  ok('start refuses without a Type', /: Type$/.test(await p.textContent('#err')) && !(await p.$('.gf-pc')), await p.textContent('#err'));
+  await p.click('[data-act=pickType][data-type=' + (ty || 'A') + ']'); await p.click('[data-act=start]'); await p.waitForSelector('.gf-pc');
 }
 async function answer(p) {
   await p.waitForSelector('#final');
@@ -38,6 +51,17 @@ async function answer(p) {
 }
 async function nextItem(p) { const h = await p.evaluate(() => location.hash); await p.click('[data-act=next]'); await p.waitForFunction(x => location.hash !== x, h, { timeout: 5000 }); }
 const sheets = async p => (await p.request.get(BASE + '/__sheets?app=gc')).json();
+const onItem = (p, i) => p.waitForFunction(s => document.getElementById('topProgress').textContent.includes(s) && document.getElementById('final'), ' ' + i + '/');
+const jump = async (p, id, i) => { await p.evaluate(h => { location.hash = h; }, id + '/' + i); await onItem(p, i); };
+const listOf = (p, ty) => p.waitForFunction(h => (document.querySelector('.gf-lh h1') || {}).textContent === h, 'Type ' + ty);
+const cards = p => p.$$eval('.gf-pc', a => a.map(e => e.getAttribute('href').slice(1)));
+const tt = (p, k, v) => p.evaluate(([k, v]) => T2D.t(k, v), [k, v]);
+// write answered items into the preview state (all of each patient, or all but its last one), then reload
+async function fill(p, ids, open) {
+  await p.evaluate(([k, l]) => { const s = JSON.parse(localStorage.getItem(k)); l.forEach(([id, items, done]) => { const x = s.pt[id] = { opened_at: new Date().toISOString(), ms: 0, j: {} }; items.forEach(i => { x.j[i] = { final: 'met', basis: 'both', ok: true, rev: 1, sent: 1, ms: 0 }; }); if (done) x.finished_at = x.opened_at; }); localStorage.setItem(k, JSON.stringify(s)); },
+    [PKEY, ids.map(id => [id, id === open ? ptOf(id).items.slice(0, -1) : ptOf(id).items, id !== open])]);
+  await p.reload(); await p.waitForSelector('.gf-pc');
+}
 const table = a => (a || []).slice(1).map(r => Object.fromEntries(a[0].map((h, i) => [h, r[i]])));
 
 const RUN = {
@@ -45,22 +69,25 @@ const RUN = {
     for (const [name, opt, q] of [['iphone', devices['iPhone 13'], ''], ['se-dark', { viewport: { width: 320, height: 568 }, colorScheme: 'dark', hasTouch: true }, ''], ['ipad', devices['iPad (gen 7)'], ''], ['desk-en', { viewport: { width: 1280, height: 800 } }, '&lang=en']].filter(x => !arg('dev') || arg('dev').split(',').includes(x[0]))) {
       const errs = [], p = await page(br, opt, errs); let posts = 0; p.on('request', r => { if (r.method() === 'POST') posts++; });
       await p.goto(BASE + '/gc/?preview=v12'); await p.waitForURL(/gc\/final\/\?preview=1/); await check(p, name + ' intro'); await shot(p, name + '-1intro');
-      await begin(p, '?preview=1' + q); ok(name + ' 12 patients', (await p.$$('.gf-pc')).length === 12); await check(p, name + ' list'); await shot(p, name + '-2list');
+      await begin(p, '?preview=1' + q, 'F'); ok(name + ' 2 patients of the Type', (await cards(p)).join() === tyOf('F').patients.join(), await cards(p)); await check(p, name + ' list'); await shot(p, name + '-2list');
+      const P = data('P051').items, sev = async i => ok(name + ' item ' + (i + 1) + ' ' + P[i].sev + (P[i].sev === 'minor' ? ' has two questions' : ' has one question'), !!(await p.$('#basisL')) === (P[i].sev === 'minor'));
       await p.click('.gf-pc[href="#P051"]'); await p.waitForSelector('.lab-table'); await check(p, name + ' record'); await shot(p, name + '-3record');
       await p.click('.gf-tabs [data-k=B]'); ok(name + ' tab B', await p.getAttribute('.gf-tabs [data-k=B]', 'aria-selected') === 'true');
       await p.click('.gf-unit[data-unit="1"] summary'); await p.evaluate(() => document.getElementById('answers').scrollIntoView()); await check(p, name + ' answers'); await shot(p, name + '-4answers');
       await p.click('[data-act=judge]'); await p.waitForSelector('#final'); await check(p, name + ' item'); await shot(p, name + '-5item');
-      ok(name + ' progress in the top bar', await p.isVisible('#topProgress') && /1\/18/.test(await p.textContent('#topProgress'))); ok(name + ' major has one question', !(await p.$('#basisL')));
+      ok(name + ' progress in the top bar', await p.isVisible('#topProgress') && (await p.textContent('#topProgress')).includes(' 1/' + P.length)); await sev(0);
       await p.evaluate(() => document.querySelector('.gf-two').scrollIntoView()); await shot(p, name + '-6raters');
       for (const s of await p.$$('.gf-ev summary')) await s.click(); await check(p, name + ' evidence'); await shot(p, name + '-7evidence');
       for (const a of ['record', 'rx', 'whole', 'crit']) { const b = await p.$('main [data-act=' + a + ']'); if (!b) continue; await b.click(); await p.waitForSelector('dialog[open]'); await check(p, name + ' dlg ' + a); await shot(p, name + '-8' + a); await p.keyboard.press('Escape'); await p.waitForSelector('dialog', { state: 'detached' }); }
       const term = await p.$('main .gf-term'); if (term) { await term.click(); await p.waitForSelector('dialog[open]'); await check(p, name + ' term'); await p.click('dialog [data-act=close]'); }
       await p.click('[data-act=next]'); ok(name + ' next needs an answer', (await p.textContent('#err')).length > 3 && /P051\/1/.test(p.url()));
-      await answer(p); await p.waitForTimeout(400); await shot(p, name + '-9final'); await nextItem(p);
-      ok(name + ' item 2', /P051\/2/.test(p.url())); await p.goBack(); await p.waitForFunction(() => /P051\/1$/.test(location.hash)); await p.waitForSelector('#final');
+      await answer(p); await p.waitForTimeout(400); await shot(p, name + '-9final'); await nextItem(p); await onItem(p, 2);
+      ok(name + ' item 2', /P051\/2/.test(p.url())); await sev(1); await p.goBack(); await p.waitForFunction(() => /P051\/1$/.test(location.hash)); await onItem(p, 1);
       ok(name + ' back keeps the answer', await p.getAttribute('[data-act=final][data-v=deducted]', 'aria-checked') === 'true');
       await p.goto(BASE + '/gc/final/?preview=1' + q + '#P051/12'); await p.reload(); await p.waitForSelector('#final'); ok(name + ' cannot skip ahead', /P051\/2$/.test(p.url()), p.url());
-      while (!(await p.$('#basisL'))) { await answer(p); await nextItem(p); await p.waitForSelector('#final'); }
+      await onItem(p, 2); const m = P.findIndex((x, i) => i > 0 && x.sev === 'minor'); ok(name + ' a major before the next minor', m > 1, m);
+      for (let i = 1; i < m; i++) { await onItem(p, i + 1); await sev(i); await answer(p); await nextItem(p); }
+      await onItem(p, m + 1); await sev(m);
       await p.click('[data-act=final][data-v=met]'); await p.click('[data-act=next]'); ok(name + ' minor needs the basis', (await p.textContent('#err')).length > 3);
       await p.evaluate(() => document.getElementById('final').scrollIntoView({ block: 'center' })); await shot(p, name + '-10minor'); await check(p, name + ' minor');
       await p.goto(BASE + '/gc/final/?preview=1' + q); await p.waitForSelector('.gf-pc'); ok(name + ' list shows progress', (await p.$$('.gf-st.prog')).length === 1); await shot(p, name + '-11list');
@@ -71,38 +98,122 @@ const RUN = {
     const sum = k => INDEX.patients.reduce((a, x) => a + x[k], 0); ok('every major + the chosen minors', sum('major') === 101 && sum('minor') === 53, [sum('major'), sum('minor')]);
     const errs = [], p = await page(br, { viewport: { width: 390, height: 800 } }, errs); await begin(p, '?preview=1'); let n = 0;
     const only = arg('patients'); for (const q of INDEX.patients.filter(x => !only || only.includes(x.id))) {
-      const d = JSON.parse(fs.readFileSync(path.join(__dirname, '../gc/final/data', q.id + '.json')));
+      const d = data(q.id);
       ok(q.id + ' items = index', JSON.stringify(d.items.map(x => x.id)) === JSON.stringify(q.items));
       await p.evaluate(([k, id, items]) => { const s = JSON.parse(localStorage.getItem(k)); s.pt[id] = { opened_at: new Date().toISOString(), ms: 0, j: {} }; items.forEach(i => { s.pt[id].j[i] = { final: 'met', basis: 'both', ok: true, rev: 1, sent: 1, ms: 0 }; }); localStorage.setItem(k, JSON.stringify(s)); }, [PKEY, q.id, q.items]);
       await p.goto(BASE + '/gc/final/?preview=1#' + q.id); await p.reload(); await p.waitForSelector('.lab-table');
+      const lb = await p.evaluate(() => ({ m: T2D.t('gf.model', { k: '@' }), c: T2D.t('gf.combo', { n: '#' }) }));
       for (const k of 'ABCD') { await p.click('.gf-tabs [data-k=' + k + ']'); await p.evaluate(() => document.querySelectorAll('details').forEach(x => { x.open = true; })); await check(p, q.id + ' model ' + k); ok(q.id + k + ' 56 answers', (await p.$$('.gf-qa')).length === 56); }
       for (let i = 0; i < d.items.length; i++) {
-        const x = d.items[i]; await p.evaluate(h => { location.hash = h; }, q.id + '/' + (i + 1)); await p.waitForFunction(s => document.getElementById('topProgress').textContent.includes(s) && document.getElementById('final'), ' ' + (i + 1) + '/');
+        const x = d.items[i]; await p.evaluate(h => { location.hash = h; }, q.id + '/' + (i + 1)); await onItem(p, i + 1);
+        const same = d.items.filter(y => y.m === x.m && y.c === x.c), want = lb.m.replace('@', x.m) + ' · ' + (x.c ? lb.c.replace('#', x.c) : 'Step 1') + (same.length > 1 ? ' ' + (same.indexOf(x) + 1) + '/' + same.length : '');
+        const got = await p.textContent('.gf-n small'); ok(x.id + ' group position', got === want, [got, want]);
         await p.evaluate(() => document.querySelectorAll('details').forEach(y => { y.open = true; }));
         const r = await p.evaluate(() => ({ v: [...document.querySelectorAll('.gf-r .gf-v')].map(e => e.className.replace('gf-v ', '')), q1: document.querySelectorAll('.gf-ans .q1,.gf-ans .q3').length, q2: document.querySelectorAll('.gf-ans .q2,.gf-ans .q3').length, cl: document.querySelectorAll('main .gf-cl li').length, ans: document.querySelector('.gf-ans').innerText }));
         ok(x.id + ' verdicts', r.v.join() === x.r.map(y => y.v).join(), r.v); ok(x.id + ' criterion', r.cl > 0);
         const u = d.models.find(m => m.k === x.m).units[x.c].ans[x.q]; ok(x.id + ' whole answer', r.ans.replace(/\s/g, '') === u.replace(/\s/g, ''));
         [0, 1].forEach(z => { const has = x.r[z].aq.some(a => u.replace(/\s/g, '').includes(a.q.replace(/\s/g, ''))); ok(x.id + ' quote ' + (z + 1), !has || r['q' + (z + 1)] > 0); });
+        const cl = await p.$$eval('.gf-why [data-act=cl]', a => a.map(e => e.dataset.k)), e = d.elements[x.el], ks = e.conds.concat(e.exempts).map(c => /[①-⑳]|\([가-하]\)/.exec(c.k)[0]);
+        const cited = x.r.flatMap(y => (y.why.replace(/\[[^\]]*\]/g, '').match(/\([가-하]\)(?!-\d)|[①-⑳](?!-\d)/g) || []).filter(k => ks.includes(k))); ok(x.id + ' every clause a reason names can be opened', cl.join() === cited.join(), [cl, cited]);
+        if (cl.length) { await p.click('.gf-why [data-act=cl]'); const o = await p.textContent('dialog[open]'); ok(x.id + ' the clause', o.includes(cl[0]) && o.length > 20, o.slice(0, 60)); await p.keyboard.press('Escape'); await p.waitForSelector('dialog', { state: 'detached' }); }
+        ok(x.id + ' label of the disagreement', (await p.textContent('.gf-sevline .muted')) === await tt(p, x.flip ? 'gf.sev.flipDef' : 'gf.sev.' + x.sev + 'Def'));
         await check(p, x.id); await p.click('[data-act=crit]'); await check(p, x.id + ' criterion'); await p.keyboard.press('Escape'); n++;
       }
     }
     ok('all items', n === INDEX.patients.filter(x => !only || only.includes(x.id)).reduce((a, x) => a + x.items.length, 0) && (only || n === 154), n); ok('no errors', !errs.length, errs); await p.context().close();
   },
+  async types(br) {
+    const T = INDEX.types; ok('six Types', T.map(x => x.id).join('') === 'ABCDEF', T.map(x => x.id));
+    for (const x of T) {
+      const sum = x.patients.reduce((a, id) => a + ptOf(id).items.length, 0); ok('Type ' + x.id + ' 2 patients, ' + SIZES[x.id] + ' items', x.patients.length === 2 && x.items === SIZES[x.id] && sum === x.items && x.patients.every(id => ptOf(id).type === x.id), [x, sum]);
+    }
+    const all = T.flatMap(x => x.patients); ok('each patient once', all.length === 12 && new Set(all).size === 12 && INDEX.patients.length === 12 && INDEX.patients.every(q => all.includes(q.id)), all);
+    ok('154 items', T.reduce((a, x) => a + x.items, 0) === 154);
+    for (const q of INDEX.patients) {
+      const d = data(q.id), want = ordered(d.items).map(x => x.id); ok(q.id + ' item order rule', JSON.stringify(q.items) === JSON.stringify(want) && JSON.stringify(d.items.map(x => x.id)) === JSON.stringify(want), [q.items, want]);
+      const seq = q.items.map(i => { const x = d.items.find(y => y.id === i); return x.m + x.c; }), runs = []; seq.forEach((k, i) => { if (i && seq[i - 1] === k) runs[runs.length - 1][1]++; else runs.push([k, 1]); });
+      ok(q.id + ' each combination together', new Set(runs.map(r => r[0])).size === runs.length, runs); ok(q.id + ' combinations never get smaller', runs.every((r, i) => !i || r[1] >= runs[i - 1][1]), runs);
+    }
+    const errs = [], p = await page(br, { viewport: { width: 320, height: 640 }, hasTouch: true }, errs);
+    for (const [v, want] of [['a', 'A'], ['b', 'B'], ['c', 'C'], ['d', 'D'], ['D', 'D'], ['e', 'E'], ['f', 'F'], ['z', ''], ['ab', '']]) {
+      await p.goto(BASE + '/gc/final/?preview=1&type=' + v); await p.waitForSelector('input[name=elig]');
+      const on = await p.$$eval('[data-act=pickType][aria-checked=true]', a => a.map(e => e.dataset.type).join()); ok('?type=' + v + ' preselects ' + (want || 'nothing'), on === want, on);
+    }
+    await p.click('label:has(input[name=elig][value=yes])'); await check(p, 'picker'); await shot(p, 'types-1picker');
+    await begin(p, '?preview=1', 'A');
+    const listIs = async (ty, n) => {
+      await listOf(p, ty.id); ok(ty.id + ' cards', (await cards(p)).join() === ty.patients.join(), await cards(p));
+      ok(ty.id + ' progress', (await p.textContent('.gf-lh p')).includes(n + '/' + ty.items), await p.textContent('.gf-lh p'));
+      const o = await p.$$eval('[data-act=toType]', a => a.map(e => e.dataset.type).join('')); ok(ty.id + ' five other Types', o === 'ABCDEF'.replace(ty.id, ''), o);
+    };
+    await listIs(tyOf('A'), 0); await check(p, 'list A'); await shot(p, 'types-2list');
+    for (const x of 'BCDEFA') { await p.click('[data-act=toType][data-type=' + x + ']'); await listIs(tyOf(x), 0); }
+    const [a1, d1] = [tyOf('A').patients[0], tyOf('D').patients[0]];
+    await p.click('.gf-pc[href="#' + a1 + '"]'); await p.waitForSelector('.lab-table'); await p.click('[data-act=judge]'); await onItem(p, 1); await answer(p); await nextItem(p); await onItem(p, 2);
+    await p.evaluate(() => { location.hash = ''; }); await listIs(tyOf('A'), 1);
+    await p.click('[data-act=toType][data-type=D]'); await listIs(tyOf('D'), 0); ok('the button of A shows its progress', (await p.textContent('[data-act=toType][data-type=A] small')) === '1/26');
+    await p.click('.gf-pc[href="#' + d1 + '"]'); await p.waitForSelector('.lab-table'); await p.click('[data-act=judge]'); await onItem(p, 1); await answer(p); await nextItem(p); await onItem(p, 2);
+    await p.evaluate(() => { location.hash = ''; }); await listIs(tyOf('D'), 1);
+    await p.click('[data-act=toType][data-type=A]'); await listIs(tyOf('A'), 1); ok('card in progress after switching back', (await p.$$('.gf-st.prog')).length === 1);
+    await jump(p, a1, 1); ok('answer kept after switching Types', await p.getAttribute('[data-act=final][data-v=deducted]', 'aria-checked') === 'true');
+    const sid = await p.evaluate(k => JSON.parse(localStorage.getItem(k)).session_id, PKEY);
+    await p.evaluate(() => { location.hash = 'P004'; }); await p.waitForFunction(() => (document.querySelector('.pt-id') || {}).textContent === 'P004');
+    await p.evaluate(() => { location.hash = 'P051'; }); await p.waitForFunction(() => (document.querySelector('.pt-id') || {}).textContent === 'P051');
+    await p.click('[data-act=list]'); await listOf(p, 'F'); ok('a hash of another Type\'s patient moves to that Type', (await cards(p)).join() === tyOf('F').patients.join(), await cards(p));
+    await jump(p, 'P020', 1); await p.click('[data-act=prev]'); await p.waitForSelector('.lab-table'); await p.click('[data-act=list]'); await listIs(tyOf('D'), 1);
+    ok('same session across Types', await p.evaluate(k => JSON.parse(localStorage.getItem(k)).session_id, PKEY) === sid);
+    // finished notices: one patient, one Type, all six
+    const finish = async id => { const n = ptOf(id).items.length; await jump(p, id, n); await answer(p); await p.click('[data-act=next]'); await p.waitForSelector('.gf-pc'); await p.waitForSelector('.notice.info'); return p.textContent('.notice.info'); };
+    await p.click('[data-act=toType][data-type=B]'); await listOf(p, 'B');
+    const [b1, b2] = tyOf('B').patients;
+    await fill(p, [b1], b1); let note = await finish(b1); ok('patient finished notice', note === await tt(p, 'gf.list.done', { p: b1 }), note);
+    await fill(p, [b1, b2], b2); note = await finish(b2); ok('Type finished notice', note === await tt(p, 'gf.list.typeDone', { t: 'B' }), note);
+    ok('Type heading done', (await p.textContent('.gf-lh p')) === await tt(p, 'gf.list.st.done')); await check(p, 'type done'); await shot(p, 'types-3typedone');
+    await p.click('[data-act=toType][data-type=C]'); await listOf(p, 'C'); ok('B marked done among the other Types', (await p.textContent('[data-act=toType][data-type=B] small')).startsWith('✓'));
+    const last = tyOf('C').patients[1]; await fill(p, all, last); note = await finish(last); ok('all six finished notice', note === await tt(p, 'gf.list.allDone'), note); await shot(p, 'types-4alldone');
+    ok('no errors', !errs.length, errs); await p.context().close();
+  },
+  async resume(br) {
+    const errs = [], p = await page(br, { viewport: { width: 320, height: 640 }, hasTouch: true }, errs); await begin(p, '?preview=1', 'A');
+    const tab = async (h) => { const q = await p.context().newPage(); q.setDefaultTimeout(8000); q.on('pageerror', e => errs.push(String(e))); await q.route(/jsdelivr/, r => r.abort()); await q.goto(BASE + '/gc/final/?preview=1' + (h || '')); await q.waitForSelector(h ? '#final' : '.gf-pc, input[name=elig]'); return q; };
+    const asked = q => q.$$eval('dialog[open]', a => a.filter(d => d.querySelector('[data-act=resume]')).length);
+    let q = await tab(); ok('nothing opened yet: not asked', await asked(q) === 0); await q.close();
+    const a1 = tyOf('A').patients[0]; await jump(p, a1, 1); await answer(p); await nextItem(p); await onItem(p, 2);
+    ok('the tab in use is not asked', await asked(p) === 0);
+    q = await tab(); ok('new tab: asked once', await asked(q) === 1 && (await q.$$('dialog')).length === 1);
+    const txt = await q.textContent('dialog'); ok('the question names the Type and progress', txt.includes(await tt(q, 'gf.ask.q')) && txt.includes('Type A') && txt.includes('1/26'), txt); await check(q, 'ask'); await shot(q, 'resume-1ask');
+    await q.click('[data-act=resume]'); await q.waitForSelector('dialog', { state: 'detached' }); ok('resume keeps the progress', (await q.textContent('.gf-lh p')).includes('1/26') && (await q.$$('.gf-st.prog')).length === 1);
+    await q.reload(); await q.waitForSelector('.gf-pc'); ok('same tab reload: not asked', await asked(q) === 0);
+    await jump(q, a1, 1); await q.reload(); await q.waitForSelector('#final'); ok('reload on an item: not asked, answer kept', await asked(q) === 0 && await q.getAttribute('[data-act=final][data-v=deducted]', 'aria-checked') === 'true'); await q.close();
+    q = await tab('#' + a1 + '/1'); ok('new tab on an item: asked', await asked(q) === 1); await q.click('[data-act=resume]'); await q.waitForSelector('dialog', { state: 'detached' }); ok('resume stays on the item', q.url().endsWith('#' + a1 + '/1') && await q.getAttribute('[data-act=final][data-v=deducted]', 'aria-checked') === 'true'); await q.close();
+    q = await p.context().newPage(); q.setDefaultTimeout(8000); await q.route(/jsdelivr/, r => r.abort()); await q.goto(BASE + '/gc/final/?preview=1&type=E'); await q.waitForSelector('dialog[open]');
+    ok('a link to another Type: the question names the Type in progress', /Type A · 1\/26/.test(await q.textContent('dialog'))); await q.click('[data-act=resume]'); await listOf(q, 'E'); await q.click('[data-act=toType][data-type=A]'); await listOf(q, 'A'); ok('its answers are kept', (await q.textContent('.gf-lh p')).includes('1/26')); await q.reload(); await listOf(q, 'A'); ok('reload stays on the chosen Type', true); await q.close();
+    q = await tab(); await q.click('dialog [data-act=restart]'); await q.waitForSelector('[data-act=restartYes]'); await check(q, 'ask confirm'); await q.click('dialog [data-act=close]'); await q.waitForSelector('dialog', { state: 'detached' });
+    ok('cancelled start over keeps the answers', await q.evaluate(k => Object.values(localStorage.getItem(k) ? JSON.parse(localStorage.getItem(k)).pt : {}).some(x => Object.values(x.j).some(j => j.ok)), PKEY)); await q.close();
+    q = await tab(); await q.click('dialog [data-act=restart]'); ok('start over asks to confirm', await q.isVisible('[data-act=restartYes]') && await q.evaluate(k => localStorage.getItem(k) !== null, PKEY)); await q.click('[data-act=restartYes]'); await q.waitForSelector('input[name=elig]');
+    ok('start over: blank start screen', await q.evaluate(k => localStorage.getItem(k) === null && !document.querySelector('dialog') && !document.querySelector('#evName').value && !document.querySelector('main input:checked') && !document.querySelector('[data-act=pickType][aria-checked=true]'), PKEY));
+    await p.waitForSelector('input[name=elig]'); await q.reload(); await q.waitForSelector('input[name=elig]'); ok('nothing to ask afterwards', await asked(q) === 0);
+    ok('no errors', !errs.length, errs); await p.context().close();
+  },
   async backend(br) {
-    const errs = [], p = await page(br, devices['iPhone 13'], errs); await begin(p, '?test=1'); await p.waitForTimeout(800);
-    const sid0 = await p.evaluate(k => JSON.parse(localStorage.getItem(k)).session_id, KEY); let F = table((await sheets(p)).GC_FinalPatients).filter(r => r.SessionId === sid0); ok('start = one row', F.length === 1 && F[0].Patient === '' && F[0].IsTest === true, F); ok('profile columns', !!F[0].Eval_board_years, F[0]);
+    const errs = [], p = await page(br, devices['iPhone 13'], errs); await begin(p, '?test=1', 'D'); await p.waitForTimeout(800);
+    const sid0 = await p.evaluate(k => JSON.parse(localStorage.getItem(k)).session_id, KEY); let F = table((await sheets(p)).GC_FinalPatients).filter(r => r.SessionId === sid0); ok('start = one row', F.length === 1 && F[0].Patient === '' && F[0].IsTest === true, F); ok('profile columns', !!F[0].Eval_board_years, F[0]); ok('start row has the Type', F[0].Type === 'D', F[0].Type);
     await p.click('.gf-pc[href="#P054"]'); await p.waitForSelector('.lab-table'); await p.click('[data-act=judge]'); const n = INDEX.patients.find(x => x.id === 'P054').items.length;
-    for (let i = 0; i < n; i++) { await p.waitForSelector('#final'); await p.waitForTimeout(i ? 120 : 1600); await answer(p); if (i === 1) await p.fill('#note', '=의견 "시험"'); await nextItem(p); }
-    await p.waitForSelector('.gf-pc'); ok('done mark', (await p.$$('.gf-st.done')).length === 1); await p.waitForFunction(k => { const s = JSON.parse(localStorage.getItem(k)); return Object.values(s.pt.P054.j).every(j => j.sent === j.rev); }, KEY, { timeout: 15000 });
+    for (let i = 0; i < n; i++) { await onItem(p, i + 1); await p.waitForTimeout(i ? 120 : 1600); await answer(p); if (i === 1) await p.fill('#note', '=의견 "시험"'); await nextItem(p); }
+    await p.waitForSelector('.gf-pc'); ok('patient finished notice', (await p.textContent('.notice.info')) === await tt(p, 'gf.list.done', { p: 'P054' })); ok('done mark', (await p.$$('.gf-st.done')).length === 1); await p.waitForFunction(k => { const s = JSON.parse(localStorage.getItem(k)); return Object.values(s.pt.P054.j).every(j => j.sent === j.rev); }, KEY, { timeout: 15000 });
     await p.waitForTimeout(600); let s = await sheets(p), sid = await p.evaluate(k => JSON.parse(localStorage.getItem(k)).session_id, KEY), R = table(s.GC_Final).filter(r => r.SessionId === sid);
     ok('one row per item', R.length === n && new Set(R.map(r => r.ItemId)).size === n, R.length); ok('final verdict', R.every(r => r.FinalVerdict_code === 'deducted')); ok('basis only for minor', R.every(r => (r.Disagreement === 'Minor') === (r.BasisRight_code === 'second')));
     ok('comment', R.some(r => r.Comment === '=의견 "시험"'), R.map(r => r.Comment)); ok('time', R.every(r => r.ActiveSec !== '' && r.ActiveSec >= 0.1), R.map(r => r.ActiveSec)); ok('time up to the answer', R.some(r => r.ActiveSec >= 1.5)); ok('agrees', R.filter(r => r.Disagreement === 'Major').every(r => /first|second/.test(r.AgreesWith)));
-    F = table(s.GC_FinalPatients).filter(r => r.SessionId === sid); ok('patient row', F.length === 1 && F[0].Patient === 'P054' && F[0].ItemsDone === n && !!F[0].FinishedAt, F); ok('other GC sheets untouched', !table(s.GC_Judgments).some(r => r.SessionId === sid) && !table(s.GC_Sessions).some(r => r.SessionId === sid));
+    F = table(s.GC_FinalPatients).filter(r => r.SessionId === sid); ok('Type column', R.every(r => r.Type === 'D') && F[0].Type === 'D', [R[0] && R[0].Type, F[0] && F[0].Type]); ok('patient row', F.length === 1 && F[0].Patient === 'P054' && F[0].ItemsDone === n && !!F[0].FinishedAt, F); ok('other GC sheets untouched', !table(s.GC_Judgments).some(r => r.SessionId === sid) && !table(s.GC_Sessions).some(r => r.SessionId === sid));
     await p.goto(BASE + '/gc/final/?test=1#P054/1'); await p.reload(); await p.waitForSelector('#final'); await p.click('[data-act=final][data-v=met]'); await p.waitForTimeout(2500);
     await p.click('#note'); await p.keyboard.type('나감'); await p.goto('about:blank'); await p.waitForTimeout(700); ok('a comment typed just before leaving is sent', table((await sheets(p)).GC_Final).some(r => r.SessionId === sid && /나감/.test(r.Comment)));
     R = table((await sheets(p)).GC_Final).filter(r => r.SessionId === sid); ok('a changed answer replaces the row', R.length === n && R.filter(r => r.FinalVerdict_code === 'met').length === 1 && R.find(r => r.FinalVerdict_code === 'met').Changes === 1);
     await p.request.get(BASE + '/__gcsummary?tests=1'); const sum = (await sheets(p)).GC_FinalSummary; ok('summary', !!sum && sum.some(r => String(r[0]).startsWith('[5]')), sum && sum.length);
-    await p.goto(BASE + '/gc/final/?test=1'); await p.waitForSelector('.gf-pc'); await p.click('[data-act=restart]'); await p.click('[data-act=restartYes]'); await p.waitForSelector('input[name=elig]'); ok('blank after a new start', (await p.inputValue('#evName')) === ''); ok('no errors', !errs.length, errs); await p.context().close();
+    const d0 = a => { const i = a.findIndex(r => String(r[0]).startsWith('[0]')); return i < 0 ? [] : a.slice(i + 1, i + 9).find(r => r[0] === 'D') || []; }, D = d0(sum);
+    const got = new Set(table((await sheets(p)).GC_Final).filter(r => tyOf('D').patients.includes(r.Patient)).map(r => r.ItemId)).size;
+    ok('summary [0] row of the Type', D[1] === tyOf('D').patients.join(' · ') && D[2] === 29 && got >= n && D[3] === got && D[4] === Math.round(1000 * got / 29) / 10 + '%' && D[5] >= 1 && D[6] === 0, [D, got]);
+    await p.request.get(BASE + '/__gcsummary'); const E = d0((await sheets(p)).GC_FinalSummary); ok('summary [0] leaves test answers out', E[3] === 0 && E[5] === 0, E);
+    await p.goto(BASE + '/gc/final/?test=1'); await p.waitForSelector('.gf-pc'); ok('same tab: no resume question', !(await p.$('dialog'))); await p.click('[data-act=restart]'); await p.click('[data-act=restartYes]'); await p.waitForSelector('input[name=elig]'); ok('blank after a new start', (await p.inputValue('#evName')) === '' && !(await p.$('main input:checked')) && !(await p.$('[data-act=pickType][aria-checked=true]'))); ok('no errors', !errs.length, errs); await p.context().close();
   },
   async old(br) {
     const errs = [], p = await page(br, { viewport: { width: 390, height: 800 } }, errs); let on = true;

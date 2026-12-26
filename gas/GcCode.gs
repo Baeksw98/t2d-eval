@@ -49,7 +49,7 @@
  *      ③ [배포] → [배포 관리] → 지금 쓰는 배포(2026-12-05 에 만든 v8 배포, 사이트 gc/gc-config.js ENDPOINT 의 URL)의 ✏️(수정)
  *      ④ 버전: '새 버전' → [배포]   ※ [새 배포]는 누르지 마세요 — 웹 앱 URL 이 바뀌어 사이트가 응답을 보내지 못합니다.
  *         같은 배포 · 같은 웹 앱 URL 이라 사이트 설정은 바꾸지 않아도 됩니다.
- *      ⑤ 웹 앱 URL(…/exec)을 브라우저 주소창에 열어 "backend":"2026-12-27.gc-backend-v10" 이 보이는지 확인
+ *      ⑤ 웹 앱 URL(…/exec)을 브라우저 주소창에 열어 "backend":"2026-12-27.gc-backend-v10.1" 이 보이는지 확인
  *    (v9.2 = v9 + 요약 규칙: 「처음부터 다시 하기」의 대체는 같은 전문의일 때만 · [0] 의 기기 수 = DeviceId 수 · [1] 참여율은 대체된
  *     세션을 빼고 셈 + 같은 응답(msg_id)을 다시 받으면 GC_Raw 에 한 번만 적음, 2026-12-06. v9.3 = v9.2 + 세트 v7 판정 화면 v7.1
  *     (PI 2026-12-07: 판정마다 질문 1 AI 채점 → 질문 2 AI 감사, 전문의 판정 = 질문 1 → RaterAgree … 칸에 기록, VerdictSource q1,
@@ -90,7 +90,7 @@
 // GC 응답 스프레드시트 ID. 비워 두면 setup 이 새 스프레드시트를 만들고 그 ID 를 스크립트 속성(GC_SPREADSHEET_ID)에 저장합니다.
 var GC_SPREADSHEET_ID = "";
 var GC_SPREADSHEET_NAME = '가이드라인 부합도 검증 (GC) 응답';
-var GC_BACKEND_VERSION = '2026-12-27.gc-backend-v10';
+var GC_BACKEND_VERSION = '2026-12-27.gc-backend-v10.1';
 
 // ============================================================
 // HTTP ENTRY POINTS
@@ -3428,26 +3428,40 @@ function gcCbCheckDefs_(a, V) {
  *   GC_FinalPatients  세션 × 환자 1행 (자료를 본 시간 · 진행 · 마친 시각)
  *   GC_FinalSummary   buildGcSummary 가 함께 만듦 (테스트 응답 제외)
  * CDSS 이름은 사이트에도 시트에도 없다: Letter(모델 A–D)는 환자마다 다르며, 연구진은 ItemId(예: P004-Major-1)로 원자료와 잇는다.
+ * 한 평가자가 한 Type(환자 2명)을 맡는다 → 요약 [0] 이 Type 마다 어느 문항까지 전문의가 확정했는지 센다.
+ * 연구진 이름(CA 와 같은 목록 · 스크립트 속성 TEST_NAMES)으로 보낸 답은 테스트로 저장한다.
  * 다른 GC 시트(GC_Sessions · GC_Judgments …)는 건드리지 않는다.
  */
 var GC_FINAL_SHEET = { ITEMS: 'GC_Final', PTS: 'GC_FinalPatients', SUM: 'GC_FinalSummary' };
 var GC_FINAL_V = { deducted: '감점', met: '감점 없음' };
 var GC_FINAL_B = { first: '첫 번째', second: '두 번째', both: '둘 다', neither: '둘 다 아님' };
 
+// Type → 환자 → 문항 수 (사이트 gc/final/data/index.json 과 같음: tools/test_gc.js 가 확인)
+var GC_FINAL_PLAN = {
+  A: { P014: 9, P004: 17 },
+  B: { P006: 5, P011: 19 },
+  C: { P194: 12, P010: 15 },
+  D: { P054: 14, P020: 15 },
+  E: { P029: 7, P027: 18 },
+  F: { P196: 5, P051: 18 }
+};
+function gcFinalType_(pid) { return Object.keys(GC_FINAL_PLAN).filter(function (t) { return GC_FINAL_PLAN[t][pid]; })[0] || ''; }
+
 function gcFinalHeaders_() {
-  return ['ServerUpdatedAt', 'SessionId', 'IsTest', 'EvaluatorCode', 'EvaluatorName', 'ItemId', 'Patient', 'Disagreement', 'Letter', 'Combination',
+  return ['ServerUpdatedAt', 'SessionId', 'IsTest', 'EvaluatorCode', 'EvaluatorName', 'ItemId', 'Type', 'Patient', 'Disagreement', 'Letter', 'Combination',
     'Element', 'Question', 'FirstVerdict', 'SecondVerdict', 'FinalVerdict', 'FinalVerdict_code', 'AgreesWith', 'BasisRight', 'BasisRight_code',
     'Comment', 'ActiveSec', 'Changes', 'DecidedAt', 'OpenedRecord', 'OpenedAnswers', 'OpenedRx', 'OpenedCriterion', 'OpenedEvidence1', 'OpenedEvidence2',
     'Rev', 'SetId', 'DataVersion', 'UiLang', 'AppVersion', 'BackendVersion'];
 }
 function gcFinalPtHeaders_() {
-  return ['ServerUpdatedAt', 'SessionId', 'IsTest', 'EvaluatorCode', 'EvaluatorName', 'EvaluatorId', 'Patient', 'ItemsTotal', 'ItemsDone', 'MaterialSec',
+  return ['ServerUpdatedAt', 'SessionId', 'IsTest', 'EvaluatorCode', 'EvaluatorName', 'EvaluatorId', 'Type', 'Patient', 'ItemsTotal', 'ItemsDone', 'MaterialSec',
     'OpenedAt', 'FinishedAt', 'SetId', 'StartedAt', 'ConsentVersion', 'ConsentAt', 'DeviceId', 'FormFactor', 'Src', 'Site', 'Wave', 'UiLang', 'AppVersion', 'BackendVersion'];
 }
 function gcFinalNum_(v) { var n = Number(v); return v === '' || v === null || v === undefined || !isFinite(n) ? '' : n; }
 
 /** 요청 1건 (action gc_final): 판정 여러 개 + 환자별 진행. 저장한 판정 수를 돌려준다. */
 function gcFinalHandle_(ss, db, p) {
+  if (isTestName_((p.evaluator || {}).name)) p.is_test = true;
   var ev = p.evaluator || {}, en = p.entry || {}, cs = p.consent || {}, code = gcEvaluatorCode_(p), at = new Date(), n = 0;
   var evc = gcEvalCols_(p), prof = {};
   Object.keys(evc).forEach(function (k) { if (k.indexOf('Eval_') === 0) prof[k] = evc[k]; });
@@ -3462,7 +3476,7 @@ function gcFinalHandle_(ss, db, p) {
       var o = x.opened || {}, f = x.final;
       tWrite_(t, idx, {
         ServerUpdatedAt: at, SessionId: p.session_id, IsTest: !!p.is_test, EvaluatorCode: code, EvaluatorName: short_(ev.name, 80), ItemId: x.item_id,
-        Patient: String(x.item_id).slice(0, 4), Disagreement: x.sev === 'major' ? 'Major' : 'Minor', Letter: short_(x.model, 2), Combination: gcFinalNum_(x.combo),
+        Type: gcFinalType_(String(x.item_id).slice(0, 4)), Patient: String(x.item_id).slice(0, 4), Disagreement: x.sev === 'major' ? 'Major' : 'Minor', Letter: short_(x.model, 2), Combination: gcFinalNum_(x.combo),
         Element: short_(x.element, 20), Question: short_(x.question, 8), FirstVerdict: GC_FINAL_V[x.v1] || '', SecondVerdict: GC_FINAL_V[x.v2] || '',
         FinalVerdict: GC_FINAL_V[f], FinalVerdict_code: f, AgreesWith: f === x.v1 ? (f === x.v2 ? 'both' : 'first') : f === x.v2 ? 'second' : 'neither',
         BasisRight: GC_FINAL_B[x.basis] || '', BasisRight_code: GC_FINAL_B[x.basis] ? x.basis : '', Comment: short_(x.note, 1000),
@@ -3484,7 +3498,7 @@ function gcFinalHandle_(ss, db, p) {
     if (i >= 0 && Number(tGet_(u, i, 'ItemsDone')) > Number(x.done)) return;
     tWrite_(u, i, Object.assign({
       ServerUpdatedAt: at, SessionId: p.session_id, IsTest: !!p.is_test, EvaluatorCode: code, EvaluatorName: short_(ev.name, 80), EvaluatorId: short_(p.evaluator_id, 40),
-      Patient: id, ItemsTotal: gcFinalNum_(x.total), ItemsDone: gcFinalNum_(x.done), MaterialSec: sec_(x.material_ms), OpenedAt: short_(x.opened_at, 40), FinishedAt: short_(x.finished_at, 40),
+      Type: id ? gcFinalType_(id) : /^[A-Z]$/.test(String(p.type)) ? p.type : '', Patient: id, ItemsTotal: gcFinalNum_(x.total), ItemsDone: gcFinalNum_(x.done), MaterialSec: sec_(x.material_ms), OpenedAt: short_(x.opened_at, 40), FinishedAt: short_(x.finished_at, 40),
       SetId: setId_(p.set_id), StartedAt: short_(p.started_at, 40), ConsentVersion: short_(cs.version), ConsentAt: short_(cs.at, 40), DeviceId: short_(p.device_id, 40),
       FormFactor: short_((p.device || {}).form_factor, 20), Src: short_(en.src), Site: short_(en.site), Wave: short_(en.wave), UiLang: uiLang_(p.ui_lang),
       AppVersion: short_(p.app_version, 80), BackendVersion: GC_BACKEND_VERSION
@@ -3494,7 +3508,7 @@ function gcFinalHandle_(ss, db, p) {
   return n;
 }
 
-/** GC_FinalSummary: [1] 평가자 × 진행 · [2] 최종 판정이 어느 AI 와 같은가 · [3] 경미한 불일치의 근거 · [4] 둘 이상 판정한 문항의 일치 · [5] 환자별 */
+/** GC_FinalSummary: [0] Type 마다 확정한 문항 · [1] 평가자 × 진행 · [2] 최종 판정이 어느 AI 와 같은가 · [3] 경미한 불일치의 근거 · [4] 둘 이상 판정한 문항의 일치 · [5] 환자별 */
 function gcFinalSummary_(ss, includeTests) {
   if (!ss.getSheetByName(GC_FINAL_SHEET.ITEMS)) return null;
   var keep = function (r) { return includeTests || !isTrue_(r.IsTest); };
@@ -3510,6 +3524,17 @@ function gcFinalSummary_(ss, includeTests) {
   var cnt = function (l, f) { return l.filter(f).length; }, head = function (a) { bold.push(rows.length); rows.push(a); };
   var uniq = function (l, k) { var s = {}; l.forEach(function (r) { s[r[k]] = 1; }); return Object.keys(s).filter(function (x) { return x; }).sort(); };
   head(['가이드라인 부합도 최종 판정 — 요약', includeTests ? '(테스트 포함)' : '', new Date().toISOString()]);
+  rows.push(['']);
+  head(['[0] Type', '환자', '문항', '전문의가 확정한 문항', '%', '시작한 평가자', '두 환자를 모두 마친 평가자']);
+  var tot = 0, got = 0;
+  Object.keys(GC_FINAL_PLAN).forEach(function (t) {
+    var ps = Object.keys(GC_FINAL_PLAN[t]), n = ps.reduce(function (a, p) { return a + GC_FINAL_PLAN[t][p]; }, 0), l = R.filter(function (r) { return ps.indexOf(r.Patient) >= 0; });
+    var k = uniq(l, 'ItemId').length, fin = {};
+    P.forEach(function (r) { if (ps.indexOf(r.Patient) >= 0 && r.FinishedAt) (fin[r.EvaluatorCode] = fin[r.EvaluatorCode] || {})[r.Patient] = 1; });
+    tot += n; got += k;
+    rows.push([t, ps.join(' · '), n, k, pct(k, n), uniq(P.filter(function (r) { return r.Type === t; }), 'EvaluatorCode').length, Object.keys(fin).filter(function (c) { return Object.keys(fin[c]).length === ps.length; }).length]);
+  });
+  rows.push(['합계', '', tot, got, pct(got, tot)]);
   rows.push(['']);
   head(['[1] 평가자', '판정 수', '주요', '경미', '마친 환자', '판정 1건 중앙값(초)']);
   uniq(P.concat(R), 'EvaluatorCode').forEach(function (c) {
@@ -4359,7 +4384,7 @@ function gcCbPilotDefs_(a, V, CUM) {
 // ============================================================
 // SHARED HELPERS — copied by tools/build_gas.py from the CA sources (gas/src/*.gs), only the ones GC uses.
 // Do not edit here: change gas/src/*.gs (CA) or gas/gc/*.gs (GC) and re-run `python3 tools/build_gas.py`.
-// core.gs: 31; summary.gs: 37
+// core.gs: 37; summary.gs: 37
 // ============================================================
 var SHEET = {
   RESP: 'Responses',
@@ -4400,6 +4425,35 @@ function uiLangs_(a) { return Array.isArray(a) ? a.map(uiLang_).filter(function 
 function setId_(v) {
   var s = String(v == null ? '' : v).trim();
   return /^[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$/.test(s) ? s : '';
+}
+
+var TEST_NAME_HASHES = ['597b4d223664fc31', '47fa054952fa320f', '9c6b9b1b1627f312', 'dc7c811b9561739d'];
+
+var testNameCache_ = null;
+
+function normName_(v) { return String(v == null ? '' : v).replace(/\s+/g, '').toLowerCase(); }
+
+function sha256Hex_(s) {
+  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8);
+  return bytes.map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
+}
+
+function testNameSet_() {
+  if (testNameCache_) return testNameCache_;
+  var o = { hash: {}, name: {} };
+  TEST_NAME_HASHES.forEach(function (h) { o.hash[h] = 1; });
+  var extra = '';
+  try { extra = PropertiesService.getScriptProperties().getProperty('TEST_NAMES') || ''; } catch (eP) { extra = ''; }
+  String(extra).split(/[,;\n]/).forEach(function (x) { x = normName_(x); if (x) o.name[x] = 1; });
+  testNameCache_ = o;
+  return o;
+}
+
+function isTestName_(name) {
+  var n = normName_(name);
+  if (!n) return false;
+  var s = testNameSet_();
+  return s.name[n] === 1 || s.hash[sha256Hex_(n).slice(0, 16)] === 1;
 }
 
 /** 시트를 가져오거나 만들고, 필요한 헤더가 모두 있도록 보장(누락된 헤더는 오른쪽 끝에 추가). */

@@ -1,30 +1,81 @@
 {
  "set_id": "v12",
+ "types": [
+  {
+   "id": "A",
+   "patients": [
+    "P014",
+    "P004"
+   ],
+   "items": 26
+  },
+  {
+   "id": "B",
+   "patients": [
+    "P006",
+    "P011"
+   ],
+   "items": 24
+  },
+  {
+   "id": "C",
+   "patients": [
+    "P194",
+    "P010"
+   ],
+   "items": 27
+  },
+  {
+   "id": "D",
+   "patients": [
+    "P054",
+    "P020"
+   ],
+   "items": 29
+  },
+  {
+   "id": "E",
+   "patients": [
+    "P029",
+    "P027"
+   ],
+   "items": 25
+  },
+  {
+   "id": "F",
+   "patients": [
+    "P196",
+    "P051"
+   ],
+   "items": 23
+  }
+ ],
  "patients": [
   {
    "id": "P004",
+   "type": "A",
    "demographics": "50세 여성 (아시아인)",
-   "v": "v12.14ba399c",
+   "v": "v12.3c189514",
    "major": 10,
    "minor": 7,
    "items": [
     "P004-Major-1",
-    "P004-Major-2",
-    "P004-Major-3",
-    "P004-Major-4",
-    "P004-Major-5",
-    "P004-Major-6",
-    "P004-Major-8",
-    "P004-Major-7",
     "P004-Major-9",
+    "P004-Major-3",
+    "P004-Major-8",
+    "P004-Minor-4",
+    "P004-Minor-25",
+    "P004-Minor-5",
+    "P004-Minor-24",
+    "P004-Minor-21",
     "P004-Major-10",
     "P004-Minor-6",
-    "P004-Minor-4",
-    "P004-Minor-5",
-    "P004-Minor-21",
-    "P004-Minor-24",
-    "P004-Minor-25",
-    "P004-Minor-30"
+    "P004-Major-6",
+    "P004-Major-7",
+    "P004-Minor-30",
+    "P004-Major-2",
+    "P004-Major-4",
+    "P004-Major-5"
    ],
    "meds": [
     "Metformin 1000mg 하루 2회",
@@ -43,16 +94,17 @@
   },
   {
    "id": "P006",
+   "type": "B",
    "demographics": "40세 남성 (아시아인)",
-   "v": "v12.cf8b4494",
+   "v": "v12.c3bb3aad",
    "major": 3,
    "minor": 2,
    "items": [
-    "P006-Major-1",
-    "P006-Major-2",
-    "P006-Major-3",
     "P006-Minor-16",
-    "P006-Minor-15"
+    "P006-Minor-15",
+    "P006-Major-3",
+    "P006-Major-1",
+    "P006-Major-2"
    ],
    "meds": [
     "Metformin 1000mg 하루 2회",
@@ -69,24 +121,25 @@
   },
   {
    "id": "P010",
+   "type": "C",
    "demographics": "58세 남성 (아시아인)",
-   "v": "v12.0eec0f0f",
+   "v": "v12.aede96b1",
    "major": 10,
    "minor": 5,
    "items": [
+    "P010-Major-5",
+    "P010-Major-8",
+    "P010-Major-10",
+    "P010-Major-7",
+    "P010-Minor-23",
+    "P010-Major-4",
+    "P010-Major-6",
     "P010-Major-1",
     "P010-Major-2",
     "P010-Major-3",
-    "P010-Major-4",
-    "P010-Major-5",
-    "P010-Major-6",
-    "P010-Major-7",
-    "P010-Major-8",
     "P010-Major-9",
-    "P010-Major-10",
     "P010-Minor-18",
     "P010-Minor-22",
-    "P010-Minor-23",
     "P010-Minor-24",
     "P010-Minor-29"
    ],
@@ -107,30 +160,31 @@
   },
   {
    "id": "P011",
+   "type": "B",
    "demographics": "61세 남성 (아시아인)",
-   "v": "v12.3479af6b",
+   "v": "v12.64d30d1a",
    "major": 16,
    "minor": 3,
    "items": [
-    "P011-Major-1",
-    "P011-Major-2",
-    "P011-Major-3",
-    "P011-Major-5",
-    "P011-Major-4",
-    "P011-Major-6",
-    "P011-Major-7",
-    "P011-Major-8",
-    "P011-Major-9",
     "P011-Major-10",
+    "P011-Major-16",
+    "P011-Major-1",
+    "P011-Minor-3",
+    "P011-Major-7",
+    "P011-Major-4",
+    "P011-Minor-12",
+    "P011-Major-6",
+    "P011-Major-13",
+    "P011-Major-2",
+    "P011-Major-8",
+    "P011-Major-3",
+    "P011-Major-14",
+    "P011-Minor-11",
     "P011-Major-11",
     "P011-Major-12",
-    "P011-Major-13",
-    "P011-Major-15",
-    "P011-Major-14",
-    "P011-Major-16",
-    "P011-Minor-3",
-    "P011-Minor-11",
-    "P011-Minor-12"
+    "P011-Major-5",
+    "P011-Major-9",
+    "P011-Major-15"
    ],
    "meds": [
     "Metformin 1000mg 하루 2회",
@@ -147,19 +201,20 @@
   },
   {
    "id": "P014",
+   "type": "A",
    "demographics": "60세 여성 (아시아인)",
-   "v": "v12.415275bf",
+   "v": "v12.eb4c28a3",
    "major": 2,
    "minor": 7,
    "items": [
-    "P014-Major-1",
-    "P014-Major-2",
-    "P014-Minor-3",
-    "P014-Minor-5",
-    "P014-Minor-6",
-    "P014-Minor-7",
-    "P014-Minor-27",
     "P014-Minor-28",
+    "P014-Minor-6",
+    "P014-Major-2",
+    "P014-Major-1",
+    "P014-Minor-5",
+    "P014-Minor-27",
+    "P014-Minor-3",
+    "P014-Minor-7",
     "P014-Minor-31"
    ],
    "meds": [
@@ -178,26 +233,27 @@
   },
   {
    "id": "P020",
+   "type": "D",
    "demographics": "45세 남성 (아시아인)",
-   "v": "v12.fc4f05ee",
+   "v": "v12.1842b27d",
    "major": 9,
    "minor": 6,
    "items": [
-    "P020-Major-1",
-    "P020-Major-2",
-    "P020-Major-3",
-    "P020-Major-4",
-    "P020-Major-5",
-    "P020-Major-6",
-    "P020-Major-7",
-    "P020-Major-8",
-    "P020-Major-9",
-    "P020-Minor-1",
-    "P020-Minor-3",
-    "P020-Minor-4",
     "P020-Minor-6",
     "P020-Minor-5",
-    "P020-Minor-40"
+    "P020-Minor-3",
+    "P020-Major-4",
+    "P020-Major-7",
+    "P020-Minor-40",
+    "P020-Major-2",
+    "P020-Minor-1",
+    "P020-Major-8",
+    "P020-Major-9",
+    "P020-Major-3",
+    "P020-Major-5",
+    "P020-Major-1",
+    "P020-Minor-4",
+    "P020-Major-6"
    ],
    "meds": [
     "Metformin 1000mg 하루 2회",
@@ -216,29 +272,30 @@
   },
   {
    "id": "P027",
+   "type": "E",
    "demographics": "76세 남성 (아시아인)",
-   "v": "v12.fe91c327",
+   "v": "v12.39a93c98",
    "major": 13,
    "minor": 5,
    "items": [
-    "P027-Major-1",
-    "P027-Major-2",
-    "P027-Major-3",
-    "P027-Major-4",
-    "P027-Major-5",
-    "P027-Major-6",
-    "P027-Major-7",
-    "P027-Major-8",
-    "P027-Major-9",
-    "P027-Major-10",
-    "P027-Major-11",
-    "P027-Major-12",
-    "P027-Major-13",
-    "P027-Minor-7",
     "P027-Minor-9",
-    "P027-Minor-10",
+    "P027-Minor-14",
+    "P027-Major-10",
+    "P027-Minor-7",
     "P027-Minor-11",
-    "P027-Minor-14"
+    "P027-Minor-10",
+    "P027-Major-8",
+    "P027-Major-1",
+    "P027-Major-5",
+    "P027-Major-3",
+    "P027-Major-6",
+    "P027-Major-2",
+    "P027-Major-12",
+    "P027-Major-9",
+    "P027-Major-13",
+    "P027-Major-4",
+    "P027-Major-7",
+    "P027-Major-11"
    ],
    "meds": [
     "Metformin 1000mg 하루 2회",
@@ -256,18 +313,19 @@
   },
   {
    "id": "P029",
+   "type": "E",
    "demographics": "47세 남성 (아시아인)",
-   "v": "v12.fdb6b70f",
+   "v": "v12.422ff98b",
    "major": 5,
    "minor": 2,
    "items": [
+    "P029-Minor-10",
+    "P029-Minor-5",
+    "P029-Major-4",
     "P029-Major-1",
     "P029-Major-2",
     "P029-Major-3",
-    "P029-Major-4",
-    "P029-Major-5",
-    "P029-Minor-5",
-    "P029-Minor-10"
+    "P029-Major-5"
    ],
    "meds": [
     "Metformin 1000mg 하루 2회",
@@ -285,29 +343,30 @@
   },
   {
    "id": "P051",
+   "type": "F",
    "demographics": "38세 남성 (아시아인)",
-   "v": "v12.f36b0786",
+   "v": "v12.310087bf",
    "major": 15,
    "minor": 3,
    "items": [
-    "P051-Major-1",
+    "P051-Minor-1",
+    "P051-Major-12",
+    "P051-Major-14",
+    "P051-Major-8",
+    "P051-Major-5",
+    "P051-Minor-20",
+    "P051-Major-4",
+    "P051-Major-9",
+    "P051-Minor-9",
+    "P051-Major-11",
+    "P051-Major-13",
     "P051-Major-2",
     "P051-Major-3",
-    "P051-Major-4",
-    "P051-Major-5",
-    "P051-Major-6",
     "P051-Major-7",
-    "P051-Major-8",
-    "P051-Major-9",
+    "P051-Major-1",
+    "P051-Major-6",
     "P051-Major-10",
-    "P051-Major-11",
-    "P051-Major-15",
-    "P051-Major-12",
-    "P051-Major-13",
-    "P051-Major-14",
-    "P051-Minor-1",
-    "P051-Minor-9",
-    "P051-Minor-20"
+    "P051-Major-15"
    ],
    "meds": [
     "Metformin 1000mg 하루 2회",
@@ -326,25 +385,26 @@
   },
   {
    "id": "P054",
+   "type": "D",
    "demographics": "76세 여성 (아시아인)",
-   "v": "v12.a8dc3a10",
+   "v": "v12.a2ee61e5",
    "major": 8,
    "minor": 6,
    "items": [
     "P054-Major-1",
-    "P054-Major-2",
-    "P054-Major-3",
-    "P054-Major-4",
-    "P054-Major-5",
-    "P054-Major-6",
-    "P054-Major-7",
-    "P054-Major-8",
-    "P054-Minor-5",
     "P054-Minor-8",
+    "P054-Minor-13",
     "P054-Minor-10",
-    "P054-Minor-11",
     "P054-Minor-12",
-    "P054-Minor-13"
+    "P054-Major-8",
+    "P054-Major-4",
+    "P054-Major-6",
+    "P054-Major-5",
+    "P054-Minor-11",
+    "P054-Minor-5",
+    "P054-Major-3",
+    "P054-Major-2",
+    "P054-Major-7"
    ],
    "meds": [
     "Metformin 1000mg 하루 2회",
@@ -362,23 +422,24 @@
   },
   {
    "id": "P194",
+   "type": "C",
    "demographics": "67세 남성 (아시아인)",
-   "v": "v12.14935c6b",
+   "v": "v12.c67212d3",
    "major": 7,
    "minor": 5,
    "items": [
+    "P194-Minor-1",
+    "P194-Minor-17",
     "P194-Major-1",
-    "P194-Major-2",
+    "P194-Major-7",
     "P194-Major-3",
+    "P194-Major-2",
     "P194-Major-4",
     "P194-Major-5",
     "P194-Major-6",
-    "P194-Major-7",
-    "P194-Minor-1",
     "P194-Minor-3",
     "P194-Minor-4",
-    "P194-Minor-14",
-    "P194-Minor-17"
+    "P194-Minor-14"
    ],
    "meds": [
     "Metformin 500mg 하루 2회",
@@ -396,16 +457,17 @@
   },
   {
    "id": "P196",
+   "type": "F",
    "demographics": "57세 여성 (아시아인)",
-   "v": "v12.b61ba012",
+   "v": "v12.dbb21918",
    "major": 3,
    "minor": 2,
    "items": [
-    "P196-Major-1",
-    "P196-Major-2",
+    "P196-Minor-6",
     "P196-Major-3",
+    "P196-Major-2",
     "P196-Minor-4",
-    "P196-Minor-6"
+    "P196-Major-1"
    ],
    "meds": [
     "Metformin 500mg 하루 2회",
@@ -424,5 +486,5 @@
    ]
   }
  ],
- "data_version": "v12.77a3e107"
+ "data_version": "v12.64770374"
 }

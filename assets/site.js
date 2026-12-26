@@ -145,6 +145,9 @@
   function read(key) {
     try { var raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : null; } catch (_) { return null; }
   }
+  // set v12 open: the GC card is the final decision (/gc/ goes there by itself)
+  var FINAL = !!(window.T2D_FEATURES && window.T2D_FEATURES.gc_final === true), gcDesc = document.getElementById('pcGc');
+  if (FINAL && gcDesc && I) { gcDesc.setAttribute('data-i18n', 'site.pick.gc.desc.fin'); gcDesc.textContent = t('site.pick.gc.desc.fin'); }
   function letter(x) { x = String(x || '').toUpperCase(); return /^[A-Z]$/.test(x) ? x : ''; }
 
   function findResumes() {
@@ -218,6 +221,13 @@
           btn: t('site.resume.btn'), icon: 'i-resume' });
       }
     }
+    var fs = FINAL ? read('gc:final:v1') : null;   // set v12: the final decision (/gc/final/, gc/final/fin.js)
+    if (fs && fs.open && Object.keys(fs.pt || {}).length) {
+      var fq = fs.is_test ? '&test=1' : '';
+      out.push({ track: 'gc', href: 'gc/final/?resume=1' + fq, title: t('site.resume.gc.eval.t'),
+        sub: [letter(fs.type) ? 'Type ' + letter(fs.type) : '', t('site.resume.inprog')], btn: t('site.resume.btn'), icon: 'i-resume', test: fs.is_test,
+        restart: 'gc/final/?restart=1' + fq });
+    }
     if (!gcActive) {   // answers of a GC session cleared by 처음부터 다시 that could not be sent yet (opening /gc/ sends them)
       var gOrphans = read(GC_UNSENT_KEY);
       if (gOrphans && gOrphans.length) {
@@ -233,6 +243,7 @@
   // (gc:parked:v2:*) — not a preview (PI 2026-12-06 「완전 초기화」). A session in progress (eval/final) is asked about first
   // (이어서 하기 / 처음부터 다시 하기, site gc-v11.7, PI 2026-12-22), so it shows no hint — also when a parked session exists beside it
   function gcCardRestarts() {
+    if (FINAL) return false;   // the card leads to /gc/final/, which asks by itself
     var gs = read(GC_KEY);
     if (gs && gs.v === 2 && !gs.preview) {
       if (gs.screen === 'eval' || gs.screen === 'final') return false;   // gc.js asks first (site gc-v11.7) — no hint

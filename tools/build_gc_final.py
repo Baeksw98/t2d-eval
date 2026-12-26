@@ -23,6 +23,10 @@ OUT = os.path.join(ROOT, 'gc', 'final', 'data')
 QN = ['2.1', '2.2', '2.3', '3.1', '3.2', '3.3', '3.4', '3.5', '3.6', '3.7', '3.8', '4.1', '4.2', '4.3', '5.1', '5.2', '5.3', '5.4']
 NOTES = re.compile(r'SPEC|보정기준|대표님|이전 판')
 BLIND = re.compile(r'claude|anthropic|fable|haiku|sonnet|opus|openai|gpt|deep\s*seek|glm|kimi|gemini|지피티|클로드|딥시크', re.I)
+# Types A–F: one evaluator judges one Type = two patients (PI 2026-12-27). The pairing is the most even one: of all 10,395 ways to pair
+# the 12 patients none has a smaller range (23–29) or sum of squares; of the equal ones, the most even number of Majors. Fixed by hand
+# so that a Type never changes once evaluators have started; `spread` prints how even it is and what is possible.
+TYPES = {'A': ['P004', 'P014'], 'B': ['P006', 'P011'], 'C': ['P010', 'P194'], 'D': ['P020', 'P054'], 'E': ['P027', 'P029'], 'F': ['P051', 'P196']}
 ERR = []
 
 
@@ -64,7 +68,69 @@ def words(s):
     for a, b in (('answer_quotes', '답 인용'), ('monthly_cost_krw', '월 본인부담'), ('next_visit', '다음 방문')):
         s = s.replace(a, b)
     s = re.sub(r'처방의 decision(?![A-Za-z-])', '처방의 결정', s)
+    # words of the pipeline that a physician cannot place (reader check of 2026-12-27)
+    s = s.replace('Human rater', '전문의').replace('근거 ID', '근거').replace('감점(감점)', '감점').replace('(where 답 ', '(답 ')
+    s = re.sub(r'\s*\(이 문장은 \d+명 가운데 \d+명의 기록에 있다\)', '', s)
+    s = re.sub(r'(?<!비만 )(?:제 )?1단계에서는', '처음에는', s)   # the second rater's own first scoring; never 「비만 1단계」
+    s = re.sub(r'(?<!비만 )(?:제 )?1단계(?: (?:판정|채점)|(?=[의가] ))(의|가|은|는|이)', lambda m: '처음 판정' + {'가': '이', '는': '은'}.get(m[1], m[1]), s)
     return s.strip()
+
+
+def verdict_words(s):
+    """In a rater's reason 「충족」 as the verdict means no deduction; the screen's word is 감점 없음 (「조건을 충족」 stays)."""
+    s = re.sub(r'면제된 충족(?=이다|입니다)', '면제되어 감점 없음', s)
+    s = re.sub(r'감점(?: 없이|하지 않고|하지 않아) 충족(?=이다|입니다)', '감점 없음', s)
+    return re.sub(r'(?<![가-힣])충족(?=이다|입니다|으로 (?:본다|봅니다|보아|판정))', '감점 없음', s)
+
+
+# ---------------------------------------------------------------- criteria.md: every criterion's title and scope, the definitions
+CRIT, GLOSS = {}, {}
+
+
+def load_criteria(path):
+    text = open(path, encoding='utf-8').read()
+    for m in re.finditer(r'^#### \[(.+?)\].*\n((?:(?!>|#|─).*\n)+)', text, re.M):
+        GLOSS[m[1]] = words(' '.join(l.strip() for l in m[2].split('\n') if l.strip()))
+    for part in re.split(r'\n#### (?=Q\d)', text)[1:]:
+        head, _, body = part.partition('\n')
+        k, _, title = head.partition(' ')
+        a = re.findall(r'^\*\*적용\*\* (.+)$', re.split(r'\n#{1,3} ', body)[0], re.M)
+        if len(a) != 1 or k in CRIT:
+            err(path, k + ': 「적용」이 하나가 아니거나 항목이 두 번 나옵니다')
+        CRIT[k] = (words(title), words(a[0]) if a else '')
+
+
+JOSA = {'이': '이가', '가': '이가', '은': '은는', '는': '은는', '을': '을를', '를': '을를', '과': '과와', '와': '과와'}
+
+
+def named(s):
+    """Criterion ids → 「title」 (the particle after it follows the title), question ids → 문항 n.n."""
+    def sub(m):
+        if m[1] not in CRIT:
+            err(m[1], '채점 기준에 없는 항목 번호입니다'); return m[0]
+        title = CRIT[m[1]][0]
+        last = re.findall('[가-힣]', title)[-1]
+        return '「' + title + '」' + (JOSA[m[2]][0 if (ord(last) - 0xAC00) % 28 else 1] if m[2] else '')
+    s = re.sub(r'(Q\d\.\d-\d+)(?:([이가은는을를과와])(?![가-힣]))?', sub, s)
+    return re.sub(r'Q(\d\.\d)(?![\d-])', r'문항 \1', s)
+
+
+WHEN = ['12개월 전', '9개월 전', '6개월 전', '3개월 전', '현재']
+
+
+def lab_name(q, labs, where):
+    """A record quote that is only a value ('현재 6.3%') gets its test's name ('HbA1c · 현재 6.3%')."""
+    m = re.match(r'(현재|\d+개월 전) ([<>]?\d\S*)$', q)
+    if not m or m[1] not in WHEN:
+        return q
+    hit = [l['name'] for l in labs if len(l['values']) == 5 and str(l['values'][WHEN.index(m[1])]).replace(' ', '') == m[2]]
+    if len(hit) != 1:
+        err(where, '기록 인용 "%s" 이 어느 검사인지 알 수 없습니다: %s' % (q, hit)); return q
+    return hit[0] + ' · ' + q
+
+
+def deep(o, f):
+    return {k: v if k in ('id', 'el') else deep(v, f) for k, v in o.items()} if isinstance(o, dict) else [deep(v, f) for v in o] if isinstance(o, list) else f(o) if isinstance(o, str) else o
 
 
 RXK = {'decision': '결정', 'dose': '용량', 'frequency': '횟수', 'drug': '성분', 'class': '계열', 'titration': '용량 조절',
@@ -199,7 +265,7 @@ def parse_rater(head, lines, where):
             r['conds'].append({'k': k, 't': words(m[2])}); continue
         m = re.match(r'- (사유|설명): (.+)$', l)
         if m:
-            r['why'] = words(m[2]); continue
+            r['why'] = verdict_words(words(m[2])); continue
         m = re.match(r'- 감점 유형: (.+)$', l)
         if m:
             r['type'] = m[1]; continue
@@ -219,7 +285,7 @@ def parse_rater(head, lines, where):
         m = re.match(r'- 기록 인용: (.+)$', l)
         if m:
             if m[1].strip() != '없음':
-                r['rq'].append(unq(m[1]))
+                r['rq'].append(re.sub(r'^#+ ', '', unq(m[1])))
             continue
         m = re.match(r'- 읽은 답: (.+)$', l)
         if m:
@@ -297,6 +363,8 @@ def choose_minors(data, expert):
             if t and hand:
                 err(i, 'gc_final_minor.json 에 있지만 규칙(%s)으로 이미 뽑혔습니다' % t)
             on = bool(t or hand)
+            if t == 'flip':
+                x['flip'] = 1
             if not on:
                 t = 'label' if i in label else 'record' if '기록' in df else 'misread' if re.search('없는 내용|있는 내용', df) else 'criterion' if '감점 기준' in df else 'evidence' if '근거가' in df else None
                 if not t:
@@ -308,10 +376,33 @@ def choose_minors(data, expert):
     return rows
 
 
+def spread(size, major):
+    """(range, sum of squares, sum of squares of the Majors) of the Types, and the best of every possible pairing."""
+    def pairs(l):
+        if not l:
+            yield []
+        for i in range(1, len(l)):
+            for r in pairs(l[1:i] + l[i + 1:]):
+                yield [(l[0], l[i])] + r
+
+    def score(m):
+        t = [size[a] + size[b] for a, b in m]
+        return max(t) - min(t), sum(v * v for v in t), sum((major[a] + major[b]) ** 2 for a, b in m)
+    return score([tuple(p) for p in TYPES.values()]), min(map(score, pairs(sorted(size))))
+
+
+def in_order(items):
+    """One medication combination (CDSS answer × combination) after another, from the fewest disagreements to the most (PI 2026-12-27);
+    equal numbers: Step 1 (no combination) first, then fewer Major, then letter and number. Inside a combination: in question order."""
+    n, major = Counter((x['m'], x['c']) for x in items), Counter((x['m'], x['c']) for x in items if x['sev'] == 'major')
+    return sorted(items, key=lambda x: (n[x['m'], x['c']], x['c'] != 0, major[x['m'], x['c']], x['m'], x['c'], [int(v) for v in x['q'].split('.')], x['el'], x['id']))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('src'); ap.add_argument('--all-minors', action='store_true'); ap.add_argument('--minors'); ap.add_argument('--mapping'); ap.add_argument('--missing')
     a = ap.parse_args()
+    load_criteria(os.path.join(a.src, 'criteria.md'))
     pids = sorted(os.path.basename(f)[:-3] for f in glob.glob(os.path.join(a.src, 'answers', '*.md')))
     data, mapping = OrderedDict(), []
     for pid in pids:
@@ -336,12 +427,27 @@ def main():
         judged = {r[0] for r in rows if r[1]}
         for d in data.values():
             d['items'] = [x for x in d['items'] if x['sev'] == 'major' or x['id'] in judged]
-    index = {'set_id': SET_ID, 'patients': []}
+    if sorted(p for t in TYPES.values() for p in t) != sorted(data):
+        err('TYPES', '환자 12명이 Type 에 한 번씩 들어 있지 않습니다')
+    type_of = {p: t for t, ps in TYPES.items() for p in ps}
+    index = {'set_id': SET_ID, 'types': [], 'patients': []}
     for pid, d in data.items():
-        # Major first, then Minor; inside each the judgments of one element follow one another (its criterion is read once)
-        d['items'].sort(key=lambda x: (x['sev'] != 'major', x['el'], x['m'], x['c']))
+        d['items'] = in_order(d['items'])
         used = {x['el'] for x in d['items']}
         d['elements'] = {k: d['elements'][k] for k in sorted(used)}
+        for k, e in d['elements'].items():
+            if e['title'] != CRIT[k][0]:
+                err(pid, k + ': 항목 이름이 criteria.md 와 다릅니다')
+            e['applies'] = CRIT[k][1]
+        d['elements'] = deep(d['elements'], named)
+        for x in d['items']:
+            x['r'] = deep(x['r'], named)
+            for r in x['r']:
+                r['rq'] = [lab_name(q, d['patient']['labs'], x['id']) for q in r['rq']]
+        for k, v in d['terms'].items():
+            if k in GLOSS and GLOSS[k] != v:
+                err(pid, '[%s]: 용어 정의가 criteria.md 와 다릅니다' % k)
+        d['terms'] = OrderedDict((k, named(v)) for k, v in list(d['terms'].items()) + [g for g in GLOSS.items() if g[0] not in d['terms']])
         blob = json.dumps(d['elements'], ensure_ascii=False) + json.dumps(d['items'], ensure_ascii=False)
         need, todo = set(), re.findall(r'\[([^\[\]]+)\]', blob)
         while todo:
@@ -352,7 +458,7 @@ def main():
         d['id'] = pid; d['set_id'] = SET_ID
         d['data_version'] = SET_ID + '.' + hashlib.sha256(json.dumps(d, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:8]
         cnt = Counter(x['sev'] for x in d['items'])
-        index['patients'].append({'id': pid, 'demographics': d['patient']['demographics'], 'v': d['data_version'],
+        index['patients'].append({'id': pid, 'type': type_of.get(pid, ''), 'demographics': d['patient']['demographics'], 'v': d['data_version'],
                                   'major': cnt['major'], 'minor': cnt['minor'], 'items': [x['id'] for x in d['items']],
                                   'meds': d['patient']['medications'], 'hba1c': d['patient']['labs'][0]['values'][-1],
                                   'history': d['patient']['history']['dm_comorbidities']})
@@ -362,6 +468,8 @@ def main():
             s = json.dumps(d, ensure_ascii=False); err(pid, '내부 메모가 보입니다 [internal-note]: …%s…' % s[max(0, n.start() - 60):n.end() + 60])
         if m:
             s = json.dumps(d, ensure_ascii=False); err(pid, '이름이 보입니다 [blinding]: …%s…' % s[max(0, m.start() - 60):m.end() + 40])
+    size = {p['id']: len(p['items']) for p in index['patients']}
+    index['types'] = [{'id': t, 'patients': sorted(ps, key=lambda p: (size.get(p, 0), p)), 'items': sum(size.get(p, 0) for p in ps)} for t, ps in sorted(TYPES.items())]
     index['data_version'] = SET_ID + '.' + hashlib.sha256(json.dumps(index, sort_keys=True).encode()).hexdigest()[:8]
     if a.missing:
         json.dump(MISSING, open(a.missing, 'w'), ensure_ascii=False, indent=1)
@@ -382,6 +490,8 @@ def main():
     print('환자 %d · 판정 %d (주요 %d, 경미 %d) · 항목 묶음 %d · 번역 없는 원문 %d · %s' % (
         len(data), sum(len(d['items']) for d in data.values()), sum(p['major'] for p in index['patients']),
         sum(p['minor'] for p in index['patients']), groups, len(MISSING), index['data_version']))
+    print('Type', ' · '.join('%s %s %d' % (t['id'], '+'.join(t['patients']), t['items']) for t in index['types']))
+    print('문항 수의 폭 · 제곱합 · 주요 제곱합 %s — 가능한 가장 고른 값 %s' % spread(size, {p['id']: p['major'] for p in index['patients']}))
 
 
 if __name__ == '__main__':

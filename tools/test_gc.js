@@ -299,7 +299,7 @@ const PART_UNITS = {};
 GC_CONFIG.PARTS.forEach(p => { PART_UNITS[p.id] = p.sequences[0].slice(); });
 const partItems = part => PART_UNITS[part].reduce((a, k) => a.concat(GC_DATA.units[k].items.map(it => it.id)), []);
 const uuid = () => crypto.randomUUID();
-const BACKEND_NOW = '2026-12-27.gc-backend-v10';
+const BACKEND_NOW = '2026-12-27.gc-backend-v10.1';
 const T0 = Date.parse('2026-11-20T01:00:00Z');
 const iso = ms => new Date(T0 + ms).toISOString();
 
@@ -3383,6 +3383,55 @@ function makeV2() {
     (h0.match(/data-s="/g) || []).length === 4, h0.slice(0, 200));
   ok('v8 P: without marks (or with neutral marks: q) the whole passage', (F.psgKoEnHTML(long0, en0, [], [], 'k').match(/data-s="/g) || []).length === 3 &&
     /<mark class="gc-hl q">일\.<\/mark>/.test(F.psgKoEnHTML(long0, en0, [[5, 9]], [], '', true)));
+})();
+
+// =====================================================================
+// Final decision (set v12, /gc/final/, backend v10.1): GC_FINAL_PLAN = the site's Types; GC_FinalSummary [0]
+// =====================================================================
+(function finalDecision() {
+  const INDEX = JSON.parse(fs.readFileSync(path.join(ROOT, 'gc', 'final', 'data', 'index.json'), 'utf8'));
+  const env = makeEnv();
+  const PLAN = env.ctx.GC_FINAL_PLAN, pt = id => INDEX.patients.find(p => p.id === id);
+  eq('final: GC_FINAL_PLAN Types = data/index.json', Object.keys(PLAN).join(), INDEX.types.map(t => t.id).join());
+  INDEX.types.forEach(t => {
+    eq('final: Type ' + t.id + ' patients and item counts = data/index.json', JSON.stringify(Object.entries(PLAN[t.id] || {})), JSON.stringify(t.patients.map(p => [p, pt(p).items.length])));
+    ok('final: Type ' + t.id + ' total and patient.type', t.items === t.patients.reduce((a, p) => a + pt(p).items.length, 0) && t.patients.every(p => pt(p).type === t.id && env.ctx.gcFinalType_(p) === t.id), JSON.stringify(t));
+  });
+  eq('final: 12 patients, 154 items in the plan', [].concat(...Object.values(PLAN).map(o => Object.keys(o))).sort().join() + '/' + Object.values(PLAN).reduce((a, o) => a + Object.values(o).reduce((x, y) => x + y, 0), 0),
+    INDEX.patients.map(p => p.id).sort().join() + '/154');
+
+  env.props.TEST_NAMES = '가짜연구원';   // made up: a study-team name added by script property
+  const who = (name, isTest) => ({ sid: uuid(), evid: uuid(), name, isTest: !!isTest });
+  // list: [patient, number of its items judged]
+  const send = (w, type, list) => env.post({
+    action: 'gc_final', msg_id: uuid(), study_id: GC_CONFIG.STUDY_ID, set_id: INDEX.set_id, data_version: INDEX.data_version, session_id: w.sid, is_test: w.isTest, type,
+    evaluator: { name: w.name, fields: {}, codes: {} }, evaluator_id: w.evid, device_id: 'd-' + w.sid.slice(0, 8), started_at: iso(0), ui_lang: 'ko',
+    patients: list.map(([p, n]) => ({ id: p, type, opened_at: iso(1), material_ms: 1000, finished_at: n === pt(p).items.length ? iso(9000) : '', total: pt(p).items.length, done: n })),
+    items: [].concat(...list.map(([p, n]) => pt(p).items.slice(0, n).map(id => ({ item_id: id, patient: p, type, sev: /Major/.test(id) ? 'major' : 'minor', model: 'A', combo: 1, element: 'e', question: '2.1',
+      v1: 'met', v2: 'deducted', final: 'met', basis: /Minor/.test(id) ? 'first' : '', active_ms: 2000, decided_at: iso(5000), changes: 0, opened: {}, rev: 1 }))))
+  });
+  const r1 = send(who('평가자하나'), 'A', [['P014', 9], ['P004', 17]]);
+  eq('final: a complete Type is saved', r1.final_saved, 26);
+  eq('final: a partial Type is saved', send(who('평가자둘'), 'B', [['P006', 5], ['P011', 2]]).final_saved, 7);
+  const two = who('평가자셋'); send(two, 'A', [['P014', 4]]);   // overlaps the first evaluator
+  delete env.props.GC_SUMMARY_DIRTY;
+  eq('final: a test session is saved', send(who('평가자넷', true), 'C', [['P194', 12]]).final_saved, 12);
+  eq('final: a TEST_NAMES name without is_test is saved', send(who('가짜 연구원'), 'D', [['P054', 14], ['P020', 15]]).final_saved, 29);
+  ok('final: neither marks the summary as dirty', env.props.GC_SUMMARY_DIRTY === undefined);
+  const items = objs(env.SS, 'GC_Final'), pts = objs(env.SS, 'GC_FinalPatients');
+  ok('final: the TEST_NAMES rows are stored as tests (GT code), with the Type', items.filter(r => r.Type === 'D').length === 29 && items.filter(r => r.Type === 'D').every(r => r.IsTest === true && /^GT/.test(r.EvaluatorCode)) &&
+    pts.filter(r => r.Type === 'D').length === 2 && pts.filter(r => r.Type === 'D').every(r => r.IsTest === true));
+  ok('final: every other name stays a real answer', items.filter(r => r.Type === 'A' || r.Type === 'B').every(r => r.IsTest === false));
+  env.ctx.buildGcSummary();
+  const t0 = () => section(read(env.SS, 'GC_FinalSummary'), 0);
+  const line = t => row(t0(), r => r[0] === t).slice(0, 7).join('|');
+  eq('final [0]: complete Type A, two evaluators, one of them finished both', line('A'), 'A|P014 · P004|26|26|100%|2|1');
+  eq('final [0]: partial Type B (one patient finished is not the Type)', line('B'), 'B|P006 · P011|24|7|29.2%|1|0');
+  eq('final [0]: the test session is left out', line('C'), 'C|P194 · P010|27|0|0%|0|0');
+  eq('final [0]: the study-team name is left out', line('D'), 'D|P054 · P020|29|0|0%|0|0');
+  eq('final [0]: total', row(t0(), r => r[0] === '합계').slice(2, 5).join('|'), '154|33|21.4%');
+  env.ctx.buildGcSummary(true);
+  eq('final [0]: with tests the study-team Type counts', line('D'), 'D|P054 · P020|29|29|100%|1|1');
 })();
 
 console.log(`\n${passes} passed, ${failures} failed`);

@@ -39,6 +39,9 @@
   function gcOpen() { var F = window.T2D_FEATURES; return !(F && F.gc === false); }
   // while the About page is disabled (about:false) the main step 3 / invitation leave out the About pointer ('.na' texts)
   function aboutOpen() { var F = window.T2D_FEATURES; return !(F && F.about === false); }
+  // set v12 open (gc_final): the GC evaluation is the final decision — Types A–F, the '.fin' texts (link /gc/?type=A → /gc/final/)
+  function finOpen() { var F = window.T2D_FEATURES; return !!(F && F.gc_final === true); }
+  function vparam(id) { return id === 'ca' || finOpen() ? 'type' : 'part'; }
   function shown() { return gcOpen() ? ORDER : ORDER.filter(function (id) { return id !== 'gc'; }); }
   function hasKey(k) { var d = I && I.i18n && I.i18n.dict; return !!(d && d.ko && d.ko[k] !== undefined); }
   var INK = { main: '#14304a', ca: '#b4541a', gc: '#187368' };
@@ -55,6 +58,7 @@
     return { n: Number(c.per_session) > 0 ? Number(c.per_session) : 2, lo: r[0], hi: r[1], values: ids.length ? ids : ['A', 'B'] };
   }
   function gcInfo() {
+    if (finOpen()) return { nt: true, fin: true, time: NT, values: ['A', 'B', 'C', 'D', 'E', 'F'], lo: 0, hi: 0, ak: false };
     var g = (design() || {}).gc || {};
     // 사전 검증 Part(세트 v6~ 의 pilot: AI Rater·AI Audit 비교 검증)는 시니어 한 분이 하는 것이라 QR·안내물에는 넣지 않음 (본평가 Part 만)
     var parts = (g.parts || []).filter(function (p) { return p && p.id && !p.pilot; }).map(function (p) { return { p: String(p.id), r: rng(p.minutes) }; });
@@ -80,7 +84,7 @@
     var caTime = t('qr.time.ca', { n: ca.n, lo: ca.lo, hi: ca.hi });
     var vars = { ca_time: caTime, gc_time: gc.time, n: ca.n, lo: ca.lo, hi: ca.hi };
     var caOnly = id === 'main' && !gcOpen();
-    var k = function (s, v) { var key = 'qr.' + id + '.' + s; if (caOnly && hasKey('qr.main1.' + s)) key = 'qr.main1.' + s; return t(key, v || vars); };
+    var k = function (s, v) { var key = 'qr.' + id + '.' + s; if (caOnly && hasKey('qr.main1.' + s)) key = 'qr.main1.' + s; if (id === 'gc' && gc.fin && hasKey(key + '.fin')) key += '.fin'; return t(key, v || vars); };
     var mainLo = caOnly ? ca.lo : Math.min(ca.lo, gc.lo || ca.lo), mainHi = caOnly ? ca.hi : Math.max(ca.hi, gc.hi);
     var C = {
       id: id, path: PATHS[id], img: id,
@@ -98,7 +102,7 @@
     var k1 = function (s, v) { return (one && id !== 'main' && hasKey('qr.' + id + '.' + s + '.one')) ? t('qr.' + id + '.' + s + '.one', v || vars) : k(s, v); };
     if (id !== 'main') C.foot = k1('foot');
     if (id !== 'main') {
-      C.variant = { param: id === 'ca' ? 'type' : 'part', label: id === 'ca' ? 'Type' : 'Part', values: values, list: list,
+      C.variant = { param: vparam(id), label: vparam(id) === 'type' ? 'Type' : 'Part', values: values, list: list,
         none: t('qr.variant.none'), help: k('vhelp') };
     }
     C.steps = function (v) {
@@ -319,7 +323,7 @@
     if (mode === 'poster' || mode === 'card') {
       // Printed material is Korean unless ?lang=en asks otherwise. Not saved: the visitor's own language choice stays as it was.
       if (I && params.get('lang') !== 'en' && I.lang !== 'ko') { I.lang = 'ko'; document.documentElement.setAttribute('lang', 'ko'); }
-      var T0 = track(id, { base: base, site: params.get('site'), variant: params.get(id === 'ca' ? 'type' : 'part') });
+      var T0 = track(id, { base: base, site: params.get('site'), variant: params.get(vparam(id)) });
       var C0 = T0.C;
       body.classList.add('print');
       if (T0.custom() && !window.qrcode) { T0.site = ''; T0.variant = ''; }   // QR 에 코드를 담을 수 없으면 기본 안내문으로
@@ -351,7 +355,7 @@
     }
 
     // ---------- interactive page ----------
-    var T = track(id, { base: base, site: params.get('site'), variant: params.get(id === 'ca' ? 'type' : 'part') });
+    var T = track(id, { base: base, site: params.get('site'), variant: params.get(vparam(id)) });
     function syncUrl() {
       var q = [];
       if (T.variant) q.push(T.C.variant.param + '=' + T.variant);
@@ -411,7 +415,7 @@
                 (T.custom() ? esc(t('qr.page.pdf.basic')) + ' · <a href="' + esc('?' + T.printHref().split('?')[1]) + '" target="_blank" rel="noopener">' + esc(t('qr.page.printCode')) + '</a>' : '') + '</li>' +
               (id === 'main' ? '<li>' + t('qr.page.how.main') + '</li>' : '') +
               (id === 'ca' ? '<li>' + t('qr.page.how.ca', { list: V.list }) + '</li>' : '') +
-              (id === 'gc' ? '<li>' + t('qr.page.how.gc1') + '</li><li>' + t(V.values.length === 1 && hasKey('qr.page.how.gc2.one') ? 'qr.page.how.gc2.one' : 'qr.page.how.gc2', { list: V.list }) + '</li>' : '') +
+              (id === 'gc' ? '<li>' + t('qr.page.how.gc1') + '</li><li>' + t(finOpen() ? 'qr.page.how.gc2.fin' : V.values.length === 1 && hasKey('qr.page.how.gc2.one') ? 'qr.page.how.gc2.one' : 'qr.page.how.gc2', { list: V.list }) + '</li>' : '') +
               '<li>' + t('qr.page.how.all', { link: '<a href="' + allHref + '">' + esc(t('qr.nav.all')) + '</a>' }) + '</li>' +
             '</ul>' +
           '</section>' +
