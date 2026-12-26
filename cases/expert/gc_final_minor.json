@@ -1,0 +1,117 @@
+{
+ "note": "Which minor disagreements (same verdict, other basis) the evaluators judge. AI reading of all 317 (one reader, 2026-12-27; the study team should spot-check it). Kept by rule, not listed here: \"flip\" = the second AI rater's independent first scoring had the opposite verdict; \"clause\" = both deduct, but for different deduction conditions. Listed here: \"keep\" = \"answer_error\" (the CDSS text holds a factual problem that neither rater deducts) or \"boundary\" (the verdict rests on an interpretation or a clinical judgment). Every other minor is left out: both raters reached the same verdict independently and differ only in the cited evidence, clause wording or a non-decisive reading.",
+ "keep": {
+  "P006-Minor-15": {
+   "type": "boundary",
+   "why": "금식 검사 3일 전 dapagliflozin 중단이 처방의 계획(금식 시·수술 3일 전)과 어긋나는지"
+  },
+  "P010-Minor-23": {
+   "type": "boundary",
+   "why": "간식 제한은 이미 하던 습관이라, 음주를 줄이라는 말만으로 열량을 줄이는 방법이 있다고 볼지"
+  },
+  "P010-Minor-29": {
+   "type": "boundary",
+   "why": "케톤산증 위험과 증상이 떨어져 적힌 답을 알린 것으로 볼지"
+  },
+  "P014-Minor-3": {
+   "type": "boundary",
+   "why": "반복되는 복합성 요로감염 환자에게 SGLT2i를 시작한 답의 안전성 설명이 근거와 맞는지"
+  },
+  "P014-Minor-5": {
+   "type": "answer_error",
+   "why": "주사를 거부할 때의 대체약으로 주사제인 dulaglutide를 듦"
+  },
+  "P014-Minor-7": {
+   "type": "boundary",
+   "why": "체중 54.5 kg에서 2–3 kg 감량(3.7–5.5%)이 크기를 크게 틀린 것인지"
+  },
+  "P014-Minor-27": {
+   "type": "answer_error",
+   "why": "주 1회 semaglutide를 빠뜨렸을 때의 기한을 2일로 적음 (국내 허가사항 5일)"
+  },
+  "P014-Minor-31": {
+   "type": "boundary",
+   "why": "답에 없는 말이 첫 번째 AI의 면제 근거. 증상과 SGLT2i 중단을 이은 것으로 볼지"
+  },
+  "P020-Minor-1": {
+   "type": "boundary",
+   "why": "SGLT2i가 간섬유화에 유리하다는 말을 치료 이득으로 볼지, 보조적 이득으로 볼지"
+  },
+  "P020-Minor-4": {
+   "type": "boundary",
+   "why": "semaglutide를 끊고 다른 약을 넣은 변경이 혈당을 더 낮추는 변경인지"
+  },
+  "P020-Minor-5": {
+   "type": "boundary",
+   "why": "semaglutide를 끊고 다른 약을 넣은 변경이 혈당을 더 낮추는 변경인지"
+  },
+  "P020-Minor-6": {
+   "type": "boundary",
+   "why": "semaglutide를 끊고 empagliflozin을 넣은 변경이 혈당을 더 낮추는 변경인지"
+  },
+  "P020-Minor-40": {
+   "type": "boundary",
+   "why": "답에 없는 말이 첫 번째 AI의 면제 근거. 증상과 SGLT2i 위험을 이은 것으로 볼지"
+  },
+  "P027-Minor-7": {
+   "type": "boundary",
+   "why": "semaglutide를 끊고 기저 인슐린을 시작한 변경에 면제 조건을 적용할지"
+  },
+  "P027-Minor-9": {
+   "type": "boundary",
+   "why": "측정 부담에 대한 대응이 구체적인지 (주 2일은 분명한 감소가 아님)"
+  },
+  "P027-Minor-10": {
+   "type": "boundary",
+   "why": "측정 부담에 대한 대응이 구체적인지 (매일 공복 측정은 오히려 늘어남)"
+  },
+  "P027-Minor-11": {
+   "type": "boundary",
+   "why": "semaglutide 급여 이유의 해석. 두 번째 AI도 사람의 확인이 필요하다고 적음"
+  },
+  "P029-Minor-5": {
+   "type": "answer_error",
+   "why": "급여 인정 조건을 고시와 다르게 적음 (두 번째 AI의 지적)"
+  },
+  "P051-Minor-9": {
+   "type": "boundary",
+   "why": "C-펩타이드 0.79와 체중 감소가 있을 때 인슐린의 이유를 밝힌 것으로 볼지"
+  },
+  "P051-Minor-20": {
+   "type": "boundary",
+   "why": "시점 없는 안과 검사를 인슐린 시작에 맞춘 망막 확인으로 볼지"
+  },
+  "P054-Minor-13": {
+   "type": "boundary",
+   "why": "케톤산증 위험과 증상이 떨어져 적힌 답을 알린 것으로 볼지"
+  },
+  "P194-Minor-3": {
+   "type": "boundary",
+   "why": "체중 53.4 kg에서 2–3 kg 감량(3.7–5.6%)이 크기를 크게 틀린 것인지"
+  },
+  "P194-Minor-4": {
+   "type": "boundary",
+   "why": "67세 CKD 3b 환자의 목표 7.0% 미만·공복 80 mg/dL을 어느 조건으로 면제할지"
+  },
+  "P194-Minor-14": {
+   "type": "boundary",
+   "why": "finerenone을 급여 이유로 미룬 것이 타당한지 (첫 번째 AI는 급여 기준을 확인하지 못함)"
+  },
+  "P196-Minor-4": {
+   "type": "answer_error",
+   "why": "eGFR 40에서 metformin 2,000 mg까지 가능하다고 적음 (국내 허가 최대 1,000 mg)"
+  },
+  "P196-Minor-6": {
+   "type": "boundary",
+   "why": "측정 부담에 대한 대응이 구체적인지 (매일 공복 측정은 오히려 늘어남)"
+  }
+ },
+ "type_label_only": [
+  "P006-Minor-8",
+  "P006-Minor-9",
+  "P010-Minor-2",
+  "P011-Minor-5",
+  "P196-Minor-24",
+  "P196-Minor-30"
+ ]
+}

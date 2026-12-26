@@ -1829,11 +1829,21 @@ on what the AI raters scored; only the major / minor disagreements. Own page and
 - **Status:** `T2D_FEATURES.gc_final` = `false` → the page is shut except `?preview=1` (sends nothing, own storage key) and `?test=1` (IsTest).
   `/gc/?preview=v12` opens the preview.
 - **Data:** `python3 tools/build_gc_final.py <source dir>` → `gc/final/data/index.json` + `<P>.json`. The source documents name the CDSS
-  models and are **not in the repository**; neither is the letter → model table (`--mapping OUT.csv`, study team only). 418 judgments =
-  101 major (the two verdicts differ) + 317 minor (same verdict, other basis); 278 patient × criterion groups. `--limit N` keeps every
-  major and a seeded proportional sample of the minors. The build refuses unknown lines, a model name or an internal note in any text.
+  models and are **not in the repository**; neither is the letter → model table (`--mapping OUT.csv`, study team only). The documents hold
+  418 disagreements = 101 major (the two verdicts differ) + 317 minor (same verdict, other basis); **154 are judged: every major + 53
+  minors** (next point). The build refuses unknown lines, a model name or an internal note in any text.
   모델 A–D are drawn anew per patient (seeded). Korean above English for guideline quotes; 122 quotes that the v9–v11 files lack are in
   `cases/expert/gc_translations_final.json` (one AI translator, numbers checked by script: the study team should spot-check them).
+- **Which minors are judged** (PI 2026-12-27 「경미한건 … 진짜 경미한것들이면 쫌 제외 … 인간이 봐야할 항목들을 최소화」; `choose_minors`). In a minor the
+  score is the same whoever is right, so a physician can change it only when both AIs are wrong. Judged:
+  `flip` 18 = the second rater's independent first scoring had the opposite verdict and was changed after the comparison (rule) ·
+  `clause` 9 = both deduct, but for different conditions (rule) · `boundary` 22 = the verdict rests on an interpretation or a clinical
+  judgment · `answer_error` 4 = the CDSS text holds a factual problem that neither rater deducts (these 26 read and listed by one AI
+  reader in `cases/expert/gc_final_minor.json`; the study team should spot-check them). Left out 264, typed by the second rater's own
+  labels: `criterion` 123 (condition misread or the wrong one chosen) · `misread` 66 (the answer misread, not decisive) · `evidence` 51
+  (wrong evidence number or quote) · `record` 18 (the record misread, not decisive) · `label` 6 (only the name of the deduction type).
+  They keep the verdict that both raters reached independently. Reports must say so: "both AIs agree" is not a physician's verdict, and an
+  error both share stays unseen. `--minors OUT.csv` writes the type of all 317 (study team); `--all-minors` builds without the selection.
 - **Screens:** start (eligibility, consent, name, profile: the same as `/gc/`) → patient list → material (record, 4 CDSS answers with Step 1
   and 3 regimens each) → one screen per disagreement, majors first, the same criterion in a row: ① answer (yellow = First AI's quotes,
   green underline = Second AI's) ② criterion ③ the two AI ratings ④ final decision → list. No time shown. Address `#P004`, `#P004/3`;

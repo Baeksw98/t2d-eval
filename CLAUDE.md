@@ -541,10 +541,12 @@
 
 - **GC set v12 = patient-wise final decision (built 2026-12-27, PREVIEW ONLY, waits for the PI's approval; `docs/GC_CONTRACT.md` "Final decision — set
   v12"):** own page `/gc/final/` (`fin.js`, `fin.css`, `i18n.js`, `data/`), `/gc/` and set v11 untouched and still live. Pick one of 12 patients →
-  record + 4 CDSS answers → per disagreement of the two AI raters (418 = 101 major + 317 minor) the final verdict (minor: also whose basis is
+  record + 4 CDSS answers → per disagreement of the two AI raters (**154 = all 101 major + 53 of the 317 minor**, PI 2026-12-27: fewest items a human must see) the final verdict (minor: also whose basis is
   right). `T2D_FEATURES.gc_final: false`; preview `/gc/final/?preview=1`. Backend **v10** (`2026-12-27.gc-backend-v10`, `gas/gc/gc_final.gs`: sheets
   `GC_Final`, `GC_FinalPatients`, `GC_FinalSummary`) must be pasted before opening it; until then the deployed v9.6 serves v11 as before.
-  Never commit the source documents or the letter → model table (they name the models). Data: `tools/build_gc_final.py`; tests:
+  Never commit the source documents or the letter → model table (they name the models). The 53 = 18 where the second rater's own
+  independent first scoring had the other verdict + 9 deducted for different conditions + 26 read by hand (`cases/expert/gc_final_minor.json`); the other 264
+  keep the verdict both AIs reached independently (contract "Which minors are judged"). Data: `tools/build_gc_final.py`; tests:
   `tools/e2e_gc_final.js` (mock only).
 
 ## Survey UX principle (standing request from the PI)

@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """GC final decision (/gc/final/) — build the blinded per-patient data from the study team's disagreement documents.
 
-    python3 tools/build_gc_final.py <source dir> [--limit N] [--mapping OUT.csv]
+    python3 tools/build_gc_final.py <source dir> [--all-minors] [--mapping OUT.csv] [--minors OUT.csv]
 
 The source dir holds Major/<P>.md, Minor/<P>.md, answers/<P>.md (docs/GC_CONTRACT.md "Final decision"). The sources name the CDSS
 models and the AI raters, so they are NOT kept in this (public) repository; the generated files name neither. The CDSS letter
 (모델 A–D) is drawn per patient (sha256 of SEED|patient|model), so a letter is not the same system in two patients. --mapping writes
 the letter → system table for the study team (never commit it; the item ids join to the sources too).
---limit N keeps every Major and a seeded sample of the Minors (per patient × CDSS, proportional) so that N items remain.
+Every Major is judged; of the Minors only those worth a physician's look (choose_minors, cases/expert/gc_final_minor.json). --minors
+writes every Minor with its type and whether it is judged (study team only); --all-minors builds the set without the selection.
 Every line must be understood: an unknown line stops the build. Nothing is written on an error.
 """
 import argparse, csv, glob, hashlib, json, os, re, sys
@@ -205,7 +206,10 @@ def parse_rater(head, lines, where):
         m = re.match(r'- 갈린 점: (.+)$', l)
         if m:
             r['diff'] = [x.strip() for x in m[1].split(' · ')]; continue
-        if re.match(r'- (1단계 독립 채점|1단계 판정을 바꾼 이유): ', l):
+        m = re.match(r'- 1단계 독립 채점: 판정 감점 기준 (Met|Not met) ', l)
+        if m:
+            r['_s1'] = 'deducted' if m[1] == 'Met' else 'met'; continue
+        if l.startswith('- 1단계 판정을 바꾼 이유: '):
             continue   # not shown on the screen (PI 2026-12-11: no stage-1 scoring)
         m = re.match(r'- 답 인용(?: \[(.+?)\])?: (.+)$', l)
         if m:
@@ -275,9 +279,38 @@ def parse_file(path, pid, sev, models):
     return items, elements, terms
 
 
+def choose_minors(data, expert):
+    """Type of every Minor (same verdict, other basis) and whether a physician judges it → rows (id, judged, type, element, verdict, why).
+    Judged: flip = the second rater's independent first scoring had the other verdict · clause = both deduct, for different conditions ·
+    answer_error / boundary = read and listed by hand. The rest is typed by the second rater's own labels."""
+    keep, label, rows = dict(expert['keep']), set(expert['type_label_only']), []
+    for d in data.values():
+        for x in d['items']:
+            s1 = x['r'][1].pop('_s1', None)
+            if x['sev'] != 'minor':
+                continue
+            a, b, i = x['r'][0], x['r'][1], x['id']
+            if not s1:
+                err(i, '두 번째 AI의 1단계 독립 채점이 없습니다')
+            ks, df, hand = [{c['k'] for c in r['conds']} for r in (a, b)], ' '.join(b.get('diff', [])), keep.pop(i, None)
+            t = 'flip' if s1 != a['v'] else 'clause' if a['v'] == 'deducted' and ks[0] != ks[1] else None
+            if t and hand:
+                err(i, 'gc_final_minor.json 에 있지만 규칙(%s)으로 이미 뽑혔습니다' % t)
+            on = bool(t or hand)
+            if not on:
+                t = 'label' if i in label else 'record' if '기록' in df else 'misread' if re.search('없는 내용|있는 내용', df) else 'criterion' if '감점 기준' in df else 'evidence' if '근거가' in df else None
+                if not t:
+                    err(i, '유형을 정하지 못했습니다: ' + df)
+            label.discard(i)
+            rows.append((i, on, hand['type'] if hand else t, x['el'], a['v'], hand['why'] if hand else df))
+    for i in list(keep) + sorted(label):
+        err(i, 'gc_final_minor.json 의 번호가 자료에 없습니다')
+    return rows
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('src'); ap.add_argument('--limit', type=int, default=0); ap.add_argument('--mapping'); ap.add_argument('--missing')
+    ap.add_argument('src'); ap.add_argument('--all-minors', action='store_true'); ap.add_argument('--minors'); ap.add_argument('--mapping'); ap.add_argument('--missing')
     a = ap.parse_args()
     pids = sorted(os.path.basename(f)[:-3] for f in glob.glob(os.path.join(a.src, 'answers', '*.md')))
     data, mapping = OrderedDict(), []
@@ -298,22 +331,11 @@ def main():
             x['m'] = letter[x.pop('cd')]
         data[pid] = {'patient': patient, 'models': [{'k': letter[n], 'units': [models[n][u] for u in range(4)]} for n in order],
                      'questions': qtext, 'elements': elements, 'items': items, 'terms': terms}
-    n_all = sum(len(d['items']) for d in data.values())
-    if a.limit and a.limit < n_all:
-        maj = sum(x['sev'] == 'major' for d in data.values() for x in d['items'])
-        need, strata = a.limit - maj, OrderedDict()
+    rows = choose_minors(data, json.load(open(os.path.join(ROOT, 'cases', 'expert', 'gc_final_minor.json'), encoding='utf-8')))
+    if not a.all_minors:
+        judged = {r[0] for r in rows if r[1]}
         for d in data.values():
-            for x in d['items']:
-                if x['sev'] == 'minor':
-                    strata.setdefault((d['patient']['id'], x['m']), []).append(x['id'])
-        tot = sum(map(len, strata.values()))
-        quota = {k: need * len(v) / tot for k, v in strata.items()}
-        take = {k: int(q) for k, q in quota.items()}
-        for k in sorted(quota, key=lambda k: (-(quota[k] - take[k]), h(SEED, *k)))[:need - sum(take.values())]:
-            take[k] += 1
-        keep = {i for k, v in strata.items() for i in sorted(v, key=lambda i: h(SEED, i))[:take[k]]}
-        for d in data.values():
-            d['items'] = [x for x in d['items'] if x['sev'] == 'major' or x['id'] in keep]
+            d['items'] = [x for x in d['items'] if x['sev'] == 'major' or x['id'] in judged]
     index = {'set_id': SET_ID, 'patients': []}
     for pid, d in data.items():
         # Major first, then Minor; inside each the judgments of one element follow one another (its criterion is read once)
@@ -352,6 +374,10 @@ def main():
     if a.mapping:
         with open(a.mapping, 'w', encoding='utf-8-sig', newline='') as f:
             w = csv.writer(f); w.writerow(('Patient', 'Letter', 'CDSS')); w.writerows(mapping)
+    if a.minors:
+        with open(a.minors, 'w', encoding='utf-8-sig', newline='') as f:
+            w = csv.writer(f); w.writerow(('ItemId', 'Judged', 'Type', 'Element', 'Verdict', 'Why')); w.writerows((r[0], int(r[1])) + r[2:] for r in rows)
+    print('경미 유형', dict(Counter(('judged ' if r[1] else 'left out ') + r[2] for r in rows)))
     groups = sum(len({(x['sev'], x['el']) for x in d['items']}) for d in data.values())
     print('환자 %d · 판정 %d (주요 %d, 경미 %d) · 항목 묶음 %d · 번역 없는 원문 %d · %s' % (
         len(data), sum(len(d['items']) for d in data.values()), sum(p['major'] for p in index['patients']),

@@ -50,7 +50,7 @@ const RUN = {
       await p.click('.gf-tabs [data-k=B]'); ok(name + ' tab B', await p.getAttribute('.gf-tabs [data-k=B]', 'aria-selected') === 'true');
       await p.click('.gf-unit[data-unit="1"] summary'); await p.evaluate(() => document.getElementById('answers').scrollIntoView()); await check(p, name + ' answers'); await shot(p, name + '-4answers');
       await p.click('[data-act=judge]'); await p.waitForSelector('#final'); await check(p, name + ' item'); await shot(p, name + '-5item');
-      ok(name + ' progress in the top bar', await p.isVisible('#topProgress') && /1\/40/.test(await p.textContent('#topProgress'))); ok(name + ' major has one question', !(await p.$('#basisL')));
+      ok(name + ' progress in the top bar', await p.isVisible('#topProgress') && /1\/18/.test(await p.textContent('#topProgress'))); ok(name + ' major has one question', !(await p.$('#basisL')));
       await p.evaluate(() => document.querySelector('.gf-two').scrollIntoView()); await shot(p, name + '-6raters');
       for (const s of await p.$$('.gf-ev summary')) await s.click(); await check(p, name + ' evidence'); await shot(p, name + '-7evidence');
       for (const a of ['record', 'rx', 'whole', 'crit']) { const b = await p.$('main [data-act=' + a + ']'); if (!b) continue; await b.click(); await p.waitForSelector('dialog[open]'); await check(p, name + ' dlg ' + a); await shot(p, name + '-8' + a); await p.keyboard.press('Escape'); await p.waitForSelector('dialog', { state: 'detached' }); }
@@ -59,7 +59,7 @@ const RUN = {
       await answer(p); await p.waitForTimeout(400); await shot(p, name + '-9final'); await nextItem(p);
       ok(name + ' item 2', /P051\/2/.test(p.url())); await p.goBack(); await p.waitForFunction(() => /P051\/1$/.test(location.hash)); await p.waitForSelector('#final');
       ok(name + ' back keeps the answer', await p.getAttribute('[data-act=final][data-v=deducted]', 'aria-checked') === 'true');
-      await p.goto(BASE + '/gc/final/?preview=1' + q + '#P051/30'); await p.reload(); await p.waitForSelector('#final'); ok(name + ' cannot skip ahead', /P051\/2$/.test(p.url()), p.url());
+      await p.goto(BASE + '/gc/final/?preview=1' + q + '#P051/12'); await p.reload(); await p.waitForSelector('#final'); ok(name + ' cannot skip ahead', /P051\/2$/.test(p.url()), p.url());
       while (!(await p.$('#basisL'))) { await answer(p); await nextItem(p); await p.waitForSelector('#final'); }
       await p.click('[data-act=final][data-v=met]'); await p.click('[data-act=next]'); ok(name + ' minor needs the basis', (await p.textContent('#err')).length > 3);
       await p.evaluate(() => document.getElementById('final').scrollIntoView({ block: 'center' })); await shot(p, name + '-10minor'); await check(p, name + ' minor');
@@ -68,6 +68,7 @@ const RUN = {
     }
   },
   async all(br) {
+    const sum = k => INDEX.patients.reduce((a, x) => a + x[k], 0); ok('every major + the chosen minors', sum('major') === 101 && sum('minor') === 53, [sum('major'), sum('minor')]);
     const errs = [], p = await page(br, { viewport: { width: 390, height: 800 } }, errs); await begin(p, '?preview=1'); let n = 0;
     const only = arg('patients'); for (const q of INDEX.patients.filter(x => !only || only.includes(x.id))) {
       const d = JSON.parse(fs.readFileSync(path.join(__dirname, '../gc/final/data', q.id + '.json')));
@@ -85,7 +86,7 @@ const RUN = {
         await check(p, x.id); await p.click('[data-act=crit]'); await check(p, x.id + ' criterion'); await p.keyboard.press('Escape'); n++;
       }
     }
-    ok('all items', n === INDEX.patients.filter(x => !only || only.includes(x.id)).reduce((a, x) => a + x.items.length, 0) && (only || n === 418), n); ok('no errors', !errs.length, errs); await p.context().close();
+    ok('all items', n === INDEX.patients.filter(x => !only || only.includes(x.id)).reduce((a, x) => a + x.items.length, 0) && (only || n === 154), n); ok('no errors', !errs.length, errs); await p.context().close();
   },
   async backend(br) {
     const errs = [], p = await page(br, devices['iPhone 13'], errs); await begin(p, '?test=1'); await p.waitForTimeout(800);
