@@ -49,7 +49,7 @@
  *      ③ [배포] → [배포 관리] → 지금 쓰는 배포(2026-12-05 에 만든 v8 배포, 사이트 gc/gc-config.js ENDPOINT 의 URL)의 ✏️(수정)
  *      ④ 버전: '새 버전' → [배포]   ※ [새 배포]는 누르지 마세요 — 웹 앱 URL 이 바뀌어 사이트가 응답을 보내지 못합니다.
  *         같은 배포 · 같은 웹 앱 URL 이라 사이트 설정은 바꾸지 않아도 됩니다.
- *      ⑤ 웹 앱 URL(…/exec)을 브라우저 주소창에 열어 "backend":"2026-12-09.gc-backend-v9.6" 가 보이는지 확인
+ *      ⑤ 웹 앱 URL(…/exec)을 브라우저 주소창에 열어 "backend":"2026-12-27.gc-backend-v10" 이 보이는지 확인
  *    (v9.2 = v9 + 요약 규칙: 「처음부터 다시 하기」의 대체는 같은 전문의일 때만 · [0] 의 기기 수 = DeviceId 수 · [1] 참여율은 대체된
  *     세션을 빼고 셈 + 같은 응답(msg_id)을 다시 받으면 GC_Raw 에 한 번만 적음, 2026-12-06. v9.3 = v9.2 + 세트 v7 판정 화면 v7.1
  *     (PI 2026-12-07: 판정마다 질문 1 AI 채점 → 질문 2 AI 감사, 전문의 판정 = 질문 1 → RaterAgree … 칸에 기록, VerdictSource q1,
@@ -78,6 +78,7 @@
  *                   정체(서버 계산), 더 나은 쪽 · 이유, AC 의 감사별 동의 (백엔드 v8~; 본평가 시트 · 요약에는 들어가지 않음)
  *   GC_Choices      AI 감사 확인 Part(세트 v7~, kind audit_check)의 세션 × CDSS 모델(답변) 1행: 전문의가 고른 처방 조합, 고른 시각 ·
  *                   걸린 시간 · 펼쳐 본 조합 · 고르기를 바꾼 횟수, 그 조합의 판정 수 (백엔드 v9~). 판정은 GC_Judgments (Kind = audit_check)
+ *   GC_Final · GC_FinalPatients · GC_FinalSummary  최종 판정 (사이트 /gc/final/, 세트 v12~, 백엔드 v10~; gc_final.gs)
  *   GC_Raw          받은 요청 원문 (감사 추적용)
  *   GC_Adjudication · GC_Concordance · GC_Summary · GC_Codebook  — buildGcSummary 가 만드는 요약 (docs/GC_CONTRACT.md)
  *   GC_PilotSummary 사전 검증 요약 [P-0]–[P-13] (GC_Pilot 에 판정이 생기면 buildGcSummary 가 함께 만듦)
@@ -89,7 +90,7 @@
 // GC 응답 스프레드시트 ID. 비워 두면 setup 이 새 스프레드시트를 만들고 그 ID 를 스크립트 속성(GC_SPREADSHEET_ID)에 저장합니다.
 var GC_SPREADSHEET_ID = "";
 var GC_SPREADSHEET_NAME = '가이드라인 부합도 검증 (GC) 응답';
-var GC_BACKEND_VERSION = '2026-12-09.gc-backend-v9.6';
+var GC_BACKEND_VERSION = '2026-12-27.gc-backend-v10';
 
 // ============================================================
 // HTTP ENTRY POINTS
@@ -127,7 +128,7 @@ function doPost(e) {
     var body = (e && e.postData && e.postData.contents) || '';
     if (body.length > 900000) return gcJson_({ ok: false, error: 'payload too large' });
     p = JSON.parse(body);
-    if (!p || GC_ACTIONS.indexOf(p.action) < 0) return gcJson_({ ok: false, error: 'bad request' });
+    if (!p || (GC_ACTIONS.indexOf(p.action) < 0 && p.action !== 'gc_final')) return gcJson_({ ok: false, error: 'bad request' });
     if (!UUID_RE.test(String(p.session_id || ''))) return gcJson_({ ok: false, error: 'bad session id' });
     if (p.study_id !== GC_STUDY_ID) return gcJson_({ ok: false, error: 'unknown study' });
 
@@ -135,6 +136,13 @@ function doPost(e) {
     var db = {};   // 요청 단위 시트 캐시: 시트마다 1번만 읽고, 끝에서 한 번에 쓴다
     var result = { ok: true };
     var dup = gcSeenMsg_(p.msg_id);   // 이미 받아 처리한 응답 (사이트가 다시 보냄)
+    if (p.action === 'gc_final') {   // 최종 판정 (백엔드 v10~): 자기 시트에만 쓴다
+      result.final_saved = gcFinalHandle_(ss, db, p);
+      if (!p.is_test) PropertiesService.getScriptProperties().setProperty('GC_SUMMARY_DIRTY', '1');
+      if (!dup) gcLogRaw_(ss, p, Date.now() - t0, '');
+      gcNoteMsg_(p.msg_id);
+      return gcJson_(result);
+    }
     gcHandle_(ss, db, p, result);   // GC_Sessions · GC_Judgments 기록(flush 포함) — 같은 응답은 같은 값으로 덮어쓰므로 다시 처리해도 같음
     // 새 실제 판정이 있으면 표시만 해 두고, 요약은 10분 주기 트리거(refreshGcSummaryIfDirty)가 다시 만든다. 백엔드 v9.4~: 조합을 고르거나
     //   바꾼 gc_progress 도 (GC_Choices 행이 새로 생기거나 바뀜 = _choicesN > 0 — [7-1] 의 선택과 [7-2]–[7-6] 에 드는 판정이 바뀜; 리뷰 결과)
@@ -324,7 +332,8 @@ function setup() {
 /** GC 응답 데이터 시트와 헤더 (setup·resetAllGcResponses 공용) */
 function gcDataSheets_() {
   return [[GC_SHEET.VISITS, visitsHeaders_()], [GC_SHEET.SESS, gcSessHeaders_()], [GC_SHEET.JUDG, gcJudgHeaders_()],
-    [GC_SHEET.PILOT, gcPilotHeaders_()], [GC_SHEET.CHOICES, gcChoiceHeaders_()], [GC_SHEET.RAW, rawHeaders_()]];
+    [GC_SHEET.PILOT, gcPilotHeaders_()], [GC_SHEET.CHOICES, gcChoiceHeaders_()],
+    [GC_FINAL_SHEET.ITEMS, gcFinalHeaders_()], [GC_FINAL_SHEET.PTS, gcFinalPtHeaders_()], [GC_SHEET.RAW, rawHeaders_()]];
 }
 
 /**

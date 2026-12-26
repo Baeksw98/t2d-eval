@@ -880,6 +880,7 @@ function buildGcSummary(includeTests) {
   else props.setProperty('GC_SUMMARY_DIRTY', '0');
   try {
     var ss = gcSs_();
+    gcFinalSummary_(ss, includeTests);   // 최종 판정 (백엔드 v10~; 시트가 있을 때만)
     var G = gc_load_(ss, includeTests);
     gc_adjudicate_(G);
     // 사전 검증 요약 (백엔드 v8~): GC_Pilot 행이 있을 때 (이미 있던 GC_PilotSummary 는 빈 자료로 다시 씀). 없으면 null

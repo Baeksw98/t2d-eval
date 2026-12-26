@@ -1,0 +1,462 @@
+/* 가이드라인 부합도 최종 판정 (세트 v12~, PI 2026-12-27): 환자 선택 → 환자 기록 + CDSS 답변 4개 → 불일치마다 최종 판정.
+ * 자료: data/index.json, data/<환자>.json (tools/build_gc_final.py). 계약: docs/GC_CONTRACT.md "Final decision — set v12".
+ * v11 까지의 /gc/ (gc.js) 와 저장 키·코드를 나누지 않는다.
+ *   주소: #            환자 목록    #P004       환자 자료    #P004/3     세 번째 판정   (뒤로 가기 = 앞 화면)
+ *   ?preview=1 (전송 없음, 따로 저장) · ?test=1 (IsTest 로 저장) · 그 밖에는 T2D_FEATURES.gc_final 이 true 일 때만 열린다
+ * 저장: 판정마다 답을 고르는 즉시 기기에 저장하고 보낸다. 보낸 것은 rev 로 구별한다 (서버는 낮은 rev 를 무시). */
+(function () {
+  'use strict';
+  var W = window, D = document, T2D = W.T2D, CFG = W.GC_CONFIG, t = T2D.t;
+  var APP = '2026-12-27.gc-final-v1.0', INSTRUMENT = 'GC final decision v12 (pick a patient; record + 4 CDSS answers; per disagreement of the two AI raters: final verdict, for minor ones also whose basis is right)';
+  var Q = new URLSearchParams(location.search);
+  var PREVIEW = Q.has('preview'), TEST = Q.get('test') === '1';
+  var KEY = PREVIEW ? 'gc:final:preview:v1' : 'gc:final:v1', QKEY = 'gc:final:unsent:v1';
+  var elMain = D.getElementById('main'), elBar = D.getElementById('bar'), elTop = D.getElementById('topProgress'), elFill = D.getElementById('progressFill');
+  var INDEX = null, DATA = {}, S = null, notice = '', draft = { name: '', fields: {}, elig: '', consent: false }, sendFailed = false, tick = null;
+
+  // ---------- helpers ----------
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function uuid() {
+    if (W.crypto && crypto.randomUUID) return crypto.randomUUID();
+    var b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128;
+    var h = Array.prototype.map.call(b, function (x) { return (x + 256).toString(16).slice(1); }).join('');
+    return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+  }
+  function now() { return new Date().toISOString(); }
+  function get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (_) { return null; } }
+  function put(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (_) { return false; } }
+  function en() { return T2D.lang === 'en'; }
+  function tr(o, k) { return (en() && o.en && o.en[k]) || o[k]; }
+  function btn(act, label, cls, attr) { return '<button type="button" class="btn ' + (cls || '') + '" data-act="' + act + '"' + (attr || '') + '>' + label + '</button>'; }
+  function ptOf(id) { return INDEX.patients.filter(function (p) { return p.id === id; })[0]; }
+  function deviceId() {
+    var id = get('gc:final:device'); if (!id) { id = uuid(); put('gc:final:device', id); } return id;
+  }
+
+  // ---------- state ----------
+  // S = { v, session_id, set_id, evaluator_id, evaluator, consent, entry, created_at, is_test, ui, pt: { P004: { opened_at, ms, finished_at, u, sent_u, j: { id: {…} } } } }
+  function merge(a, b) {   // 같은 세션을 연 두 탭: 환자·판정마다 나중 것 (u = 고친 시각)
+    Object.keys(a.pt).forEach(function (p) {
+      var x = a.pt[p], y = b.pt[p];
+      if (!y) { b.pt[p] = x; return; }
+      Object.keys(x.j).forEach(function (i) { var m = x.j[i], n = y.j[i]; if (!n || m.rev > n.rev) y.j[i] = m; else if (m.rev === n.rev) n.sent = Math.max(n.sent || 0, m.sent || 0); });
+      if (x.finished_at && !y.finished_at) y.finished_at = x.finished_at;
+      if ((x.ms || 0) > (y.ms || 0)) y.ms = x.ms;
+    });
+    return b;
+  }
+  function save() {
+    if (!S) return;
+    var st = get(KEY);
+    if (!st || st.session_id !== S.session_id) { if (S.stored) { S = null; route(); return; } }   // 다른 탭에서 새로 시작함
+    else merge(st, S);
+    S.stored = 1; put(KEY, S);
+  }
+  function pt(id) { return S.pt[id] || (S.pt[id] = { opened_at: now(), ms: 0, j: {} }); }
+  function complete(x, j) { return !!(j && j.final && (x.sev === 'major' || j.basis)); }
+  function nDone(id) {
+    var p = S && S.pt[id]; if (!p) return 0;
+    return ptOf(id).items.filter(function (i) { return p.j[i] && p.j[i].ok; }).length;
+  }
+  function isDone(id) { return !!(S.pt[id] && S.pt[id].finished_at) && nDone(id) === ptOf(id).items.length; }
+
+  // ---------- sending ----------
+  function unsent() {
+    var out = [];
+    if (S) Object.keys(S.pt).forEach(function (p) { Object.keys(S.pt[p].j).forEach(function (i) { var j = S.pt[p].j[i]; if (j.ok && j.rev > (j.sent || 0)) out.push([p, i]); }); });
+    return out;
+  }
+  function payload(list) {
+    return {
+      action: 'gc_final', msg_id: uuid(), client_time: now(), study_id: CFG.STUDY_ID, app_version: APP, instrument_version: INSTRUMENT,
+      set_id: S.set_id, data_version: S.data_version, session_id: S.session_id, is_test: S.is_test, evaluator: S.evaluator, evaluator_id: S.evaluator_id,
+      device_id: S.device_id, entry: S.entry, consent: S.consent, ui_lang: T2D.lang, started_at: S.created_at,
+      device: { form_factor: Math.min(screen.width, screen.height) < 600 ? 'phone' : Math.min(screen.width, screen.height) < 1100 && 'ontouchstart' in W ? 'tablet' : 'desktop', vw: innerWidth, vh: innerHeight, ua: navigator.userAgent },
+      patients: Object.keys(S.pt).map(function (p) { var x = S.pt[p]; return { id: p, opened_at: x.opened_at, material_ms: x.ms || 0, finished_at: x.finished_at || '', total: ptOf(p) ? ptOf(p).items.length : 0, done: nDone(p) }; }),
+      items: list.map(function (k) {
+        var j = S.pt[k[0]].j[k[1]];
+        return Object.assign({ item_id: k[1], patient: k[0] }, j.meta, { final: j.final, basis: j.basis || '', note: j.note || '', active_ms: j.ms || 0, decided_at: j.at, changes: j.changes || 0, opened: j.opened || {}, rev: j.rev });
+      })
+    };
+  }
+  function post(p) {
+    var c = new AbortController(), to = setTimeout(function () { c.abort(); }, 25000);
+    return fetch(CFG.ENDPOINT, { method: 'POST', body: JSON.stringify(p), redirect: 'follow', signal: c.signal }).then(function (r) { return r.json(); })
+      .then(function (r) { if (!r || !r.ok || r.final_saved === undefined) throw new Error((r && r.error) || 'not saved'); return r; })
+      .finally(function () { clearTimeout(to); });
+  }
+  var sending = false, again = false, timer = null;
+  function flush(force) {
+    if (PREVIEW || !CFG.ENDPOINT) return;
+    if (sending) { again = true; return; }
+    var q = get(QKEY) || [];
+    if (q.length) {   // 새로 시작하기 전 세션의 답
+      sending = true;
+      post(q[0]).then(function () { put(QKEY, (get(QKEY) || []).filter(function (x) { return x.msg_id !== q[0].msg_id; })); sendFailed = false; again = true; },
+        function () { sendFailed = true; }).then(next);
+      return;
+    }
+    var list = unsent().slice(0, 40);
+    if (!list.length && !(force && S)) return;
+    var sid = S.session_id, revs = list.map(function (k) { return S.pt[k[0]].j[k[1]].rev; });
+    sending = true;
+    post(payload(list)).then(function () {
+      sendFailed = false;
+      if (S && S.session_id === sid) {
+        list.forEach(function (k, i) { var j = S.pt[k[0]].j[k[1]]; j.sent = Math.max(j.sent || 0, revs[i]); }); save();
+        if (unsent().length) again = true;
+      }
+    }, function () { sendFailed = true; }).then(next);
+  }
+  function next() { sending = false; if (again) { again = false; flush(); } var el = D.getElementById('unsent'); if (el) el.innerHTML = unsentHTML(); }
+  function later() { clearTimeout(timer); timer = setTimeout(flush, 1200); }
+  function settle() { if (cur && cur.j && cur.j.dirty) touch(); }   // a comment typed without leaving the box
+  function leave() {
+    settle(); clock(false);
+    if (PREVIEW || !S) return;
+    save(); var l = S ? unsent().slice(0, 40) : [];
+    if (l.length && navigator.sendBeacon) { try { navigator.sendBeacon(CFG.ENDPOINT, new Blob([JSON.stringify(payload(l))], { type: 'text/plain;charset=utf-8' })); } catch (_) {} }
+  }
+
+  // ---------- active time ----------
+  var clk = null;   // { add(ms), t }
+  function clock(add) {
+    if (clk && clk.t) { clk.add(Math.min(Date.now() - clk.t, 600000)); clk.t = 0; }
+    if (add === false) return;
+    if (add === true) { if (clk && !D.hidden) clk.t = Date.now(); return; }   // count up to now, go on
+    clk = add ? { add: add, t: D.hidden ? 0 : Date.now() } : null;
+  }
+
+  // ---------- patient record · prescriptions (the same layout as /ca/ and /gc/) ----------
+  function li(a) { return (a || []).map(function (s) { return '<li lang="ko">' + esc(s) + '</li>'; }).join(''); }
+  function demo(s) {
+    var m = /^(\d+)세\s*(남성|여성)(?:\s*\((.+)\))?/.exec(s || ''); if (!m) return esc(s);
+    return esc(t('ca.pt.demoAgeSex', { age: m[1], sex: t(m[2] === '남성' ? 'ca.pt.sex.m' : 'ca.pt.sex.f') }));
+  }
+  function unit(v) { var m = /^\s*([\d.]+)\s*(.*)$/.exec(v || ''); return m ? [m[1], m[2]] : [v, null]; }
+  function patientHTML(p) {
+    var C = T2D.clinical, cx = C.comorbidities(p), last = null;
+    var th = function (k) { return '<th' + (k ? '' : ' class="now"') + '><span class="lg">' + esc(t(k ? 'ca.pt.m' + k : 'ca.pt.now')) + '</span><span class="sm">' + esc(t(k ? 'ca.pt.m' + k : 'ca.pt.now')) + '</span></th>'; };
+    var rows = C.orderLabs(p.labs).map(function (l) {
+      var u = l.values.map(unit), same = u.every(function (x) { return x[1] != null && x[1] === u[0][1]; }), g = '';
+      if (l.group !== last) { g = '<tr class="grp"><td colspan="6" lang="ko">' + esc(l.group) + '</td></tr>'; last = l.group; }
+      return g + '<tr><td class="name" lang="ko">' + esc(l.name) + (same && u[0][1] ? '<small>' + esc(u[0][1]) + '</small>' : '') + '</td>' +
+        l.values.map(function (v, i) { return '<td' + (i === 4 ? ' class="now"' : '') + '>' + esc(same ? u[i][0] : v) + '</td>'; }).join('') + '</tr>';
+    }).join('');
+    var h3 = function (k) { return '<h3 class="section-title">' + esc(t(k)) + '</h3>'; };
+    return '<section class="card"><div class="pt-head"><span class="pt-id">' + esc(p.id) + '</span><span class="pt-demo">' + demo(p.demographics) + '</span><span class="pill" lang="ko">' + esc(p.visit_type) + '</span></div>' +
+      '<p class="small muted" style="margin-top:4px">' + esc(t('ca.pt.synthetic')) + '</p>' +
+      '<dl class="kv" style="margin-top:12px"><dt>' + esc(t('ca.pt.visitReason')) + '</dt><dd lang="ko">' + esc(p.visit_reason) + '</dd><dt>' + esc(t('ca.pt.dxHistory')) + '</dt><dd lang="ko">' + esc(p.diagnosis_history || '—') +
+      '</dd><dt>' + esc(t('ca.pt.symptoms')) + '</dt><dd><ul class="clean">' + li(p.symptoms) + '</ul></dd></dl></section>' +
+      '<section class="card">' + h3('ca.pt.history') + '<p class="cx-title">' + esc(t('ca.pt.dmComorb')) + '</p><div class="cx">' +
+      cx.dm.map(function (r) { return '<div class="cx-row' + (r.pos ? ' pos' : '') + '"><span class="cx-k">' + esc(r.key) + '</span><span class="cx-v">' + esc(r.value) + '</span></div>'; }).join('') + '</div>' +
+      '<dl class="kv" style="margin-top:14px"><dt>' + esc(t('ca.pt.otherConditions')) + '</dt><dd>' + (cx.other.length ? '<div class="tags">' + cx.other.map(function (x) { return '<span class="tag" lang="ko">' + esc(x) + '</span>'; }).join('') + '</div>' : '—') +
+      '</dd><dt>' + esc(t('ca.pt.family')) + '</dt><dd lang="ko">' + esc(p.history.family) + '</dd><dt>' + esc(t('ca.pt.social')) + '</dt><dd><ul class="clean">' + li(p.history.social) + '</ul></dd></dl></section>' +
+      '<section class="card">' + h3('ca.pt.meds') + '<ul class="clean">' + li(p.medications) + '</ul></section>' +
+      '<section class="card">' + h3('ca.pt.labs') + '<div class="lab-wrap"><table class="lab-table"><thead><tr><th class="name">' + esc(t('ca.pt.labItem')) + '</th>' + [12, 9, 6, 3, 0].map(th).join('') + '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<h3 class="section-title" style="margin-top:14px">' + esc(t('ca.pt.extraTests')) + '</h3><ul class="clean">' + li(p.extra_tests) + '</ul></section>' +
+      '<section class="card">' + h3('ca.pt.factors') + '<p class="gf-sub">' + esc(t('ca.pt.adherence')) + '</p><ul class="clean">' + li(p.adherence) + '</ul><p class="gf-sub">' + esc(t('ca.pt.economics')) + '</p><p lang="ko">' + esc(p.economics) + '</p></section>';
+  }
+  var DEC = { '신규': 'new', '유지': 'keep', '중단': 'stop', '감량': 'reduce', '증량': 'increase' }, RANK = { '신규': 0, '유지': 1, '감량': 2, '중단': 3 };
+  function decHTML(d) { var c = DEC[d]; return c ? esc(t(c === 'increase' ? 'gc.rx.increase' : 'ca.rx.decision.' + c)) : esc(d); }
+  function rxSort(l) { var r = function (x) { return RANK[x.decision] === undefined ? 1.5 : RANK[x.decision]; }; return l.map(function (x, i) { return [x, i]; }).sort(function (a, b) { return r(a[0]) - r(b[0]) || a[1] - b[1]; }).map(function (x) { return x[0]; }); }
+  function chips(rx) { return '<span class="cc-drugs">' + rxSort(rx).map(function (x) { return '<span class="drug ' + (DEC[x.decision] || 'keep') + '"><b lang="ko">' + esc(x.drug) + '</b><em>' + decHTML(x.decision) + '</em></span>'; }).join('') + '</span>'; }
+  function rxHTML(rx) {
+    return '<div class="rx-list">' + rxSort(rx).map(function (x) {
+      var cls = DEC[x.decision] || 'keep', cov = x.reimbursement === '급여';
+      var dose = [x.dose, x.frequency].filter(function (v) { return v && !/^[-–—]+$/.test(v); });
+      return '<div class="rx' + (cls === 'stop' ? ' stopped' : '') + '"><div class="rx-top"><span class="badge ' + cls + '">' + decHTML(x.decision) + '</span><span class="rx-drug" lang="ko">' + esc(x.drug) + '</span><span class="rx-class" lang="ko">' + esc(x['class']) + '</span></div>' +
+        (dose.length ? '<div class="rx-dose" lang="ko">' + dose.map(esc).join(' · ') + '</div>' : '') +
+        '<dl class="rx-meta"><dt>' + esc(t('ca.rx.titration')) + '</dt><dd lang="ko">' + esc(x.titration || '—') + '</dd><dt>' + esc(t('ca.rx.coverage')) + '</dt><dd><span class="badge ' + (cov ? 'cov' : 'nocov') + '">' +
+        esc(cov ? t('ca.rx.cov') : x.reimbursement === '비급여' ? t('ca.rx.nocov') : x.reimbursement) + '</span> ' + t('ca.rx.perMonthHtml', { cost: esc(t('ca.rx.krw', { n: x.cost })) }) + '</dd>' +
+        (x.alternatives ? '<dt>' + esc(t('ca.rx.alternatives')) + '</dt><dd lang="ko">' + esc(x.alternatives) + '</dd>' : '') + '</dl></div>';
+    }).join('') + '</div>';
+  }
+
+  // ---------- answers ----------
+  function para(s) { return esc(s).replace(/\n+/g, '<br>'); }
+  function qa(d, u, q) { return '<div class="gf-qa" id="qa-' + q.replace('.', '-') + '"><h5><b>' + q + '</b> <span lang="ko">' + esc(d.questions[q]) + '</span></h5><p lang="ko">' + para(u.ans[q]) + '</p></div>'; }
+  function unitHTML(d, u, n) {
+    if (!n) return ['1.1', '1.2'].map(function (q) { return qa(d, u, q); }).join('');
+    return rxHTML(u.rx) + [2, 3, 4, 5].map(function (s) {
+      return '<h4 class="gf-step">' + esc(t('gf.step.' + s)) + '</h4>' + Object.keys(u.ans).filter(function (q) { return q[0] === String(s); }).map(function (q) { return qa(d, u, q); }).join('');
+    }).join('');
+  }
+  function modelHTML(d, k, open) {
+    var m = d.models.filter(function (x) { return x.k === k; })[0];
+    return m.units.map(function (u, n) {
+      return '<details class="card gf-unit" data-unit="' + n + '"' + (n === open ? ' open' : '') + '><summary><strong>' + esc(n ? t('gf.combo', { n: n }) : t('gf.step1')) + '</strong>' + (n ? chips(u.rx) : '') + '</summary><div>' + unitHTML(d, u, n) + '</div></details>';
+    }).join('');
+  }
+  function tabs(k) { return '<div class="gf-tabs" role="tablist">' + ['A', 'B', 'C', 'D'].map(function (x) { return '<button type="button" role="tab" aria-selected="' + (x === k) + '" data-act="tab" data-k="' + x + '">' + esc(t('gf.model', { k: x })) + '</button>'; }).join('') + '</div>'; }
+
+  // ---------- dialogs ----------
+  function dialog(title, html, cls) {
+    var d = D.createElement('dialog'); d.className = 'gf-dlg ' + (cls || '');
+    d.innerHTML = '<div class="gf-dlg-h"><h2>' + title + '</h2><button type="button" class="btn-icon" data-act="close" aria-label="' + esc(t('gf.close')) + '">✕</button></div><div class="gf-dlg-b" tabindex="0">' + html + '</div>';
+    d.addEventListener('close', function () { d.remove(); });
+    d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
+    D.body.appendChild(d); d.showModal(); d.querySelector('.gf-dlg-b').scrollTop = 0;
+    return d;
+  }
+  function closeAll() { Array.prototype.forEach.call(D.querySelectorAll('dialog.gf-dlg'), function (d) { d.close(); }); }
+
+  // ---------- criterion ----------
+  function termed(d, s) {   // [용어] → 누르면 뜻
+    return esc(s).replace(/\[([^\[\]]+)\]/g, function (m, k) { return Object.prototype.hasOwnProperty.call(d.terms, k.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&')) ? '<button type="button" class="gf-term" data-act="term" data-t="' + k + '">' + k + '</button>' : m; });
+  }
+  function mark(k) { var m = /[①-⑳]|\([가-하]\)/.exec(k); return m ? m[0] : k; }
+  function clause(d, k, txt) { return '<li><b>' + esc(k) + '</b><span lang="ko">' + termed(d, txt) + '</span></li>'; }
+  function critShort(d, x) {
+    var e = d.elements[x.el], seen = {}, ded = '', ex = '';
+    x.r.forEach(function (r) { r.conds.forEach(function (c) {
+      var k = mark(c.k), isEx = /^감점하지/.test(c.k); if (seen[k]) return; seen[k] = 1;
+      var src = (isEx ? e.exempts : e.conds).filter(function (y) { return mark(y.k) === k; })[0];
+      if (isEx) ex += clause(d, k, (src && src.t) || c.t); else ded += clause(d, k, (src && src.t) || c.t);
+    }); });
+    return '<h3 class="gf-el" lang="ko">' + esc(e.title) + '</h3>' + (ded ? '<p class="gf-sub">' + esc(t('gf.it.deductIf')) + '</p><ul class="gf-cl">' + ded + '</ul>' : '') + (ex ? '<p class="gf-sub">' + esc(t('gf.it.exempt')) + '</p><ul class="gf-cl">' + ex + '</ul>' : '');
+  }
+  function cite(d, c) {
+    return '<div class="gf-cite">' + (c.src ? '<p class="gf-src" lang="ko">' + (c.k ? '<b>' + esc(c.k.replace(/-\d+$/, '')) + '</b> ' : '') + esc(c.src) + '</p>' : '') +
+      (c.ko ? '<p lang="ko">' + esc(c.ko) + '</p><p class="gf-orig" lang="en">' + esc(c.q) + '</p>' : '<p lang="ko">' + termed(d, c.q) + '</p>') + '</div>';
+  }
+  function critFull(d, id) {
+    var e = d.elements[id], sec = function (k, h) { return h ? '<p class="gf-sub">' + esc(t(k)) + '</p>' + h : ''; };
+    var cl = function (a) { return a.length ? '<ul class="gf-cl">' + a.map(function (c) { return clause(d, c.k, c.t); }).join('') + '</ul>' : ''; };
+    return sec('gf.c.why', '<p lang="ko">' + termed(d, e.why) + '</p>') + sec('gf.it.deductIf', cl(e.conds)) + sec('gf.it.exempt', cl(e.exempts)) +
+      sec('gf.c.notes', e.notes.length ? '<ul class="clean">' + e.notes.map(function (n) { return '<li lang="ko">' + termed(d, n) + '</li>'; }).join('') + '</ul>' : '') + sec('gf.c.refs', e.refs.map(function (c) { return cite(d, c); }).join(''));
+  }
+
+  // ---------- quotes in the answer ----------
+  function marked(txt, x) {
+    var bits = new Uint8Array(txt.length), map = [], flat = '';
+    for (var i = 0; i < txt.length; i++) if (!/\s/.test(txt[i])) { flat += txt[i]; map.push(i); }
+    x.r.forEach(function (r, n) { r.aq.forEach(function (a) {
+      var q = a.q.replace(/\s+/g, ''), at = q ? flat.indexOf(q) : -1; if (at < 0) return;
+      for (var k = map[at]; k <= map[at + q.length - 1]; k++) bits[k] |= n + 1;
+    }); });
+    var out = '', cur = 0, buf = '';
+    var fl = function () { if (buf) out += cur ? '<mark class="q' + cur + '">' + para(buf) + '</mark>' : para(buf); buf = ''; };
+    for (i = 0; i < txt.length; i++) { if (bits[i] !== cur) { fl(); cur = bits[i]; } buf += txt[i]; } fl();
+    return out;
+  }
+
+  // ---------- one AI rating ----------
+  function vBadge(v) { return '<span class="gf-v ' + v + '">' + esc(t('gf.v.' + v)) + '</span>'; }
+  function raterHTML(d, x, n) {
+    var r = x.r[n], away = r.aq.filter(function (a) { return a.at.indexOf(x.q) < 0; });
+    var nEv = away.length + r.rq.length + r.ev.length + (r.read ? 1 : 0);
+    var li2 = function (a) { return '<ul class="clean">' + a.map(function (q) { return '<li lang="ko">' + esc(q) + '</li>'; }).join('') + '</ul>'; };
+    var row = function (k, h) { return '<p class="gf-kv"><span>' + esc(t(k)) + '</span> ' + h + '</p>'; };
+    return '<article class="gf-r r' + (n + 1) + '"><header><h3>' + esc(t('gf.r.' + (n + 1))) + '</h3>' + vBadge(r.v) + '</header>' +
+      (r.diff ? '<p class="gf-kv"><span>' + esc(t('gf.r.diff')) + '</span></p><p class="gf-diff" lang="ko">' + r.diff.map(function (z) { return '<em>' + esc(z) + '</em>'; }).join('') + '</p>' : '') +
+      '<p class="gf-why" lang="ko">' + termed(d, r.why) + '</p>' +
+      row('gf.r.basis', r.conds.map(function (c) { return '<b lang="ko">' + esc((/^감점하지/.test(c.k) ? t('gf.it.exempt') + ' ' : '') + mark(c.k)) + '</b>'; }).join(' · ')) + (r.type ? row('gf.r.type', '<b lang="ko">' + esc(r.type) + '</b>') : '') +
+      (nEv ? '<details class="gf-ev" data-ev="' + (n + 1) + '"><summary>' + esc(t('gf.r.ev', { n: nEv })) + '</summary><div>' +
+        (r.read ? '<p class="gf-sub">' + esc(t('gf.r.read')) + '</p><p lang="ko">' + termed(d, r.read) + '</p>' : '') +
+        (away.length ? '<p class="gf-sub">' + esc(t(away[0].at === '처방' ? 'gf.r.fromRx' : 'gf.r.fromAns')) + '</p>' + li2(away.map(function (a) { return a.q; })) : '') +
+        (r.rq.length ? '<p class="gf-sub">' + esc(t('gf.r.fromRec')) + '</p>' + li2(r.rq) : '') +
+        (r.ev.length ? '<p class="gf-sub">' + esc(t('gf.r.guide')) + '</p>' + r.ev.map(function (c) { return cite(d, c); }).join('') : '') + '</div></details>' : '') + '</article>';
+  }
+
+  // ---------- screens ----------
+  function top(txt, frac) { elTop.textContent = txt || ''; D.getElementById('topbar').classList.toggle('in-case', !!txt); elFill.style.width = Math.round((frac || 0) * 100) + '%'; }
+  function bar(h) { elBar.innerHTML = h || ''; elBar.hidden = !h; }
+  function show(h) { elMain.innerHTML = h; W.scrollTo(0, 0); }
+
+  function introHTML() {
+    var E = CFG.ELIGIBILITY, opt = function (name, v, lab, on) { return '<label class="gf-opt"><input type="radio" name="' + name + '" value="' + esc(v) + '"' + (on ? ' checked' : '') + '><span>' + esc(lab) + '</span></label>'; };
+    return '<section class="card hero"><h1>' + esc(t('gf.title')) + '</h1><p class="desc">' + esc(t('gf.intro.desc')) + '</p></section>' +
+      '<section class="card"><ol class="gf-how"><li>' + [1, 2, 3].map(function (i) { return esc(t('gf.intro.how' + i)); }).join('</li><li>') + '</li></ol>' +
+      '<dl class="gf-def">' + ['major', 'minor'].map(function (s) { return '<dt><span class="gf-sev ' + s + '">' + esc(t('gf.sev.' + s)) + '</span></dt><dd>' + esc(t('gf.sev.' + s + 'Def')) + '</dd>'; }).join('') + '</dl></section>' +
+      '<section class="card"><h2 class="section-title">' + esc(t('gf.elig.title')) + '</h2><fieldset><legend>' + esc(tr(E, 'label')) + '</legend>' + opt('elig', 'yes', tr(E, 'yes'), draft.elig === 'yes') + opt('elig', 'no', tr(E, 'no'), draft.elig === 'no') + '</fieldset>' +
+      '<p class="notice" id="blocked"' + (draft.elig === 'no' ? '' : ' hidden') + '>' + esc(tr(E, 'blocked')) + '</p></section>' +
+      '<section class="card" id="evCard"' + (draft.elig === 'yes' ? '' : ' hidden') + '><h2 class="section-title">' + esc(t('gf.ev.title')) + '</h2><div class="field"><label for="evName">' + esc(t('gf.ev.name')) + '</label><input class="input" id="evName" maxlength="40" autocomplete="name" value="' + esc(draft.name) + '"></div>' +
+      CFG.PROFILE_FIELDS.map(function (f) { return '<fieldset><legend>' + esc(tr(f, 'label')) + '</legend>' + f.options.map(function (o, i) { return opt('pf_' + f.id, o, tr(f, 'options')[i], draft.fields[f.id] === o); }).join('') + '</fieldset>'; }).join('') +
+      '<label class="check gf-consent"><input type="checkbox" id="evConsent"' + (draft.consent ? ' checked' : '') + '><span>' + esc(t('gc.consent.text')) + (CFG.IRB_NO ? esc(t('gc.consent.irb', { no: CFG.IRB_NO })) : '') + '</span></label>' +
+      '<p class="gf-err" id="err" role="alert"></p>' + btn('start', esc(t('gf.start')), 'btn-accent btn-block') + '</section>';
+  }
+  function start() {
+    var miss = [];
+    if (draft.elig !== 'yes') miss.push(t('gf.need.elig'));
+    if (!draft.name.trim()) miss.push(t('gf.ev.name'));
+    CFG.PROFILE_FIELDS.forEach(function (f) { if (!draft.fields[f.id]) miss.push(tr(f, 'short')); });
+    if (!draft.consent) miss.push(t('gf.need.consent'));
+    if (miss.length) { D.getElementById('err').textContent = t('gf.need', { list: miss.join(', ') }); return; }
+    var codes = {}; CFG.PROFILE_FIELDS.forEach(function (f) { codes[f.id] = f.options.indexOf(draft.fields[f.id]) + 1; });
+    S = { v: 1, session_id: uuid(), set_id: INDEX.set_id, data_version: INDEX.data_version, evaluator_id: uuid(), device_id: deviceId(), is_test: TEST, created_at: now(),
+      evaluator: { name: draft.name.trim(), role: 'endo_board', fields: draft.fields, codes: codes, eligible: true }, consent: { version: CFG.CONSENT_VERSION, at: now() },
+      entry: { src: Q.get('src') || '', site: Q.get('site') || '', wave: CFG.STUDY_WAVE || '' }, pt: {} };
+    S.stored = 0; put(KEY, S); S.stored = 1; save(); flush(true); go('');
+  }
+
+  function unsentHTML() { var n = unsent().length + (get(QKEY) || []).length; return sendFailed && n && !PREVIEW ? '<p class="notice">' + esc(t('gf.list.unsent', { n: n })) + '</p>' : ''; }
+  function listHTML() {
+    var ps = INDEX.patients, done = ps.filter(function (p) { return isDone(p.id); }).length;
+    var stat = function (p) {
+      var n = nDone(p.id), c = isDone(p.id) ? 'done' : S.pt[p.id] ? 'prog' : 'new';
+      return '<span class="gf-st ' + c + '">' + (c === 'done' ? '✓ ' : '') + esc(t('gf.list.st.' + c, { n: n, t: p.items.length })) + '</span>';
+    };
+    return (notice ? '<p class="notice info" role="status">' + esc(notice) + '</p>' : '') + '<div id="unsent">' + unsentHTML() + '</div>' +
+      '<div class="gf-lh"><h1>' + esc(t('gf.list.title')) + '</h1><p class="muted">' + esc(t('gf.list.sum', { done: done, total: ps.length })) + '</p></div><div class="gf-grid">' +
+      ps.map(function (p) {
+        var cx = T2D.clinical.comorbidities({ history: { dm_comorbidities: p.history }, labs: [] }).dm.filter(function (x) { return x.pos; }).map(function (x) { return x.key; });
+        return '<a class="gf-pc" href="#' + p.id + '"><span class="gf-pc-h"><b>' + p.id + '</b><span>' + demo(p.demographics) + '</span>' + stat(p) + '</span>' +
+          '<span class="gf-pc-m">HbA1c ' + esc(p.hba1c) + (cx.length ? ' · ' + esc(cx.join(' · ')) : '') + '</span>' +
+          '<span class="gf-pc-m">' + esc(t('gf.list.counts', { a: p.major, b: p.minor })) + '</span>' +
+          (S.pt[p.id] ? '<span class="gf-pb"><i style="width:' + Math.round(100 * nDone(p.id) / p.items.length) + '%"></i></span>' : '') + '</a>';
+      }).join('') + '</div><p class="gf-who small muted">' + esc(t('gf.list.who')) + ' · ' + esc(S.evaluator.name) + ' <button type="button" class="gf-link" data-act="restart">' + esc(t('gf.list.new')) + '</button></p>';
+  }
+
+  function materialHTML(d, k) {
+    return '<h1 class="gf-h">' + esc(t('gf.mat.record')) + '</h1>' + patientHTML(d.patient) + '<h1 class="gf-h" id="answers">' + esc(t('gf.mat.answers')) + '</h1><p class="small muted gf-note">' + esc(t('gf.mat.note')) + '</p>' +
+      '<div id="answersBox">' + tabs(k) + '<div class="gf-model">' + modelHTML(d, k, -1) + '</div></div>';
+  }
+  function firstOpen(id) { var l = ptOf(id).items, p = pt(id); for (var i = 0; i < l.length; i++) if (!(p.j[l[i]] && p.j[l[i]].ok)) return i; return l.length; }
+
+  function itemHTML(d, x, j) {
+    var u = d.models.filter(function (m) { return m.k === x.m; })[0].units[x.c];
+    var h = function (n, k, extra) { return '<h2 class="gf-n"><i>' + n + '</i>' + esc(t(k)) + (extra || '') + '</h2>'; };
+    var pick = function (name, opts, val) { return '<div class="gf-pick n' + opts.length + '" role="radiogroup" aria-labelledby="' + name + 'L">' + opts.map(function (o) { return '<button type="button" role="radio" aria-checked="' + (val === o[0]) + '" class="gf-b ' + o[0] + '" data-act="' + name + '" data-v="' + o[0] + '">' + esc(t(o[1])) + '</button>'; }).join('') + '</div>'; };
+    var p = d.patient, C = T2D.clinical, key = [d.id, null, 'HbA1c ' + C.current(p, /HbA1c/i), 'eGFR ' + (unit(C.current(p, /eGFR/i))[0]), 'BMI ' + unit(C.current(p, /체질량지수/))[0]];
+    return '<div class="gf-strip"><span>' + key.map(function (v) { return v === null ? demo(p.demographics) : esc(v); }).join(' · ') + '</span><button type="button" class="btn-s" data-act="record">' + esc(t('gf.it.record')) + '</button></div>' +
+      '<p class="gf-sevline"><span class="gf-sev ' + x.sev + '">' + esc(t('gf.sev.' + x.sev)) + '</span> <span class="muted small">' + esc(t('gf.sev.' + x.sev + 'Def')) + '</span></p>' +
+      '<section class="card">' + h(1, 'gf.it.answer', '<small>' + esc(t('gf.model', { k: x.m }) + ' · ' + (x.c ? t('gf.combo', { n: x.c }) : 'Step 1')) + '</small>') + (x.c ? chips(u.rx) : '') +
+      '<div class="gf-btns">' + (x.c ? '<button type="button" class="btn-s" data-act="rx">' + esc(t('gf.it.rxBtn')) + '</button>' : '') + '<button type="button" class="btn-s" data-act="whole">' + esc(t('gf.it.whole')) + '</button></div>' +
+      '<p class="gf-q" lang="ko"><b>' + x.q + '</b> ' + esc(d.questions[x.q]) + '</p><p class="gf-ans" lang="ko">' + marked(u.ans[x.q], x) + '</p>' +
+      '<p class="gf-lg"><mark class="q1">' + esc(t('gf.it.lg1')) + '</mark><mark class="q2">' + esc(t('gf.it.lg2')) + '</mark></p></section>' +
+      '<section class="card">' + h(2, 'gf.it.crit') + critShort(d, x) + '<div class="gf-btns"><button type="button" class="btn-s" data-act="crit">' + esc(t('gf.it.critAll')) + '</button></div></section>' +
+      '<section class="card">' + h(3, 'gf.it.ai') + '<div class="gf-two">' + raterHTML(d, x, 0) + raterHTML(d, x, 1) + '</div></section>' +
+      '<section class="card gf-final" id="final">' + h(4, 'gf.it.final') + '<p class="gf-ask" id="finalL">' + esc(t('gf.f.q1')) + '</p>' + pick('final', [['deducted', 'gf.v.deducted'], ['met', 'gf.v.met']], j.final) +
+      (x.sev === 'minor' ? '<p class="gf-ask" id="basisL">' + esc(t('gf.f.q2')) + '</p>' + pick('basis', [['first', 'gf.f.b.first'], ['second', 'gf.f.b.second'], ['both', 'gf.f.b.both'], ['neither', 'gf.f.b.neither']], j.basis) : '') +
+      '<label class="gf-ask" for="note">' + esc(t('gf.f.note')) + '</label><textarea class="input" id="note" rows="2" maxlength="1000">' + esc(j.note || '') + '</textarea><p class="gf-err" id="err" role="alert"></p></section>';
+  }
+
+  // ---------- routing ----------
+  var cur = null;   // { d, id, i, x }
+  function go(h) { if (location.hash.replace(/^#/, '') === h) route(); else location.hash = h; }
+  function load(id) {
+    if (DATA[id]) return Promise.resolve(DATA[id]);
+    return fetch('data/' + id + '.json?v=' + ptOf(id).v).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) { return (DATA[id] = d); });
+  }
+  function failed() { show('<section class="card"><p>' + esc(t('gf.fail')) + '</p>' + btn('retry', esc(t('gf.retry')), 'btn-primary') + '</section>'); bar(''); }
+  function route() {
+    settle(); clock(null); closeAll(); cur = null;
+    if (!INDEX) return;
+    if (!S) { top(''); bar(''); show(introHTML()); return; }
+    var m = /^#(P\d{3})(?:\/(\d+))?$/.exec(location.hash), id = m && ptOf(m[1]) ? m[1] : null;
+    if (!id) {
+      top(''); bar(''); show(listHTML()); notice = ''; flush(); return;
+    }
+    notice = '';
+    var want = location.hash;
+    if (!DATA[id]) { show('<p class="muted" style="padding:24px">' + esc(t('gf.loading')) + '</p>'); bar(''); }
+    load(id).then(function (d) {
+      if (location.hash !== want || !S) return;
+      var p = pt(id), n = ptOf(id).items.length, f = firstOpen(id);
+      if (m[2] === undefined) {
+        cur = { d: d, id: id, k: 'A' }; save();
+        top(id, 0); show(materialHTML(d, 'A'));
+        bar(btn('list', esc(t('gf.mat.toList')), 'btn-ghost') + btn('judge', esc(f === 0 ? t('gf.mat.start', { n: n }) : f < n ? t('gf.mat.resume', { n: nDone(id), t: n }) : t('gf.mat.review')), 'btn-accent'));
+        clock(function (ms) { p.ms = (p.ms || 0) + ms; save(); });
+        return;
+      }
+      var i = Math.max(0, Math.min(Number(m[2]) - 1, f, n - 1));
+      if (i !== Number(m[2]) - 1) { history.replaceState(null, '', '#' + id + '/' + (i + 1)); }
+      var x = d.items.filter(function (y) { return y.id === ptOf(id).items[i]; })[0], j = p.j[x.id] || (p.j[x.id] = { rev: 0, sent: 0, ms: 0 });
+      cur = { d: d, id: id, i: i, x: x, j: j };
+      top(id + ' · ' + (i + 1) + '/' + n, (i + 1) / n); show(itemHTML(d, x, j)); itemBar();
+      clock(function (ms) { j.ms = (j.ms || 0) + ms; });
+    }, function () { if (location.hash === want) failed(); });
+  }
+  function itemBar() {
+    var last = cur.i === ptOf(cur.id).items.length - 1;
+    bar(btn('prev', esc(t('gf.prev')), 'btn-ghost') + btn('next', esc(t(last ? 'gf.finish' : 'gf.next')), 'btn-accent' + (complete(cur.x, cur.j) ? '' : ' off')));
+  }
+  function touch() {   // 답이 바뀜 → 다 답했으면 바로 보낸다
+    var j = cur.j, x = cur.x;
+    clock(true); j.dirty = 0;   // active time = up to the last change of the answer
+    j.ok = complete(x, j);
+    if (j.ok) { j.rev = (j.rev || 0) + 1; j.at = now(); j.meta = { sev: x.sev, model: x.m, combo: x.c, element: x.el, question: x.q, v1: x.r[0].v, v2: x.r[1].v, data_version: cur.d.data_version }; }
+    save(); if (j.ok) later();
+    var nb = elBar.querySelector('[data-act=next]'); if (nb) nb.classList.toggle('off', !j.ok);   // the bar is not redrawn: a tap that started on it must land
+  }
+  function choose(k, v) {
+    var j = cur.j; if (j[k] === v) return;
+    if (j[k]) j.changes = (j.changes || 0) + 1;
+    j[k] = v;
+    Array.prototype.forEach.call(elMain.querySelectorAll('[data-act="' + k + '"]'), function (b) { b.setAttribute('aria-checked', String(b.dataset.v === v)); });
+    D.getElementById('err').textContent = ''; touch();
+  }
+  function opened(k) { if (cur && cur.j) { cur.j.opened = cur.j.opened || {}; cur.j.opened[k] = (cur.j.opened[k] || 0) + 1; } }
+
+  var ACT = {
+    start: start, retry: function () { INDEX ? route() : boot(); }, close: function (b) { b.closest('dialog').close(); }, list: function () { go(''); },
+    judge: function () { var f = firstOpen(cur.id), n = ptOf(cur.id).items.length; go(cur.id + '/' + (f < n ? f + 1 : 1)); },
+    tab: function (b) {
+      var box = b.closest('.gf-dlg-b') || D.getElementById('answersBox'), k = b.dataset.k;
+      if (box.id === 'answersBox') { box.innerHTML = tabs(k) + '<div class="gf-model">' + modelHTML(cur.d, k, -1) + '</div>'; cur.k = k; }
+      else box.innerHTML = tabs(k) + '<div class="gf-model">' + modelHTML(cur.d, k, cur.x.c) + '</div>';
+      box.querySelector('[data-k="' + k + '"]').focus({ preventScroll: true });
+    },
+    record: function () { opened('record'); dialog(esc(t('gf.mat.record')), patientHTML(cur.d.patient), 'wide'); },
+    rx: function () { opened('rx'); var x = cur.x; dialog(esc(t('gf.model', { k: x.m }) + ' · ' + t('gf.combo', { n: x.c })), rxHTML(cur.d.models.filter(function (m) { return m.k === x.m; })[0].units[x.c].rx)); },
+    whole: function () {
+      opened('whole'); var x = cur.x, d = dialog(esc(t('gf.mat.answers')), tabs(x.m) + '<div class="gf-model">' + modelHTML(cur.d, x.m, x.c) + '</div>', 'wide');
+      var q = d.querySelector('details[open] #qa-' + x.q.replace('.', '-')); if (q) { q.classList.add('here'); q.scrollIntoView({ block: 'start' }); }
+    },
+    crit: function () { opened('criterion'); dialog('<span lang="ko">' + esc(cur.d.elements[cur.x.el].title) + '</span>', critFull(cur.d, cur.x.el), 'wide'); },
+    term: function (b) { dialog('<span lang="ko">' + esc(b.dataset.t) + '</span>', '<p lang="ko">' + termed(cur.d, cur.d.terms[b.dataset.t]) + '</p>'); },
+    final: function (b) { choose('final', b.dataset.v); }, basis: function (b) { choose('basis', b.dataset.v); },
+    prev: function () { go(cur.i ? cur.id + '/' + cur.i : cur.id); },
+    next: function () {
+      if (!complete(cur.x, cur.j)) {
+        D.getElementById('err').textContent = t(cur.j.final ? 'gf.f.missing2' : 'gf.f.missing');
+        D.getElementById('final').scrollIntoView({ block: 'center', behavior: 'smooth' }); return;
+      }
+      clock(false); save(); if (!S) return;
+      if (cur.i < ptOf(cur.id).items.length - 1) { flush(); go(cur.id + '/' + (cur.i + 2)); return; }
+      var p = pt(cur.id); p.finished_at = p.finished_at || now(); save(); flush(true);
+      notice = INDEX.patients.every(function (q) { return isDone(q.id); }) ? t('gf.list.allDone') : t('gf.list.done', { p: cur.id });
+      go('');
+    },
+    restart: function () { dialog(esc(t('gf.restart.q')), '<p>' + esc(t('gf.restart.d')) + '</p><div class="gf-btns">' + btn('close', esc(t('gf.cancel')), 'btn-ghost') + btn('restartYes', esc(t('gf.restart.y')), 'btn-primary') + '</div>', 'small'); },
+    restartYes: function () {
+      if (!PREVIEW) { var l = unsent(), q = get(QKEY) || []; while (l.length) q.push(payload(l.splice(0, 40))); if (q.length && !put(QKEY, q)) return; }
+      try { localStorage.removeItem(KEY); } catch (_) {}
+      S = null; draft = { name: '', fields: {}, elig: '', consent: false }; closeAll(); flush(); go('');
+    }
+  };
+  D.addEventListener('click', function (e) { var b = e.target.closest('[data-act]'); if (b && ACT[b.dataset.act]) ACT[b.dataset.act](b); });
+  D.addEventListener('toggle', function (e) { if (e.target.dataset && e.target.dataset.ev && e.target.open) opened('ev' + e.target.dataset.ev); }, true);
+  D.addEventListener('change', function (e) {
+    var n = e.target.name || '';
+    if (n === 'elig') { draft.elig = e.target.value; D.getElementById('evCard').hidden = draft.elig !== 'yes'; D.getElementById('blocked').hidden = draft.elig !== 'no'; }
+    else if (n.indexOf('pf_') === 0) draft.fields[n.slice(3)] = e.target.value;
+    else if (e.target.id === 'evConsent') draft.consent = e.target.checked;
+    else if (e.target.id === 'note' && cur && cur.j) touch();
+  });
+  D.addEventListener('input', function (e) {
+    if (e.target.id === 'evName') draft.name = e.target.value;
+    else if (e.target.id === 'note' && cur && cur.j) { cur.j.note = e.target.value; cur.j.dirty = 1; clearTimeout(tick); tick = setTimeout(save, 500); }
+  });
+  W.addEventListener('hashchange', route);
+  W.addEventListener('t2d:lang', route);
+  W.addEventListener('pagehide', leave);
+  W.addEventListener('online', function () { flush(); });
+  W.addEventListener('storage', function (e) { if (e.key !== KEY || !S) return; var st = get(KEY); if (!st || st.session_id !== S.session_id) { S = st; route(); } else merge(st, S); });
+  D.addEventListener('visibilitychange', function () { if (D.hidden) leave(); else { if (clk) clk.t = Date.now(); flush(); } });
+  setInterval(function () { flush(); }, 30000);
+
+  function boot() {
+    var slot = D.getElementById('prefsSlot'); if (!slot.firstChild) { slot.innerHTML = T2D.controlsHTML(); T2D.bindControls(slot); }
+    if (!PREVIEW && !TEST && !(W.T2D_FEATURES && W.T2D_FEATURES.gc_final)) {
+      show('<section class="card"><p>' + esc(t('gf.closed')) + '</p><p style="margin-top:14px"><a class="btn btn-primary" href="../../">' + esc(t('gf.home')) + '</a></p></section>'); return;
+    }
+    if (PREVIEW || TEST) { var b = D.getElementById('banner'); b.hidden = false; b.textContent = t(PREVIEW ? 'gf.preview' : 'gf.test'); }
+    fetch('data/index.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (x) {
+      INDEX = x; var st = get(KEY); S = st && st.set_id === x.set_id ? st : null; route();
+    }).catch(failed);
+  }
+  boot();
+})();

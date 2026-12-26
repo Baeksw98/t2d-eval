@@ -53,7 +53,7 @@ const V7 = setJson('v7');
 const PART7 = {};
 V7.parts.forEach(p => { PART7[p.id] = p; });
 const INDEX_URL = 'https://eval.asclep.org/gc/data/sets/index.json';
-const BACKEND = '2026-12-09.gc-backend-v9.6';   // v9.5 = v9.4 + set v9's cells (met-minor / notmet-minor) in [7-2]–[7-6]; v9.2 = v9 + summary rules (restart replacement, [0] devices, [1] 참여율) + GC_Raw dedupe by MsgId;
+const BACKEND = '2026-12-27.gc-backend-v10';   // v9.5 = v9.4 + set v9's cells (met-minor / notmet-minor) in [7-2]–[7-6]; v9.2 = v9 + summary rules (restart replacement, [0] devices, [1] 참여율) + GC_Raw dedupe by MsgId;
                                                 //   v9.3 = v9.2 + the two-question audit_check rows of site v7.1 (section 7)
 const BACKEND_V8 = '2026-12-04.gc-backend-v8';
 const APP7 = '2026-12-05.gc-v7.0';
@@ -397,7 +397,7 @@ function wantRow(C, ph, m, a, itemOrder) {
   eq('v9: doGet shows the version', JSON.parse(C.doGet({}).getContent()).backend, BACKEND);
   eq('v9: GC_Choices headers = SPEC §4', JSON.stringify(C.gcChoiceHeaders_()), JSON.stringify(H_CHOICES));
   eq('setup: sheets of the GC spreadsheet (GC_Choices before GC_Raw)', env.SS.getSheets().map(s => s.getName()).join(','),
-    'Visits,GC_Sessions,GC_Judgments,GC_Pilot,GC_Choices,GC_Raw');
+    'Visits,GC_Sessions,GC_Judgments,GC_Pilot,GC_Choices,GC_Final,GC_FinalPatients,GC_Raw');
   eq('setup: GC_Choices header row', JSON.stringify(read(env.SS, 'GC_Choices')[0]), JSON.stringify(H_CHOICES));
   eq('setup: one summary trigger', env.triggers.length, 1);
   if (!CODE_V8) { ok('backend v8 source (git ' + V8_REV + ') available for the header / redeploy checks', false, 'git show failed'); }
@@ -418,7 +418,7 @@ function wantRow(C, ph, m, a, itemOrder) {
   const before = ['GC_Sessions', 'GC_Judgments', 'GC_Pilot', 'GC_Choices', 'GC_Raw', 'Visits'].map(H);
   C.setup();
   ok('setup twice: same sheets, same headers, still one trigger', env.SS.getSheets().map(s => s.getName()).join(',') ===
-    'Visits,GC_Sessions,GC_Judgments,GC_Pilot,GC_Choices,GC_Raw' &&
+    'Visits,GC_Sessions,GC_Judgments,GC_Pilot,GC_Choices,GC_Final,GC_FinalPatients,GC_Raw' &&
     ['GC_Sessions', 'GC_Judgments', 'GC_Pilot', 'GC_Choices', 'GC_Raw', 'Visits'].map(H).join() === before.join() && env.triggers.length === 1);
 
   // --- `backend` in every POST response (results and errors) ---

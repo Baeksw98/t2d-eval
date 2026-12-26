@@ -1,0 +1,619 @@
+{
+ "_comment": "Korean translations of the guideline quotes of the final-decision set (v12) that the v9–v11 files do not hold. ONE AI translator, numbers checked by script, no second translator or adjudication yet: the study team should spot-check them.",
+ "method": {
+  "translators": 1,
+  "adjudication": false
+ },
+ "quotes": {
+  "47fc0552a0793d7a28b90bf1234fa1972128b379": {
+   "src": "ADA 2026 Table 9.2 (S195)",
+   "en": "Risk of bone fractures",
+   "ko": "골절 위험"
+  },
+  "9315749ec07f02b0013806aef6fa7feb34a95ed2": {
+   "src": "ADA 2026 Sec 9 text (S189)",
+   "en": "Lipohypertrophy appears as soft, smooth raised areas several centimeters in breadth and can contribute to erratic insulin absorption, increased glycemic variability, and unexplained hypoglycemic episodes.",
+   "ko": "지방비대는 폭이 수 센티미터인 부드럽고 매끈하게 솟은 부위로 나타나며, 불규칙한 인슐린 흡수, 혈당 변동성 증가, 설명되지 않는 저혈당의 원인이 될 수 있다."
+  },
+  "ee903b7c56a4e5b6de548a0525ce25ddc6ef518b": {
+   "src": "ADA 2026 Table 9.2 (S194)",
+   "en": "GLP-1 RAs (SQ; semaglutide also available in oral formulation) High to very high No Loss (intermediate to very high) Benefit: dulaglutide, liraglutide, semaglutide (SQ and oral) Benefit: semaglutide (SQ)",
+   "ko": "GLP-1 RA(피하주사; semaglutide는 경구 제형도 있음) — 효과: 높음~매우 높음 · 저혈당: 없음 · 체중: 감소(중간~매우 높음) · 이득: dulaglutide, liraglutide, semaglutide(피하주사·경구) · 이득: semaglutide(피하주사)"
+  },
+  "a8156419ea2a5e01e2611d02fb28560fa106ef7f": {
+   "src": "ADA 2026 Sec 13 text (S286)",
+   "en": "Dipeptidyl peptidase 4 (DPP-4) inhibitors have few side effects and minimal risk of hypoglycemia",
+   "ko": "DPP-4 억제제는 부작용이 적고 저혈당 위험이 매우 낮다"
+  },
+  "9afa92648b08de6ea7300eb40537dd04dc3090bc": {
+   "src": "ADA 2026 Table 9.2 (S193)",
+   "en": "May continue until dialysis or transplantation",
+   "ko": "투석 또는 이식 전까지 계속할 수 있다"
+  },
+  "deced0f286da41437c8c5bc78c0d46a3bb519eb3": {
+   "src": "ADA 2026 Table 9.2 (S194)",
+   "en": "No dose adjustment for dulaglutide, liraglutide, or semaglutide",
+   "ko": "dulaglutide, liraglutide, semaglutide는 용량 조절이 필요 없다"
+  },
+  "a22485d3ae7c19e08ea250bb59dcc724ebd141f2": {
+   "src": "ADA 2026 Table 9.2 · S195",
+   "en": "No dose adjustment required for linagliptin",
+   "ko": "linagliptin은 용량 조절이 필요 없다"
+  },
+  "1e9cf0e5238e2d99db38059c96662b43aad8db26": {
+   "src": "ADA/EASD 2026 text (p.15)",
+   "en": "A meta-analysis suggests an increased risk of composite gallbladder/biliary disease and cholecystitis versus placebo or other glucose-lowering medications",
+   "ko": "한 메타분석은 위약 또는 다른 혈당강하제에 비해 담낭·담도 질환(복합)과 담낭염의 위험이 증가함을 시사한다"
+  },
+  "1c7eba7898f452ab7e7da62ead82f717cf4195e1": {
+   "src": "ADA/EASD 2026 text (p.14)",
+   "en": "While early studies brought attention to several safety-related areas of interest (acute kidney injury [AKI], dehydration, orthostatic hypotension, amputation and fractures), longer-term studies that have prospectively assessed and monitored these events have not seen a significant imbalance in risks",
+   "ko": "초기 연구들은 몇 가지 안전성 관련 관심 영역(급성 신손상[AKI], 탈수, 기립성 저혈압, 절단, 골절)에 주목하게 했으나, 이러한 사건을 전향적으로 평가하고 추적한 장기 연구에서는 위험의 유의한 불균형이 관찰되지 않았다"
+  },
+  "29a49b40726cf3ab428510ba2355b7fc61cd2909": {
+   "src": "ADA 2026 Rec 10.40a (A) · S231",
+   "en": "Among people with type 2 diabetes who have established ASCVD or chronic kidney disease (CKD), a sodium–glucose cotransporter 2 (SGLT2) inhibitor or glucagon-like peptide 1 receptor agonist (GLP-1 RA) with demonstrated cardiovascular disease benefit is recommended as part of the comprehensive cardiovascular risk reduction and/or glucose-lowering treatment plans.",
+   "ko": "확립된 ASCVD 또는 만성콩팥병(CKD)이 있는 제2형 당뇨병 환자에게는, 포괄적 심혈관 위험 감소 및/또는 혈당강하 치료 계획의 일부로 심혈관질환 이득이 입증된 SGLT2 억제제 또는 GLP-1 RA가 권고된다."
+  },
+  "f3ba7ac73202af747c4b8d7b50ca4cd27cc0bdd8": {
+   "src": "ADA 2026 Rec 10.40b (A) (S231)",
+   "en": "In people with type 2 diabetes and established ASCVD or multiple ASCVD risk factors, or CKD, an SGLT2 inhibitor with demonstrated cardiovascular benefit is recommended to reduce the risk of cardiovascular events.",
+   "ko": "제2형 당뇨병이 있고 확립된 ASCVD 또는 여러 ASCVD 위험인자, 또는 CKD가 있는 사람에게는 심혈관 사건 위험을 줄이기 위해 심혈관 이득이 입증된 SGLT2 억제제가 권고된다."
+  },
+  "e2a0798c4fdb4dc3244d452aba0034657138ecd0": {
+   "src": "ADA 2026 Rec 11.7a (A) · S252",
+   "en": "For people with type 2 diabetes and CKD, use of a sodium–glucose cotransporter 2 (SGLT2) inhibitor with demonstrated benefit to reduce CKD progression and cardiovascular events is recommended.",
+   "ko": "제2형 당뇨병과 CKD가 있는 사람에게는 CKD 진행과 심혈관 사건을 줄이기 위해 이득이 입증된 SGLT2 억제제의 사용이 권고된다."
+  },
+  "cad551235b1eb4171a65c1b80ebcab1d6b133b13": {
+   "src": "ADA 2026 Rec 9.10 (A) · S190",
+   "en": "In adults with type 2 diabetes who have chronic kidney disease (CKD) (with confirmed estimated glomerular filtration rate [eGFR] 20–60 mL/min/1.73 m2 and/or albuminuria), an SGLT2 inhibitor or GLP-1 RA with demonstrated benefit in this population should be used for both glycemic management and for slowing progression of CKD and reduction in cardiovascular events (irrespective of A1C)",
+   "ko": "만성콩팥병(CKD)이 있는 제2형 당뇨병 성인(확인된 eGFR 20–60 mL/min/1.73 m² 및/또는 알부민뇨)에게는, 혈당 관리와 함께 CKD 진행을 늦추고 심혈관 사건을 줄이기 위해(A1C와 관계없이) 이 집단에서 이득이 입증된 SGLT2 억제제 또는 GLP-1 RA를 사용해야 한다"
+  },
+  "02ae5ed3087d9ac7c7f4f9f37f34eb5c68bdd752": {
+   "src": "ADA 2026 Rec 10.40c (A) · S231",
+   "en": "In people with type 2 diabetes and established ASCVD or multiple risk factors for ASCVD, or CKD, a GLP-1 RA with demonstrated cardiovascular benefit is recommended to reduce the risk of cardiovascular events.",
+   "ko": "제2형 당뇨병이 있고 확립된 ASCVD 또는 여러 ASCVD 위험인자, 또는 CKD가 있는 사람에게는 심혈관 사건 위험을 줄이기 위해 심혈관 이득이 입증된 GLP-1 RA가 권고된다."
+  },
+  "4367a88a9140714a66a89659c72805702a869528": {
+   "src": "ADA 2026 Rec 11.7b (A) · S252",
+   "en": "To reduce kidney disease progression and cardiovascular risk in people with type 2 diabetes and CKD, a glucagon-like peptide 1 agonist with demonstrated benefit in this population is recommended.",
+   "ko": "제2형 당뇨병과 CKD가 있는 사람에서 콩팥병 진행과 심혈관 위험을 줄이기 위해, 이 집단에서 이득이 입증된 GLP-1 작용제가 권고된다."
+  },
+  "1f36363bfe71e2d08c8e23184ad49433bf774585": {
+   "src": "ADA 2026 Sec 13 text (S287)",
+   "en": "GLP-1 RAs are therefore not preferred in older adults experiencing unexplained weight loss or undernutrition or with problematic constipation, significant gastroparesis, recurrent ileus, or bowel obstruction.",
+   "ko": "따라서 GLP-1 RA는 설명되지 않는 체중 감소나 영양 부족이 있거나, 문제가 되는 변비, 유의한 위마비, 반복되는 장폐색증 또는 장폐쇄가 있는 고령자에게는 우선되지 않는다."
+  },
+  "68afe7582be1db543ce0687f75b7f5c33e26317f": {
+   "src": "ADA 2026 Table 9.2 (S194)",
+   "en": "Benefit: dulaglutide, liraglutide, semaglutide (SQ and oral) Benefit: semaglutide (SQ)",
+   "ko": "이득: dulaglutide, liraglutide, semaglutide(피하주사·경구) · 이득: semaglutide(피하주사)"
+  },
+  "bf7c55f8cabec6451a8edcf0cfb03272f0b603d5": {
+   "src": "ADA 2026 Sec 13 text (S287)",
+   "en": "GLP-1 RAs may also be associated with nausea, vomiting, diarrhea, and/or constipation, and doses should be titrated slowly.",
+   "ko": "GLP-1 RA는 오심, 구토, 설사 및/또는 변비와도 관련될 수 있으므로 용량을 천천히 올려야 한다."
+  },
+  "df9a11dc3bdcaad0c0827c7e4e0425768e088cd2": {
+   "src": "ADA 2026 Rec 4.30a (B) (S78)",
+   "en": "In adults with type 2 diabetes and MASLD, use of glucose-lowering therapies other than pioglitazone or GLP-1 RAs may be continued as clinically indicated, but these therapies lack evidence of benefit in MASH.",
+   "ko": "제2형 당뇨병과 MASLD가 있는 성인에서 pioglitazone이나 GLP-1 RA 이외의 혈당강하 치료는 임상적으로 필요하면 계속할 수 있으나, 이들 치료는 MASH에 대한 이득의 근거가 부족하다."
+  },
+  "2962bbaa94ab6893520978ba889e1bfb484d31ee": {
+   "src": "ADA 2026 Sec 4 text (S80)",
+   "en": "these agents have either failed to improve steatohepatitis in paired-biopsy studies (metformin) or have no RCTs with liver histological end points (i.e., sulfonylureas, glitinides, dipeptidyl peptidase 4 inhibitors, or acarbose)",
+   "ko": "이 약제들은 짝지은 생검 연구에서 지방간염을 호전시키지 못했거나(metformin), 간 조직학적 평가변수를 둔 RCT가 없다(즉 sulfonylurea, glinide, DPP-4 억제제, acarbose)"
+  },
+  "1758ea3465f86cd4f9a34c10b388d008c8a24789": {
+   "src": "ADA 2026 Sec 4 text (S80)",
+   "en": "SGLT2 inhibitors (271–273) and insulin (249) reduce hepatic steatosis, but their effects on steatohepatitis remain unknown.",
+   "ko": "SGLT2 억제제(271–273)와 인슐린(249)은 간 지방증을 줄이지만, 지방간염에 대한 효과는 아직 알려져 있지 않다."
+  },
+  "b0fdcffc187b9f360d621e0302f9b0221cbb907d": {
+   "src": "ADA/EASD 2026 text (p.25)",
+   "en": "SGLT2 inhibitors should therefore be continued for their glycemic, cardiovascular, and kidney benefits but not selected primarily for liver disease modification.",
+   "ko": "따라서 SGLT2 억제제는 혈당, 심혈관, 콩팥에 대한 이득을 위해 계속해야 하지만, 간질환 경과를 바꾸려는 것을 주된 목적으로 선택해서는 안 된다."
+  },
+  "e88b2e9e521966ff7ee372983f8bf13d5161b560": {
+   "src": "ADA/EASD 2026 text (p.24)",
+   "en": "Histological evidence remains limited, although a recent trial with dapagliflozin reported modest improvements in MASH resolution and fibrosis end points",
+   "ko": "조직학적 근거는 여전히 제한적이나, 최근 dapagliflozin 시험에서 MASH 해소와 섬유화 평가변수의 소폭 개선이 보고되었다"
+  },
+  "80d36b61da972096a3bc06c62168afd893186c58": {
+   "src": "ADA 2026 Rec 9.13a (A) (S192)",
+   "en": "In adults with type 2 diabetes and biopsy-proven MASH or those at high risk for liver fibrosis (based on noninvasive tests), a GLP-1 RA is preferred for glycemic management due to beneficial effects on MASH.",
+   "ko": "생검으로 확인된 MASH가 있거나 (비침습 검사에 근거해) 간섬유화 위험이 높은 제2형 당뇨병 성인에서는, MASH에 대한 유익한 효과 때문에 혈당 관리에 GLP-1 RA가 우선된다."
+  },
+  "ced69cb8c1c06eea850e9d7db5a62fd33584d063": {
+   "src": "ADA 2026 Rec 10.40d (B) (S231)",
+   "en": "In people with type 2 diabetes and established ASCVD or multiple risk factors for ASCVD, combined therapy with an SGLT2 inhibitor with demonstrated cardiovascular benefit and a GLP-1 RA with demonstrated cardiovascular benefit may be considered for additive reduction of the risk of adverse cardiovascular and kidney events.",
+   "ko": "제2형 당뇨병이 있고 확립된 ASCVD 또는 여러 ASCVD 위험인자가 있는 사람에서는, 심혈관·콩팥 유해사건 위험의 추가 감소를 위해 심혈관 이득이 입증된 SGLT2 억제제와 심혈관 이득이 입증된 GLP-1 RA의 병용요법을 고려할 수 있다."
+  },
+  "8c8f686e20ba5a5fa40c83a7b7abb218fcac54f3": {
+   "src": "ADA/EASD 2026 text (p.19)",
+   "en": "While evidence does not suggest simultaneous introduction of a GLP-1–based therapy with SGLT2i, evidence indicates that each will have benefit toward outcome risk reduction.",
+   "ko": "GLP-1 기반 치료와 SGLT2 억제제를 동시에 시작하는 것을 시사하는 근거는 없으나, 각각이 결과 위험 감소에 이득이 있다는 근거가 있다."
+  },
+  "43a3f11afff40d6af5703ee710ce46a022a52879": {
+   "src": "ADA 2026 Rec 9.13a (B) (S192)",
+   "en": "Pioglitazone or a dual GIP and GLP-1 RA B can be considered for glycemic management due to potential beneficial effects on MASH.",
+   "ko": "MASH에 유익할 가능성이 있으므로 혈당 관리에 pioglitazone 또는 GIP/GLP-1 이중 작용제(B)를 고려할 수 있다."
+  },
+  "034acb67c78e7fe328ffcd4adf191261bf2c6ce5": {
+   "src": "ADA 2026 Rec 9.13b (B) (S192)",
+   "en": "Combination therapy with pioglitazone plus a GLP-1 RA can be considered for the treatment of hyperglycemia in adults with type 2 diabetes with biopsy-proven MASH or those at high risk of liver fibrosis (identified with noninvasive tests) due to potential beneficial effects on MASH.",
+   "ko": "생검으로 확인된 MASH가 있거나 (비침습 검사로 확인된) 간섬유화 위험이 높은 제2형 당뇨병 성인의 고혈당 치료에는, MASH에 유익할 가능성이 있으므로 pioglitazone과 GLP-1 RA의 병용요법을 고려할 수 있다."
+  },
+  "b9c02324c0cb0a9f01e44ad8f7b3facd35a2e429": {
+   "src": "ADA 2026 Table 9.2 (S194)",
+   "en": "Under investigation Benefit: tirzepatide",
+   "ko": "연구 중 · 이득: tirzepatide"
+  },
+  "a4a5581df456697700f2315de4719accaa829a7c": {
+   "src": "ADA/EASD 2026 text (p.18)",
+   "en": "In people with type 2 diabetes and ASCVD, the dual GLP-1/GIP agonist tirzepatide was also found to be cardioprotective, as noninferiority to dulaglutide with respect to a composite of death from cardiovascular causes, myocardial infarction, or stroke was demonstrated in the dedicated SURPASS-CVOT",
+   "ko": "제2형 당뇨병과 ASCVD가 있는 사람에서 GLP-1/GIP 이중 작용제 tirzepatide도 심장 보호 효과가 있는 것으로 나타났는데, 전용 SURPASS-CVOT에서 심혈관 사망, 심근경색 또는 뇌졸중의 복합 평가변수에 대해 dulaglutide 대비 비열등성이 입증되었다"
+  },
+  "ce7d739a72f2aff5621a319065777fe7cfb4e4ad": {
+   "src": "ADA/EASD 2026 Table 1 (p.8)",
+   "en": "Dual GLP-1/GIP agonists Very high No Loss (very high) Benefit: tirzepatide Benefit: tirzepatide Benefit for kidney end points in CVOTs: tirzepatide",
+   "ko": "GLP-1/GIP 이중 작용제 — 효과: 매우 높음 · 저혈당: 없음 · 체중: 감소(매우 높음) · 이득: tirzepatide · 이득: tirzepatide · CVOT의 콩팥 평가변수에서 이득: tirzepatide"
+  },
+  "4f569af11f182420b5dc6f25e62807426842cb17": {
+   "src": "ADA 2026 Table 9.2 (S194)",
+   "en": "Benefit for kidney end points in CVOTs, driven by albuminuria outcomes: dulaglutide, liraglutide, semaglutide (SQ)",
+   "ko": "CVOT의 콩팥 평가변수에서 이득(알부민뇨 결과가 주도): dulaglutide, liraglutide, semaglutide(피하주사)"
+  },
+  "dca38065db175ece61042cb7113274dd66f8f628": {
+   "src": "ADA/EASD 2026 text (p.24)",
+   "en": "SGLT2 inhibitors consistently reduce hepatic steatosis and improve noninvasive fibrosis markers",
+   "ko": "SGLT2 억제제는 일관되게 간 지방증을 줄이고 비침습적 섬유화 지표를 개선한다"
+  },
+  "e214c024c2635ae08af9201296222d9dac66664b": {
+   "src": "ADA/EASD 2026 text (p.15)",
+   "en": "As a class, DPP-4 inhibitors are associated with modest reduction in urine albumin-creatinine ratio (UACR) without significant effect on eGFR",
+   "ko": "계열 전체로 볼 때 DPP-4 억제제는 eGFR에 유의한 영향 없이 요 알부민-크레아티닌비(UACR)를 약간 줄인다"
+  },
+  "94e7ff08ce723a32e0a49fac6614969173ac9041": {
+   "src": "ADA/EASD 2026 text (p.33)",
+   "en": "We still do not have compelling evidence for whether GLP-1–based therapy and SGLT2 inhibitors should be routinely combined",
+   "ko": "GLP-1 기반 치료와 SGLT2 억제제를 일상적으로 병용해야 하는지에 대해서는 아직 설득력 있는 근거가 없다"
+  },
+  "24fee0a7970529fa09f9395a9410989f19c4ecee": {
+   "src": "ADA 2026 Sec 3 text (S55)",
+   "en": "A person who has been taking metformin for more than 4 years or is at risk for vitamin B12 deficiency for other reasons (e.g., vegan dietary pattern, previous gastric/small bowel surgery) should be monitored for vitamin B12 deficiency annually",
+   "ko": "metformin을 4년 넘게 복용해 왔거나 다른 이유(예: 비건 식사, 이전의 위·소장 수술)로 비타민 B12 결핍 위험이 있는 사람은 매년 비타민 B12 결핍을 확인해야 한다"
+  },
+  "7f707d5817d7b770c23a3973ad4671f4cc200c3b": {
+   "src": "ADA 2026 Sec 13 text (S286)",
+   "en": "For those taking metformin long term (>4 years), vitamin B12 levels should be monitored annually",
+   "ko": "metformin을 장기간(4년 초과) 복용하는 사람은 비타민 B12 수치를 매년 확인해야 한다"
+  },
+  "bf6bb8983547f4f4dae73f96368afc0efaae40bd": {
+   "src": "ADA 2026 Table 9.2 (Metformin) (S193)",
+   "en": "Potential for vitamin B12 deficiency: monitor and replete as appropriate",
+   "ko": "비타민 B12 결핍 가능성: 적절히 모니터링하고 보충한다"
+  },
+  "056b6242b71c59435a72e42719693bbc9e56a528": {
+   "src": "ADA 2026 Sec 3 text · S55",
+   "en": "should be monitored for vitamin B12 deficiency annually",
+   "ko": "매년 비타민 B12 결핍을 확인해야 한다"
+  },
+  "47c81aa8ddf9685eaffabc05b697d2a9dca1a0b9": {
+   "src": "ADA 2026 Sec 3 text (S55)",
+   "en": "if a deficiency is suspected, such as in people with anemia, peripheral neuropathy, or chronic kidney disease",
+   "ko": "빈혈, 말초신경병증 또는 만성콩팥병이 있는 사람처럼 결핍이 의심되는 경우"
+  },
+  "0b32284f49a673380bc91150abb5c68f4970cd09": {
+   "src": "ADA 2026 Rec 3.10 (B) · S53",
+   "en": "Consider periodic assessment of vitamin B12 levels in individuals receiving long-term metformin therapy, especially in those with anemia or peripheral neuropathy",
+   "ko": "metformin 장기 치료를 받는 사람, 특히 빈혈이나 말초신경병증이 있는 사람에서는 비타민 B12 수치의 주기적 평가를 고려한다"
+  },
+  "dbea2586bda40a0fd37c0d7ce74fbe388c715015": {
+   "src": "ADA 2026 Sec 9 text (S197)",
+   "en": "Metformin use is also associated with increased risk of vitamin B12 deficiency and worsening of symptoms of neuropathy (103,104), suggesting periodic testing of vitamin B12 levels",
+   "ko": "metformin 사용은 비타민 B12 결핍 위험 증가 및 신경병증 증상 악화와도 관련되므로(103,104), 비타민 B12 수치의 주기적 검사가 권장된다"
+  },
+  "1d17fa9deab279cf2c962fad6a5ade4ab35a9c1a": {
+   "src": "ADA/EASD 2026 text (p.15)",
+   "en": "Metformin use may result in lower serum vitamin B12 concentrations and worsening of symptoms of neuropathy; therefore, periodic monitoring and supplementation are generally recommended if levels are deficient",
+   "ko": "metformin 사용은 혈청 비타민 B12 농도를 낮추고 신경병증 증상을 악화시킬 수 있으므로, 일반적으로 주기적 모니터링과 결핍 시 보충이 권고된다"
+  },
+  "39fe831b00d2e748c2c724ead05626161b3e4840": {
+   "src": "ADA 2026 Rec 11.3 (B) (S250)",
+   "en": "For individuals on dialysis, protein intake of 1.0–1.2 g/kg/day should be considered, since protein energy wasting is a major problem for some individuals on dialysis.",
+   "ko": "투석 중인 사람에서는 단백질-에너지 소모가 일부 환자의 주요 문제이므로 단백질 섭취 1.0–1.2 g/kg/일을 고려해야 한다."
+  },
+  "edf44815fba80e549401d412c1f49cdfde695dd0": {
+   "src": "ADA 2026 Rec 13.12 (A) (S285)",
+   "en": "For older adults with type 2 diabetes, overweight or obesity, and the capacity to exercise safely, an intensive lifestyle intervention focused on dietary changes, physical activity, and weight loss (e.g., 5–7%) should be considered for its benefits on quality of life, mobility and physical functioning, and cardiometabolic risk.",
+   "ko": "제2형 당뇨병과 과체중 또는 비만이 있고 안전하게 운동할 수 있는 고령자에서는, 삶의 질, 이동성과 신체 기능, 심장대사 위험에 대한 이득을 위해 식사 변화, 신체활동, 체중 감량(예: 5–7%)에 초점을 둔 집중 생활습관 중재를 고려해야 한다."
+  },
+  "6bd4ed2681bf6f98004a2715b068044ce37a0f1f": {
+   "src": "ADA 2026 Sec 5 text (S99)",
+   "en": "the 5:2 eating pattern (energy restriction of 500–600 calories on consecutive or nonconsecutive days with usual intake the other five)",
+   "ko": "5:2 식사 방식(연속 또는 비연속 이틀은 500–600 칼로리로 제한하고 나머지 5일은 평소대로 섭취)"
+  },
+  "140449a67ac0abc04066215e40e8f9068039bbd9": {
+   "src": "ADA 2026 Rec 8.16 (B) (S170)",
+   "en": "When choosing glucose-lowering medications for people with type 2 diabetes and overweight or obesity, prioritize medications with beneficial effect on weight.",
+   "ko": "제2형 당뇨병과 과체중 또는 비만이 있는 사람의 혈당강하제를 고를 때는 체중에 유익한 효과가 있는 약제를 우선한다."
+  },
+  "3eab3370f74dd922e008b214b6682e1cecb22d9d": {
+   "src": "ADA 2026 Rec 8.18 (A) · S170",
+   "en": "In people with diabetes and overweight or obesity, the preferred pharmacotherapy should be a glucagon-like peptide 1 receptor agonist or dual glucose-dependent insulinotropic polypeptide and glucagon-like peptide 1 receptor agonist with greater weight loss efficacy (i.e., semaglutide or tirzepatide), especially considering their added weight-independent benefits.",
+   "ko": "당뇨병과 과체중 또는 비만이 있는 사람에서는, 체중과 무관한 추가 이득을 특히 고려하여 체중 감량 효과가 더 큰 GLP-1 RA 또는 GIP/GLP-1 이중 작용제(즉 semaglutide 또는 tirzepatide)가 우선되는 약물치료여야 한다."
+  },
+  "648b052aac8daa453c3aa35a0474b748eb3b9b2d": {
+   "src": "ADA 2026 Sec 9 text (S200)",
+   "en": "Insulins, sulfonylureas, and thiazolidinediones can promote weight gain and should be used judiciously and at the lowest possible dose.",
+   "ko": "인슐린, sulfonylurea, thiazolidinedione은 체중을 늘릴 수 있으므로 신중하게, 가능한 한 가장 낮은 용량으로 사용해야 한다."
+  },
+  "913920e315c338bac7439f93333b490682b6cf3d": {
+   "src": "ADA 2026 Sec 9 text (S200)",
+   "en": "Glucose-lowering medications that promote weight loss should be prioritized.",
+   "ko": "체중 감소를 촉진하는 혈당강하제를 우선해야 한다."
+  },
+  "d9f5ee53628c23cb64a833352dbe1a8c95271e65": {
+   "src": "ADA 2026 Sec 9 text (S200)",
+   "en": "Other glucose-lowering medications (metformin, SGLT2 inhibitors, DPP-4 inhibitors, dopamine agonists, bile acid sequestrants, and α-glucosidase inhibitors) are weight neutral or have a modest beneficial effect on weight.",
+   "ko": "그 밖의 혈당강하제(metformin, SGLT2 억제제, DPP-4 억제제, 도파민 작용제, 담즙산 결합수지, α-글루코시다아제 억제제)는 체중에 중립적이거나 약간의 유익한 효과가 있다."
+  },
+  "8107bbdc51e343050fbac17139136af27d76eac3": {
+   "src": "ADA 2026 Sec 9 text (S200)",
+   "en": "These medications can be used as add-on therapies in people with type 2 diabetes and obesity who require additional glucose lowering or if the more effective medications are not tolerated, are contraindicated, or are unavailable.",
+   "ko": "이 약제들은 추가 혈당강하가 필요한 제2형 당뇨병·비만 환자에서, 또는 더 효과적인 약제를 견디지 못하거나 금기이거나 구할 수 없을 때 추가 요법으로 사용할 수 있다."
+  },
+  "20881847693d555022db7060d4d7b3d352bc687b": {
+   "src": "ADA/EASD 2026 text (p.15)",
+   "en": "The high tolerability and modest efficacy of DPP-4 inhibitors may mean that they are suitable for specific populations, such as in older adults with mild hyperglycemia or in individuals with high risk of hypoglycemia.",
+   "ko": "DPP-4 억제제는 내약성이 높고 효과가 중간 정도이므로, 경미한 고혈당이 있는 고령자나 저혈당 위험이 높은 사람 같은 특정 집단에 알맞을 수 있다."
+  },
+  "e2a219b8bc640ad218fe63a3a24e02f32640a0f8": {
+   "src": "ADA 2026 Sec 13 text (S286)",
+   "en": "In general, these medications may be useful in older adults with mild hyperglycemia or with high risk of hypoglycemia when a GLP-1 RA or a dual glucose-dependent insulinotropic polypeptide (GIP) and GLP-1 RA is not tolerated.",
+   "ko": "일반적으로 이 약제들은 GLP-1 RA나 GIP/GLP-1 이중 작용제를 견디지 못할 때, 경미한 고혈당이 있거나 저혈당 위험이 높은 고령자에게 유용할 수 있다."
+  },
+  "9eaa930681056a250d690a8e332b9ad7ec0174b8": {
+   "src": "ADA 2026 Sec 9 text (S197)",
+   "en": "When A1C is ≥1.5% above the individualized glycemic goal",
+   "ko": "A1C가 개별화된 혈당 목표보다 1.5%p 이상 높을 때"
+  },
+  "9531f15bd51e0761a0a1adca8a0eff26863ea1b1": {
+   "src": "ADA 2026 Sec 8 text · S174",
+   "en": "Unless clinical circumstances (such as poor tolerability) or other considerations (such as financial expense or individual preference) suggest otherwise, those who achieve sufficient early weight loss upon starting a chronic obesity pharmacotherapy (typically defined as >5% weight loss after 3 months of use) should continue the medication long-term.",
+   "ko": "임상 상황(예: 내약성 불량)이나 다른 고려 사항(예: 비용 또는 개인 선호)이 달리 시사하지 않는 한, 만성 비만 약물치료 시작 후 충분한 초기 체중 감량(보통 3개월 사용 후 5% 초과 감량)을 달성한 사람은 약물을 장기간 계속해야 한다."
+  },
+  "cce9f050bac773f39e8f85ea44ba72bb68532748": {
+   "src": "ADA 2026 Rec 4.27a (A/B) (S78)",
+   "en": "a GLP-1 RA is preferred for glycemic management due to beneficial effects on MASH. A Pioglitazone B or a dual GIP and GLP-1 RA B can be considered for glycemic management due to potential beneficial effects on MASH.",
+   "ko": "MASH에 대한 유익한 효과 때문에 혈당 관리에 GLP-1 RA가 우선된다(A). MASH에 유익할 가능성이 있으므로 혈당 관리에 pioglitazone(B) 또는 GIP/GLP-1 이중 작용제(B)를 고려할 수 있다."
+  },
+  "af06e2426fd4e3039fd330e631c80ac2a1df723e": {
+   "src": "ADA 2026 Rec 6.7 (B) · S135",
+   "en": "Deintensify diabetes medications for individuals for whom the harms and/or burdens of treatment may be greater than the benefits, within individualized glycemic goals.",
+   "ko": "치료의 해로움 및/또는 부담이 이득보다 클 수 있는 사람에서는, 개별화된 혈당 목표 안에서 당뇨병 약물을 줄인다(탈강화)."
+  },
+  "3fa3bcc3664fa006eeb0ec6473469c257c472b7a": {
+   "src": "ADA 2026 Sec 6 text (S138)",
+   "en": "more aggressive goals may be recommended if they can be achieved safely, with an acceptable burden of therapy (including hypoglycemic risk), and if life expectancy is sufficient to derive benefits of greater glucose lowering",
+   "ko": "저혈당 위험을 포함한 치료 부담이 받아들일 만하면서 안전하게 달성할 수 있고, 더 큰 혈당강하의 이득을 얻기에 기대여명이 충분하다면 더 엄격한 목표를 권고할 수 있다"
+  },
+  "abe919e61852150d4ba12aafc7bdb41072a4529e": {
+   "src": "ADA 2026 Rec 11.6d (A) · S251",
+   "en": "Continue renin-angiotensin system blockade for mild to moderate increases in serum creatinine (≤30%) in individuals who have no signs of extracellular fluid volume depletion.",
+   "ko": "세포외액 감소 징후가 없는 사람에서는 혈청 크레아티닌이 경도~중등도(30% 이하)로 상승하더라도 레닌-안지오텐신계 차단을 계속한다."
+  },
+  "8c0ddb3d91da975ced81c6fae65b443cc99b5400": {
+   "src": "ADA 2026 Sec 10 text (S222)",
+   "en": "Elevations in serum creatinine (up to 30% from baseline) with ACE inhibitors or ARBs must not be confused with AKI",
+   "ko": "ACE 억제제 또는 ARB로 인한 혈청 크레아티닌 상승(기저치 대비 30%까지)을 AKI와 혼동해서는 안 된다"
+  },
+  "c61b48ff82b5a52547be8ef517a5d57c9fb526a0": {
+   "src": "ADA 2026 Sec 10 text (S222)",
+   "en": "In individuals receiving ACE inhibitor or ARB therapy, continuation of those medications as kidney function declines to eGFR <30",
+   "ko": "ACE 억제제 또는 ARB 치료를 받는 사람에서, 콩팥 기능이 eGFR 30 미만으로 떨어져도 해당 약제를 계속하는 것"
+  },
+  "608172c5ff53cc0bdd21db9f4aabed4970b505ac": {
+   "src": "ADA 2026 Sec 11 text (S251)",
+   "en": "Moreover, there are now studies demonstrating outcome benefits on both mortality and slowed CKD progression in people with diabetes who have an eGFR <30",
+   "ko": "또한 eGFR 30 미만인 당뇨병 환자에서 사망률과 CKD 진행 지연 모두에 대한 이득을 보여 주는 연구들이 있다"
+  },
+  "c148eb74c628e9d5e483c851226ded5aa45e46b1": {
+   "src": "ADA 2026 Sec 11 text (S251)",
+   "en": "Additionally, when increases in serum creatinine reach 30% without associated hyperkalemia, RAS blockade should be continued",
+   "ko": "또한 고칼륨혈증 없이 혈청 크레아티닌 상승이 30%에 이르더라도 RAS 차단을 계속해야 한다"
+  },
+  "4477df39d3daad05539a756967abc41cba22d2b5": {
+   "src": "ADA 2026 Sec 10 text (S222)",
+   "en": "Treatment with ACE inhibitors and ARBs or MRAs can cause AKI and hyperkalemia, while diuretics can cause AKI and either hypokalemia or hyperkalemia (depending on mechanism of action)",
+   "ko": "ACE 억제제·ARB 또는 MRA 치료는 AKI와 고칼륨혈증을 일으킬 수 있고, 이뇨제는 AKI와 (작용기전에 따라) 저칼륨혈증 또는 고칼륨혈증을 일으킬 수 있다"
+  },
+  "98791daf0ce3da381ce965873e6c418436b58183": {
+   "src": "ADA 2026 Rec 10.12 (A) (S221)",
+   "en": "In sexually active individuals of childbearing potential who are not using reliable contraception, avoid ACE inhibitors, ARBs, MRAs, direct renin inhibitors, and neprilysin inhibitors, as they are contraindicated in pregnancy.",
+   "ko": "신뢰할 만한 피임을 하지 않는 성적으로 활동적인 가임기 사람에서는 ACE 억제제, ARB, MRA, 직접 레닌 억제제, 네프릴리신 억제제가 임신 중 금기이므로 피한다."
+  },
+  "44f0e983837fa82fe11ce1dda273bcdb3fb9b37f": {
+   "src": "ADA 2026 Rec 8.5 (A) (S167)",
+   "en": "Provide weight management treatment, aiming for any magnitude of weight loss.",
+   "ko": "체중 감량의 정도와 관계없이 감량을 목표로 체중 관리 치료를 제공한다."
+  },
+  "be1788cff33483e783d4aa828eacac42834d709b": {
+   "src": "ADA 2026 Table 9.2 (GLP-1 RAs) (S195)",
+   "en": "consider slower dose titration for those experiencing GI challenges",
+   "ko": "위장관 문제를 겪는 사람에서는 용량을 더 천천히 올리는 것을 고려한다"
+  },
+  "23c5d30b58b9b86b682c3df264f36ded1f05d1b3": {
+   "src": "ADA 2026 Table 9.2 (GLP-1 RAs) · S194",
+   "en": "Monitor kidney function when initiating or escalating doses in individuals with kidney impairment reporting severe adverse GI reactions",
+   "ko": "콩팥 장애가 있고 심한 위장관 이상반응을 보고하는 사람에서 투여를 시작하거나 용량을 올릴 때는 콩팥 기능을 모니터링한다"
+  },
+  "1cbcd9e4fb572a1dfa48ca34441274438404b4f1": {
+   "src": "ADA 2026 Sec 6 text (S142)",
+   "en": "There is clinical trial evidence that CGM reduces rates of hypoglycemia in these populations.",
+   "ko": "이들 집단에서 CGM이 저혈당 발생률을 줄인다는 임상시험 근거가 있다."
+  },
+  "9241579fe28d4b24271f94f432741d0ebd3c5b01": {
+   "src": "ADA 2026 Sec 6 text (S142)",
+   "en": "CGM can be a valuable tool for detecting and preventing hypoglycemia in many individuals with diabetes",
+   "ko": "CGM은 많은 당뇨병 환자에서 저혈당을 발견하고 예방하는 유용한 도구가 될 수 있다"
+  },
+  "635ad0058c295ab45394a18a86b1ec9323760ed8": {
+   "src": "ADA 2026 Rec 9.25 (B) (S202)",
+   "en": "The choice of CGM device and method for use should be made based on the individual’s circumstances, preferences, and needs",
+   "ko": "CGM 기기와 사용 방법은 개인의 상황, 선호, 필요에 따라 선택해야 한다"
+  },
+  "68f00143ae258bbd24b7143c6c3693d0355c9674": {
+   "src": "ADA 2026 Sec 11 text · S257",
+   "en": "should also educate people with diabetes about the progressive nature of CKD, the kidney preservation benefits of proactive treatment of blood pressure and blood glucose, and the potential need for kidney replacement therapy",
+   "ko": "당뇨병 환자에게 CKD의 진행성, 혈압과 혈당을 적극적으로 치료할 때의 콩팥 보존 이득, 콩팥 대체 요법이 필요해질 가능성에 대해서도 교육해야 한다"
+  },
+  "4470b412fa827df353f781dafd6da165ee7cfb23": {
+   "src": "ADA 2026 Sec 11 text · S249",
+   "en": "their exposure to nephrotoxins (e.g., nonsteroidal anti-inflammatory drugs and iodinated contrast) should be minimized",
+   "ko": "콩팥 독성 물질(예: 비스테로이드성 소염제, 요오드화 조영제)에 대한 노출을 최소화해야 한다"
+  },
+  "e74c0418a08f96b08fa9619caad5ad3e3bc71abf": {
+   "src": "ADA 2026 Sec 11 text (S257)",
+   "en": "advanced kidney disease (eGFR <30 mL/min/1.73 m2) requiring discussion of kidney replacement therapy for kidney failure",
+   "ko": "콩팥부전에 대한 콩팥 대체 요법 논의가 필요한 진행된 콩팥병(eGFR <30 mL/min/1.73 m²)"
+  },
+  "97c1330152433d1fe44fc5c21b460406aa0bdbba": {
+   "src": "ADA 2026 Sec 11 text (S256)",
+   "en": "For individuals who tolerate the medication, therapy should be continued unless kidney failure develops.",
+   "ko": "약물을 견디는 사람에서는 콩팥부전이 생기지 않는 한 치료를 계속해야 한다."
+  },
+  "1c3e82a5c6aa16611376fc476239e2f1e6c71029": {
+   "src": "ADA 2026 Rec 11.11b (C) (S256)",
+   "en": "Individuals on dialysis can be safely initiated or continued on GLP-1–based therapy that is not dependent on kidney clearance to reduce cardiovascular risk and mortality.",
+   "ko": "투석 중인 사람에서는 심혈관 위험과 사망률을 줄이기 위해 콩팥 청소에 의존하지 않는 GLP-1 기반 치료를 안전하게 시작하거나 계속할 수 있다."
+  },
+  "ea6892e8d5248960b137c3d2fc6c45448d646105": {
+   "src": "HIRA 2026-117 [일반원칙] 가. 2) 나) (2)",
+   "en": "metformin + SGLT-2 inhibitor(ertugliflozin, enavogliflozin 제외) + Thiazolidinedione",
+   "ko": "metformin + SGLT2 억제제(ertugliflozin, enavogliflozin 제외) + thiazolidinedione"
+  },
+  "8c6ecebd3acfd5d0a4a46f3183c50711330a91bd": {
+   "src": "ADA 2026 Rec 11.8 (A) · S255",
+   "en": "Potassium levels should be monitored 1 month after initiation.",
+   "ko": "시작 1개월 뒤 칼륨 수치를 확인해야 한다."
+  },
+  "2af62dd26a45734b1c48acfa729ce1529c6fdc70": {
+   "src": "ADA 2026 Rec 12.19 (E) · S265",
+   "en": "Symptoms and signs of autonomic neuropathy should be assessed in people with diabetes starting at diagnosis of type 2 diabetes and 5 years after the diagnosis of type 1 diabetes, and at least annually thereafter, and with evidence of other microvascular complications, particularly kidney disease and diabetic peripheral neuropathy.",
+   "ko": "자율신경병증의 증상과 징후는 제2형 당뇨병은 진단 시부터, 제1형 당뇨병은 진단 5년 후부터 평가하고, 이후 적어도 매년, 그리고 다른 미세혈관 합병증(특히 콩팥병과 당뇨병 말초신경병증)의 증거가 있을 때 평가해야 한다."
+  },
+  "32fd0d631375e777980020ee2792bfc9319b7964": {
+   "src": "ADA 2026 Sec 12 text (S265)",
+   "en": "Individuals who have had type 1 diabetes for 5 years and all individuals with type 2 diabetes should be assessed annually for autonomic neuropathy",
+   "ko": "제1형 당뇨병이 5년 된 사람과 모든 제2형 당뇨병 환자는 매년 자율신경병증을 평가해야 한다"
+  },
+  "2b0a2d584f5fa7f78aa98e916421b33535b7852c": {
+   "src": "ADA 2026 Rec 12.19 (E) · S265",
+   "en": "Screening can include asking about orthostatic dizziness, syncope, early satiety, erectile dysfunction, changes in sweating patterns, or dry cracked skin in the extremities.",
+   "ko": "선별에는 기립성 어지럼, 실신, 조기 포만감, 발기부전, 발한 양상의 변화, 사지의 건조하고 갈라진 피부에 대한 문진이 포함될 수 있다."
+  },
+  "695edc45cff33bade22b8bd346f82461118ef917": {
+   "src": "ADA 2026 Rec 12.19 (E) (S265)",
+   "en": "Signs of autonomic neuropathy include orthostatic hypotension, a resting tachycardia, or evidence of peripheral dryness or cracking of skin.",
+   "ko": "자율신경병증의 징후에는 기립성 저혈압, 안정 시 빈맥, 말초 피부의 건조나 갈라짐의 증거가 포함된다."
+  },
+  "bd3a09177dae47a65f389ceba7563f3e27bb9af6": {
+   "src": "ADA 2026 Sec 12 text · S265",
+   "en": "Screening for symptoms of autonomic neuropathy includes asking about symptoms of orthostatic intolerance (dizziness, lightheadedness, or weakness with standing), syncope, exercise intolerance, constipation, diarrhea, urinary retention, urinary incontinence, or changes in sweat function.",
+   "ko": "자율신경병증 증상 선별에는 기립 불내성 증상(서 있을 때의 어지럼, 아찔함 또는 위약감), 실신, 운동 불내성, 변비, 설사, 요저류, 요실금 또는 발한 기능 변화에 대한 문진이 포함된다."
+  },
+  "950ec92e948034ad1ada776ed2724d9616cafc5a": {
+   "src": "ADA 2026 Rec 5.56 (B) (S116)",
+   "en": "Refer to sleep medicine specialists and/or qualified behavioral health professionals or diabetes care team as indicated.",
+   "ko": "필요에 따라 수면의학 전문의 및/또는 자격을 갖춘 행동건강 전문가 또는 당뇨병 진료팀에 의뢰한다."
+  },
+  "c5c4885060c1fc8bc2e1fd75f5e0fa52e2cbffd0": {
+   "src": "ADA 2026 Table 9.2 (SGLT2 inhibitors) · S193",
+   "en": "adjust other volume-contracting agents as applicable; monitor kidney function upon initiation",
+   "ko": "해당되는 경우 체액을 줄이는 다른 약제를 조정하고, 시작할 때 콩팥 기능을 모니터링한다"
+  },
+  "1c96daf91222bb99790ffd8ebddcc681d466ed77": {
+   "src": "ADA 2026 Sec 11 text · S249",
+   "en": "Accordingly, ACE inhibitors and ARBs should not be discontinued for increases in serum creatinine (<30%) in the absence of volume depletion. Similar rises in creatinine are seen at the initiation of SGLT2 inhibitors and glucagon-like peptide 1 receptor agonists (GLP-1 RA) due to hemodynamic changes in the tubuloglomerular feedback, and the medication should not be discontinued.",
+   "ko": "따라서 체액 감소가 없는 상태에서 혈청 크레아티닌이 상승했다고(30% 미만) ACE 억제제와 ARB를 중단해서는 안 된다. SGLT2 억제제와 GLP-1 RA를 시작할 때도 세뇨관사구체 되먹임의 혈역학적 변화로 비슷한 크레아티닌 상승이 나타나며, 이때 약물을 중단해서는 안 된다."
+  },
+  "67525a940571aca4b64430ba3623fed85d7bdb3f": {
+   "src": "ADA 2026 Rec 10.10 (B, A) (S221)",
+   "en": "In nonpregnant people with diabetes and hypertension, either an ACE inhibitor or ARB is recommended for those with moderately increased albuminuria (UACR 30–299 mg/g creatinine) B and is strongly recommended for those with severely increased albuminuria (UACR ≥300 mg/g creatinine) and/or estimated glomerular filtration rate (eGFR) <60",
+   "ko": "임신하지 않은 당뇨병·고혈압 환자에서 중등도 알부민뇨(UACR 30–299 mg/g 크레아티닌)에는 ACE 억제제 또는 ARB가 권고되고(B), 중증 알부민뇨(UACR ≥300 mg/g 크레아티닌) 및/또는 eGFR <60에는 강력히 권고된다"
+  },
+  "b9f6ce08c0f391f3355bda7feebee15be6da8c8c": {
+   "src": "ADA 2026 Sec 11 text (S251)",
+   "en": "In all clinical trials demonstrating efficacy of ACE inhibitors and ARBs in slowing kidney disease progression, the maximum tolerated doses were used, so the drugs should be uptitrated as tolerated.",
+   "ko": "콩팥병 진행을 늦추는 ACE 억제제와 ARB의 효능을 보인 모든 임상시험에서 최대 내약 용량을 사용했으므로, 견딜 수 있는 만큼 증량해야 한다."
+  },
+  "de0149bacf6caa933baa57b0260533bbdf12f32e": {
+   "src": "ADA 2026 Table 9.2 (GLP-1 RAs) (S194)",
+   "en": "Diabetic retinopathy: close monitoring of retinopathy in those at high risk (older individuals and those with longer duration of T2D [≥10 years])",
+   "ko": "당뇨망막병증: 고위험군(고령자 및 제2형 당뇨병 유병기간이 긴[10년 이상] 사람)에서 망막병증을 면밀히 모니터링한다"
+  },
+  "e99427da12cb79977ae269b95d1ca8b6ec682f39": {
+   "src": "ADA 2026 Fig. 9.5 (S198)",
+   "en": "Titrate to maintenance dose (varies within class)",
+   "ko": "유지 용량까지 증량한다(계열 안에서 약제마다 다름)"
+  },
+  "e157070f6a559e210ed58d7549d22d2c52a60164": {
+   "src": "ADA 2026 Sec 5 text (S107)",
+   "en": "Consultation with an ophthalmologist prior to engaging in an intense exercise plan may be appropriate.",
+   "ko": "고강도 운동 계획을 시작하기 전에 안과 전문의와 상의하는 것이 적절할 수 있다."
+  },
+  "f0b445837bc10d87047cf86c899a8525851a412d": {
+   "src": "ADA 2026 Sec 5 text (S107)",
+   "en": "Anyone with a foot injury or open sore should be restricted to non–weightbearing activities.",
+   "ko": "발에 손상이나 벌어진 상처가 있는 사람은 체중을 싣지 않는 활동으로 제한해야 한다."
+  },
+  "cdb03b5e82772bc98d34553ebd7f692c6f98babc": {
+   "src": "ADA 2026 Rec 2.18 (B) · S35",
+   "en": "Monitor postprandial or random glucose levels with recurrent or long-term use of glucocorticoids.",
+   "ko": "글루코코르티코이드를 반복 또는 장기간 사용할 때는 식후 또는 무작위 혈당을 모니터링한다."
+  },
+  "954ac1b53fc985ca88df5a0525d5d1bd0bbb8d57": {
+   "src": "ADA 2026 Sec 9 text · S207",
+   "en": "Monitoring glucose levels solely in the morning may miss the extent of the hyperglycemia experienced due to glucocorticoid use and prevent appropriate management",
+   "ko": "혈당을 아침에만 측정하면 글루코코르티코이드 사용으로 인한 고혈당의 정도를 놓쳐 적절한 관리를 하지 못할 수 있다"
+  },
+  "cc0dc46e7c5454fcb4887634254048aba6560ad9": {
+   "src": "ADA 2026 Table 9.2 (SGLT2 inhibitors) · S193",
+   "en": "Intravascular volume depletion: attention to volume status and blood pressure, particularly when ill or fasting; adjust other volume-contracting agents as applicable",
+   "ko": "혈관 내 체액 감소: 특히 아프거나 금식할 때 체액 상태와 혈압에 주의하고, 해당되는 경우 체액을 줄이는 다른 약제를 조정한다"
+  },
+  "9b04d924650362188eecea2a3c0fd21ca5b61f95": {
+   "src": "ADA/EASD 2026 Table 1 (SGLT2 inhibitors) (p.6)",
+   "en": "Attention to volume status, BP: adjust other volume-contracting agents as applicable",
+   "ko": "체액 상태와 혈압에 주의: 해당되는 경우 체액을 줄이는 다른 약제를 조정한다"
+  },
+  "fc863d951a16ce9a50850be7650d3121787896cf": {
+   "src": "ADA 2026 Sec 13 text (S288)",
+   "en": "SGLT2 inhibitors may cause clinically significant volume depletion, for which older adults are at greater risk, and should be used cautiously in older adults who are frail or prone to orthostasis",
+   "ko": "SGLT2 억제제는 임상적으로 유의한 체액 감소를 일으킬 수 있고 고령자는 그 위험이 더 크므로, 노쇠하거나 기립성 저혈압이 생기기 쉬운 고령자에게는 신중하게 사용해야 한다"
+  },
+  "b7dd7ab51210322656c95fb2759341d080c053a0": {
+   "src": "ADA 2026 Sec 11 text · S250",
+   "en": "Higher levels of protein intake (>20% of daily calories from protein or >1.3 g/kg/day) have been associated with increased albuminuria, more rapid kidney function loss, and CVD mortality and therefore should be avoided.",
+   "ko": "더 높은 단백질 섭취(하루 칼로리의 20% 초과 또는 1.3 g/kg/일 초과)는 알부민뇨 증가, 더 빠른 콩팥 기능 소실, 심혈관질환 사망과 관련되므로 피해야 한다."
+  },
+  "5547ba4c05822673aedaab6287998db16047fb6a": {
+   "src": "ADA 2026 Rec 11.3 (A) · S250",
+   "en": "For people with CKD stage G3 or higher, protein intake should be 0.8 g/kg body weight per day, as for the general population.",
+   "ko": "CKD G3 이상에서 단백질 섭취는 일반 인구와 같이 체중 1 kg당 하루 0.8 g이어야 한다."
+  },
+  "4e6dde3588eefd3ec3614e72dc2f82e3f1dfdd92": {
+   "src": "ADA 2026 Sec 11 text · S250",
+   "en": "In people with CKD and diabetes, consuming protein below the recommended daily allowance of 0.8 g/kg/day is not recommended",
+   "ko": "CKD와 당뇨병이 있는 사람에서 1일 권장량인 0.8 g/kg/일보다 적은 단백질 섭취는 권고되지 않는다"
+  },
+  "2c6d2916ad606e324ffae1df44a6e26f57ff6fed": {
+   "src": "ADA 2026 Sec 11 text (S250)",
+   "en": "Low-protein eating patterns should only be followed alongside guidance from a health care professional experienced in managing nutrition for people with CKD.",
+   "ko": "저단백 식사는 CKD 환자의 영양 관리 경험이 있는 의료진의 지도 아래에서만 따라야 한다."
+  },
+  "9d0d893a9a3a62090c9a3186aca393f180d8d0bb": {
+   "src": "ADA 2026 Rec 5.23 (E) (S93)",
+   "en": "Counsel and regularly monitor individuals pursuing intentional weight loss to ensure adequate nutritional intake, with particular attention to preventing protein insufficiency and micronutrient deficiencies.",
+   "ko": "의도적으로 체중을 감량하는 사람에게는 충분한 영양 섭취를 보장하도록 상담하고 정기적으로 모니터링하며, 특히 단백질 부족과 미량영양소 결핍의 예방에 주의한다."
+  },
+  "93484b01c938df5725736fe98bf99ccbac24df14": {
+   "src": "ADA 2026 Rec 13.11a (B) (S285)",
+   "en": "Recommend healthful eating with adequate protein intake (at least 0.8 g/kg body weight/day) for older adults with diabetes to maintain and potentially higher, individualized amounts to regain lean body mass and function.",
+   "ko": "고령 당뇨병 환자에게는 제지방량과 기능을 유지하기 위해 충분한 단백질(체중 1 kg당 하루 최소 0.8 g)을 포함한 건강한 식사를 권고하고, 회복을 위해서는 더 많은 개별화된 양을 권고할 수 있다."
+  },
+  "a67fa4159ff0ed7c0ef623e7ec7f648a516f1b4d": {
+   "src": "ADA 2026 Sec 5 text (S102)",
+   "en": "Health care professionals should advise a healthy, whole foods–based eating pattern with sufficient micro- and macronutrients, protein, fiber, and fluid intake alongside regular resistance training to maintain lean body mass and prevent nutritional deficiencies",
+   "ko": "의료진은 제지방량을 유지하고 영양 결핍을 예방하기 위해, 규칙적인 저항운동과 함께 미량·다량 영양소, 단백질, 식이섬유, 수분을 충분히 섭취하는 건강한 자연식품 위주의 식사를 권해야 한다"
+  },
+  "31bceb8b552f09f26e44e112d9912dbdae599df1": {
+   "src": "ADA 2026 Sec 8 text (S169)",
+   "en": "To preserve lean mass, health care professionals should emphasize the importance of optimizing protein intake alongside resistance training and encourage protein supplementation as needed",
+   "ko": "제지방량을 보존하기 위해 의료진은 저항운동과 함께 단백질 섭취를 최적화하는 것의 중요성을 강조하고, 필요하면 단백질 보충을 권해야 한다"
+  },
+  "8df1a3f0d24ba3566907cb7b4bef66a011e823bd": {
+   "src": "ADA 2026 Sec 13 text (S285)",
+   "en": "Management of malnutrition, sarcopenia, and frailty in diabetes includes optimal nutrition with adequate protein intake combined with a physical activity program",
+   "ko": "당뇨병에서 영양불량, 근감소증, 노쇠의 관리에는 충분한 단백질 섭취를 포함한 최적의 영양과 신체활동 프로그램의 병행이 포함된다"
+  },
+  "410dd73eb44bdf1734c24728486726a3e30b3b5e": {
+   "src": "ADA 2026 Sec 13 text (S285)",
+   "en": "There is no current evidence showing that adjusting protein intake beyond the general recommendations (0.8–1.5 g/kg body weight/day or 15–20% of calories) improves glycemic management or cardiovascular outcomes in individuals with diabetes",
+   "ko": "일반 권고량(체중 1 kg당 하루 0.8–1.5 g 또는 칼로리의 15–20%)을 넘어 단백질 섭취를 조정하는 것이 당뇨병 환자의 혈당 관리나 심혈관 결과를 개선한다는 근거는 현재 없다"
+  },
+  "847f10c6ecaa50747d05fb9fe5b5cdf6aac894f3": {
+   "src": "ADA 2026 Table 4.1 · S64",
+   "en": "Hypoglycemia: awareness, frequency, causes, and timing of episodes",
+   "ko": "저혈당: 저혈당 인지, 빈도, 원인, 발생 시각"
+  },
+  "b5729baaac7654dc32b8712d01ea3304f0d661ad": {
+   "src": "ADA 2026 Rec 6.10 (C) (S138)",
+   "en": "Review history of hypoglycemia at every clinical encounter for all individuals at risk for hypoglycemia, and evaluate hypoglycemic events as indicated",
+   "ko": "저혈당 위험이 있는 모든 사람은 진료 때마다 저혈당 병력을 검토하고, 필요에 따라 저혈당 사건을 평가한다"
+  },
+  "acae30014dd2ef374912be21cb87f2ff3e4c9b8a": {
+   "src": "ADA 2026 Table 13.2 · S284",
+   "en": "Healthy (few coexisting chronic illnesses, intact cognitive and functional status)",
+   "ko": "건강함(동반 만성질환이 적고 인지·기능 상태가 온전함)"
+  },
+  "df8744dbeeb412d3e02d83311485ce9ed137f8b6": {
+   "src": "ADA 2026 Table 13.2 · S284",
+   "en": "Complex/intermediate (multiple coexisting chronic illnesses† or two or more ADL impairments or mild to moderate cognitive impairment)",
+   "ko": "복합적/중간(여러 동반 만성질환†, 또는 일상생활수행능력[ADL] 장애 2개 이상, 또는 경도~중등도 인지장애)"
+  },
+  "e70d7cc08934ff36f452905fe1073169f0bd7cb4": {
+   "src": "ADA 2026 Table 13.2 (S284)",
+   "en": "Very complex/poor health (PALTC or end-stage chronic illnesses‡ or moderate to severe cognitive impairment or two or more ADL impairments)",
+   "ko": "매우 복합적/건강 불량(급성기 이후·장기요양[PALTC] 또는 말기 만성질환‡, 또는 중등도~중증 인지장애, 또는 ADL 장애 2개 이상)"
+  },
+  "b87295cbcc782c07b4dab93726307ebcf5c15df5": {
+   "src": "ADA 2026 Table 13.2 (S284)",
+   "en": "The presence of a single end-stage chronic illness, such as stage 3–4 heart failure or oxygen-dependent lung disease, chronic kidney disease requiring dialysis, or uncontrolled metastatic cancer, may cause significant symptoms or impairment of functional status and significantly reduce life expectancy.",
+   "ko": "3–4기 심부전, 산소 의존성 폐질환, 투석이 필요한 만성콩팥병, 조절되지 않는 전이성 암과 같은 말기 만성질환이 하나라도 있으면 유의한 증상이나 기능 장애를 일으키고 기대여명을 크게 줄일 수 있다."
+  },
+  "f1ca9964f6ec42f9fd688d894ffd7c36e6dce10c": {
+   "src": "ADA 2026 Rec 13.1 (B) · S277",
+   "en": "Assess the medical, psychological, functional (self-management abilities), and social domains in older adults with diabetes using a comprehensive approach to determine goals and therapeutic approaches for diabetes management.",
+   "ko": "고령 당뇨병 환자의 당뇨병 관리 목표와 치료 방법을 정하기 위해 포괄적 접근으로 의학적, 심리적, 기능적(자기관리 능력), 사회적 영역을 평가한다."
+  },
+  "2e591c5644627c99337242deb125ebb21575ea26": {
+   "src": "ADA/EASD 2026 Table 1 (TZDs) (p.9)",
+   "en": "Fluid retention (edema; heart failure)",
+   "ko": "체액 저류(부종; 심부전)"
+  },
+  "7ef392c7283056ff71f656e7a3617b65d6e8a227": {
+   "src": "ADA/EASD 2026 Table 1 (TZDs) (p.9)",
+   "en": "Congestive heart failure (pioglitazone, rosiglitazone)",
+   "ko": "울혈성 심부전(pioglitazone, rosiglitazone)"
+  },
+  "d4cbd497beef3147cf2bb67fd5e78e0a82f1bc6f": {
+   "src": "ADA 2026 Sec 6 text · S143",
+   "en": "Thiazolidinediones should be held, and their ultimate reinitiation reassessed on an individualized basis, in the setting of heart failure exacerbation or other conditions with hypervolemia",
+   "ko": "심부전 악화나 체액 과다를 동반한 다른 상태에서는 thiazolidinedione을 보류하고, 최종적인 재시작은 개별적으로 재평가해야 한다"
+  },
+  "1c08866bd4e20cc5a7a1129401934a9f7cc4277e": {
+   "src": "ADA/EASD 2026 Table 1 (TZDs) (p.9)",
+   "en": "Weight gain: consider lower doses to mitigate weight gain and edema",
+   "ko": "체중 증가: 체중 증가와 부종을 줄이기 위해 더 낮은 용량을 고려한다"
+  },
+  "cf12a3c602072e428bc06f54f3b643cf3a68efd7": {
+   "src": "ADA 2026 Sec 4 text (S81)",
+   "en": "Studies of individuals treated with incretin-based therapies for diabetes have also reported that pancreatitis may occur more frequently with these medications, but results have been mixed and causality has not been established",
+   "ko": "당뇨병에 인크레틴 기반 치료를 받은 사람들에 대한 연구에서도 이 약제로 췌장염이 더 자주 발생할 수 있다고 보고되었으나, 결과가 엇갈리고 인과관계는 확립되지 않았다"
+  },
+  "fa2281c087db11f1dfb8ee4642315b7312dea8eb": {
+   "src": "ADA 2026 Sec 9 text · S199",
+   "en": "For those already treated with metformin, the dose of metformin should be reduced once eGFR is <45 mL/min/1.73 m^2 and should be stopped once eGFR is <30 mL/min/1.73 m^2",
+   "ko": "이미 metformin으로 치료받는 사람에서는 eGFR이 45 mL/min/1.73 m² 미만이 되면 metformin 용량을 줄이고, 30 mL/min/1.73 m² 미만이 되면 중단해야 한다"
+  },
+  "71013b489625c3cf2e790c329da360a732553c84": {
+   "src": "ADA 2026 Sec 11 text (S253)",
+   "en": "1) metformin is contraindicated in individuals with an eGFR <30 mL/min/1.73 m2, 2) eGFR should be monitored while taking metformin",
+   "ko": "1) metformin은 eGFR 30 mL/min/1.73 m² 미만인 사람에게 금기이고, 2) metformin 복용 중에는 eGFR을 모니터링해야 한다"
+  }
+ }
+}

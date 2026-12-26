@@ -1820,3 +1820,35 @@ the site URL; 404, bad shape, wrong set, thrown fetch and missing permission all
 Same rule as CA: columns ending in `At` (incl. `AnsweredAt`) hold date-time values shown as `yyyy-mm-dd hh:mm:ss`, time zone
 `Asia/Seoul`. `resetAllGcResponses()` backs up the spreadsheet, clears Visits / GC_Sessions / GC_Judgments / GC_Raw to their
 headers, resets G-codes and Part sequence counters, and rebuilds the GC summary sheets.
+
+## Final decision — set v12 (PI 2026-12-27; page `/gc/final/`, app `gc-final-v1.0`, backend v10)
+
+PI: 12 patients = 12 Parts; the evaluator just picks a patient, first sees all of that patient's material, then gives the final decision
+on what the AI raters scored; only the major / minor disagreements. Own page and code: `/gc/` (`gc.js`, set v11) is not changed.
+
+- **Status:** `T2D_FEATURES.gc_final` = `false` → the page is shut except `?preview=1` (sends nothing, own storage key) and `?test=1` (IsTest).
+  `/gc/?preview=v12` opens the preview.
+- **Data:** `python3 tools/build_gc_final.py <source dir>` → `gc/final/data/index.json` + `<P>.json`. The source documents name the CDSS
+  models and are **not in the repository**; neither is the letter → model table (`--mapping OUT.csv`, study team only). 418 judgments =
+  101 major (the two verdicts differ) + 317 minor (same verdict, other basis); 278 patient × criterion groups. `--limit N` keeps every
+  major and a seeded proportional sample of the minors. The build refuses unknown lines, a model name or an internal note in any text.
+  모델 A–D are drawn anew per patient (seeded). Korean above English for guideline quotes; 122 quotes that the v9–v11 files lack are in
+  `cases/expert/gc_translations_final.json` (one AI translator, numbers checked by script: the study team should spot-check them).
+- **Screens:** start (eligibility, consent, name, profile: the same as `/gc/`) → patient list → material (record, 4 CDSS answers with Step 1
+  and 3 regimens each) → one screen per disagreement, majors first, the same criterion in a row: ① answer (yellow = First AI's quotes,
+  green underline = Second AI's) ② criterion ③ the two AI ratings ④ final decision → list. No time shown. Address `#P004`, `#P004/3`;
+  a judgment can be opened only when all before it are answered.
+- **Questions:** 「이 답변은 감점입니까?」 `final` = `deducted` | `met`; minor only 「근거가 맞는 채점은 어느 쪽입니까?」 `basis` = `first` |
+  `second` | `both` | `neither`; optional comment. Nothing is preselected.
+- **Saving:** state `gc:final:v1` (preview `gc:final:preview:v1`), item `{final, basis, note, ms, at, changes, opened, rev, sent, ok}`. A complete
+  answer is sent at once (no [다음] needed), in batches of ≤ 40, again on `online`, every 30 s and by beacon when the page is left; two
+  tabs merge per item by `rev`. 「다른 평가자로 새로 시작」 moves unsent answers to `gc:final:unsent:v1`. Delivered = `ok` and `final_saved` in
+  the answer, so an older backend (`bad request`) leaves everything on the device.
+- **Backend v10** (`gas/gc/gc_final.gs`, action `gc_final`): `GC_Final` (session × item, upsert, a lower `Rev` is ignored; `ActiveSec` = until the
+  last change of the answer), `GC_FinalPatients` (session × patient: material time, done / total, finished), `GC_FinalSummary` (built with
+  `buildGcSummary`; one row per physician × item = the latest). No other GC sheet is written. `ItemId` (e.g. `P004-Major-1`) links to the
+  source documents.
+- **Limits:** only disagreements are judged, so the summary's shares are not the accuracy of the AI rating, and errors both AIs share stay
+  unseen. P011 / P051 have the same record as CA set v4 but newer CDSS answers.
+- **Opening it:** paste v10 → `setup()` → ✏️ 새 버전 → `/exec` shows `2026-12-27.gc-backend-v10` → `gc_final: true`, landing / QR links.
+- **Tests:** `tools/e2e_gc_final.js` on a mock (`--run=preview|all|backend|old|tabs|closed`, split with `--dev=` / `--patients=`).

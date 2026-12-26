@@ -539,6 +539,14 @@
   `data/design.js` = the CA set's archive + the GC set's Parts (`gc`, `gc_set_id`, `gc_data_version`) whenever `gc_set` ≠ `set`, so the
   landing/QR/About show the live GC times.
 
+- **GC set v12 = patient-wise final decision (built 2026-12-27, PREVIEW ONLY, waits for the PI's approval; `docs/GC_CONTRACT.md` "Final decision — set
+  v12"):** own page `/gc/final/` (`fin.js`, `fin.css`, `i18n.js`, `data/`), `/gc/` and set v11 untouched and still live. Pick one of 12 patients →
+  record + 4 CDSS answers → per disagreement of the two AI raters (418 = 101 major + 317 minor) the final verdict (minor: also whose basis is
+  right). `T2D_FEATURES.gc_final: false`; preview `/gc/final/?preview=1`. Backend **v10** (`2026-12-27.gc-backend-v10`, `gas/gc/gc_final.gs`: sheets
+  `GC_Final`, `GC_FinalPatients`, `GC_FinalSummary`) must be pasted before opening it; until then the deployed v9.6 serves v11 as before.
+  Never commit the source documents or the letter → model table (they name the models). Data: `tools/build_gc_final.py`; tests:
+  `tools/e2e_gc_final.js` (mock only).
+
 ## Survey UX principle (standing request from the PI)
 Every evaluation screen must let the respondent take in the information quickly and do the required evaluation right away:
 - Show information in the order it is reasoned about. GC example (v3): ① CDSS answer → ② why the AI rater scored it → 질문 1 (the rater) → ③ the AI audit's opinion (incl. ✗ before → after) → 질문 2 (the audit).
