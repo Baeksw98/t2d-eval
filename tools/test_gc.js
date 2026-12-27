@@ -299,7 +299,7 @@ const PART_UNITS = {};
 GC_CONFIG.PARTS.forEach(p => { PART_UNITS[p.id] = p.sequences[0].slice(); });
 const partItems = part => PART_UNITS[part].reduce((a, k) => a.concat(GC_DATA.units[k].items.map(it => it.id)), []);
 const uuid = () => crypto.randomUUID();
-const BACKEND_NOW = '2026-12-27.gc-backend-v10.1';
+const BACKEND_NOW = '2026-12-27.gc-backend-v10.2';
 const T0 = Date.parse('2026-11-20T01:00:00Z');
 const iso = ms => new Date(T0 + ms).toISOString();
 
@@ -3386,7 +3386,7 @@ function makeV2() {
 })();
 
 // =====================================================================
-// Final decision (set v12, /gc/final/, backend v10.1): GC_FINAL_PLAN = the site's Types; GC_FinalSummary [0]
+// Final decision (set v12, /gc/final/, backend v10.2): GC_FINAL_PLAN = the site's Types; GC_FinalSummary [0]
 // =====================================================================
 (function finalDecision() {
   const INDEX = JSON.parse(fs.readFileSync(path.join(ROOT, 'gc', 'final', 'data', 'index.json'), 'utf8'));
@@ -3430,6 +3430,18 @@ function makeV2() {
   eq('final [0]: the test session is left out', line('C'), 'C|P194 · P010|27|0|0%|0|0');
   eq('final [0]: the study-team name is left out', line('D'), 'D|P054 · P020|29|0|0%|0|0');
   eq('final [0]: total', row(t0(), r => r[0] === '합계').slice(2, 5).join('|'), '154|33|21.4%');
+  // answers sent before the item is complete (site v1.2, backend v10.2): stored with Status 일부, completed later in the same row
+  const ps = who('평가자다섯'), part = x => env.post({ action: 'gc_final', msg_id: uuid(), study_id: GC_CONFIG.STUDY_ID, set_id: INDEX.set_id, session_id: ps.sid, is_test: false, type: 'F',
+    evaluator: { name: ps.name, fields: {}, codes: {} }, evaluator_id: ps.evid, patients: [{ id: 'P196', total: 5, done: 0 }], items: x.map(y => Object.assign({ patient: 'P196', sev: 'minor', v1: 'met', v2: 'met', model: 'A', combo: 1 }, y)) });
+  const mi = pt('P196').items.concat(pt('P051').items).filter(id => /Minor/.test(id));
+  eq('final: verdict only · basis only · comment only are saved, an empty one is not', part([{ item_id: mi[0], final: 'met', basis: '', rev: 1 }, { item_id: mi[1], final: '', basis: 'both', rev: 1 }, { item_id: mi[2], final: '', basis: '', note: '의견만', rev: 1 }, { item_id: mi[3], final: '', basis: '', note: '', rev: 1 }]).final_saved, 3);
+  const mine = () => objs(env.SS, 'GC_Final').filter(r => r.SessionId === ps.sid);
+  eq('final: their Status and AgreesWith', mine().map(r => [r.FinalVerdict_code, r.BasisRight_code, r.AgreesWith, r.Comment, r.Status].join('/')).join(' '), 'met//both//일부 /both///일부 ///의견만/일부');
+  env.ctx.buildGcSummary();
+  eq('final [0]: only an item with a final verdict counts', line('F'), 'F|P196 · P051|23|1|4.3%|1|0');
+  ok('final [3]: the unanswered basis is named and left out of the percentages', read(env.SS, 'GC_FinalSummary').some(r => /^아직 답하지 않음/.test(r[0]) && r[1] === 1));
+  part([{ item_id: mi[1], final: 'deducted', basis: 'both', rev: 2 }]);
+  eq('final: completed in the same row', mine().map(r => r.Status).join() + '/' + mine().length, '일부,완료,일부/3');
   env.ctx.buildGcSummary(true);
   eq('final [0]: with tests the study-team Type counts', line('D'), 'D|P054 · P020|29|29|100%|1|1');
 })();

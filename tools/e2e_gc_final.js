@@ -1,14 +1,15 @@
 /* /gc/final/ (set v12: patient → whole material → final decision per disagreement).
- *   node tools/e2e_gc_final.js <base url> [--run=name,…] [--dev=iphone,se-dark,ipad,desk-en] [--patients=P004,…] [--shots=dir]        runs: preview, types, resume, all, backend, old, tabs, closed
+ *   node tools/e2e_gc_final.js <base url> [--run=name,…] [--dev=iphone,se-dark,ipad,desk-en] [--patients=P004,…] [--shots=dir]        runs: preview, types, resume, all, popups, backend, partial, old, tabs, closed
  * preview (no POST): iphone / 320 dark / iPad / desktop EN, layout, blinding, back button, resume · all: every item of every patient
  * renders (and the group position label) · types: Type A–F (picker, ?type=, cards, switching, hash, order of the items, finished notices) ·
  * resume: the question a new tab asks · backend: a real test session on the mock (tools/mock_gas_server.js) → GC_Final · old: a backend that rejects the action
- * keeps the answers on the device · tabs: two tabs merge · closed: without the flag the page is shut. Never run it on the live site. */
+ * keeps the answers on the device · popups: every pop-up of every item opens with its content and closes by ✕, outside, Esc and 「뒤로」 without leaving the item ·
+ * partial: answers reach the server without 「다음」, also half answered; slow server; blocked storage · tabs: two tabs merge · closed: without the flag the page is shut. Never run it on the live site. */
 const { chromium, devices } = require('playwright');
 const fs = require('fs'), path = require('path');
 const BASE = (process.argv[2] || 'http://localhost:8123').replace(/\/$/, ''), arg = k => (process.argv.find(a => a.startsWith('--' + k + '=')) || '').split('=')[1];
 if (/asclep\.org/.test(BASE)) { console.error('not on the live site'); process.exit(2); }
-const RUNS = (arg('run') || 'preview,types,resume,all,backend,old,tabs,closed').split(','), SHOTS = arg('shots');
+const RUNS = (arg('run') || 'preview,types,resume,all,popups,backend,partial,old,tabs,closed').split(','), SHOTS = arg('shots');
 const INDEX = JSON.parse(fs.readFileSync(path.join(__dirname, '../gc/final/data/index.json')));
 const data = id => JSON.parse(fs.readFileSync(path.join(__dirname, '../gc/final/data', id + '.json')));
 const tyOf = id => INDEX.types.find(x => x.id === id), ptOf = id => INDEX.patients.find(x => x.id === id);
@@ -23,6 +24,8 @@ function ordered(items) {
 const BLIND = /claude|anthropic|fable|haiku|sonnet|opus|openai|gpt|deep\s*seek|glm|kimi/i, WORDS = /\bRater\b|Phase(?![a-z])|\bundefined\b|\[object|\bNaN\b|SPEC|보정기준|\bgf\.[a-z]|\bca\.[a-z]+\.|\bMet\b|[Hh]uman rater|1단계(?:에서는| 판정| 채점|의 감점|가 틀)|근거 ID|###|감점\(감점\)|Q\d\.\d|\d+명 가운데 \d+명/;
 let fails = 0, oks = 0;
 const ok = (n, c, x) => { if (c) oks++; else { fails++; console.log('✗ ' + n + (x === undefined ? '' : '  → ' + JSON.stringify(x).slice(0, 300))); } };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const PTS = (arg('patients') || INDEX.patients.map(x => x.id).join()).split(',');
 const KEY = 'gc:final:v1', PKEY = 'gc:final:preview:v1';
 
 async function page(br, opt, errs) {
@@ -65,6 +68,73 @@ async function fill(p, ids, open) {
 const table = a => (a || []).slice(1).map(r => Object.fromEntries(a[0].map((h, i) => [h, r[i]])));
 
 const RUN = {
+  async popups(br) {
+    const errs = [], p = await page(br, devices['iPhone 13'], errs); await begin(p, '?preview=1'); await fill(p, PTS); await p.evaluate(() => sessionStorage.setItem('gc:final:open', JSON.parse(localStorage.getItem('gc:final:preview:v1')).session_id));
+    await p.reload(); await p.waitForSelector('.gf-pc'); let n = 0, way = 0;
+    const open = () => p.$$eval('dialog[open]', l => l.map(d => ({ h: d.querySelector('h2').textContent.trim(), b: d.querySelector('.gf-dlg-b').innerText.trim(), w: d.scrollWidth <= d.clientWidth + 1, x: d.getBoundingClientRect() })));
+    for (const id of PTS) {
+      const d = data(id), items = ptOf(id).items;
+      for (let i = 0; i < items.length; i++) {
+        await jump(p, id, i + 1); const at = '#' + id + '/' + (i + 1), nm = items[i];
+        await p.$$eval('details.gf-ev', l => l.forEach(e => { e.open = true; }));
+        const bs = await p.$$('#main .btn-s, #main .gf-term'); ok(nm + ': has pop-ups', bs.length >= 3, bs.length);
+        const seen = {};
+        for (const b of bs) {
+          const [act, key, vis] = await b.evaluate(e => [e.dataset.act, e.dataset.t || e.dataset.k || '', e.getClientRects().length > 0]); if (seen[act + key]) continue; seen[act + key] = 1; n++;
+          ok(nm + ' ' + act + key + ': visible', vis); const y0 = await b.evaluate(e => { e.scrollIntoView({ block: 'center' }); return scrollY; });
+          await b.click(); let o = await open(); ok(nm + ' ' + act + ' ' + key + ': opens with content', o.length === 1 && o[0].h.length > 0 && o[0].b.length > 3 && o[0].w, o.map(x => [x.h, x.b.length, x.w]));
+          if (act === 'term') ok(nm + ' term ' + key + ': its own definition', o[0].h === key && o[0].b.replace(/\s+/g, '').slice(0, 20) === d.terms[key].replace(/[\[\]]/g, '').replace(/\s+/g, '').slice(0, 20), [o[0].h, o[0].b.slice(0, 40), (d.terms[key] || '').slice(0, 40)]);
+          if (act === 'cl') ok(nm + ' clause ' + key, o[0].h.endsWith(key), o[0].h);
+          const inner = act === 'crit' || act === 'cl' || act === 'term' ? await p.$('dialog[open] .gf-term') : null;
+          if (inner && n % 3 === 0) { await inner.evaluate(e => e.scrollIntoView({ block: 'center' })); await inner.click(); ok(nm + ' ' + act + ': a term inside opens on top', (await open()).length === 2); await p.goBack(); await sleep(60); ok(nm + ' ' + act + ': 뒤로 closes only the top one', (await open()).length === 1); }
+          way = (way + 1) % 4;
+          if (way === 0) await p.click('dialog[open] [data-act=close]'); else if (way === 1) await p.keyboard.press('Escape');
+          else if (way === 2) await p.mouse.click(3, 3); else await p.goBack();
+          await sleep(40); const r = await p.evaluate(() => [document.querySelectorAll('dialog').length, location.hash, scrollY]);
+          ok(nm + ' ' + act + ' ' + key + ': closes (' + ['✕', 'Esc', 'outside', '뒤로'][way] + ') and stays on the item', r[0] === 0 && r[1] === at && Math.abs(r[2] - y0) < 3, [r, at, y0]);
+        }
+      }
+    }
+    // ✕, then 「뒤로」: exactly one screen back; ✕, then 「다음」
+    await jump(p, PTS[0], 2); await p.click('[data-act=next]'); await onItem(p, 3); await p.click('[data-act=crit]'); await p.click('dialog[open] [data-act=close]'); await sleep(60); await p.goBack(); await sleep(150);
+    ok('after ✕, 뒤로 goes to the item before', await p.evaluate(() => location.hash) === '#' + PTS[0] + '/2', await p.evaluate(() => location.hash));
+    await p.click('[data-act=record]'); await p.click('dialog[open] [data-act=close]'); await p.click('[data-act=next]'); await onItem(p, 3); await p.goBack(); await sleep(150); ok('✕, 다음, 뒤로', await p.evaluate(() => location.hash) === '#' + PTS[0] + '/2');
+    console.log('pop-ups opened: ' + n); ok('popups: no errors', !errs.length, errs);
+  },
+
+  async partial(br) {
+    const errs = [], p = await page(br, devices['iPhone 13'], errs); await begin(p, '?test=1', 'F'); const sid = (await p.evaluate(k => JSON.parse(localStorage.getItem(k)), KEY)).session_id;
+    const rows = async (n, f, what) => { let r; for (let i = 0; i < 40; i++) { r = table((await sheets(p))[n]).filter(x => x.SessionId === sid); if (f(r)) return r; await sleep(150); } ok('partial: ' + what, false, r.slice(-3)); return r; };
+    await rows('GC_FinalPatients', r => r.length === 1 && r[0].Type === 'F', 'the start is on the server');
+    const id = tyOf('F').patients[1], I = ptOf(id).items, k = I.findIndex(x => /Minor/.test(x)); ok('partial: a minor item to test', k >= 0);
+    await p.click('.gf-pc[href="#' + id + '"]'); await p.waitForSelector('.lab-table'); await rows('GC_FinalPatients', r => r.some(x => x.Patient === id && x.OpenedAt), 'opening a patient is on the server');
+    await p.click('[data-act=judge]'); for (let i = 0; i < k; i++) { await onItem(p, i + 1); await answer(p); await nextItem(p); } await onItem(p, k + 1);
+    const row = async (f, what) => (await rows('GC_Final', r => r.some(x => x.ItemId === I[k] && f(x)), what)).find(x => x.ItemId === I[k]);
+    await p.click('#note'); await p.keyboard.type('쓰다 만 의견'); await row(x => x.Comment === '쓰다 만 의견' && x.Status === '일부' && !x.FinalVerdict_code, 'a comment alone, still typing');
+    await p.click('[data-act=final][data-v=met]'); await row(x => x.FinalVerdict_code === 'met' && !x.BasisRight_code && x.Status === '일부' && x.Comment, 'the verdict without the second answer');
+    await p.click('[data-act=next]'); ok('partial: 다음 asks for the second answer', (await p.textContent('#err')).length > 5 && await p.evaluate(() => location.hash) === '#' + id + '/' + (k + 1));
+    await p.reload(); await onItem(p, k + 1); ok('partial: the half answer is there after a reload', await p.getAttribute('[data-act=final][data-v=met]', 'aria-checked') === 'true' && await p.inputValue('#note') === '쓰다 만 의견');
+    await p.click('[data-act=basis][data-v=neither]'); await row(x => x.BasisRight_code === 'neither' && x.Status === '완료', 'completed in the same row');
+    ok('partial: nothing counted twice', (await rows('GC_Final', r => r.length === k + 1, 'one row per item')).length === k + 1);
+    // the page closes right after a tap
+    await p.click('[data-act=final][data-v=deducted]'); await p.goto('about:blank'); await row(x => x.FinalVerdict_code === 'deducted', 'the last tap before the page closes');
+    // a slow server: 마치기 while the last answer is on its way → FinishedAt still arrives
+    await p.goto(BASE + '/gc/final/?test=1#' + id + '/' + (k + 1)); await onItem(p, k + 1); await p.route(/gc-exec/, async r => { await sleep(1500); r.continue(); });
+    for (let i = k; i < I.length; i++) { await onItem(p, i + 1); await answer(p); if (i < I.length - 1) await nextItem(p); }
+    await sleep(1400); await p.click('[data-act=next]'); await p.waitForSelector('.gf-pc');
+    let f = []; for (let i = 0; i < 40 && !f.length; i++) { f = table((await sheets(p)).GC_FinalPatients).filter(x => x.SessionId === sid && x.Patient === id && x.FinishedAt && Number(x.ItemsDone) === I.length); await sleep(200); }
+    ok('partial: 마친 시각 with a slow server', f.length === 1); await p.unroute(/gc-exec/);
+    // storage blocked: the session works and is sent
+    const c2 = await br.newContext(devices['iPhone 13']); await c2.addInitScript(() => { Storage.prototype.setItem = () => { throw new Error('blocked'); }; Storage.prototype.getItem = () => { throw new Error('blocked'); }; });
+    const q = await c2.newPage(); q.setDefaultTimeout(8000); q.on('pageerror', e => errs.push('blocked: ' + e)); await q.route(/jsdelivr/, r => r.abort());
+    const n0 = table((await sheets(p)).GC_Final).length; await begin(q, '?test=1', 'E'); await q.click('.gf-pc'); await q.waitForSelector('.lab-table'); await q.click('[data-act=judge]'); await answer(q); await nextItem(q); await answer(q);
+    let m = 0; for (let i = 0; i < 40 && m < 2; i++) { m = table((await sheets(p)).GC_Final).length - n0; await sleep(150); } ok('blocked storage: answers reach the server', m === 2, m);
+    // the keyboard makes the page smaller: the comment box stays above the bar
+    await q.setViewportSize({ width: 390, height: 844 }); await q.click('#note'); await q.setViewportSize({ width: 390, height: 420 }); await sleep(200);
+    ok('keyboard: the comment box is above the bar', await q.evaluate(() => document.getElementById('note').getBoundingClientRect().bottom <= document.getElementById('bar').getBoundingClientRect().top && document.getElementById('note').getBoundingClientRect().top > 0));
+    ok('partial: no errors', !errs.length, errs);
+  },
+
   async preview(br) {
     for (const [name, opt, q] of [['iphone', devices['iPhone 13'], ''], ['se-dark', { viewport: { width: 320, height: 568 }, colorScheme: 'dark', hasTouch: true }, ''], ['ipad', devices['iPad (gen 7)'], ''], ['desk-en', { viewport: { width: 1280, height: 800 } }, '&lang=en']].filter(x => !arg('dev') || arg('dev').split(',').includes(x[0]))) {
       const errs = [], p = await page(br, opt, errs); let posts = 0; p.on('request', r => { if (r.method() === 'POST') posts++; });
@@ -102,11 +172,11 @@ const RUN = {
       ok(q.id + ' items = index', JSON.stringify(d.items.map(x => x.id)) === JSON.stringify(q.items));
       await p.evaluate(([k, id, items]) => { const s = JSON.parse(localStorage.getItem(k)); s.pt[id] = { opened_at: new Date().toISOString(), ms: 0, j: {} }; items.forEach(i => { s.pt[id].j[i] = { final: 'met', basis: 'both', ok: true, rev: 1, sent: 1, ms: 0 }; }); localStorage.setItem(k, JSON.stringify(s)); }, [PKEY, q.id, q.items]);
       await p.goto(BASE + '/gc/final/?preview=1#' + q.id); await p.reload(); await p.waitForSelector('.lab-table');
-      const lb = await p.evaluate(() => ({ m: T2D.t('gf.model', { k: '@' }), c: T2D.t('gf.combo', { n: '#' }) }));
+      const lb = await p.evaluate(() => ({ m: T2D.t('gf.model', { k: '@' }), c: T2D.t('gf.combo', { n: '#' }), p: T2D.t('gf.it.pos', { i: '@', n: '#' }) }));
       for (const k of 'ABCD') { await p.click('.gf-tabs [data-k=' + k + ']'); await p.evaluate(() => document.querySelectorAll('details').forEach(x => { x.open = true; })); await check(p, q.id + ' model ' + k); ok(q.id + k + ' 56 answers', (await p.$$('.gf-qa')).length === 56); }
       for (let i = 0; i < d.items.length; i++) {
         const x = d.items[i]; await p.evaluate(h => { location.hash = h; }, q.id + '/' + (i + 1)); await onItem(p, i + 1);
-        const same = d.items.filter(y => y.m === x.m && y.c === x.c), want = lb.m.replace('@', x.m) + ' · ' + (x.c ? lb.c.replace('#', x.c) : 'Step 1') + (same.length > 1 ? ' ' + (same.indexOf(x) + 1) + '/' + same.length : '');
+        const same = d.items.filter(y => y.m === x.m && y.c === x.c), want = lb.m.replace('@', x.m) + ' · ' + (x.c ? lb.c.replace('#', x.c) : 'Step 1') + (same.length > 1 ? ' ' + lb.p.replace('@', same.indexOf(x) + 1).replace('#', same.length) : '');
         const got = await p.textContent('.gf-n small'); ok(x.id + ' group position', got === want, [got, want]);
         await p.evaluate(() => document.querySelectorAll('details').forEach(y => { y.open = true; }));
         const r = await p.evaluate(() => ({ v: [...document.querySelectorAll('.gf-r .gf-v')].map(e => e.className.replace('gf-v ', '')), q1: document.querySelectorAll('.gf-ans .q1,.gf-ans .q3').length, q2: document.querySelectorAll('.gf-ans .q2,.gf-ans .q3').length, cl: document.querySelectorAll('main .gf-cl li').length, ans: document.querySelector('.gf-ans').innerText }));
@@ -117,6 +187,12 @@ const RUN = {
         const cited = x.r.flatMap(y => (y.why.replace(/\[[^\]]*\]/g, '').match(/\([가-하]\)(?!-\d)|[①-⑳](?!-\d)/g) || []).filter(k => ks.includes(k))); ok(x.id + ' every clause a reason names can be opened', cl.join() === cited.join(), [cl, cited]);
         if (cl.length) { await p.click('.gf-why [data-act=cl]'); const o = await p.textContent('dialog[open]'); ok(x.id + ' the clause', o.includes(cl[0]) && o.length > 20, o.slice(0, 60)); await p.keyboard.press('Escape'); await p.waitForSelector('dialog', { state: 'detached' }); }
         ok(x.id + ' label of the disagreement', (await p.textContent('.gf-sevline .muted')) === await tt(p, x.flip ? 'gf.sev.flipDef' : 'gf.sev.' + x.sev + 'Def'));
+        const exK = e.exempts.map(c => /[①-⑳]|\([가-하]\)/.exec(c.k)[0]).filter(k => /[①-⑳]/.test(k) && x.r.some(y => new RegExp(k + '(?!-\\d)').test(y.why))), shownK = await p.$$eval('main .gf-cl li > b', l => l.map(b => b.textContent));
+        ok(x.id + ' an exemption a reason argues about is on the screen', exK.every(k => shownK.includes(k)), [exK, shownK]);
+        await p.click('[data-act=whole]'); const wh = await p.evaluate(() => ({ h: document.querySelector('dialog[open] .here .gf-hk').textContent, id: document.querySelector('dialog[open] .here').id, m: Object.fromEntries([...document.querySelectorAll('dialog[open] details[open] .gf-qa')].map(q => [q.id.slice(3).replace('-', '.'), [...q.querySelectorAll('mark')].map(m => m.textContent).join('')])) }));
+        ok(x.id + ' whole answer: the judged question named', wh.id === 'qa-' + x.q.replace('.', '-') && got.startsWith(wh.h), wh.h);
+        const au = d.models.find(m => m.k === x.m).units[x.c].ans, sq = v => v.replace(/\s/g, ''), lost = x.r.flatMap(y => y.aq).filter(a => Object.keys(au).some(q => a.at.includes(q) && sq(au[q]).includes(sq(a.q)) && !sq(wh.m[q] || '').includes(sq(a.q)))); ok(x.id + ' whole answer: every quote marked', !lost.length, lost);
+        await p.click('dialog[open] [data-act=tab][data-k=' + (x.m === 'A' ? 'B' : 'A') + ']'); ok(x.id + ' whole answer: no marks in another model', !(await p.$('dialog[open] mark, dialog[open] .here'))); await p.keyboard.press('Escape'); await p.waitForSelector('dialog', { state: 'detached' });
         await check(p, x.id); await p.click('[data-act=crit]'); await check(p, x.id + ' criterion'); await p.keyboard.press('Escape'); n++;
       }
     }

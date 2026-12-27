@@ -27,7 +27,7 @@ function gcFinalHeaders_() {
   return ['ServerUpdatedAt', 'SessionId', 'IsTest', 'EvaluatorCode', 'EvaluatorName', 'ItemId', 'Type', 'Patient', 'Disagreement', 'Letter', 'Combination',
     'Element', 'Question', 'FirstVerdict', 'SecondVerdict', 'FinalVerdict', 'FinalVerdict_code', 'AgreesWith', 'BasisRight', 'BasisRight_code',
     'Comment', 'ActiveSec', 'Changes', 'DecidedAt', 'OpenedRecord', 'OpenedAnswers', 'OpenedRx', 'OpenedCriterion', 'OpenedEvidence1', 'OpenedEvidence2',
-    'Rev', 'SetId', 'DataVersion', 'UiLang', 'AppVersion', 'BackendVersion'];
+    'Rev', 'SetId', 'DataVersion', 'UiLang', 'AppVersion', 'BackendVersion', 'Status'];
 }
 function gcFinalPtHeaders_() {
   return ['ServerUpdatedAt', 'SessionId', 'IsTest', 'EvaluatorCode', 'EvaluatorName', 'EvaluatorId', 'Type', 'Patient', 'ItemsTotal', 'ItemsDone', 'MaterialSec',
@@ -45,21 +45,21 @@ function gcFinalHandle_(ss, db, p) {
   if (items.length) {
     var t = table_(ss, db, GC_FINAL_SHEET.ITEMS, gcFinalHeaders_());
     items.forEach(function (x) {
-      if (!x || !/^P\d{3}-(Major|Minor)-\d{1,3}$/.test(String(x.item_id)) || !GC_FINAL_V[x.final]) return;
+      if (!x || !/^P\d{3}-(Major|Minor)-\d{1,3}$/.test(String(x.item_id)) || !(GC_FINAL_V[x.final] || GC_FINAL_B[x.basis] || x.note || x.rev > 1)) return;   // 답하다 만 문항도 답한 만큼 저장한다
       n++;
       var idx = tFind_(t, { SessionId: p.session_id, ItemId: x.item_id });
       if (idx >= 0 && Number(tGet_(t, idx, 'Rev')) > Number(x.rev)) return;   // 늦게 온 이전 답
-      var o = x.opened || {}, f = x.final;
+      var o = x.opened || {}, f = GC_FINAL_V[x.final] ? x.final : '';
       tWrite_(t, idx, {
         ServerUpdatedAt: at, SessionId: p.session_id, IsTest: !!p.is_test, EvaluatorCode: code, EvaluatorName: short_(ev.name, 80), ItemId: x.item_id,
         Type: gcFinalType_(String(x.item_id).slice(0, 4)), Patient: String(x.item_id).slice(0, 4), Disagreement: x.sev === 'major' ? 'Major' : 'Minor', Letter: short_(x.model, 2), Combination: gcFinalNum_(x.combo),
         Element: short_(x.element, 20), Question: short_(x.question, 8), FirstVerdict: GC_FINAL_V[x.v1] || '', SecondVerdict: GC_FINAL_V[x.v2] || '',
-        FinalVerdict: GC_FINAL_V[f], FinalVerdict_code: f, AgreesWith: f === x.v1 ? (f === x.v2 ? 'both' : 'first') : f === x.v2 ? 'second' : 'neither',
+        FinalVerdict: GC_FINAL_V[f] || '', FinalVerdict_code: f, AgreesWith: !f ? '' : f === x.v1 ? (f === x.v2 ? 'both' : 'first') : f === x.v2 ? 'second' : 'neither',
         BasisRight: GC_FINAL_B[x.basis] || '', BasisRight_code: GC_FINAL_B[x.basis] ? x.basis : '', Comment: short_(x.note, 1000),
         ActiveSec: sec_(x.active_ms), Changes: gcFinalNum_(x.changes), DecidedAt: short_(x.decided_at, 40),
         OpenedRecord: Number(o.record) || 0, OpenedAnswers: Number(o.whole) || 0, OpenedRx: Number(o.rx) || 0, OpenedCriterion: Number(o.criterion) || 0,
         OpenedEvidence1: Number(o.ev1) || 0, OpenedEvidence2: Number(o.ev2) || 0, Rev: gcFinalNum_(x.rev), SetId: setId_(p.set_id),
-        DataVersion: short_(x.data_version, 40), UiLang: uiLang_(p.ui_lang), AppVersion: short_(p.app_version, 80), BackendVersion: GC_BACKEND_VERSION
+        DataVersion: short_(x.data_version, 40), UiLang: uiLang_(p.ui_lang), AppVersion: short_(p.app_version, 80), BackendVersion: GC_BACKEND_VERSION, Status: f && (x.sev === 'major' || GC_FINAL_B[x.basis]) ? '완료' : '일부'
       });
     });
     tFlush_(t);
@@ -90,7 +90,7 @@ function gcFinalSummary_(ss, includeTests) {
   var keep = function (r) { return includeTests || !isTrue_(r.IsTest); };
   // 같은 평가자가 같은 판정을 두 번 했으면(다른 기기 · 새로 시작) 나중 것만
   var by = {};
-  sm_read_(ss, GC_FINAL_SHEET.ITEMS).rows.filter(keep).forEach(function (r) {
+  sm_read_(ss, GC_FINAL_SHEET.ITEMS).rows.filter(function (r) { return keep(r) && r.FinalVerdict_code; }).forEach(function (r) {
     var k = r.SetId + '|' + (r.EvaluatorCode || r.SessionId) + '|' + r.ItemId, o = by[k];
     if (!o || new Date(r.DecidedAt) >= new Date(o.DecidedAt)) by[k] = r;
   });
@@ -128,8 +128,10 @@ function gcFinalSummary_(ss, includeTests) {
   });
   rows.push(['주의: 불일치만 모은 판정이므로 이 비율은 AI 채점 전체의 정확도가 아닙니다. 두 AI 가 일치한 판정이 함께 틀린 비율도 알 수 없습니다.']);
   rows.push(['']);
+  var nb = cnt(N, function (r) { return GC_FINAL_B[r.BasisRight_code]; });
   head(['[3] 경미한 불일치: 근거가 맞는 채점', '건', '%']);
-  Object.keys(GC_FINAL_B).forEach(function (k) { var n = cnt(N, function (r) { return r.BasisRight_code === k; }); rows.push([GC_FINAL_B[k], n, pct(n, N.length)]); });
+  Object.keys(GC_FINAL_B).forEach(function (k) { var n = cnt(N, function (r) { return r.BasisRight_code === k; }); rows.push([GC_FINAL_B[k], n, pct(n, nb)]); });
+  if (nb < N.length) rows.push(['아직 답하지 않음 (비율에서 뺌)', N.length - nb, '']);
   rows.push(['']);
   var g = {};
   R.forEach(function (r) { (g[r.SetId + '|' + r.ItemId] = g[r.SetId + '|' + r.ItemId] || []).push(r); });

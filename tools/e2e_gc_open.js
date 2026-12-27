@@ -3,7 +3,7 @@
  *   node tools/e2e_gc_open.js <mock url> [--run=name,…] [--shots=dir]        mock: node tools/mock_gas_server.js (gc_set v11)
  * The flag is switched ON in the browser only (assets/features.js is rewritten by page routing); never run it on the live site.
  * Runs: redirect  landing card, /gc/ with nothing stored → final (params kept, part/resume dropped), ?preview=v11 stays, back button
- *       banner    a final session: 이어서 하기 / 처음부터 다시 (?resume=1 / ?restart=1), finished Type, 390 px + desktop, KO + EN
+ *       banner    a final session: 이어서 하기 / 처음부터 다시 (?resume=1 / ?restart=1), finished Type, its unsent answers, 390 px + desktop, KO + EN
  *       go        a v11 session in progress: asked first; 이어서 하기 finishes it on v11; then the done state through ?restart=1
  *       anew      처음부터 다시 하기 with unsent answers (a ?test=1 session): sent once, then /gc/final/, still a test; back button
  *       card      the landing card (?restart=1) on a session in progress and on a next-Part draft; restart=1 reaches /gc/final/
@@ -187,6 +187,15 @@ const RUN = {
       await p.goto(BASE + '/');   // a finished Type: no banner
       await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('gc:final:v1')); s.open = false; localStorage.setItem('gc:final:v1', JSON.stringify(s)); });
       await p.reload(); await sleep(300); eq(n + ': finished Type → no banner', await p.$$eval('#resume .resume', e => e.length), 0);
+      // a finished Type with an answer that never reached the server: the banner opens the page, which sends it
+      const all = JSON.parse(fs.readFileSync(path.join(__dirname, '../gc/final/data/index.json'))).types.find(x => x.id === 'B').patients.map(id => [id, JSON.parse(fs.readFileSync(path.join(__dirname, '../gc/final/data', id + '.json'))).items.map(x => x.id)]);
+      await p.evaluate(all => { const s = JSON.parse(localStorage.getItem('gc:final:v1')); all.forEach(([id, l], k) => { const q = s.pt[id] = s.pt[id] || { ms: 1000 }; q.finished_at = new Date().toISOString(); q.j = {};
+        l.forEach((i, m) => { q.j[i] = { final: 'met', basis: /Minor/.test(i) ? 'both' : '', note: '', ms: 1000, at: new Date().toISOString(), changes: 0, opened: {}, rev: 1, sent: k || m ? 1 : 0, ok: 1 }; }); });
+        s.open = false; localStorage.setItem('gc:final:v1', JSON.stringify(s)); }, all);
+      await p.reload(); await p.waitForSelector('#resume .resume'); await words(p, n + ' unsent banner'); await shot(p, n + '-unsent');
+      await p.click('#resume .resume a.btn-gc, #resume .resume a'); await atFinal(p, n + ' unsent');
+      ok(n + ': opening it sends the answer', await p.waitForFunction(() => { const s = JSON.parse(localStorage.getItem('gc:final:v1')); return Object.values(s.pt).every(q => Object.values(q.j).every(j => j.sent >= j.rev)); }, null, { timeout: 6000 }).then(() => true, () => false));
+      await p.goto(BASE + '/'); await sleep(300); eq(n + ': sent → no banner', await p.$$eval('#resume .resume', e => e.length), 0);
       await done(R, n);
     }
   },

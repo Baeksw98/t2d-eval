@@ -10,7 +10,7 @@
 (function () {
   'use strict';
   var W = window, D = document, T2D = W.T2D, CFG = W.GC_CONFIG, t = T2D.t;
-  var APP = '2026-12-27.gc-final-v1.1', INSTRUMENT = 'GC final decision v12 (one Type = 2 patients; record + 4 CDSS answers; per disagreement of the two AI raters: final verdict, for minor ones also whose basis is right; medication combinations from the fewest disagreements to the most)';
+  var APP = '2026-12-27.gc-final-v1.2', INSTRUMENT = 'GC final decision v12 (one Type = 2 patients; record + 4 CDSS answers; per disagreement of the two AI raters: final verdict, for minor ones also whose basis is right; medication combinations from the fewest disagreements to the most)';
   var Q = new URLSearchParams(location.search);
   var PREVIEW = Q.has('preview'), TEST = Q.get('test') === '1';
   var KEY = PREVIEW ? 'gc:final:preview:v1' : 'gc:final:v1', QKEY = 'gc:final:unsent:v1';
@@ -39,7 +39,8 @@
   }
 
   // ---------- state ----------
-  // S = { v, session_id, set_id, evaluator_id, evaluator, consent, entry, created_at, is_test, ui, pt: { P004: { opened_at, ms, finished_at, u, sent_u, j: { id: {…} } } } }
+  // S = { v, session_id, set_id, evaluator_id, evaluator, consent, entry, created_at, is_test, ui, pt: { P004: { opened_at, ms, finished_at, u, rv, rs, j: { id: {…} } } } }  rv/rs = time of the last opening or finish · of the one the server has
+  var MEM = !put('gc:final:probe', 1); if (!MEM) localStorage.removeItem('gc:final:probe');  // the browser keeps nothing (storage blocked): the session lives in this page only and is still sent
   function merge(a, b) {   // 같은 세션을 연 두 탭: 환자·판정마다 나중 것 (u = 고친 시각)
     Object.keys(a.pt).forEach(function (p) {
       var x = a.pt[p], y = b.pt[p];
@@ -47,17 +48,19 @@
       Object.keys(x.j).forEach(function (i) { var m = x.j[i], n = y.j[i]; if (!n || m.rev > n.rev) y.j[i] = m; else if (m.rev === n.rev) n.sent = Math.max(n.sent || 0, m.sent || 0); });
       if (x.finished_at && !y.finished_at) y.finished_at = x.finished_at;
       if ((x.ms || 0) > (y.ms || 0)) y.ms = x.ms;
+      y.rv = Math.max(x.rv || 0, y.rv || 0); y.rs = Math.max(x.rs || 0, y.rs || 0);
     });
+    if (a.hi) b.hi = 1;
     return b;
   }
   function save() {
     if (!S) return;
-    var st = get(KEY);
+    var st = MEM ? S : get(KEY);
     if (!st || st.session_id !== S.session_id) { if (S.stored) { S = null; route(); return; } }   // 다른 탭에서 새로 시작함
-    else merge(st, S);
+    else if (!MEM) merge(st, S);
     var ty = tyOf(S.type); S.open = !ty || !tyDone(ty); S.stored = 1; put(KEY, S);   // open: the landing page offers to continue
   }
-  function pt(id) { return S.pt[id] || (S.pt[id] = { opened_at: now(), ms: 0, j: {} }); }
+  function pt(id) { return S.pt[id] || (S.pt[id] = { opened_at: now(), ms: 0, rv: Date.now(), j: {} }); }
   function complete(x, j) { return !!(j && j.final && (x.sev === 'major' || j.basis)); }
   function nDone(id) {
     var p = S && S.pt[id]; if (!p) return 0;
@@ -70,9 +73,10 @@
   // ---------- sending ----------
   function unsent() {
     var out = [];
-    if (S) Object.keys(S.pt).forEach(function (p) { Object.keys(S.pt[p].j).forEach(function (i) { var j = S.pt[p].j[i]; if (j.ok && j.rev > (j.sent || 0)) out.push([p, i]); }); });
+    if (S) Object.keys(S.pt).forEach(function (p) { Object.keys(S.pt[p].j).forEach(function (i) { var j = S.pt[p].j[i]; if (j.rev > (j.sent || 0)) out.push([p, i]); }); });   // also one that is only partly answered
     return out;
   }
+  function news() { return !S.hi || Object.keys(S.pt).some(function (p) { return (S.pt[p].rv || 0) > (S.pt[p].rs || 0); }); }   // started · opened or finished a patient
   function payload(list) {
     return {
       action: 'gc_final', msg_id: uuid(), client_time: now(), study_id: CFG.STUDY_ID, app_version: APP, instrument_version: INSTRUMENT,
@@ -82,7 +86,7 @@
       patients: Object.keys(S.pt).map(function (p) { var x = S.pt[p]; return { id: p, type: ptOf(p) ? ptOf(p).type : '', opened_at: x.opened_at, material_ms: x.ms || 0, finished_at: x.finished_at || '', total: ptOf(p) ? ptOf(p).items.length : 0, done: nDone(p) }; }),
       items: list.map(function (k) {
         var j = S.pt[k[0]].j[k[1]];
-        return Object.assign({ item_id: k[1], patient: k[0], type: ptOf(k[0]) ? ptOf(k[0]).type : '' }, j.meta, { final: j.final, basis: j.basis || '', note: j.note || '', active_ms: j.ms || 0, decided_at: j.at, changes: j.changes || 0, opened: j.opened || {}, rev: j.rev });
+        return Object.assign({ item_id: k[1], patient: k[0], type: ptOf(k[0]) ? ptOf(k[0]).type : '' }, j.meta, { complete: !!j.ok, final: j.final || '', basis: j.basis || '', note: j.note || '', active_ms: j.ms || 0, decided_at: j.at, changes: j.changes || 0, opened: j.opened || {}, rev: j.rev });
       })
     };
   }
@@ -93,7 +97,7 @@
       .finally(function () { clearTimeout(to); });
   }
   var sending = false, again = false, timer = null;
-  function flush(force) {
+  function flush() {
     if (PREVIEW || !CFG.ENDPOINT) return;
     if (sending) { again = true; return; }
     var q = get(QKEY) || [];
@@ -104,14 +108,16 @@
       return;
     }
     var list = unsent().slice(0, 40);
-    if (!list.length && !(force && S)) return;
-    var sid = S.session_id, revs = list.map(function (k) { return S.pt[k[0]].j[k[1]].rev; });
+    if (!S || (!list.length && !news())) return;
+    var sid = S.session_id, revs = list.map(function (k) { return S.pt[k[0]].j[k[1]].rev; }), rv = {};
+    Object.keys(S.pt).forEach(function (p) { rv[p] = S.pt[p].rv || 0; });
     sending = true;
     post(payload(list)).then(function () {
       sendFailed = false;
       if (S && S.session_id === sid) {
-        list.forEach(function (k, i) { var j = S.pt[k[0]].j[k[1]]; j.sent = Math.max(j.sent || 0, revs[i]); }); save();
-        if (unsent().length) again = true;
+        list.forEach(function (k, i) { var j = S.pt[k[0]].j[k[1]]; j.sent = Math.max(j.sent || 0, revs[i]); });
+        S.hi = 1; Object.keys(rv).forEach(function (p) { S.pt[p].rs = Math.max(S.pt[p].rs || 0, rv[p]); }); save();
+        if (S && (unsent().length || news())) again = true;
       }
     }, function () { sendFailed = true; }).then(next);
   }
@@ -122,7 +128,7 @@
     settle(); clock(false);
     if (PREVIEW || !S) return;
     save(); var l = S ? unsent().slice(0, 40) : [];
-    if (l.length && navigator.sendBeacon) { try { navigator.sendBeacon(CFG.ENDPOINT, new Blob([JSON.stringify(payload(l))], { type: 'text/plain;charset=utf-8' })); } catch (_) {} }
+    if (S && (l.length || news()) && navigator.sendBeacon) { try { navigator.sendBeacon(CFG.ENDPOINT, new Blob([JSON.stringify(payload(l))], { type: 'text/plain;charset=utf-8' })); } catch (_) {} }
   }
 
   // ---------- active time ----------
@@ -198,14 +204,27 @@
   function tabs(k) { return '<div class="gf-tabs" role="tablist">' + ['A', 'B', 'C', 'D'].map(function (x) { return '<button type="button" role="tab" aria-selected="' + (x === k) + '" data-act="tab" data-k="' + x + '">' + esc(t('gf.model', { k: x })) + '</button>'; }).join('') + '</div>'; }
 
   // ---------- dialogs ----------
-  function dialog(title, html, cls) {
+  function dialog(title, html, cls, quiet) {
     var d = D.createElement('dialog'); d.className = 'gf-dlg ' + (cls || '');
     d.innerHTML = '<div class="gf-dlg-h"><h2>' + title + '</h2><button type="button" class="btn-icon" data-act="close" aria-label="' + esc(t('gf.close')) + '">✕</button></div><div class="gf-dlg-b" tabindex="0">' + html + '</div>';
     d.addEventListener('close', function () { d.remove(); });
     d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
+    d.setAttribute('aria-label', d.querySelector('h2').textContent);
     D.body.appendChild(d); d.showModal(); d.querySelector('.gf-dlg-b').scrollTop = 0;
+    if (!quiet && level() < D.querySelectorAll(OPEN).length) history.pushState({ dlg: level() + 1 }, '');
+    depth = level();
     return d;
   }
+  // 「뒤로」 closes the pop-up on top and stays on the screen: opening one adds a history entry of the same address. Closed with ✕, the entry
+  // is left for the next pop-up; going back over it then goes one step further by itself.
+  var OPEN = 'dialog.gf-dlg[open]', depth = 0, shown = '';
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';   // else the browser jumps to where the older entry was left
+  function level() { return (history.state && history.state.dlg) || 0; }
+  W.addEventListener('popstate', function () {
+    var was = depth, l = D.querySelectorAll(OPEN); depth = level();
+    if (location.hash !== shown || depth >= was) return;   // another screen (hashchange → route) · forward
+    if (l.length) l[l.length - 1].close(); else history.back();
+  });
   function closeAll() { Array.prototype.forEach.call(D.querySelectorAll('dialog.gf-dlg'), function (d) { d.close(); }); }
 
   // ---------- criterion ----------
@@ -227,6 +246,10 @@
       var l = isEx ? e.exempts : e.conds, i = l.map(function (y) { return mark(y.k); }).indexOf(k);
       (isEx ? X0 : D0).push([i < 0 ? 99 : i, clause(d, k, (l[i] && l[i].t) || c.t)]);
     }); });
+    // an exemption a reason argues about without applying it: shown too, the physician has to weigh it
+    x.r.forEach(function (r) { (r.why.match(/[①-⑳](?!-\d)/g) || []).forEach(function (k) {
+      var i = e.exempts.map(function (y) { return mark(y.k); }).indexOf(k); if (i < 0 || seen[k]) return; seen[k] = 1; X0.push([i, clause(d, k, e.exempts[i].t)]);
+    }); });
     var put2 = function (l) { return l.sort(function (p, q) { return p[0] - q[0]; }).map(function (z) { return z[1]; }).join(''); };   // the criterion's own order
     ded = put2(D0); ex = put2(X0);
     var num = /대상 \d\)|\(?적용 \d/, say = x.r.map(function (r) { return r.why; }).join(' ') + ded + ex;   // the clauses or reasons speak of the groups by number
@@ -244,17 +267,28 @@
   }
 
   // ---------- quotes in the answer ----------
-  function marked(txt, x) {
+  function marked(txt, x, at) {   // at: only the quotes said to come from that question
     var bits = new Uint8Array(txt.length), map = [], flat = '';
     for (var i = 0; i < txt.length; i++) if (!/\s/.test(txt[i])) { flat += txt[i]; map.push(i); }
     x.r.forEach(function (r, n) { r.aq.forEach(function (a) {
-      var q = a.q.replace(/\s+/g, ''), at = q ? flat.indexOf(q) : -1; if (at < 0) return;
-      for (var k = map[at]; k <= map[at + q.length - 1]; k++) bits[k] |= n + 1;
+      var q = a.q.replace(/\s+/g, ''), i0 = q && (!at || a.at.indexOf(at) >= 0) ? flat.indexOf(q) : -1; if (i0 < 0) return;
+      for (var k = map[i0]; k <= map[i0 + q.length - 1]; k++) bits[k] |= n + 1;
     }); });
     var out = '', cur = 0, buf = '';
     var fl = function () { if (buf) out += cur ? '<mark class="q' + cur + '">' + para(buf) + '</mark>' : para(buf); buf = ''; };
     for (i = 0; i < txt.length; i++) { if (bits[i] !== cur) { fl(); cur = bits[i]; } buf += txt[i]; } fl();
     return out;
+  }
+
+  // the whole answer opened from a judgment: the AIs' quotes are marked in every question of this combination, the judged question carries its name
+  function wholeMarks(box) {
+    var x = cur.x, u = box.querySelector('[aria-selected="true"]').dataset.k === x.m && box.querySelector('.gf-unit[data-unit="' + x.c + '"]'); if (!u) return null;
+    var ans = cur.d.models.filter(function (m) { return m.k === x.m; })[0].units[x.c].ans, here = null;
+    Array.prototype.forEach.call(u.querySelectorAll('.gf-qa'), function (el) {
+      var q = el.id.slice(3).replace('-', '.'); el.querySelector('p').innerHTML = marked(ans[q], x, q);
+      if (q === x.q) { here = el; el.classList.add('here'); el.insertAdjacentHTML('afterbegin', '<p class="gf-hk">' + esc(t('gf.model', { k: x.m }) + ' · ' + (x.c ? t('gf.combo', { n: x.c }) : 'Step 1')) + '</p>'); }
+    });
+    return here;
   }
 
   // ---------- one AI rating ----------
@@ -308,7 +342,7 @@
     S = { v: 1, session_id: uuid(), set_id: INDEX.set_id, data_version: INDEX.data_version, type: draft.type, evaluator_id: uuid(), device_id: deviceId(), is_test: TEST, created_at: now(),
       evaluator: { name: draft.name.trim(), role: 'endo_board', fields: draft.fields, codes: codes, eligible: true }, consent: { version: CFG.CONSENT_VERSION, at: now() },
       entry: { src: Q.get('src') || '', site: Q.get('site') || '', wave: CFG.STUDY_WAVE || '', type_param: (Q.get('type') || '').slice(0, 4) }, pt: {} };
-    S.stored = 0; put(KEY, S); S.stored = 1; seen(); save(); flush(true); go('');
+    S.stored = 0; put(KEY, S); S.stored = 1; seen(); save(); flush(); go('');
   }
 
   function unsentHTML() { var n = unsent().length + (get(QKEY) || []).length; return sendFailed && n && !PREVIEW ? '<p class="notice">' + esc(t('gf.list.unsent', { n: n })) + '</p>' : ''; }
@@ -344,15 +378,15 @@
     var p = d.patient, C = T2D.clinical, key = [d.id, null, 'HbA1c ' + C.current(p, /HbA1c/i), 'eGFR ' + (unit(C.current(p, /eGFR/i))[0]), 'BMI ' + unit(C.current(p, /체질량지수/))[0]];
     return '<div class="gf-strip"><span>' + key.map(function (v) { return v === null ? demo(p.demographics) : esc(v); }).join(' · ') + '</span><button type="button" class="btn-s" data-act="record">' + esc(t('gf.it.record')) + '</button></div>' +
       '<p class="gf-sevline"><span class="gf-sev ' + x.sev + '">' + esc(t('gf.sev.' + x.sev)) + '</span> <span class="muted small">' + esc(t(x.flip ? 'gf.sev.flipDef' : 'gf.sev.' + x.sev + 'Def')) + '</span></p>' +
-      '<section class="card">' + h(1, 'gf.it.answer', '<small>' + esc(t('gf.model', { k: x.m }) + ' · ' + (x.c ? t('gf.combo', { n: x.c }) : 'Step 1')) + (same.length > 1 ? ' <span>' + (same.indexOf(x) + 1) + '/' + same.length + '</span>' : '') + '</small>') + (x.c ? chips(u.rx) : '') +
+      '<section class="card">' + h(1, 'gf.it.answer', '<small>' + esc(t('gf.model', { k: x.m }) + ' · ' + (x.c ? t('gf.combo', { n: x.c }) : 'Step 1')) + (same.length > 1 ? ' <span>' + esc(t('gf.it.pos', { i: same.indexOf(x) + 1, n: same.length })) + '</span>' : '') + '</small>') + (x.c ? chips(u.rx) : '') +
       '<div class="gf-btns">' + (x.c ? '<button type="button" class="btn-s" data-act="rx">' + esc(t('gf.it.rxBtn')) + '</button>' : '') + '<button type="button" class="btn-s" data-act="whole">' + esc(t('gf.it.whole')) + '</button></div>' +
       '<p class="gf-q" lang="ko"><b>' + x.q + '</b> ' + esc(d.questions[x.q]) + '</p><p class="gf-ans" lang="ko">' + marked(u.ans[x.q], x) + '</p>' +
       '<p class="gf-lg"><mark class="q1">' + esc(t('gf.it.lg1')) + '</mark><mark class="q2">' + esc(t('gf.it.lg2')) + '</mark></p></section>' +
       '<section class="card">' + h(2, 'gf.it.crit') + critShort(d, x) + '<div class="gf-btns"><button type="button" class="btn-s" data-act="crit">' + esc(t('gf.it.critAll')) + '</button></div></section>' +
       '<section class="card">' + h(3, 'gf.it.ai') + '<div class="gf-two">' + raterHTML(d, x, 0) + raterHTML(d, x, 1) + '</div></section>' +
-      '<section class="card gf-final" id="final">' + h(4, 'gf.it.final') + '<p class="gf-ask" id="finalL">' + esc(t('gf.f.q1')) + '</p>' + pick('final', [['deducted', 'gf.v.deducted'], ['met', 'gf.v.met']], j.final) +
+      '<section class="card gf-final" id="final">' + h(4, 'gf.it.final') + '<p class="gf-err" id="err" role="alert"></p><p class="gf-sum">' + x.r.map(function (r, i) { return '<span>' + esc(t('gf.f.ai' + (i + 1))) + ' ' + vBadge(r.v) + '</span>'; }).join('') + '</p><p class="gf-ask" id="finalL">' + esc(t('gf.f.q1')) + '</p>' + pick('final', [['deducted', 'gf.v.deducted'], ['met', 'gf.v.met']], j.final) +
       (x.sev === 'minor' ? '<p class="gf-ask" id="basisL">' + esc(t('gf.f.q2')) + '</p>' + pick('basis', [['first', 'gf.f.b.first'], ['second', 'gf.f.b.second'], ['both', 'gf.f.b.both'], ['neither', 'gf.f.b.neither']], j.basis) : '') +
-      '<label class="gf-ask" for="note">' + esc(t('gf.f.note')) + '</label><textarea class="input" id="note" rows="2" maxlength="1000">' + esc(j.note || '') + '</textarea><p class="gf-err" id="err" role="alert"></p></section>';
+      '<label class="gf-ask" for="note">' + esc(t('gf.f.note')) + '</label><textarea class="input" id="note" rows="2" maxlength="1000">' + esc(j.note || '') + '</textarea></section>';
   }
 
   // ---------- routing ----------
@@ -364,7 +398,7 @@
   }
   function failed() { show('<section class="card"><p>' + esc(t('gf.fail')) + '</p>' + btn('retry', esc(t('gf.retry')), 'btn-primary') + '</section>'); bar(''); }
   function route() {
-    settle(); clock(null); closeAll(); cur = null;
+    settle(); clock(null); closeAll(); cur = null; shown = location.hash; depth = level();
     if (!INDEX) return;
     if (!S) { top(''); bar(''); show(introHTML()); return; }
     var m = /^#(P\d{3})(?:\/(\d+))?$/.exec(location.hash), id = m && ptOf(m[1]) ? m[1] : null;
@@ -378,14 +412,14 @@
       if (location.hash !== want || !S) return;
       var p = pt(id), n = ptOf(id).items.length, f = firstOpen(id);
       if (m[2] === undefined) {
-        cur = { d: d, id: id, k: 'A' }; save();
+        cur = { d: d, id: id, k: 'A' }; save(); flush();
         top(id, 0); show(materialHTML(d, 'A'));
         bar(btn('list', esc(t('gf.mat.toList')), 'btn-ghost') + btn('judge', esc(f === 0 ? t('gf.mat.start', { n: n }) : f < n ? t('gf.mat.resume', { n: nDone(id), t: n }) : t('gf.mat.review')), 'btn-accent'));
         clock(function (ms) { p.ms = (p.ms || 0) + ms; save(); });
         return;
       }
       var i = Math.max(0, Math.min(Number(m[2]) - 1, f, n - 1));
-      if (i !== Number(m[2]) - 1) { history.replaceState(null, '', '#' + id + '/' + (i + 1)); }
+      if (i !== Number(m[2]) - 1) { history.replaceState(null, '', '#' + id + '/' + (i + 1)); shown = location.hash; }
       var x = d.items.filter(function (y) { return y.id === ptOf(id).items[i]; })[0], j = p.j[x.id] || (p.j[x.id] = { rev: 0, sent: 0, ms: 0 });
       cur = { d: d, id: id, i: i, x: x, j: j };
       top(id + ' · ' + (i + 1) + '/' + n, (i + 1) / n); show(itemHTML(d, x, j)); itemBar();
@@ -396,12 +430,12 @@
     var last = cur.i === ptOf(cur.id).items.length - 1;
     bar(btn('prev', esc(t('gf.prev')), 'btn-ghost') + btn('next', esc(t(last ? 'gf.finish' : 'gf.next')), 'btn-accent' + (complete(cur.x, cur.j) ? '' : ' off')));
   }
-  function touch() {   // 답이 바뀜 → 다 답했으면 바로 보낸다
+  function touch() {   // 답이 바뀜 → 바로 보낸다 (다 답하지 않았어도 답한 만큼; complete)
     var j = cur.j, x = cur.x;
-    clock(true); j.dirty = 0;   // active time = up to the last change of the answer
+    clearTimeout(tick); clock(true); j.dirty = 0;   // active time = up to the last change of the answer
     j.ok = complete(x, j);
-    if (j.ok) { j.rev = (j.rev || 0) + 1; j.at = now(); j.meta = { sev: x.sev, model: x.m, combo: x.c, element: x.el, question: x.q, v1: x.r[0].v, v2: x.r[1].v, data_version: cur.d.data_version }; }
-    save(); if (j.ok) later();
+    j.rev = (j.rev || 0) + 1; j.at = now(); j.meta = { sev: x.sev, model: x.m, combo: x.c, element: x.el, question: x.q, v1: x.r[0].v, v2: x.r[1].v, data_version: cur.d.data_version };
+    save(); later();
     var nb = elBar.querySelector('[data-act=next]'); if (nb) nb.classList.toggle('off', !j.ok);   // the bar is not redrawn: a tap that started on it must land
   }
   function choose(k, v) {
@@ -419,14 +453,14 @@
     tab: function (b) {
       var box = b.closest('.gf-dlg-b') || D.getElementById('answersBox'), k = b.dataset.k;
       if (box.id === 'answersBox') { box.innerHTML = tabs(k) + '<div class="gf-model">' + modelHTML(cur.d, k, -1) + '</div>'; cur.k = k; }
-      else box.innerHTML = tabs(k) + '<div class="gf-model">' + modelHTML(cur.d, k, cur.x.c) + '</div>';
+      else { box.innerHTML = tabs(k) + '<div class="gf-model">' + modelHTML(cur.d, k, cur.x.c) + '</div>'; wholeMarks(box); }
       box.querySelector('[data-k="' + k + '"]').focus({ preventScroll: true });
     },
     record: function () { opened('record'); dialog(esc(t('gf.mat.record')), patientHTML(cur.d.patient), 'wide'); },
     rx: function () { opened('rx'); var x = cur.x; dialog(esc(t('gf.model', { k: x.m }) + ' · ' + t('gf.combo', { n: x.c })), rxHTML(cur.d.models.filter(function (m) { return m.k === x.m; })[0].units[x.c].rx)); },
     whole: function () {
       opened('whole'); var x = cur.x, d = dialog(esc(t('gf.mat.answers')), tabs(x.m) + '<div class="gf-model">' + modelHTML(cur.d, x.m, x.c) + '</div>', 'wide');
-      var q = d.querySelector('details[open] #qa-' + x.q.replace('.', '-')); if (q) { q.classList.add('here'); q.scrollIntoView({ block: 'start' }); }
+      var q = wholeMarks(d.querySelector('.gf-dlg-b')); if (q) q.scrollIntoView({ block: 'start' });
     },
     crit: function () { opened('criterion'); dialog('<span lang="ko">' + esc(cur.d.elements[cur.x.el].title) + '</span>', critFull(cur.d, cur.x.el), 'wide'); },
     cl: function (b) { var c = find(cur.d.elements[cur.x.el], b.dataset.k); dialog(esc(t(/^\(/.test(b.dataset.k) ? 'gf.it.deductIf' : 'gf.it.exempt')) + ' ' + b.dataset.k, '<p lang="ko">' + termed(cur.d, c.t) + '</p>'); },
@@ -436,11 +470,11 @@
     next: function () {
       if (!complete(cur.x, cur.j)) {
         D.getElementById('err').textContent = t(cur.j.final ? 'gf.f.missing2' : 'gf.f.missing');
-        D.getElementById('final').scrollIntoView({ block: 'center', behavior: 'smooth' }); return;
+        D.getElementById('final').scrollIntoView({ block: 'start', behavior: 'smooth' }); return;
       }
       clock(false); save(); if (!S) return;
       if (cur.i < ptOf(cur.id).items.length - 1) { flush(); go(cur.id + '/' + (cur.i + 2)); return; }
-      var p = pt(cur.id); p.finished_at = p.finished_at || now(); save(); flush(true);
+      var p = pt(cur.id); p.finished_at = p.finished_at || now(); p.rv = Date.now(); save(); flush();
       var ty = tyOf(S.type);
       notice = INDEX.types.every(tyDone) ? t('gf.list.allDone') : tyDone(ty) ? t('gf.list.typeDone', { t: ty.id }) : t('gf.list.done', { p: cur.id });
       go('');
@@ -464,12 +498,14 @@
     if (n === 'elig') { draft.elig = e.target.value; D.getElementById('evCard').hidden = draft.elig !== 'yes'; D.getElementById('blocked').hidden = draft.elig !== 'no'; }
     else if (n.indexOf('pf_') === 0) draft.fields[n.slice(3)] = e.target.value;
     else if (e.target.id === 'evConsent') draft.consent = e.target.checked;
-    else if (e.target.id === 'note' && cur && cur.j) touch();
+    else if (e.target.id === 'note') settle();
   });
   D.addEventListener('input', function (e) {
     if (e.target.id === 'evName') draft.name = e.target.value;
-    else if (e.target.id === 'note' && cur && cur.j) { cur.j.note = e.target.value; cur.j.dirty = 1; clearTimeout(tick); tick = setTimeout(save, 500); }
+    else if (e.target.id === 'note' && cur && cur.j) { cur.j.note = e.target.value; cur.j.dirty = 1; clearTimeout(tick); tick = setTimeout(settle, 1000); }
   });
+  // the on-screen keyboard shrinks the page: keep the box being typed in above the bottom bar
+  W.addEventListener('resize', function () { var a = D.activeElement; if (a && a.id === 'note') a.scrollIntoView({ block: 'center' }); });
   W.addEventListener('hashchange', route);
   W.addEventListener('t2d:lang', route);
   W.addEventListener('pagehide', leave);
@@ -489,7 +525,7 @@
     var link = blank().type, had = INDEX.types.filter(function (x) { return x.patients.some(function (p) { return S.pt[p]; }); });
     if (link && link !== S.type && !location.hash.slice(1)) { S.type = link; save(); if (!S) return; route(); }   // 다른 Type 링크로 다시 옴: 답은 두고 그 Type 으로
     if (go || !had.length) return;
-    dialog(esc(t('gf.ask.q')), '<p>' + had.map(function (ty) { return esc('Type ' + ty.id + ' · ' + t(tyDone(ty) ? 'gf.list.st.done' : 'gf.list.st.prog', { n: tyN(ty), t: ty.items })); }).join('<br>') + '</p><div class="gf-btns">' + btn('restart', esc(t('gf.ask.new')), 'btn-ghost') + btn('resume', esc(t('gf.ask.go')), 'btn-accent', ' autofocus') + '</div>', 'small');
+    dialog(esc(t('gf.ask.q')), '<p>' + had.map(function (ty) { return esc('Type ' + ty.id + ' · ' + t(tyDone(ty) ? 'gf.list.st.done' : 'gf.list.st.prog', { n: tyN(ty), t: ty.items })); }).join('<br>') + '</p><div class="gf-btns">' + btn('restart', esc(t('gf.ask.new')), 'btn-ghost') + btn('resume', esc(t('gf.ask.go')), 'btn-accent', ' autofocus') + '</div>', 'small', true);
   }
 
   function boot() {
@@ -501,6 +537,7 @@
     fetch('data/index.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (x) {
       INDEX = x; var st = get(KEY); S = st && st.set_id === x.set_id ? st : null;
       if (S && !tyOf(S.type)) S.type = (ptOf(Object.keys(S.pt)[0]) || x.patients[0]).type;   // v1.0 (미리 보기만 있었음)
+      if (S) Object.keys(S.pt).forEach(function (p) { Object.keys(S.pt[p].j).forEach(function (i) { var j = S.pt[p].j[i]; if (j.dirty) { j.dirty = 0; if (j.meta) j.rev++; } }); });   // a comment cut off by a crash
       route(); ask();
     }).catch(failed);
   }

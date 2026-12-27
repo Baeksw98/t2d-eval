@@ -222,6 +222,13 @@
       }
     }
     var fs = FINAL ? read('gc:final:v1') : null;   // set v12: the final decision (/gc/final/, gc/final/fin.js)
+    var fLeft = FINAL && ((read('gc:final:unsent:v1') || []).length || (fs && Object.keys(fs.pt || {}).some(function (p) {
+      var j = fs.pt[p].j || {}; return Object.keys(j).some(function (i) { return j[i].rev > (j[i].sent || 0); });
+    })));   // answers not sent yet: opening the page sends them
+    if (fLeft && !(fs && fs.open)) {
+      out.push({ track: 'gc', href: 'gc/final/?resume=1' + (fs && fs.is_test ? '&test=1' : ''), title: t('site.resume.gc.unsent.t'),
+        sub: [t('site.resume.gc.unsent.s')], btn: t('site.resume.btn.send'), icon: 'i-send', bare: true });
+    }
     if (fs && fs.open && Object.keys(fs.pt || {}).length) {
       var fq = fs.is_test ? '&test=1' : '';
       out.push({ track: 'gc', href: 'gc/final/?resume=1' + fq, title: t('site.resume.gc.eval.t'),

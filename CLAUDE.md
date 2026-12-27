@@ -539,13 +539,13 @@
   `data/design.js` = the CA set's archive + the GC set's Parts (`gc`, `gc_set_id`, `gc_data_version`) whenever `gc_set` ≠ `set`, so the
   landing/QR/About show the live GC times.
 
-- **GC set v12 = patient-wise final decision (built 2026-12-27, PI approved opening it as soon as backend v10.1 is pasted, preview only until then; `docs/GC_CONTRACT.md` "Final decision — set
+- **GC set v12 = patient-wise final decision (built 2026-12-27, PI approved opening it as soon as backend v10.2 is pasted, preview only until then; `docs/GC_CONTRACT.md` "Final decision — set
   v12"):** own page `/gc/final/` (`fin.js`, `fin.css`, `i18n.js`, `data/`), `/gc/` and set v11 untouched and still live. Pick one of 12 patients →
   record + 4 CDSS answers → per disagreement of the two AI raters (**154 = all 101 major + 53 of the 317 minor**, PI 2026-12-27: fewest items a human must see) the final verdict (minor: also whose basis is
   right). **Types A–F (PI 2026-12-27): one evaluator = one Type = 2 patients, 23–29 items** (A P004+P014 · B P006+P011 · C P010+P194 · D P020+P054 · E P027+P029 ·
   F P051+P196; the most even pairing); inside a patient the medication combinations come from the fewest disagreements to the most. Link `?type=A`.
   `T2D_FEATURES.gc_final: false`; preview `/gc/final/?preview=1`, test `?test=1`. Setting it to `true` switches the whole site (landing card, `/gc/` → `/gc/final/`, QR texts) by itself —
-  PI approved it for as soon as `/exec` shows v10.1; then bump `features.js?v=` and re-render `qr/gc-poster-a4.pdf`. Backend **v10.1** (`2026-12-27.gc-backend-v10.1`, `gas/gc/gc_final.gs`: sheets
+  PI approved it for as soon as `/exec` shows v10.2; then bump `features.js?v=` and re-render `qr/gc-poster-a4.pdf`. **Every tap and comment is collected without a submit, half answers too** (`complete`, sheet column `Status` 완료 / 일부). Backend **v10.2** (`2026-12-27.gc-backend-v10.2`, `gas/gc/gc_final.gs`: sheets
   `GC_Final`, `GC_FinalPatients`, `GC_FinalSummary`) must be pasted before opening it; until then the deployed v9.6 serves v11 as before.
   Never commit the source documents or the letter → model table (they name the models). The 53 = 18 where the second rater's own
   independent first scoring had the other verdict + 9 deducted for different conditions + 26 read by hand (`cases/expert/gc_final_minor.json`); the other 264

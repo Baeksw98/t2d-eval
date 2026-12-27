@@ -16,6 +16,7 @@
 .gf-err { color: var(--red-ink); font-weight: 600; min-height: 1.4em; margin: 10px 0 6px; }
 .gf-sev { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; white-space: nowrap; }
 .gf-sev.major { background: var(--red-soft); color: var(--red-ink); }
+:root:not([data-theme="dark"]) .gf-sev.major, :root:not([data-theme="dark"]) .gf-v.deducted { color: #a93630; }
 .gf-sev.minor { background: var(--amber-soft); color: var(--amber-ink); }
 /* patient list */
 .gf-lh { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 6px 0 12px; flex-wrap: wrap; }
@@ -49,15 +50,16 @@
 .gf-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; position: sticky; top: var(--topbar-h); z-index: 3; background: var(--bg); padding: 8px 0; }
 .gf-tabs button { min-height: 44px; border-radius: var(--radius-sm); border: 1.5px solid var(--line-2); background: var(--field-bg); color: var(--text); font: inherit; font-weight: 700; cursor: pointer; padding: 4px; }
 .gf-tabs button[aria-selected="true"] { background: var(--navy-bg); border-color: var(--navy-bg); color: #fff; }
-.gf-unit summary { position: relative; padding-right: 30px; cursor: pointer; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; list-style: none; min-height: 32px; }
+.gf-unit summary { position: relative; padding-right: 30px; cursor: pointer; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; list-style: none; min-height: 44px; }
 .gf-unit summary::-webkit-details-marker { display: none; }
-.gf-unit summary::after { content: '＋'; position: absolute; right: 0; top: 4px; color: var(--muted); font-weight: 700; }
+.gf-unit summary::after { content: '＋'; position: absolute; right: 0; top: 10px; color: var(--muted); font-weight: 700; }
 .gf-unit[open] summary::after { content: '－'; }
 .gf-unit summary strong { color: var(--navy); }
 .gf-unit > div { margin-top: 14px; }
 .gf-step { margin: 22px 0 6px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 16px; color: var(--teal-ink); }
 .gf-qa { padding: 10px 0; scroll-margin-top: 70px; }
 .gf-qa.here { background: var(--teal-soft); border-radius: var(--radius-sm); padding: 10px 12px; }
+.gf-hk { font-weight: 700; font-size: 14px; color: var(--teal-ink); }
 .gf-qa h5 { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--muted); line-height: 1.5; }
 .gf-qa p { margin: 0; line-height: 1.75; }
 /* judgment */
@@ -77,6 +79,7 @@
 .gf mark.q2, .gf mark.q3 { border-bottom: 3px solid var(--teal); }
 :root[data-theme="dark"] .gf mark.q1, :root[data-theme="dark"] .gf mark.q3 { background: #5b4a12; }
 .gf-lg { display: flex; flex-wrap: wrap; gap: 14px; margin: 12px 0 0; font-size: 13px; color: var(--muted); }
+.gf .gf-lg mark { color: var(--text-2); }
 .gf-el { font-size: 17px; margin: 0; line-height: 1.5; }
 .gf-cl { list-style: none; margin: 0; padding: 0; }
 .gf-cl li { display: flex; gap: 8px; margin-bottom: 8px; line-height: 1.7; }
@@ -101,6 +104,10 @@
 .gf-cite p { margin: 0 0 4px; line-height: 1.65; }
 .gf-src { font-size: 13px; color: var(--muted); }
 .gf-orig { font-size: 13.5px; color: var(--muted); }
+.gf-final { scroll-margin-top: calc(var(--topbar-h) + 14px); }
+.gf-final .gf-err { min-height: 0; margin: 0 0 10px; }
+.gf-final .gf-err:empty { display: none; }
+.gf-sum { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; font-size: 14px; color: var(--muted); }
 .gf-ask { display: block; margin: 14px 0 8px; font-weight: 700; }
 .gf-pick { display: grid; gap: 8px; grid-template-columns: 1fr 1fr; }
 .gf-pick.n4 { grid-template-columns: repeat(4, 1fr); }
@@ -115,6 +122,8 @@
 .gf-bar .btn-accent { flex: 2 1 0; max-width: 420px; }
 .gf-bar .btn.off { opacity: .45; }
 /* dialogs */
+html:has(.gf-dlg[open]) { overflow: hidden; }
+html { scroll-padding-bottom: 96px; scrollbar-gutter: stable; }
 .gf-dlg { border: 0; padding: 0; margin: auto; width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); border-radius: var(--radius); background: var(--card); color: var(--text); box-shadow: var(--shadow-lift); overflow: hidden; }
 .gf-dlg[open] { display: flex; flex-direction: column; }
 .gf-dlg.wide { width: min(900px, calc(100vw - 24px)); background: var(--bg); }
