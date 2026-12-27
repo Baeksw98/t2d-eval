@@ -1,15 +1,15 @@
 /* /gc/final/ (set v12: patient → whole material → final decision per disagreement).
- *   node tools/e2e_gc_final.js <base url> [--run=name,…] [--dev=iphone,se-dark,ipad,desk-en] [--patients=P004,…] [--shots=dir]        runs: preview, types, resume, all, popups, backend, partial, old, tabs, closed
+ *   node tools/e2e_gc_final.js <base url> [--run=name,…] [--dev=iphone,se-dark,ipad,desk-en] [--patients=P004,…] [--shots=dir]        runs: preview, types, resume, all, popups, backend, partial, lose, old, tabs, closed
  * preview (no POST): iphone / 320 dark / iPad / desktop EN, layout, blinding, back button, resume · all: every item of every patient
  * renders (and the group position label) · types: Type A–F (picker, ?type=, cards, switching, hash, order of the items, finished notices) ·
  * resume: the question a new tab asks · backend: a real test session on the mock (tools/mock_gas_server.js) → GC_Final · old: a backend that rejects the action
  * keeps the answers on the device · popups: every pop-up of every item opens with its content and closes by ✕, outside, Esc and 「뒤로」 without leaving the item ·
- * partial: answers reach the server without 「다음」, also half answered; slow server; blocked storage · tabs: two tabs merge · closed: without the flag the page is shut. Never run it on the live site. */
+ * partial: answers reach the server without 「다음」, also half answered; slow server; blocked storage · lose: two tabs on one judgment, two start screens, a finish not sent before a new start · tabs: two tabs merge · closed: without the flag the page is shut. Never run it on the live site. */
 const { chromium, devices } = require('playwright');
 const fs = require('fs'), path = require('path');
 const BASE = (process.argv[2] || 'http://localhost:8123').replace(/\/$/, ''), arg = k => (process.argv.find(a => a.startsWith('--' + k + '=')) || '').split('=')[1];
 if (/asclep\.org/.test(BASE)) { console.error('not on the live site'); process.exit(2); }
-const RUNS = (arg('run') || 'preview,types,resume,all,popups,backend,partial,old,tabs,closed').split(','), SHOTS = arg('shots');
+const RUNS = (arg('run') || 'preview,types,resume,all,popups,backend,partial,lose,old,tabs,closed').split(','), SHOTS = arg('shots');
 const INDEX = JSON.parse(fs.readFileSync(path.join(__dirname, '../gc/final/data/index.json')));
 const data = id => JSON.parse(fs.readFileSync(path.join(__dirname, '../gc/final/data', id + '.json')));
 const tyOf = id => INDEX.types.find(x => x.id === id), ptOf = id => INDEX.patients.find(x => x.id === id);
@@ -298,6 +298,42 @@ const RUN = {
     ok('kept while the backend is old', await p.evaluate(k => { const j = Object.values(JSON.parse(localStorage.getItem(k)).pt.P029.j)[0]; return j.ok && !j.sent; }, KEY)); await p.goto(BASE + '/gc/final/?test=1#'); await p.waitForSelector('.gf-pc'); await p.waitForTimeout(800); ok('waiting notice', /1/.test(await p.textContent('#unsent')));
     await p.click('[data-act=restart]'); await p.click('[data-act=restartYes]'); await p.waitForSelector('input[name=elig]'); on = false; await p.reload(); await p.waitForTimeout(500); await p.evaluate(() => window.dispatchEvent(new Event('online'))); await p.waitForTimeout(1500);
     ok('sent after the update, also after a new start', await p.evaluate(() => (JSON.parse(localStorage.getItem('gc:final:unsent:v1')) || []).length === 0) && table((await sheets(p)).GC_Final).some(r => r.Patient === 'P029')); ok('no errors', !errs.length, errs); await p.context().close();
+  },
+  async lose(br) {   // ways to lose an answer found by a random test (2026-12-27): two tabs on one judgment, two start screens, a finish that was not sent before a new start
+    const errs = [], phone = devices['iPhone 13'], st = q => q.evaluate(k => JSON.parse(localStorage.getItem(k)), KEY);
+    const rows = async (p, n, sid, f, what) => { let r = []; for (let i = 0; i < 40; i++) { r = table((await sheets(p))[n]).filter(x => x.SessionId === sid); if (f(r)) break; await sleep(150); } ok('lose: ' + what, f(r), r.slice(-2)); return r; };
+    const tab2 = async (a, h) => { const b = await a.context().newPage(); b.setDefaultTimeout(8000); b.on('pageerror', e => errs.push(String(e))); await b.route(/jsdelivr/, r => r.abort()); await b.goto(BASE + '/gc/final/?test=1' + (h || '')); return b; };
+    const pick = (p, k, v) => p.click('[data-act=' + k + '][data-v=' + v + ']'), on = (p, k) => p.$$eval('[data-act=' + k + '][aria-checked=true]', l => l.map(b => b.dataset.v).join());
+    for (const deaf of [false, true]) {   // deaf: the first tab never hears of the other one (a page the browser kept in the back/forward cache)
+      const n = deaf ? 'deaf tab' : 'same item', a = await page(br, phone, errs); if (deaf) await a.addInitScript(() => addEventListener('storage', e => e.stopImmediatePropagation(), true));
+      await begin(a, '?test=1', 'A'); const sid = (await st(a)).session_id, id = tyOf('A').patients[0], it = data(id).items[0], I = it.id;
+      await a.click('.gf-pc[href="#' + id + '"]'); await a.click('[data-act=judge]'); await onItem(a, 1);
+      const b = await tab2(a, '&resume=1#' + id + '/1'); await onItem(b, 1); await pick(b, 'final', 'deducted'); await b.fill('#note', 'B탭'); await rows(b, 'GC_Final', sid, r => r.length === 1 && r[0].Comment === 'B탭', n + ': the second tab is saved');
+      if (!deaf) ok('lose: the first tab shows it', await on(a, 'final') === 'deducted' && await a.inputValue('#note') === 'B탭', [await on(a, 'final'), await a.inputValue('#note')]);
+      await pick(a, 'final', 'met'); await a.fill('#note', 'A탭 의견'); await rows(a, 'GC_Final', sid, r => r.length === 1 && r[0].FinalVerdict_code === 'met' && r[0].Comment === 'A탭 의견', n + ': the later answer of the first tab counts');
+      await sleep(300); ok('lose: ' + n + ': both tabs and the device agree', await on(b, 'final') === 'met' && await b.inputValue('#note') === 'A탭 의견' && (await st(a)).pt[id].j[I].final === 'met', [await on(b, 'final'), await b.inputValue('#note')]);
+      if (it.sev === 'minor') { await pick(b, 'basis', 'both'); await rows(a, 'GC_Final', sid, r => r.length === 1 && r[0].FinalVerdict_code === 'met' && r[0].BasisRight_code === 'both' && r[0].Comment === 'A탭 의견', n + ': going on in the second tab'); }
+      await a.context().close();
+    }
+    {   // the device's clock is set back between two taps
+      const a = await page(br, phone, errs); await begin(a, '?test=1', 'A'); const sid = (await st(a)).session_id, id = tyOf('A').patients[0]; await a.click('.gf-pc[href="#' + id + '"]'); await a.click('[data-act=judge]'); await onItem(a, 1);
+      await pick(a, 'final', 'deducted'); await a.evaluate(() => { const N = Date.now; Date.now = () => N() - 60000; }); await pick(a, 'final', 'met'); ok('lose: clock set back: the screen keeps the tap', await on(a, 'final') === 'met'); await rows(a, 'GC_Final', sid, r => r.length === 1 && r[0].FinalVerdict_code === 'met', 'clock set back: the later tap counts'); await a.context().close();
+    }
+    for (const deaf of [false, true]) {   // two start screens; the second one is offline
+      const n = deaf ? 'start screens, deaf' : 'start screens', a = await page(br, phone, errs); if (deaf) await a.addInitScript(() => addEventListener('storage', e => e.stopImmediatePropagation(), true));
+      await a.goto(BASE + '/gc/final/?test=1'); await a.waitForSelector('input[name=elig]'); const b = await tab2(a); await begin(b, '?test=1', 'A'); const sid = (await st(b)).session_id, id = tyOf('A').patients[0];
+      await b.click('.gf-pc[href="#' + id + '"]'); await b.click('[data-act=judge]'); await onItem(b, 1); await a.context().setOffline(true); await pick(b, 'final', 'met'); await b.fill('#note', '오프라인 답'); await sleep(1300);
+      if (deaf) { await a.click('label:has(input[name=elig][value=yes])'); await a.fill('#evName', '둘째 탭'); for (const f of await a.$$('#evCard fieldset:has(input[type=radio])')) await (await f.$('label')).click(); await a.click('.gf-types [data-type=B]'); await a.check('#evConsent'); await a.click('[data-act=start]'); await a.waitForSelector('dialog[open] [data-act=resume]'); await a.click('dialog[open] [data-act=resume]'); }
+      await a.waitForSelector('.gf-pc'); ok('lose: ' + n + ': the session begun first goes on', (await st(a)).session_id === sid);
+      await a.context().setOffline(false); await rows(b, 'GC_Final', sid, r => r.length === 1 && r[0].Comment === '오프라인 답', n + ': its answer arrives'); await a.context().close();
+    }
+    {   // 마치기 offline, then another evaluator begins
+      const a = await page(br, phone, errs); await begin(a, '?test=1', 'B'); const sid = (await st(a)).session_id, id = tyOf('B').patients[0], N = ptOf(id).items.length; await a.click('.gf-pc[href="#' + id + '"]'); await a.click('[data-act=judge]');
+      for (let i = 0; i < N; i++) { await onItem(a, i + 1); await answer(a); if (i < N - 1) await nextItem(a); } await rows(a, 'GC_Final', sid, r => r.length === N, 'all answers of the patient');
+      await a.context().setOffline(true); await a.click('[data-act=next]'); await a.waitForSelector('.gf-pc'); await a.click('[data-act=restart]'); await a.click('[data-act=restartYes]'); await a.waitForSelector('input[name=elig]'); await a.context().setOffline(false);
+      await rows(a, 'GC_FinalPatients', sid, r => r.some(x => x.Patient === id && x.FinishedAt && Number(x.ItemsDone) === N), '마친 시각 after a new start'); await a.context().close();
+    }
+    ok('lose: no errors', !errs.length, errs);
   },
   async tabs(br) {
     const errs = [], a = await page(br, { viewport: { width: 390, height: 800 } }, errs); await begin(a, '?preview=1'); const b = await a.context().newPage(); await b.route(/jsdelivr/, r => r.abort());

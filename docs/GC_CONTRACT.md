@@ -1874,12 +1874,16 @@ on what the AI raters scored; only the major / minor disagreements. Own page and
   comment 1 s after typing stops, raises `rev` and is sent (`rev > sent`) — half answers too (`complete: false`: only a verdict, a basis or a
   comment). `ok` = every question of the item is answered; only this counts for progress and opens the next item. Session start, opening
   and finishing a patient are sent the same way and retried until delivered (`S.hi`, `pt.rv` / `pt.rs`). Batches of ≤ 40, again on `online`,
-  every 30 s and by beacon when the page is left; two tabs merge per item by `rev`. A browser that blocks storage keeps the session in the
-  page (`MEM`) and still sends. 「다른 평가자로 새로 시작」 moves unsent answers to `gc:final:unsent:v1`. Delivered = `ok` and `final_saved` in
+  every 30 s and by beacon when the page is left; two tabs on one session merge per item: the later answer
+  (`at`, always later than the one it replaces) wins and gets the highest `rev` (`newer`), and the open screen shows it (`pull`, `redraw`; also
+  when the browser brings back a kept page). 「시작하기」 never overwrites a session with opened patients begun in another tab: it asks about
+  that one. A browser that blocks storage keeps the session in the
+  page (`MEM`) and still sends. 「다른 평가자로 새로 시작」 moves unsent answers and progress
+  (`FinishedAt`) to `gc:final:unsent:v1`. Delivered = `ok` and `final_saved` in
   the answer, so an older backend (`bad request`) leaves everything on the device.
 - **Pop-ups** (record, regimen, whole answer, criterion, terms, clauses): close by ✕, a tap outside, Esc or 「뒤로」 — the back button closes only the
   top pop-up (history entry `{dlg: n}`) and the item stays at its scroll position; the page behind does not scroll.
-- **Backend v10.2** (`2026-12-27.gc-backend-v10.2`; v10 and v10.1 were never pasted; `gas/gc/gc_final.gs`, action `gc_final`): `GC_Final` (session × item, upsert, a lower `Rev` is ignored; `ActiveSec` = until the
+- **Backend v10.2** (`2026-12-27.gc-backend-v10.2`; v10 and v10.1 were never pasted; `gas/gc/gc_final.gs`, action `gc_final`): `GC_Final` (session × item, upsert, a lower `Rev` is ignored, a late request never blanks `FinishedAt`; `ActiveSec` = until the
   last change of the answer; right-end column `Status` 완료 / 일부 = half answered, `AgreesWith` blank without a verdict), `GC_FinalPatients` (session × patient: material time, done / total, finished), `GC_FinalSummary` (built with
   `buildGcSummary`; one row per physician × item = the latest, only rows with a final verdict; [3] leaves unanswered bases out of the percentages; table [0] = per Type how many items a
   physician has decided, from `GC_FINAL_PLAN`, which `tools/test_gc.js` compares with `index.json`). Column `Type` comes from the patient. A

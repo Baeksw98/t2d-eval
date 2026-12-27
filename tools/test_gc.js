@@ -3442,6 +3442,11 @@ function makeV2() {
   ok('final [3]: the unanswered basis is named and left out of the percentages', read(env.SS, 'GC_FinalSummary').some(r => /^아직 답하지 않음/.test(r[0]) && r[1] === 1));
   part([{ item_id: mi[1], final: 'deducted', basis: 'both', rev: 2 }]);
   eq('final: completed in the same row', mine().map(r => r.Status).join() + '/' + mine().length, '일부,완료,일부/3');
+  const pr = (sid, msg) => env.post(Object.assign({ action: 'gc_final', study_id: GC_CONFIG.STUDY_ID, set_id: INDEX.set_id, session_id: sid, is_test: false, type: 'F', evaluator: { name: '평가자여섯', role: 'endo_board', fields: {}, codes: {} },
+    evaluator_id: sid, device: {}, entry: {}, consent: {}, started_at: iso(0), items: [] }, { msg_id: uuid(), patients: [Object.assign({ id: 'P196', type: 'F', opened_at: iso(1000), material_ms: 1000, total: 5, done: 5 }, msg)] })), six = uuid();
+  const fin6 = () => objs(env.SS, 'GC_FinalPatients').filter(r => r.SessionId === six).map(r => r.FinishedAt ? 'finished' : 'open').join();
+  pr(six, { finished_at: '' }); eq('final: every item answered, not finished yet', fin6(), 'open');
+  pr(six, { finished_at: iso(9000) }); pr(six, { finished_at: '' }); eq('final: an earlier request that arrives late does not remove FinishedAt', fin6(), 'finished');
   env.ctx.buildGcSummary(true);
   eq('final [0]: with tests the study-team Type counts', line('D'), 'D|P054 · P020|29|29|100%|1|1');
 })();

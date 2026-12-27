@@ -41,11 +41,17 @@
   // ---------- state ----------
   // S = { v, session_id, set_id, evaluator_id, evaluator, consent, entry, created_at, is_test, ui, pt: { P004: { opened_at, ms, finished_at, u, rv, rs, j: { id: {…} } } } }  rv/rs = time of the last opening or finish · of the one the server has
   var MEM = !put('gc:final:probe', 1); if (!MEM) localStorage.removeItem('gc:final:probe');  // the browser keeps nothing (storage blocked): the session lives in this page only and is still sent
-  function merge(a, b) {   // 같은 세션을 연 두 탭: 환자·판정마다 나중 것 (u = 고친 시각)
+  function newer(m, n) {   // the same judgment in two tabs: the later answer wins; n keeps being the same object (the screen writes to it)
+    var a = m.at || '', b = n.at || '', rev = Math.max(m.rev || 0, n.rev || 0), ms = Math.max(m.ms || 0, n.ms || 0), sent = Math.max(m.sent || 0, n.sent || 0), typed = n.dirty ? n.note : null;
+    if (a !== b && rev === (a > b ? n : m).rev) rev++;   // else the server and the other tab would take the older answer for the current one
+    if (a > b) { Object.keys(n).forEach(function (k) { delete n[k]; }); Object.assign(n, m); if (typed !== null) { n.note = typed; n.dirty = 1; } }
+    n.rev = rev; n.ms = ms; n.sent = sent;
+  }
+  function merge(a, b) {   // 같은 세션을 연 두 탭: 환자·판정마다 나중 것
     Object.keys(a.pt).forEach(function (p) {
       var x = a.pt[p], y = b.pt[p];
       if (!y) { b.pt[p] = x; return; }
-      Object.keys(x.j).forEach(function (i) { var m = x.j[i], n = y.j[i]; if (!n || m.rev > n.rev) y.j[i] = m; else if (m.rev === n.rev) n.sent = Math.max(n.sent || 0, m.sent || 0); });
+      Object.keys(x.j).forEach(function (i) { if (y.j[i]) newer(x.j[i], y.j[i]); else y.j[i] = x.j[i]; });
       if (x.finished_at && !y.finished_at) y.finished_at = x.finished_at;
       if ((x.ms || 0) > (y.ms || 0)) y.ms = x.ms;
       y.rv = Math.max(x.rv || 0, y.rv || 0); y.rs = Math.max(x.rs || 0, y.rs || 0);
@@ -57,8 +63,21 @@
     if (!S) return;
     var st = MEM ? S : get(KEY);
     if (!st || st.session_id !== S.session_id) { if (S.stored) { S = null; route(); return; } }   // 다른 탭에서 새로 시작함
-    else if (!MEM) merge(st, S);
+    else if (!MEM) { merge(st, S); redraw(); }
     var ty = tyOf(S.type); S.open = !ty || !tyDone(ty); S.stored = 1; put(KEY, S);   // open: the landing page offers to continue
+  }
+  function pull() {   // what another tab stored
+    var st = get(KEY);
+    if (!S && !st) return;
+    if (!S || !st || st.session_id !== S.session_id) { S = st && INDEX && st.set_id === INDEX.set_id ? st : null; closeAll(); route(); return; }
+    merge(st, S); redraw();
+  }
+  function redraw() {   // the open judgment shows the answer that counts
+    if (!cur || !cur.j || !D.getElementById('final')) return;
+    ['final', 'basis'].forEach(function (k) { Array.prototype.forEach.call(elMain.querySelectorAll('[data-act="' + k + '"]'), function (b) { b.setAttribute('aria-checked', String(b.dataset.v === cur.j[k])); }); });
+    var n = D.getElementById('note'), nb = elBar.querySelector('[data-act=next]');
+    if (!cur.j.dirty && n.value !== (cur.j.note || '')) n.value = cur.j.note || '';
+    if (nb) nb.classList.toggle('off', !complete(cur.x, cur.j));
   }
   function pt(id) { return S.pt[id] || (S.pt[id] = { opened_at: now(), ms: 0, rv: Date.now(), j: {} }); }
   function complete(x, j) { return !!(j && j.final && (x.sev === 'major' || j.basis)); }
@@ -127,8 +146,11 @@
   function leave() {
     settle(); clock(false);
     if (PREVIEW || !S) return;
-    save(); var l = S ? unsent().slice(0, 40) : [];
-    if (S && (l.length || news()) && navigator.sendBeacon) { try { navigator.sendBeacon(CFG.ENDPOINT, new Blob([JSON.stringify(payload(l))], { type: 'text/plain;charset=utf-8' })); } catch (_) {} }
+    save(); var l = S ? unsent().slice(0, 40) : [], ok = !S || !(l.length || news()) || !navigator.sendBeacon;
+    while (!ok) {   // a browser takes about 64 KB: fewer answers then, the rest stays on the device for the next visit
+      try { ok = navigator.sendBeacon(CFG.ENDPOINT, new Blob([JSON.stringify(payload(l))], { type: 'text/plain;charset=utf-8' })) || !l.length; } catch (_) { ok = true; }
+      if (!ok) l = l.slice(0, l.length >> 1);
+    }
   }
 
   // ---------- active time ----------
@@ -338,6 +360,7 @@
     if (!tyOf(draft.type)) miss.push('Type');
     if (!draft.consent) miss.push(t('gf.need.consent'));
     if (miss.length) { D.getElementById('err').textContent = t('gf.need', { list: miss.join(', ') }); return; }
+    var st = get(KEY); if (st && st.set_id === INDEX.set_id && Object.keys(st.pt || {}).length) { S = st; route(); ask(); return; }   // begun in another tab: nothing of it is overwritten
     var codes = {}; CFG.PROFILE_FIELDS.forEach(function (f) { codes[f.id] = f.options.indexOf(draft.fields[f.id]) + 1; });
     S = { v: 1, session_id: uuid(), set_id: INDEX.set_id, data_version: INDEX.data_version, type: draft.type, evaluator_id: uuid(), device_id: deviceId(), is_test: TEST, created_at: now(),
       evaluator: { name: draft.name.trim(), role: 'endo_board', fields: draft.fields, codes: codes, eligible: true }, consent: { version: CFG.CONSENT_VERSION, at: now() },
@@ -433,8 +456,8 @@
   function touch() {   // 답이 바뀜 → 바로 보낸다 (다 답하지 않았어도 답한 만큼; complete)
     var j = cur.j, x = cur.x;
     clearTimeout(tick); clock(true); j.dirty = 0;   // active time = up to the last change of the answer
-    j.ok = complete(x, j);
-    j.rev = (j.rev || 0) + 1; j.at = now(); j.meta = { sev: x.sev, model: x.m, combo: x.c, element: x.el, question: x.q, v1: x.r[0].v, v2: x.r[1].v, data_version: cur.d.data_version };
+    j.ok = complete(x, j);   // at: always later than the answer it replaces, even if the device's clock is set back (newer)
+    var last = Date.parse(j.at) || 0; j.rev = (j.rev || 0) + 1; j.at = new Date(Math.max(Date.now(), last + 1)).toISOString(); j.meta = { sev: x.sev, model: x.m, combo: x.c, element: x.el, question: x.q, v1: x.r[0].v, v2: x.r[1].v, data_version: cur.d.data_version };
     save(); later();
     var nb = elBar.querySelector('[data-act=next]'); if (nb) nb.classList.toggle('off', !j.ok);   // the bar is not redrawn: a tap that started on it must land
   }
@@ -486,7 +509,7 @@
     resume: function () { closeAll(); },
     restart: function () { closeAll(); dialog(esc(t('gf.restart.q')), '<p>' + esc(t('gf.restart.d')) + '</p><div class="gf-btns">' + btn('close', esc(t('gf.cancel')), 'btn-ghost') + btn('restartYes', esc(t('gf.restart.y')), 'btn-primary') + '</div>', 'small'); },
     restartYes: function () {
-      if (!PREVIEW) { var l = unsent(), q = get(QKEY) || []; while (l.length) q.push(payload(l.splice(0, 40))); if (q.length && !put(QKEY, q)) return; }
+      if (!PREVIEW) { var l = unsent(), q = get(QKEY) || []; if (l.length || news()) do q.push(payload(l.splice(0, 40))); while (l.length); if (q.length && !put(QKEY, q)) return; }
       try { localStorage.removeItem(KEY); } catch (_) {}
       S = null; draft = blank(); closeAll(); flush(); go('');
     }
@@ -510,7 +533,8 @@
   W.addEventListener('t2d:lang', route);
   W.addEventListener('pagehide', leave);
   W.addEventListener('online', function () { flush(); });
-  W.addEventListener('storage', function (e) { if (e.key !== KEY || !S) return; var st = get(KEY); if (!st || st.session_id !== S.session_id) { S = st; route(); } else merge(st, S); });
+  W.addEventListener('storage', function (e) { if (INDEX && (e.key === KEY || e.key === null)) pull(); });
+  W.addEventListener('pageshow', function (e) { if (e.persisted && INDEX) { pull(); if (clk && !D.hidden) clk.t = Date.now(); flush(); } });   // back to a page the browser kept
   D.addEventListener('visibilitychange', function () { if (D.hidden) leave(); else { if (clk) clk.t = Date.now(); flush(); } });
   setInterval(function () { flush(); }, 30000);
 
@@ -537,7 +561,7 @@
     fetch('data/index.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (x) {
       INDEX = x; var st = get(KEY); S = st && st.set_id === x.set_id ? st : null;
       if (S && !tyOf(S.type)) S.type = (ptOf(Object.keys(S.pt)[0]) || x.patients[0]).type;   // v1.0 (미리 보기만 있었음)
-      if (S) Object.keys(S.pt).forEach(function (p) { Object.keys(S.pt[p].j).forEach(function (i) { var j = S.pt[p].j[i]; if (j.dirty) { j.dirty = 0; if (j.meta) j.rev++; } }); });   // a comment cut off by a crash
+      if (S) Object.keys(S.pt).forEach(function (p) { Object.keys(S.pt[p].j).forEach(function (i) { var j = S.pt[p].j[i]; if (j.dirty && j.meta) { j.dirty = 0; j.rev++; } }); });   // a comment cut off by a crash
       route(); ask();
     }).catch(failed);
   }

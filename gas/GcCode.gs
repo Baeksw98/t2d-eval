@@ -3496,9 +3496,10 @@ function gcFinalHandle_(ss, db, p) {
     if (i < 0 && id) i = tFind_(u, { SessionId: p.session_id, Patient: '' });
     if (!id && tFind_(u, { SessionId: p.session_id }) >= 0) return;
     if (i >= 0 && Number(tGet_(u, i, 'ItemsDone')) > Number(x.done)) return;
+    var fin = short_(x.finished_at, 40) || (i >= 0 ? tGet_(u, i, 'FinishedAt') : '');   // 늦게 온 이전 요청이 마친 시각을 지우지 않게
     tWrite_(u, i, Object.assign({
       ServerUpdatedAt: at, SessionId: p.session_id, IsTest: !!p.is_test, EvaluatorCode: code, EvaluatorName: short_(ev.name, 80), EvaluatorId: short_(p.evaluator_id, 40),
-      Type: id ? gcFinalType_(id) : /^[A-Z]$/.test(String(p.type)) ? p.type : '', Patient: id, ItemsTotal: gcFinalNum_(x.total), ItemsDone: gcFinalNum_(x.done), MaterialSec: sec_(x.material_ms), OpenedAt: short_(x.opened_at, 40), FinishedAt: short_(x.finished_at, 40),
+      Type: id ? gcFinalType_(id) : /^[A-Z]$/.test(String(p.type)) ? p.type : '', Patient: id, ItemsTotal: gcFinalNum_(x.total), ItemsDone: gcFinalNum_(x.done), MaterialSec: sec_(x.material_ms), OpenedAt: short_(x.opened_at, 40), FinishedAt: fin,
       SetId: setId_(p.set_id), StartedAt: short_(p.started_at, 40), ConsentVersion: short_(cs.version), ConsentAt: short_(cs.at, 40), DeviceId: short_(p.device_id, 40),
       FormFactor: short_((p.device || {}).form_factor, 20), Src: short_(en.src), Site: short_(en.site), Wave: short_(en.wave), UiLang: uiLang_(p.ui_lang),
       AppVersion: short_(p.app_version, 80), BackendVersion: GC_BACKEND_VERSION
