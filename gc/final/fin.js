@@ -1,16 +1,21 @@
-/* 가이드라인 부합도 최종 판정 (세트 v12~, PI 2026-12-27): 환자 선택 → 환자 기록 + CDSS 답변 4개 → 불일치마다 최종 판정.
- * 자료: data/index.json, data/<환자>.json (tools/build_gc_final.py). 계약: docs/GC_CONTRACT.md "Final decision — set v12".
+/* 가이드라인 부합도 최종 판정 (세트 v13~, PI 2026-12-30): 환자 선택 → 환자 기록 + CDSS 답변 4개 → 두 AI의 판정이 갈린 문항마다 어느 쪽 의견을 따르는지 + 이유.
+ * 자료: data/index.json, data/<환자>.json (tools/build_gc_final.py). 계약: docs/GC_CONTRACT.md "Final decision — set v13".
  * v11 까지의 /gc/ (gc.js) 와 저장 키·코드를 나누지 않는다.
- * Type A–F (PI 2026-12-27): 한 명이 한 Type = 환자 2명. 자료의 types 에 있고, 판정 순서(조합마다, 불일치가 적은 조합부터)는 자료의 items 순서다.
+ * Type A–D (PI 2026-12-30): 한 명이 한 Type = 환자 3명. 자료의 types 에 있고, 판정 순서(조합마다, 불일치가 적은 조합부터)는 자료의 items 순서다.
  *   ?type=A 는 시작 화면에서 그 Type 을 골라 둔다 (세션이 있으면 답은 그대로 두고 그 Type 의 환자를 보인다). 한 Type 을 마치면(또는 그 전에도) 다른 Type 으로 옮길 수 있다 — 같은 세션에 이어진다.
  *   주소: #            Type 의 환자 목록    #P004       환자 자료    #P004/3     세 번째 판정   (뒤로 가기 = 앞 화면)
  *   세션이 있는 채로 새 탭에서 열면 이어서 / 처음부터를 한 번 묻는다 (ask). ?resume=1 은 묻지 않고 이어서, ?restart=1 은 언제나 묻는다 (첫 화면의 이어서 하기 · 카드)
  *   ?preview=1 (전송 없음, 따로 저장) · ?test=1 (IsTest 로 저장) · 그 밖에는 T2D_FEATURES.gc_final 이 true 일 때만 열린다
- * 저장: 판정마다 답을 고르는 즉시 기기에 저장하고 보낸다. 보낸 것은 rev 로 구별한다 (서버는 낮은 rev 를 무시). */
+ * 저장: 판정마다 답(따르는 AI · 이유 · 직접 적은 이유)을 고르는 즉시 기기에 저장하고 보낸다. 최종 판정(final) = 따르는 AI의 판정. 보낸 것은 rev 로 구별한다 (서버는 낮은 rev 를 무시). */
 (function () {
   'use strict';
   var W = window, D = document, T2D = W.T2D, CFG = W.GC_CONFIG, t = T2D.t;
-  var APP = '2026-12-27.gc-final-v1.2', INSTRUMENT = 'GC final decision v12 (one Type = 2 patients; record + 4 CDSS answers; per disagreement of the two AI raters: final verdict, for minor ones also whose basis is right; medication combinations from the fewest disagreements to the most)';
+  var APP = '2026-12-30.gc-final-v2.0', INSTRUMENT = 'GC final decision v13 (one Type = 2 patients; record + 4 CDSS answers; per major disagreement of the two AI raters: whose opinion the physician follows = the final verdict, and why: reason chips + free text; medication combinations from the fewest disagreements to the most)';
+  // why this rater: [code, stored label, EN label]. Codes and stored labels never change (GC_FINAL_WHY in gas/gc/gc_final.gs, tools/test_gc.js)
+  var WHY = [['answer', '답변을 정확히 읽음', 'Read the answer correctly'], ['criterion', '감점 기준에 맞음', 'Fits the deduction criterion'],
+    ['exempt', '감점 예외를 맞게 봄', 'Judged the exemption correctly'], ['record', '환자 기록에 맞음', 'Fits the patient record'],
+    ['guideline', '가이드라인에 맞음', 'Fits the guideline'], ['clinical', '임상적으로 타당함', 'Clinically sound'],
+    ['strict', '엄격한 정도가 적절함', 'Right level of strictness'], ['verdict_only', '판정만 맞고 설명은 틀림', 'Right verdict, wrong explanation']];
   var Q = new URLSearchParams(location.search);
   var PREVIEW = Q.has('preview'), TEST = Q.get('test') === '1';
   var KEY = PREVIEW ? 'gc:final:preview:v1' : 'gc:final:v1', QKEY = 'gc:final:unsent:v1';
@@ -39,7 +44,7 @@
   }
 
   // ---------- state ----------
-  // S = { v, session_id, set_id, evaluator_id, evaluator, consent, entry, created_at, is_test, ui, pt: { P004: { opened_at, ms, finished_at, u, rv, rs, j: { id: {…} } } } }  rv/rs = time of the last opening or finish · of the one the server has
+  // S = { v, session_id, set_id, evaluator_id, evaluator, consent, entry, created_at, is_test, ui, pt: { P004: { opened_at, ms, finished_at, u, rv, rs, j: { id: { pick, final, why: [], note, … } } } } }  rv/rs = time of the last opening or finish · of the one the server has
   var MEM = !put('gc:final:probe', 1); if (!MEM) localStorage.removeItem('gc:final:probe');  // the browser keeps nothing (storage blocked): the session lives in this page only and is still sent
   function newer(m, n) {   // the same judgment in two tabs: the later answer wins; n keeps being the same object (the screen writes to it)
     var a = m.at || '', b = n.at || '', rev = Math.max(m.rev || 0, n.rev || 0), ms = Math.max(m.ms || 0, n.ms || 0), sent = Math.max(m.sent || 0, n.sent || 0), typed = n.dirty ? n.note : null;
@@ -74,13 +79,18 @@
   }
   function redraw() {   // the open judgment shows the answer that counts
     if (!cur || !cur.j || !D.getElementById('final')) return;
-    ['final', 'basis'].forEach(function (k) { Array.prototype.forEach.call(elMain.querySelectorAll('[data-act="' + k + '"]'), function (b) { b.setAttribute('aria-checked', String(b.dataset.v === cur.j[k])); }); });
+    marks();
     var n = D.getElementById('note'), nb = elBar.querySelector('[data-act=next]');
     if (!cur.j.dirty && n.value !== (cur.j.note || '')) n.value = cur.j.note || '';
-    if (nb) nb.classList.toggle('off', !complete(cur.x, cur.j));
+    if (nb) nb.classList.toggle('off', !complete(cur.j));
+  }
+  function marks() {   // the followed rater and the reasons as they are in the answer
+    var j = cur.j, all = function (k, a, f) { Array.prototype.forEach.call(elMain.querySelectorAll('[data-act="' + k + '"]'), function (b) { b.setAttribute(a, String(f(b.dataset.v))); }); };
+    all('pick', 'aria-checked', function (v) { return v === j.pick; }); all('why', 'aria-pressed', function (v) { return (j.why || []).indexOf(v) >= 0; });
+    D.getElementById('whyBox').hidden = !j.pick; if (j.pick) D.getElementById('whyL').textContent = t('gf.f.why', { r: t('gf.r.' + (j.pick === 'first' ? 1 : 2)) });
   }
   function pt(id) { return S.pt[id] || (S.pt[id] = { opened_at: now(), ms: 0, rv: Date.now(), j: {} }); }
-  function complete(x, j) { return !!(j && j.final && (x.sev === 'major' || j.basis)); }
+  function complete(j) { return !!(j && j.pick && ((j.why || []).length || (j.note || '').trim())); }
   function nDone(id) {
     var p = S && S.pt[id]; if (!p) return 0;
     return ptOf(id).items.filter(function (i) { return p.j[i] && p.j[i].ok; }).length;
@@ -104,8 +114,10 @@
       device: { form_factor: Math.min(screen.width, screen.height) < 600 ? 'phone' : Math.min(screen.width, screen.height) < 1100 && 'ontouchstart' in W ? 'tablet' : 'desktop', vw: innerWidth, vh: innerHeight, ua: navigator.userAgent },
       patients: Object.keys(S.pt).map(function (p) { var x = S.pt[p]; return { id: p, type: ptOf(p) ? ptOf(p).type : '', opened_at: x.opened_at, material_ms: x.ms || 0, finished_at: x.finished_at || '', total: ptOf(p) ? ptOf(p).items.length : 0, done: nDone(p) }; }),
       items: list.map(function (k) {
-        var j = S.pt[k[0]].j[k[1]];
-        return Object.assign({ item_id: k[1], patient: k[0], type: ptOf(k[0]) ? ptOf(k[0]).type : '' }, j.meta, { complete: !!j.ok, final: j.final || '', basis: j.basis || '', note: j.note || '', active_ms: j.ms || 0, decided_at: j.at, changes: j.changes || 0, opened: j.opened || {}, rev: j.rev });
+        var j = S.pt[k[0]].j[k[1]], v13 = S.set_id === INDEX.set_id, why = WHY.filter(function (w) { return (j.why || []).indexOf(w[0]) >= 0; });
+        // note = reasons and text in one line: the backend before v10.3 has only the Comment column (v10.3 reads reasons + text and splits such rows)
+        return Object.assign({ item_id: k[1], patient: k[0], type: ptOf(k[0]) ? ptOf(k[0]).type : '' }, j.meta, v13 ? { prefer: j.pick || '', reasons: why.map(function (w) { return w[0]; }), text: j.note || '' } : { basis: j.basis || '' },
+          { complete: !!j.ok, final: j.final || '', note: (why.length && v13 ? '[' + why.map(function (w) { return w[1]; }).join(' · ') + '] ' : '') + (j.note || ''), active_ms: j.ms || 0, decided_at: j.at, changes: j.changes || 0, opened: j.opened || {}, rev: j.rev });
       })
     };
   }
@@ -142,6 +154,11 @@
   }
   function next() { sending = false; if (again) { again = false; flush(); } var el = D.getElementById('unsent'); if (el) el.innerHTML = unsentHTML(); }
   function later() { clearTimeout(timer); timer = setTimeout(flush, 1200); }
+  function park() {   // what this session has not sent yet waits in the queue; false: the device could not keep it
+    var l = unsent(), q = get(QKEY) || [];
+    if (l.length || news()) do q.push(payload(l.splice(0, 40))); while (l.length);
+    return !q.length || put(QKEY, q);
+  }
   function settle() { if (cur && cur.j && cur.j.dirty) touch(); }   // a comment typed without leaving the box
   function leave() {
     settle(); clock(false);
@@ -342,8 +359,7 @@
   function introHTML() {
     var E = CFG.ELIGIBILITY, opt = function (name, v, lab, on) { return '<label class="gf-opt"><input type="radio" name="' + name + '" value="' + esc(v) + '"' + (on ? ' checked' : '') + '><span>' + esc(lab) + '</span></label>'; };
     return '<section class="card hero"><h1>' + esc(t('gf.title')) + '</h1><p class="desc">' + esc(t('gf.intro.desc')) + '</p></section>' +
-      '<section class="card"><ol class="gf-how"><li>' + [1, 2, 3].map(function (i) { return esc(t('gf.intro.how' + i)); }).join('</li><li>') + '</li></ol>' +
-      '<dl class="gf-def">' + ['major', 'minor'].map(function (s) { return '<dt><span class="gf-sev ' + s + '">' + esc(t('gf.sev.' + s)) + '</span></dt><dd>' + esc(t('gf.sev.' + s + 'Def')) + '</dd>'; }).join('') + '</dl></section>' +
+      '<section class="card"><ol class="gf-how"><li>' + [1, 2, 3].map(function (i) { return esc(t('gf.intro.how' + i)); }).join('</li><li>') + '</li></ol></section>' +
       '<section class="card"><h2 class="section-title">' + esc(t('gf.elig.title')) + '</h2><fieldset><legend>' + esc(tr(E, 'label')) + '</legend>' + opt('elig', 'yes', tr(E, 'yes'), draft.elig === 'yes') + opt('elig', 'no', tr(E, 'no'), draft.elig === 'no') + '</fieldset>' +
       '<p class="notice" id="blocked"' + (draft.elig === 'no' ? '' : ' hidden') + '>' + esc(tr(E, 'blocked')) + '</p></section>' +
       '<section class="card" id="evCard"' + (draft.elig === 'yes' ? '' : ' hidden') + '><h2 class="section-title">' + esc(t('gf.ev.title')) + '</h2><div class="field"><label for="evName">' + esc(t('gf.ev.name')) + '</label><input class="input" id="evName" maxlength="40" autocomplete="name" value="' + esc(draft.name) + '"></div>' +
@@ -381,7 +397,7 @@
         var cx = T2D.clinical.comorbidities({ history: { dm_comorbidities: p.history }, labs: [] }).dm.filter(function (x) { return x.pos; }).map(function (x) { return x.key; });
         return '<a class="gf-pc" href="#' + p.id + '"><span class="gf-pc-h"><b>' + p.id + '</b><span>' + demo(p.demographics) + '</span>' + stat(p) + '</span>' +
           '<span class="gf-pc-m">HbA1c ' + esc(p.hba1c) + (cx.length ? ' · ' + esc(cx.join(' · ')) : '') + '</span>' +
-          '<span class="gf-pc-m">' + esc(t('gf.list.counts', { a: p.major, b: p.minor })) + '</span>' +
+          '<span class="gf-pc-m">' + esc(t('gf.type.n', { n: p.items.length })) + '</span>' +
           (S.pt[p.id] ? '<span class="gf-pb"><i style="width:' + Math.round(100 * nDone(p.id) / p.items.length) + '%"></i></span>' : '') + '</a>';
       }).join('') + '</div><section class="gf-others"><h2>' + esc(t('gf.type.other')) + '</h2><div class="gf-types">' + INDEX.types.filter(function (x) { return x !== ty; }).map(function (x) {
         var n = tyN(x); return typeBtn(x, 'toType', '', false, tyDone(x) ? '✓ ' + t('gf.list.st.done') : n ? n + '/' + x.items : t('gf.type.n', { n: x.items }));
@@ -397,19 +413,19 @@
   function itemHTML(d, x, j) {
     var u = d.models.filter(function (m) { return m.k === x.m; })[0].units[x.c], same = d.items.filter(function (y) { return y.m === x.m && y.c === x.c; });
     var h = function (n, k, extra) { return '<h2 class="gf-n"><i>' + n + '</i>' + esc(t(k)) + (extra || '') + '</h2>'; };
-    var pick = function (name, opts, val) { return '<div class="gf-pick n' + opts.length + '" role="radiogroup" aria-labelledby="' + name + 'L">' + opts.map(function (o) { return '<button type="button" role="radio" aria-checked="' + (val === o[0]) + '" class="gf-b ' + o[0] + '" data-act="' + name + '" data-v="' + o[0] + '">' + esc(t(o[1])) + '</button>'; }).join('') + '</div>'; };
     var p = d.patient, C = T2D.clinical, key = [d.id, null, 'HbA1c ' + C.current(p, /HbA1c/i), 'eGFR ' + (unit(C.current(p, /eGFR/i))[0]), 'BMI ' + unit(C.current(p, /체질량지수/))[0]];
     return '<div class="gf-strip"><span>' + key.map(function (v) { return v === null ? demo(p.demographics) : esc(v); }).join(' · ') + '</span><button type="button" class="btn-s" data-act="record">' + esc(t('gf.it.record')) + '</button></div>' +
-      '<p class="gf-sevline"><span class="gf-sev ' + x.sev + '">' + esc(t('gf.sev.' + x.sev)) + '</span> <span class="muted small">' + esc(t(x.flip ? 'gf.sev.flipDef' : 'gf.sev.' + x.sev + 'Def')) + '</span></p>' +
       '<section class="card">' + h(1, 'gf.it.answer', '<small>' + esc(t('gf.model', { k: x.m }) + ' · ' + (x.c ? t('gf.combo', { n: x.c }) : 'Step 1')) + (same.length > 1 ? ' <span>' + esc(t('gf.it.pos', { i: same.indexOf(x) + 1, n: same.length })) + '</span>' : '') + '</small>') + (x.c ? chips(u.rx) : '') +
       '<div class="gf-btns">' + (x.c ? '<button type="button" class="btn-s" data-act="rx">' + esc(t('gf.it.rxBtn')) + '</button>' : '') + '<button type="button" class="btn-s" data-act="whole">' + esc(t('gf.it.whole')) + '</button></div>' +
       '<p class="gf-q" lang="ko"><b>' + x.q + '</b> ' + esc(d.questions[x.q]) + '</p><p class="gf-ans" lang="ko">' + marked(u.ans[x.q], x) + '</p>' +
       '<p class="gf-lg"><mark class="q1">' + esc(t('gf.it.lg1')) + '</mark><mark class="q2">' + esc(t('gf.it.lg2')) + '</mark></p></section>' +
       '<section class="card">' + h(2, 'gf.it.crit') + critShort(d, x) + '<div class="gf-btns"><button type="button" class="btn-s" data-act="crit">' + esc(t('gf.it.critAll')) + '</button></div></section>' +
       '<section class="card">' + h(3, 'gf.it.ai') + '<div class="gf-two">' + raterHTML(d, x, 0) + raterHTML(d, x, 1) + '</div></section>' +
-      '<section class="card gf-final" id="final">' + h(4, 'gf.it.final') + '<p class="gf-err" id="err" role="alert"></p><p class="gf-sum">' + x.r.map(function (r, i) { return '<span>' + esc(t('gf.f.ai' + (i + 1))) + ' ' + vBadge(r.v) + '</span>'; }).join('') + '</p><p class="gf-ask" id="finalL">' + esc(t('gf.f.q1')) + '</p>' + pick('final', [['deducted', 'gf.v.deducted'], ['met', 'gf.v.met']], j.final) +
-      (x.sev === 'minor' ? '<p class="gf-ask" id="basisL">' + esc(t('gf.f.q2')) + '</p>' + pick('basis', [['first', 'gf.f.b.first'], ['second', 'gf.f.b.second'], ['both', 'gf.f.b.both'], ['neither', 'gf.f.b.neither']], j.basis) : '') +
-      '<label class="gf-ask" for="note">' + esc(t('gf.f.note')) + '</label><textarea class="input" id="note" rows="2" maxlength="1000">' + esc(j.note || '') + '</textarea></section>';
+      '<section class="card gf-final" id="final">' + h(4, 'gf.it.final') + '<p class="gf-err" id="err" role="alert"></p><p class="gf-ask" id="pickL">' + esc(t('gf.f.q')) + '</p><div class="gf-pick" role="radiogroup" aria-labelledby="pickL">' +
+      x.r.map(function (r, i) { return '<button type="button" role="radio" class="gf-b" data-act="pick" data-v="' + ['first', 'second'][i] + '"><span>' + esc(t('gf.r.' + (i + 1))) + '</span>' + vBadge(r.v) + '</button>'; }).join('') + '</div>' +
+      '<div id="whyBox" hidden><p class="gf-ask"><span id="whyL"></span> <small>' + esc(t('gf.f.multi')) + '</small></p><p class="gf-err" id="err2" role="alert"></p><div class="gf-whys" role="group" aria-labelledby="whyL">' +
+      WHY.map(function (w) { return '<button type="button" class="gf-chip" data-act="why" data-v="' + w[0] + '">' + esc(en() ? w[2] : w[1]) + '</button>'; }).join('') + '</div>' +
+      '<label class="gf-ask" for="note">' + esc(t('gf.f.note')) + '</label><textarea class="input" id="note" rows="2" maxlength="800" placeholder="' + esc(t('gf.f.noteHint')) + '">' + esc(j.note || '') + '</textarea></div></section>';
   }
 
   // ---------- routing ----------
@@ -445,28 +461,33 @@
       if (i !== Number(m[2]) - 1) { history.replaceState(null, '', '#' + id + '/' + (i + 1)); shown = location.hash; }
       var x = d.items.filter(function (y) { return y.id === ptOf(id).items[i]; })[0], j = p.j[x.id] || (p.j[x.id] = { rev: 0, sent: 0, ms: 0 });
       cur = { d: d, id: id, i: i, x: x, j: j };
-      top(id + ' · ' + (i + 1) + '/' + n, (i + 1) / n); show(itemHTML(d, x, j)); itemBar();
+      top(id + ' · ' + (i + 1) + '/' + n, (i + 1) / n); show(itemHTML(d, x, j)); marks(); itemBar();
       clock(function (ms) { j.ms = (j.ms || 0) + ms; });
     }, function () { if (location.hash === want) failed(); });
   }
   function itemBar() {
     var last = cur.i === ptOf(cur.id).items.length - 1;
-    bar(btn('prev', esc(t('gf.prev')), 'btn-ghost') + btn('next', esc(t(last ? 'gf.finish' : 'gf.next')), 'btn-accent' + (complete(cur.x, cur.j) ? '' : ' off')));
+    bar(btn('prev', esc(t('gf.prev')), 'btn-ghost') + btn('next', esc(t(last ? 'gf.finish' : 'gf.next')), 'btn-accent' + (complete(cur.j) ? '' : ' off')));
   }
   function touch() {   // 답이 바뀜 → 바로 보낸다 (다 답하지 않았어도 답한 만큼; complete)
     var j = cur.j, x = cur.x;
     clearTimeout(tick); clock(true); j.dirty = 0;   // active time = up to the last change of the answer
-    j.ok = complete(x, j);   // at: always later than the answer it replaces, even if the device's clock is set back (newer)
+    j.ok = complete(j);   // at: always later than the answer it replaces, even if the device's clock is set back (newer)
     var last = Date.parse(j.at) || 0; j.rev = (j.rev || 0) + 1; j.at = new Date(Math.max(Date.now(), last + 1)).toISOString(); j.meta = { sev: x.sev, model: x.m, combo: x.c, element: x.el, question: x.q, v1: x.r[0].v, v2: x.r[1].v, data_version: cur.d.data_version };
     save(); later();
     var nb = elBar.querySelector('[data-act=next]'); if (nb) nb.classList.toggle('off', !j.ok);   // the bar is not redrawn: a tap that started on it must land
   }
-  function choose(k, v) {
-    var j = cur.j; if (j[k] === v) return;
-    if (j[k]) j.changes = (j.changes || 0) + 1;
-    j[k] = v;
-    Array.prototype.forEach.call(elMain.querySelectorAll('[data-act="' + k + '"]'), function (b) { b.setAttribute('aria-checked', String(b.dataset.v === v)); });
-    D.getElementById('err').textContent = ''; touch();
+  function err(id, msg) { ['err', 'err2'].forEach(function (k) { D.getElementById(k).textContent = k === id ? msg : ''; }); }
+  function follow(v) {
+    var j = cur.j; if (j.pick === v) return;
+    if (j.pick) j.changes = (j.changes || 0) + 1;
+    j.pick = v; j.final = cur.x.r[v === 'first' ? 0 : 1].v; j.why = [];   // the reasons were about the other rater; a typed text stays
+    marks(); err(''); touch();
+    if (cur) D.getElementById('whyBox').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+  function reason(v) {
+    var j = cur.j, l = j.why || []; j.why = l.indexOf(v) < 0 ? l.concat(v) : l.filter(function (x) { return x !== v; });
+    marks(); err(''); touch();
   }
   function opened(k) { if (cur && cur.j) { cur.j.opened = cur.j.opened || {}; cur.j.opened[k] = (cur.j.opened[k] || 0) + 1; } }
 
@@ -488,12 +509,12 @@
     crit: function () { opened('criterion'); dialog('<span lang="ko">' + esc(cur.d.elements[cur.x.el].title) + '</span>', critFull(cur.d, cur.x.el), 'wide'); },
     cl: function (b) { var c = find(cur.d.elements[cur.x.el], b.dataset.k); dialog(esc(t(/^\(/.test(b.dataset.k) ? 'gf.it.deductIf' : 'gf.it.exempt')) + ' ' + b.dataset.k, '<p lang="ko">' + termed(cur.d, c.t) + '</p>'); },
     term: function (b) { dialog('<span lang="ko">' + esc(b.dataset.t) + '</span>', '<p lang="ko">' + termed(cur.d, cur.d.terms[b.dataset.t]) + '</p>'); },
-    final: function (b) { choose('final', b.dataset.v); }, basis: function (b) { choose('basis', b.dataset.v); },
+    pick: function (b) { follow(b.dataset.v); }, why: function (b) { reason(b.dataset.v); },
     prev: function () { go(cur.i ? cur.id + '/' + cur.i : cur.id); },
     next: function () {
-      if (!complete(cur.x, cur.j)) {
-        D.getElementById('err').textContent = t(cur.j.final ? 'gf.f.missing2' : 'gf.f.missing');
-        D.getElementById('final').scrollIntoView({ block: 'start', behavior: 'smooth' }); return;
+      if (!complete(cur.j)) {
+        var p1 = !cur.j.pick; err(p1 ? 'err' : 'err2', t(p1 ? 'gf.f.missing' : 'gf.f.missing2'));
+        D.getElementById(p1 ? 'final' : 'whyBox').scrollIntoView({ block: 'start', behavior: 'smooth' }); return;
       }
       clock(false); save(); if (!S) return;
       if (cur.i < ptOf(cur.id).items.length - 1) { flush(); go(cur.id + '/' + (cur.i + 2)); return; }
@@ -509,7 +530,7 @@
     resume: function () { closeAll(); },
     restart: function () { closeAll(); dialog(esc(t('gf.restart.q')), '<p>' + esc(t('gf.restart.d')) + '</p><div class="gf-btns">' + btn('close', esc(t('gf.cancel')), 'btn-ghost') + btn('restartYes', esc(t('gf.restart.y')), 'btn-primary') + '</div>', 'small'); },
     restartYes: function () {
-      if (!PREVIEW) { var l = unsent(), q = get(QKEY) || []; if (l.length || news()) do q.push(payload(l.splice(0, 40))); while (l.length); if (q.length && !put(QKEY, q)) return; }
+      if (!PREVIEW && !park()) return;
       try { localStorage.removeItem(KEY); } catch (_) {}
       S = null; draft = blank(); closeAll(); flush(); go('');
     }
@@ -559,10 +580,13 @@
     }
     if (PREVIEW || TEST) { var b = D.getElementById('banner'); b.hidden = false; b.textContent = t(PREVIEW ? 'gf.preview' : 'gf.test'); }
     fetch('data/index.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (x) {
-      INDEX = x; var st = get(KEY); S = st && st.set_id === x.set_id ? st : null;
-      if (S && !tyOf(S.type)) S.type = (ptOf(Object.keys(S.pt)[0]) || x.patients[0]).type;   // v1.0 (미리 보기만 있었음)
+      INDEX = x; S = get(KEY);
+      if (S && S.set_id !== x.set_id) {   // begun on an earlier set (other items and questions): its unsent answers are sent, the page starts anew
+        if (PREVIEW || park()) try { localStorage.removeItem(KEY); } catch (_) {}
+        S = null;
+      }
       if (S) Object.keys(S.pt).forEach(function (p) { Object.keys(S.pt[p].j).forEach(function (i) { var j = S.pt[p].j[i]; if (j.dirty && j.meta) { j.dirty = 0; j.rev++; } }); });   // a comment cut off by a crash
-      route(); ask();
+      route(); ask(); if (!S) flush();   // the queue of an earlier session
     }).catch(failed);
   }
   boot();

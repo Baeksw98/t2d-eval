@@ -39,7 +39,7 @@
   function gcOpen() { var F = window.T2D_FEATURES; return !(F && F.gc === false); }
   // while the About page is disabled (about:false) the main step 3 / invitation leave out the About pointer ('.na' texts)
   function aboutOpen() { var F = window.T2D_FEATURES; return !(F && F.about === false); }
-  // set v12 open (gc_final): the GC evaluation is the final decision — Types A–F, the '.fin' texts (link /gc/?type=A → /gc/final/)
+  // set v13 open (gc_final): the GC evaluation is the final decision — Types A–D, the '.fin' texts (link /gc/?type=A → /gc/final/)
   function finOpen() { var F = window.T2D_FEATURES; return !!(F && F.gc_final === true); }
   function vparam(id) { return id === 'ca' || finOpen() ? 'type' : 'part'; }
   function shown() { return gcOpen() ? ORDER : ORDER.filter(function (id) { return id !== 'gc'; }); }
@@ -58,7 +58,7 @@
     return { n: Number(c.per_session) > 0 ? Number(c.per_session) : 2, lo: r[0], hi: r[1], values: ids.length ? ids : ['A', 'B'] };
   }
   function gcInfo() {
-    if (finOpen()) return { nt: true, fin: true, time: NT, values: ['A', 'B', 'C', 'D', 'E', 'F'], lo: 0, hi: 0, ak: false };
+    if (finOpen()) return { nt: true, fin: true, time: NT, values: ['A', 'B', 'C', 'D'], lo: 0, hi: 0, ak: false };
     var g = (design() || {}).gc || {};
     // 사전 검증 Part(세트 v6~ 의 pilot: AI Rater·AI Audit 비교 검증)는 시니어 한 분이 하는 것이라 QR·안내물에는 넣지 않음 (본평가 Part 만)
     var parts = (g.parts || []).filter(function (p) { return p && p.id && !p.pilot; }).map(function (p) { return { p: String(p.id), r: rng(p.minutes) }; });

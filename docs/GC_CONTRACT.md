@@ -1821,62 +1821,63 @@ Same rule as CA: columns ending in `At` (incl. `AnsweredAt`) hold date-time valu
 `Asia/Seoul`. `resetAllGcResponses()` backs up the spreadsheet, clears Visits / GC_Sessions / GC_Judgments / GC_Raw to their
 headers, resets G-codes and Part sequence counters, and rebuilds the GC summary sheets.
 
-## Final decision — set v12 (PI 2026-12-27; page `/gc/final/`, app `gc-final-v1.2`, backend v10.2)
+## Final decision — set v13 (PI 2026-12-30; page `/gc/final/`, app `gc-final-v2.0`, backend v10.3)
 
 PI: 12 patients = 12 Parts; the evaluator just picks a patient, first sees all of that patient's material, then gives the final decision
-on what the AI raters scored; only the major / minor disagreements. Own page and code: `/gc/` (`gc.js`, set v11) is not changed.
+on what the AI raters scored. Own page and code: `/gc/` (`gc.js`, set v11) is not changed.
 
-- **Status: open since 2026-12-30 (KST)** with backend v10.2 (`T2D_FEATURES.gc_final` = `true`). From now on the data, item ids and Types are
+PI 2026-12-30: 「그냥 주요 불일치 사례들만 … 1번 rater / 2번 rater중에 어느쪽 의견을 따르는지를 … 바로 고를수있게 … 선정이유를 밑에 … 카테고리화 …
+거기에 없는것들은 그냥 직접 free response로」. **Set v12** (open for some hours on 2026-12-30: 154 items = 101 major + 53 selected minors; the
+physician chose 감점 / 감점 없음, and for minors whose basis is right) ended without a real answer; its rules are in this file's git history.
+
+- **Status: open since 2026-12-30 (KST)** (`T2D_FEATURES.gc_final` = `true`). Once a real answer is stored, the data, item ids and Types are
   fixed: never rebuild `gc/final/data/**` with other items. With the flag `false` the page is shut except `?preview=1` (sends nothing, own
   storage key) and `?test=1` (IsTest).
-  `/gc/?preview=v12` opens the preview.
+  `/gc/?preview=v13` (or `v12`) opens the preview.
 - **Data:** `python3 tools/build_gc_final.py <source dir>` → `gc/final/data/index.json` + `<P>.json`. The source documents name the CDSS
   models and are **not in the repository**; neither is the letter → model table (`--mapping OUT.csv`, study team only). The documents hold
-  418 disagreements = 101 major (the two verdicts differ) + 317 minor (same verdict, other basis); **154 are judged: every major + 53
-  minors** (next point). The build refuses unknown lines, a model name or an internal note in any text.
+  418 disagreements = 101 major (the two verdicts differ) + 317 minor (same verdict, other basis). **Judged: the 101 major ones, all of them.**
+  Of these 55 = first 감점 / second 감점 없음, 46 the opposite. The 101 items are the same as in v12, word for word. The build refuses unknown
+  lines, two equal verdicts, a model name or an internal note in any text.
   모델 A–D are drawn anew per patient (seeded). Korean above English for guideline quotes; 122 quotes that the v9–v11 files lack are in
   `cases/expert/gc_translations_final.json` (one AI translator, numbers checked by script: the study team should spot-check them).
-- **Which minors are judged** (PI 2026-12-27 「경미한건 … 진짜 경미한것들이면 쫌 제외 … 인간이 봐야할 항목들을 최소화」; `choose_minors`). In a minor the
-  score is the same whoever is right, so a physician can change it only when both AIs are wrong. Judged:
-  `flip` 18 = the second rater's independent first scoring had the opposite verdict and was changed after the comparison (rule) ·
-  `clause` 9 = both deduct, but for different conditions (rule) · `boundary` 22 = the verdict rests on an interpretation or a clinical
-  judgment · `answer_error` 4 = the CDSS text holds a factual problem that neither rater deducts (these 26 read and listed by one AI
-  reader in `cases/expert/gc_final_minor.json`; the study team should spot-check them). Left out 264, typed by the second rater's own
-  labels: `criterion` 123 (condition misread or the wrong one chosen) · `misread` 66 (the answer misread, not decisive) · `evidence` 51
-  (wrong evidence number or quote) · `record` 18 (the record misread, not decisive) · `label` 6 (only the name of the deduction type).
-  They keep the verdict that both raters reached independently (checked for all 264: first rater = second rater's independent first scoring =
-  its final verdict). The number 53 was not set beforehand; it is what the criteria give, and the list was fixed before the first human
-  judgment. Reports must say so: "both AIs agree" is not a physician's verdict, and an
-  error both share stays unseen. `--minors OUT.csv` writes the type of all 317 (study team); `--all-minors` builds without the selection.
-- **Types A–F** (PI 2026-12-27 「6개 Type … 환자가 각 type 별로 2명씩」; `TYPES` in the build, `types` in `index.json`): A P014 + P004 (26 items) ·
-  B P006 + P011 (24) · C P194 + P010 (27) · D P054 + P020 (29) · E P029 + P027 (25) · F P196 + P051 (23). The most even pairing: of all
-  10,395 ways to pair 12 patients none has a smaller range (6) or sum of squares; of the equal ones, the most even number of majors
-  (12 · 19 · 17 · 17 · 18 · 18). The build prints this check. One evaluator takes one Type; six evaluators cover all 154 items once.
-  That is one physician per item: no inter-rater agreement (needs ≥ 2 evaluators per Type), and evaluator and patients are confounded.
+- **The 317 minors are not judged:** both raters give the same verdict, so the score is the same whichever basis is right; they keep that verdict.
+  Reports must say so: "both AIs agree" is not a physician's verdict, and an error both share stays unseen.
+- **Types A–D** (PI 2026-12-30 「type 4개정도로 … 하나당 환자 3명씩」; `TYPES` in the build, `types` in `index.json`): A P029 + P004 + P010 (25 items) ·
+  B P006 + P194 + P051 (25) · C P196 + P020 + P027 (25) · D P014 + P054 + P011 (26). A most even grouping: of all 15,400 ways to put 12 patients into
+  four groups of three, six have the smallest range (1) and sum of squares; of these, the one with the most even number of "first rater 감점"
+  items (13 · 14 · 13 · 15). The build prints this check. One evaluator takes one Type; four evaluators cover all 101 items once. That is one
+  physician per item: no inter-rater agreement (needs ≥ 2 evaluators per Type), and evaluator and patients are confounded.
 - **Order inside a patient** (PI 「제일 적은 불일치부터 많은 불일치 순서」; `in_order`): one medication combination (CDSS answer × combination) after
-  another, from the fewest judged disagreements to the most; equal numbers: Step 1 first, then fewer majors, then letter and number;
+  another, from the fewest judged disagreements to the most; equal numbers: Step 1 first, then letter and number;
   inside a combination in question order. The same for every evaluator, so position and number of disagreements go together.
-- **Screens:** start (eligibility, consent, name, profile: the same as `/gc/`; Type, preselected by `?type=A`) → the Type's two patients
-  (fewer items first; the other Types below, so one person can go through all six in one session) → material (record, 4 CDSS answers with
+- **Screens:** start (eligibility, consent, name, profile: the same as `/gc/`; Type, preselected by `?type=A`) → the Type's three patients
+  (fewer items first; the other Types below, so one person can go through all four in one session) → material (record, 4 CDSS answers with
   Step 1 and 3 regimens each) → one screen per disagreement ('모델 B · 조합 3 판정 2/2' = position inside the combination): ① answer (yellow = First AI's quotes,
   green underline = Second AI's; 「전체 답변」 marks them in every question of the combination) ② criterion = the clauses either AI applied + every
   exemption (①…) a reason argues about, the rest behind 「채점 기준 전체」 ③ the two AI ratings ④ final decision → list. The verdicts are not
   put above ①: the physician reads the answer and the criterion first. No time shown. A stored session opened in a new tab is asked about once
   (이어서 하기 / 처음부터 다시 하기; `?resume=1` does not ask, `?restart=1` always asks). Address `#P004`, `#P004/3`;
   a judgment can be opened only when all before it are answered.
-- **Texts on the screen** (reader check of all 154 screens, 2026-12-27; `words`, `verdict_words`, `named`, `lab_name` in the build; the AI texts
+- **Texts on the screen** (reader check of all screens, 2026-12-27; `words`, `verdict_words`, `named`, `lab_name` in the build; the AI texts
   are otherwise unchanged): 'Human rater' → 전문의; the second rater's '1단계' (its own first scoring) → 처음 판정; 「충족」 as a verdict → 감점 없음
   (「조건을 충족」 stays); criterion ids → 「title」, question ids → 문항 n.n; a bare lab value in a record quote gets its test's name; the count
   of records in a rubric note is dropped. Every criterion shows its scope (`applies`, 「적용 대상」, from `criteria.md`; in ② only when a clause or
-  reason speaks of '대상 1)'), and a clause a reason names — (가), ① — opens on a tap. The 18 `flip` minors have `flip: 1` and the line
-  「판정은 같음 · 두 번째 AI가 처음에는 반대로 판정함」 instead of 「판정은 같고 근거가 다름」: there the two bases are often the same (answer: 둘 다).
-- **Questions:** 「이 답변은 감점입니까?」 `final` = `deducted` | `met`; minor only 「근거가 맞는 채점은 어느 쪽입니까?」 `basis` = `first` |
-  `second` | `both` | `neither`; optional comment. Nothing is preselected. ④ repeats the two AI verdicts, so nobody scrolls back for them; the message
-  about a missing answer stands above the questions, where [다음] scrolls to.
-- **Saving:** state `gc:final:v1` (preview `gc:final:preview:v1`; `type` = the Type on screen, `open` = it is not finished), item `{final, basis, note, ms, at, changes, opened, rev, sent, ok}`.
+  reason speaks of '대상 1)'), and a clause a reason names — (가), ① — opens on a tap.
+- **④ Questions:** 「어느 쪽 의견을 따르시겠습니까?」 two buttons, each with the rater's name and its verdict → `pick` = `first` | `second`; the final
+  verdict (`final` = `deducted` | `met`) is the followed rater's. Then, below, 「… 를 따르는 이유 (복수 선택)」: eight chips (`WHY` in `fin.js` =
+  `GC_FINAL_WHY` in the backend; the same list for both raters; codes and stored labels never change) `answer` 답변을 정확히 읽음 · `criterion`
+  감점 기준에 맞음 · `exempt` 감점 예외를 맞게 봄 · `record` 환자 기록에 맞음 · `guideline` 가이드라인에 맞음 · `clinical` 임상적으로 타당함 · `strict` 엄격한
+  정도가 적절함 · `verdict_only` 판정만 맞고 설명은 틀림, and 「그 밖의 이유」 free text (≤ 800). The categories follow what the second rater objects to
+  in the 101 majors (its labels: criterion misapplied 98, content seen that is not in the answer 23, evidence does not support the verdict 20,
+  content missed 19, record misread 7; several per item). Needed to go on: a rater and at least one chip or a text. Changing the rater clears the
+  chips and keeps the text. Nothing is preselected.
+- **Saving:** state `gc:final:v1` (preview `gc:final:preview:v1`; `type` = the Type on screen, `open` = it is not finished), item `{pick, final, why, note, ms, at, changes, opened, rev, sent, ok}`.
+  Payload item: `prefer`, `reasons` (codes), `text`, `final`, `note` = 「[reason · reason] text」 for a backend before v10.3. A stored session of another
+  set (v12) is not continued: its unsent answers go to the queue and are sent, and the start screen opens.
   **Everything entered is collected without [다음] or a submit** (PI 2026-12-27 「입력만하면 바로 제출없어도 한만큼 수집가능」): each tap, and a
-  comment 1 s after typing stops, raises `rev` and is sent (`rev > sent`) — half answers too (`complete: false`: only a verdict, a basis or a
-  comment). `ok` = every question of the item is answered; only this counts for progress and opens the next item. Session start, opening
+  comment 1 s after typing stops, raises `rev` and is sent (`rev > sent`) — half answers too (`complete: false`: a rater without a
+  reason). `ok` = every question of the item is answered; only this counts for progress and opens the next item. Session start, opening
   and finishing a patient are sent the same way and retried until delivered (`S.hi`, `pt.rv` / `pt.rs`). Batches of ≤ 40, again on `online`,
   every 30 s and by beacon when the page is left; two tabs on one session merge per item: the later answer
   (`at`, always later than the one it replaces) wins and gets the highest `rev` (`newer`), and the open screen shows it (`pull`, `redraw`; also
@@ -1887,16 +1888,21 @@ on what the AI raters scored; only the major / minor disagreements. Own page and
   the answer, so an older backend (`bad request`) leaves everything on the device.
 - **Pop-ups** (record, regimen, whole answer, criterion, terms, clauses): close by ✕, a tap outside, Esc or 「뒤로」 — the back button closes only the
   top pop-up (history entry `{dlg: n}`) and the item stays at its scroll position; the page behind does not scroll.
-- **Backend v10.2** (`2026-12-27.gc-backend-v10.2`; v10 and v10.1 were never pasted; `gas/gc/gc_final.gs`, action `gc_final`): `GC_Final` (session × item, upsert, a lower `Rev` is ignored, a late request never blanks `FinishedAt`; `ActiveSec` = until the
-  last change of the answer; right-end column `Status` 완료 / 일부 = half answered, `AgreesWith` blank without a verdict), `GC_FinalPatients` (session × patient: material time, done / total, finished), `GC_FinalSummary` (built with
-  `buildGcSummary`; one row per physician × item = the latest, only rows with a final verdict; [3] leaves unanswered bases out of the percentages; table [0] = per Type how many items a
-  physician has decided, from `GC_FINAL_PLAN`, which `tools/test_gc.js` compares with `index.json`). Column `Type` comes from the patient. A
-  session under a study-team name (`isTestName_`, as CA) is stored as a test. No other GC sheet is written. `ItemId` (e.g. `P004-Major-1`) links to the
-  source documents.
-- **Limits:** only disagreements are judged, so the summary's shares are not the accuracy of the AI rating, and errors both AIs share stay
-  unseen. P011 / P051 have the same record as CA set v4 but newer CDSS answers.
-- **Opening it:** paste v10.2 → `setup()` → ✏️ 새 버전 → `/exec` shows `2026-12-27.gc-backend-v10.2` → `gc_final: true` in `assets/features.js`
-  (+ its `?v=` on every page) → re-render `qr/gc-poster-a4.pdf`. The flag alone switches: the landing card's text, `/gc/` → `/gc/final/`
-  (query kept, `part` dropped), the landing banner, the QR pages (Types A–F, `.fin` texts; the QR images stay valid). A v11 session in
+- **Backend v10.3** (`2026-12-30.gc-backend-v10.3`; v10.2 deployed 2026-12-30 05:40 KST; `gas/gc/gc_final.gs`, action `gc_final`): `GC_Final` (session × item,
+  upsert, a lower `Rev` is ignored, a late request never blanks `FinishedAt`; `ActiveSec` = until the last change of the answer; `Status` 완료 / 일부 =
+  no reason yet; **right-end columns `PreferredRater` 첫 번째 / 두 번째, `Reasons` labels, `ReasonCodes`**, `Comment` = the typed reason only),
+  `GC_FinalPatients` (session × patient: material time, done / total, finished), `GC_FinalSummary` (built with `buildGcSummary`; only `GC_FINAL_SET`
+  = `v13`, a line counts answers of other sets; one row per physician × item = the latest): [0] per Type how many items are decided (`GC_FINAL_PLAN`,
+  compared with `index.json` by `tools/test_gc.js`) · [1] per evaluator · [2] whose opinion, also by direction · [3] reasons, in all and by the
+  followed rater (answers with a reason; several per answer, so the shares add up to more than 100 %) · [4] agreement of items with ≥ 2 physicians · [5]
+  per patient. **The site also works with v10.2**: it stores the reasons in `Comment` as 「[reason · reason] text」 (`AgreesWith` = the followed
+  rater), and v10.3 splits such rows into the new columns whenever the summary is built (`gcFinalSplit_`). Column `Type` comes from the patient. A session
+  under a study-team name (`isTestName_`, as CA) is stored as a test. No other GC sheet is written. `ItemId` (e.g. `P004-Major-1`) links to the source documents.
+- **Limits:** only major disagreements are judged, so the summary's shares are not the accuracy of the AI rating, and errors both AIs share stay
+  unseen. The second AI rater saw and criticised the first one's rating and always stands second, so a preference for it may partly be an order /
+  last-word effect (not counterbalanced). P011 / P051 have the same record as CA set v4 but newer CDSS answers.
+- **Paste v10.3** (any time; no answer is lost before it): `gas/GcCode.gs` 전체 바꾸기 → 저장 → `setup()` → 배포 관리 → ✏️ → 새 버전 (same `/exec`) → it shows
+  `2026-12-30.gc-backend-v10.3`. The flag `gc_final` alone switches the site: the landing card's text, `/gc/` → `/gc/final/`
+  (query kept, `part` dropped), the landing banner, the QR pages (Types A–D, `.fin` texts; the QR images stay valid). A v11 session in
   progress may still be finished on `/gc/`; its unsent answers are sent before the browser moves on (`gc.js` `toFinal`).
 - **Tests:** `tools/e2e_gc_final.js` on a mock (runs in its header; split with `--dev=` / `--patients=`); `tools/e2e_gc_open.js` (the switch).

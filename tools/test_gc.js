@@ -299,7 +299,7 @@ const PART_UNITS = {};
 GC_CONFIG.PARTS.forEach(p => { PART_UNITS[p.id] = p.sequences[0].slice(); });
 const partItems = part => PART_UNITS[part].reduce((a, k) => a.concat(GC_DATA.units[k].items.map(it => it.id)), []);
 const uuid = () => crypto.randomUUID();
-const BACKEND_NOW = '2026-12-27.gc-backend-v10.2';
+const BACKEND_NOW = '2026-12-30.gc-backend-v10.3';
 const T0 = Date.parse('2026-11-20T01:00:00Z');
 const iso = ms => new Date(T0 + ms).toISOString();
 
@@ -3386,69 +3386,102 @@ function makeV2() {
 })();
 
 // =====================================================================
-// Final decision (set v12, /gc/final/, backend v10.2): GC_FINAL_PLAN = the site's Types; GC_FinalSummary [0]
+// Final decision (set v13, /gc/final/, backend v10.3): GC_FINAL_PLAN = the site's Types, GC_FINAL_WHY = its reasons; GC_Final, GC_FinalSummary
 // =====================================================================
 (function finalDecision() {
   const INDEX = JSON.parse(fs.readFileSync(path.join(ROOT, 'gc', 'final', 'data', 'index.json'), 'utf8'));
-  const env = makeEnv();
-  const PLAN = env.ctx.GC_FINAL_PLAN, pt = id => INDEX.patients.find(p => p.id === id);
+  const env = makeEnv(), C = env.ctx;
+  const PLAN = C.GC_FINAL_PLAN, pt = id => INDEX.patients.find(p => p.id === id);
+  eq('final: the set of the plan = data/index.json', C.GC_FINAL_SET, INDEX.set_id);
   eq('final: GC_FINAL_PLAN Types = data/index.json', Object.keys(PLAN).join(), INDEX.types.map(t => t.id).join());
   INDEX.types.forEach(t => {
     eq('final: Type ' + t.id + ' patients and item counts = data/index.json', JSON.stringify(Object.entries(PLAN[t.id] || {})), JSON.stringify(t.patients.map(p => [p, pt(p).items.length])));
-    ok('final: Type ' + t.id + ' total and patient.type', t.items === t.patients.reduce((a, p) => a + pt(p).items.length, 0) && t.patients.every(p => pt(p).type === t.id && env.ctx.gcFinalType_(p) === t.id), JSON.stringify(t));
+    ok('final: Type ' + t.id + ' total and patient.type', t.items === t.patients.reduce((a, p) => a + pt(p).items.length, 0) && t.patients.every(p => pt(p).type === t.id && C.gcFinalType_(p) === t.id), JSON.stringify(t));
   });
-  eq('final: 12 patients, 154 items in the plan', [].concat(...Object.values(PLAN).map(o => Object.keys(o))).sort().join() + '/' + Object.values(PLAN).reduce((a, o) => a + Object.values(o).reduce((x, y) => x + y, 0), 0),
-    INDEX.patients.map(p => p.id).sort().join() + '/154');
+  eq('final: 12 patients, 101 major disagreements in the plan', [].concat(...Object.values(PLAN).map(o => Object.keys(o))).sort().join() + '/' + Object.values(PLAN).reduce((a, o) => a + Object.values(o).reduce((x, y) => x + y, 0), 0),
+    INDEX.patients.map(p => p.id).sort().join() + '/101');
+  const WHY = vm.runInNewContext('(' + /var WHY = (\[\[[\s\S]*?\]\]);/.exec(fs.readFileSync(path.join(ROOT, 'gc', 'final', 'fin.js'), 'utf8'))[1] + ')');
+  eq('final: the reasons of the site = the backend', JSON.stringify(WHY.map(w => [w[0], w[1]])), JSON.stringify(Object.entries(C.GC_FINAL_WHY)));
+  ok('final: a stored reason can be split again', WHY.every(w => !/ · |\]|;/.test(w[1]) && w[2]));
 
   env.props.TEST_NAMES = '가짜연구원';   // made up: a study-team name added by script property
   const who = (name, isTest) => ({ sid: uuid(), evid: uuid(), name, isTest: !!isTest });
-  // list: [patient, number of its items judged]
-  const send = (w, type, list) => env.post({
-    action: 'gc_final', msg_id: uuid(), study_id: GC_CONFIG.STUDY_ID, set_id: INDEX.set_id, data_version: INDEX.data_version, session_id: w.sid, is_test: w.isTest, type,
+  // list: [patient, number of its items judged]; every answer follows the first rater (감점 없음; the second: 감점)
+  const send = (w, type, list, set) => env.post({
+    action: 'gc_final', msg_id: uuid(), study_id: GC_CONFIG.STUDY_ID, set_id: set || INDEX.set_id, data_version: INDEX.data_version, session_id: w.sid, is_test: w.isTest, type,
     evaluator: { name: w.name, fields: {}, codes: {} }, evaluator_id: w.evid, device_id: 'd-' + w.sid.slice(0, 8), started_at: iso(0), ui_lang: 'ko',
     patients: list.map(([p, n]) => ({ id: p, type, opened_at: iso(1), material_ms: 1000, finished_at: n === pt(p).items.length ? iso(9000) : '', total: pt(p).items.length, done: n })),
-    items: [].concat(...list.map(([p, n]) => pt(p).items.slice(0, n).map(id => ({ item_id: id, patient: p, type, sev: /Major/.test(id) ? 'major' : 'minor', model: 'A', combo: 1, element: 'e', question: '2.1',
-      v1: 'met', v2: 'deducted', final: 'met', basis: /Minor/.test(id) ? 'first' : '', active_ms: 2000, decided_at: iso(5000), changes: 0, opened: {}, rev: 1 }))))
+    items: [].concat(...list.map(([p, n]) => pt(p).items.slice(0, n).map(id => ({ item_id: id, patient: p, type, sev: 'major', model: 'A', combo: 1, element: 'e', question: '2.1',
+      v1: 'met', v2: 'deducted', final: 'met', prefer: 'first', reasons: ['strict', 'answer'], text: '', note: '[' + WHY[0][1] + ' · ' + WHY[6][1] + '] ', active_ms: 2000, decided_at: iso(5000), changes: 0, opened: {}, rev: 1 }))))
   });
-  const r1 = send(who('평가자하나'), 'A', [['P014', 9], ['P004', 17]]);
-  eq('final: a complete Type is saved', r1.final_saved, 26);
-  eq('final: a partial Type is saved', send(who('평가자둘'), 'B', [['P006', 5], ['P011', 2]]).final_saved, 7);
-  const two = who('평가자셋'); send(two, 'A', [['P014', 4]]);   // overlaps the first evaluator
+  eq('final: a complete Type is saved', send(who('평가자하나'), 'A', [['P029', 5], ['P004', 10], ['P010', 10]]).final_saved, 25);
+  eq('final: a partial Type is saved', send(who('평가자둘'), 'B', [['P006', 3], ['P051', 2]]).final_saved, 5);
+  const two = who('평가자셋'); send(two, 'A', [['P029', 4]]);   // overlaps the first evaluator
   delete env.props.GC_SUMMARY_DIRTY;
-  eq('final: a test session is saved', send(who('평가자넷', true), 'C', [['P194', 12]]).final_saved, 12);
-  eq('final: a TEST_NAMES name without is_test is saved', send(who('가짜 연구원'), 'D', [['P054', 14], ['P020', 15]]).final_saved, 29);
+  eq('final: a test session is saved', send(who('평가자넷', true), 'C', [['P020', 9]]).final_saved, 9);
+  eq('final: a TEST_NAMES name without is_test is saved', send(who('가짜 연구원'), 'D', [['P014', 2], ['P054', 8], ['P011', 16]]).final_saved, 26);
   ok('final: neither marks the summary as dirty', env.props.GC_SUMMARY_DIRTY === undefined);
   const items = objs(env.SS, 'GC_Final'), pts = objs(env.SS, 'GC_FinalPatients');
-  ok('final: the TEST_NAMES rows are stored as tests (GT code), with the Type', items.filter(r => r.Type === 'D').length === 29 && items.filter(r => r.Type === 'D').every(r => r.IsTest === true && /^GT/.test(r.EvaluatorCode)) &&
-    pts.filter(r => r.Type === 'D').length === 2 && pts.filter(r => r.Type === 'D').every(r => r.IsTest === true));
+  ok('final: the TEST_NAMES rows are stored as tests (GT code), with the Type', items.filter(r => r.Type === 'D').length === 26 && items.filter(r => r.Type === 'D').every(r => r.IsTest === true && /^GT/.test(r.EvaluatorCode)) &&
+    pts.filter(r => r.Type === 'D').length === 3 && pts.filter(r => r.Type === 'D').every(r => r.IsTest === true));
   ok('final: every other name stays a real answer', items.filter(r => r.Type === 'A' || r.Type === 'B').every(r => r.IsTest === false));
-  env.ctx.buildGcSummary();
-  const t0 = () => section(read(env.SS, 'GC_FinalSummary'), 0);
-  const line = t => row(t0(), r => r[0] === t).slice(0, 7).join('|');
-  eq('final [0]: complete Type A, two evaluators, one of them finished both', line('A'), 'A|P014 · P004|26|26|100%|2|1');
-  eq('final [0]: partial Type B (one patient finished is not the Type)', line('B'), 'B|P006 · P011|24|7|29.2%|1|0');
-  eq('final [0]: the test session is left out', line('C'), 'C|P194 · P010|27|0|0%|0|0');
-  eq('final [0]: the study-team name is left out', line('D'), 'D|P054 · P020|29|0|0%|0|0');
-  eq('final [0]: total', row(t0(), r => r[0] === '합계').slice(2, 5).join('|'), '154|33|21.4%');
-  // answers sent before the item is complete (site v1.2, backend v10.2): stored with Status 일부, completed later in the same row
-  const ps = who('평가자다섯'), part = x => env.post({ action: 'gc_final', msg_id: uuid(), study_id: GC_CONFIG.STUDY_ID, set_id: INDEX.set_id, session_id: ps.sid, is_test: false, type: 'F',
-    evaluator: { name: ps.name, fields: {}, codes: {} }, evaluator_id: ps.evid, patients: [{ id: 'P196', total: 5, done: 0 }], items: x.map(y => Object.assign({ patient: 'P196', sev: 'minor', v1: 'met', v2: 'met', model: 'A', combo: 1 }, y)) });
-  const mi = pt('P196').items.concat(pt('P051').items).filter(id => /Minor/.test(id));
-  eq('final: verdict only · basis only · comment only are saved, an empty one is not', part([{ item_id: mi[0], final: 'met', basis: '', rev: 1 }, { item_id: mi[1], final: '', basis: 'both', rev: 1 }, { item_id: mi[2], final: '', basis: '', note: '의견만', rev: 1 }, { item_id: mi[3], final: '', basis: '', note: '', rev: 1 }]).final_saved, 3);
+  const full = r => [r.PreferredRater, r.AgreesWith, r.FinalVerdict_code, r.ReasonCodes, r.Reasons, r.Comment, r.Status].join('|');
+  eq('final: preferred rater, reasons in their fixed order, no text', full(items[0]), '첫 번째|first|met|answer;strict|' + WHY[0][1] + '; ' + WHY[6][1] + '||완료');
+  C.buildGcSummary();
+  const sum = n => section(read(env.SS, 'GC_FinalSummary'), n), line = t => row(sum(0), r => r[0] === t).slice(0, 7).join('|');
+  eq('final [0]: complete Type A, two evaluators, one of them finished it', line('A'), 'A|P029 · P004 · P010|25|25|100%|2|1');
+  eq('final [0]: partial Type B (one patient finished is not the Type)', line('B'), 'B|P006 · P194 · P051|25|5|20%|1|0');
+  eq('final [0]: the test session is left out', line('C'), 'C|P196 · P020 · P027|25|0|0%|0|0');
+  eq('final [0]: the study-team name is left out', line('D'), 'D|P014 · P054 · P011|26|0|0%|0|0');
+  eq('final [0]: total', row(sum(0), r => r[0] === '합계').slice(2, 5).join('|'), '101|30|29.7%');
+
+  // answers sent before the item is complete: stored with Status 일부, completed later in the same row
+  const ps = who('평가자다섯'), F = pt('P196').items.concat(pt('P020').items);
+  const part = x => env.post({ action: 'gc_final', msg_id: uuid(), study_id: GC_CONFIG.STUDY_ID, set_id: INDEX.set_id, session_id: ps.sid, is_test: false, type: 'C',
+    evaluator: { name: ps.name, fields: {}, codes: {} }, evaluator_id: ps.evid, patients: [{ id: 'P196', total: 3, done: 0 }], items: x.map(y => Object.assign({ patient: 'P196', sev: 'major', v1: 'met', v2: 'deducted', model: 'A', combo: 1, reasons: [], text: '', note: y.text || '' }, y)) });
   const mine = () => objs(env.SS, 'GC_Final').filter(r => r.SessionId === ps.sid);
-  eq('final: their Status and AgreesWith', mine().map(r => [r.FinalVerdict_code, r.BasisRight_code, r.AgreesWith, r.Comment, r.Status].join('/')).join(' '), 'met//both//일부 /both///일부 ///의견만/일부');
-  env.ctx.buildGcSummary();
-  eq('final [0]: only an item with a final verdict counts', line('F'), 'F|P196 · P051|23|1|4.3%|1|0');
-  ok('final [3]: the unanswered basis is named and left out of the percentages', read(env.SS, 'GC_FinalSummary').some(r => /^아직 답하지 않음/.test(r[0]) && r[1] === 1));
-  part([{ item_id: mi[1], final: 'deducted', basis: 'both', rev: 2 }]);
-  eq('final: completed in the same row', mine().map(r => r.Status).join() + '/' + mine().length, '일부,완료,일부/3');
-  const pr = (sid, msg) => env.post(Object.assign({ action: 'gc_final', study_id: GC_CONFIG.STUDY_ID, set_id: INDEX.set_id, session_id: sid, is_test: false, type: 'F', evaluator: { name: '평가자여섯', role: 'endo_board', fields: {}, codes: {} },
-    evaluator_id: sid, device: {}, entry: {}, consent: {}, started_at: iso(0), items: [] }, { msg_id: uuid(), patients: [Object.assign({ id: 'P196', type: 'F', opened_at: iso(1000), material_ms: 1000, total: 5, done: 5 }, msg)] })), six = uuid();
+  eq('final: a rater without a reason is saved, an empty answer is not', part([{ item_id: F[0], final: 'deducted', prefer: 'second', rev: 1 }, { item_id: F[1], final: '', prefer: '', rev: 1 }]).final_saved, 1);
+  eq('final: it is 일부', mine().map(full).join(), '두 번째|second|deducted||||일부');
+  part([{ item_id: F[0], final: 'deducted', prefer: 'second', reasons: ['made_up'], text: ' ', rev: 2 }]); eq('final: an unknown reason or blanks do not complete it', mine()[0].Status + mine()[0].ReasonCodes, '일부');
+  part([{ item_id: F[0], final: 'deducted', prefer: 'second', text: '=직접 쓴 이유', rev: 3 }, { item_id: F[2], final: 'met', prefer: 'first', reasons: ['verdict_only', 'record'], text: '덧붙임', rev: 1 }]);
+  eq('final: a typed reason completes it, in the same row; chips and text together', mine().map(full).join(' '), '두 번째|second|deducted|||=직접 쓴 이유|완료 첫 번째|first|met|record;verdict_only|' + WHY[3][1] + '; ' + WHY[7][1] + '|덧붙임|완료');
+  part([{ item_id: F[3], final: 'met', prefer: 'first', rev: 1 }]);
+  C.buildGcSummary();
+  eq('final [0]: an item without a reason counts as decided', line('C'), 'C|P196 · P020 · P027|25|3|12%|1|0');
+  eq('final [2]: whose opinion', row(sum(2), r => r[0] === '전체').slice(1, 8).join('|'), '37|36|97.3%|1|2.7%|1|2.7%');
+  eq('final [2]: by direction', [row(sum(2), r => /^첫 번째 감점 ·/.test(r[0]))[1], row(sum(2), r => /^첫 번째 감점 없음/.test(r[0]))[1]].join(), '0,37');
+  const why = k => row(sum(3), r => r[0] === k).slice(1, 7).join('|');
+  eq('final [3]: denominators = answers with a reason', sum(3)[0].slice(1, 6).join('|'), '전체 36|%|첫 번째 AI를 따름 35|%|두 번째 AI를 따름 1');
+  eq('final [3]: a reason', why(WHY[0][1]), '34|94.4%|34|97.1%|0|0%');
+  eq('final [3]: typed ones', why('직접 적음 (GC_Final 의 Comment)'), '2|5.6%|1|2.9%|1|100%');
+
+  // the site v2.0 on the backend deployed before (v10.2): reasons and text arrive in the Comment column; the new backend splits them
+  const old = who('평가자일곱'), cell = (r, k, v) => { const sh = env.SS.getSheetByName('GC_Final'), h = read(env.SS, 'GC_Final')[0]; sh.getRange(r, h.indexOf(k) + 1, 1, 1).setValues([[v]]); };
+  send(old, 'C', [['P196', 3]]);
+  const all = read(env.SS, 'GC_Final'), sc = all[0].indexOf('SessionId'), at = all.map((r, i) => r[sc] === old.sid ? i + 1 : 0).filter(Boolean);
+  const notes = ['[' + WHY[2][1] + ' · ' + WHY[7][1] + '] 첫 줄\n둘째 줄', '[대괄호로 시작한] 직접 쓴 이유', ''];
+  at.forEach((r, i) => { cell(r, 'BackendVersion', '2026-12-27.gc-backend-v10.2'); cell(r, 'Comment', notes[i]); ['PreferredRater', 'Reasons', 'ReasonCodes'].forEach(k => cell(r, k, '')); cell(r, 'Status', '완료'); });
+  const oldRows = () => objs(env.SS, 'GC_Final').filter(r => r.SessionId === old.sid).map(full);
+  C.buildGcSummary();
+  const want = ['첫 번째|first|met|exempt;verdict_only|' + WHY[2][1] + '; ' + WHY[7][1] + '|첫 줄\n둘째 줄|완료', '첫 번째|first|met|||[대괄호로 시작한] 직접 쓴 이유|완료', '첫 번째|first|met||||일부'];
+  eq('final: rows of backend v10.2 are split into the new columns', JSON.stringify(oldRows()), JSON.stringify(want));
+  C.buildGcSummary(); eq('final: splitting twice changes nothing', JSON.stringify(oldRows()), JSON.stringify(want));
+
+  // an answer of set v12 (sent late by a device): stored as it was, not counted
+  const v12 = who('평가자여덟');
+  env.post({ action: 'gc_final', msg_id: uuid(), study_id: GC_CONFIG.STUDY_ID, set_id: 'v12', session_id: v12.sid, is_test: false, type: 'A', evaluator: { name: v12.name, fields: {}, codes: {} }, evaluator_id: v12.evid, patients: [{ id: 'P014', total: 9, done: 1 }],
+    items: [{ item_id: 'P014-Minor-1', patient: 'P014', sev: 'minor', v1: 'met', v2: 'met', final: 'met', basis: 'both', note: '예전 의견', rev: 1 }, { item_id: 'P014-Major-1', patient: 'P014', sev: 'major', v1: 'met', v2: 'deducted', final: 'met', basis: '', note: '', rev: 1 }] });
+  const o12 = objs(env.SS, 'GC_Final').filter(r => r.SessionId === v12.sid);
+  eq('final: a v12 answer keeps its columns', o12.map(r => [r.BasisRight_code, r.Comment, r.Status, r.PreferredRater].join('|')).join(' '), 'both|예전 의견|완료| ||완료|');
+  C.buildGcSummary(); eq('final: and is left out of the summary, with a note', line('D').split('|')[3] + '/' + read(env.SS, 'GC_FinalSummary').some(r => /^다른 세트의 답 2건/.test(r[0])), '0/true');
+
+  const pr = (sid, msg) => env.post(Object.assign({ action: 'gc_final', study_id: GC_CONFIG.STUDY_ID, set_id: INDEX.set_id, session_id: sid, is_test: false, type: 'C', evaluator: { name: '평가자여섯', role: 'endo_board', fields: {}, codes: {} },
+    evaluator_id: sid, device: {}, entry: {}, consent: {}, started_at: iso(0), items: [] }, { msg_id: uuid(), patients: [Object.assign({ id: 'P196', type: 'C', opened_at: iso(1000), material_ms: 1000, total: 3, done: 3 }, msg)] })), six = uuid();
   const fin6 = () => objs(env.SS, 'GC_FinalPatients').filter(r => r.SessionId === six).map(r => r.FinishedAt ? 'finished' : 'open').join();
   pr(six, { finished_at: '' }); eq('final: every item answered, not finished yet', fin6(), 'open');
   pr(six, { finished_at: iso(9000) }); pr(six, { finished_at: '' }); eq('final: an earlier request that arrives late does not remove FinishedAt', fin6(), 'finished');
-  env.ctx.buildGcSummary(true);
-  eq('final [0]: with tests the study-team Type counts', line('D'), 'D|P054 · P020|29|29|100%|1|1');
+  C.buildGcSummary(true);
+  eq('final [0]: with tests the study-team Type counts', line('D'), 'D|P014 · P054 · P011|26|26|100%|1|1');
 })();
 
 console.log(`\n${passes} passed, ${failures} failed`);

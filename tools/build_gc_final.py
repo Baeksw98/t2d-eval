@@ -1,32 +1,33 @@
 #!/usr/bin/env python3
 """GC final decision (/gc/final/) — build the blinded per-patient data from the study team's disagreement documents.
 
-    python3 tools/build_gc_final.py <source dir> [--all-minors] [--mapping OUT.csv] [--minors OUT.csv]
+    python3 tools/build_gc_final.py <source dir> [--mapping OUT.csv]
 
-The source dir holds Major/<P>.md, Minor/<P>.md, answers/<P>.md (docs/GC_CONTRACT.md "Final decision"). The sources name the CDSS
+The source dir holds Major/<P>.md, answers/<P>.md and criteria.md (docs/GC_CONTRACT.md "Final decision"). The sources name the CDSS
 models and the AI raters, so they are NOT kept in this (public) repository; the generated files name neither. The CDSS letter
 (모델 A–D) is drawn per patient (sha256 of SEED|patient|model), so a letter is not the same system in two patients. --mapping writes
 the letter → system table for the study team (never commit it; the item ids join to the sources too).
-Every Major is judged; of the Minors only those worth a physician's look (choose_minors, cases/expert/gc_final_minor.json). --minors
-writes every Minor with its type and whether it is judged (study team only); --all-minors builds the set without the selection.
+Judged: every major disagreement (the two raters' verdicts differ), nothing else (PI 2026-12-30; set v12 also had 53 minor ones).
 Every line must be understood: an unknown line stops the build. Nothing is written on an error.
 """
 import argparse, csv, glob, hashlib, json, os, re, sys
 from collections import Counter, OrderedDict
+from itertools import combinations
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 from cases_lib import ca_parse  # noqa: E402
 
-SET_ID, SEED = 'v12', 'gc-final-20261227'
+SET_ID, SEED = 'v13', 'gc-final-20261227'   # the seed is v12's: 모델 A–D stay the same
 OUT = os.path.join(ROOT, 'gc', 'final', 'data')
 QN = ['2.1', '2.2', '2.3', '3.1', '3.2', '3.3', '3.4', '3.5', '3.6', '3.7', '3.8', '4.1', '4.2', '4.3', '5.1', '5.2', '5.3', '5.4']
 NOTES = re.compile(r'SPEC|보정기준|대표님|이전 판')
 BLIND = re.compile(r'claude|anthropic|fable|haiku|sonnet|opus|openai|gpt|deep\s*seek|glm|kimi|gemini|지피티|클로드|딥시크', re.I)
-# Types A–F: one evaluator judges one Type = two patients (PI 2026-12-27). The pairing is the most even one: of all 10,395 ways to pair
-# the 12 patients none has a smaller range (23–29) or sum of squares; of the equal ones, the most even number of Majors. Fixed by hand
-# so that a Type never changes once evaluators have started; `spread` prints how even it is and what is possible.
-TYPES = {'A': ['P004', 'P014'], 'B': ['P006', 'P011'], 'C': ['P010', 'P194'], 'D': ['P020', 'P054'], 'E': ['P027', 'P029'], 'F': ['P051', 'P196']}
+# Types A–D: one evaluator judges one Type = three patients (PI 2026-12-30). The grouping is a most even one: of all 15,400 ways to put the
+# 12 patients into four groups of three, six have the smallest range (25–26 items) and sum of squares; of these, the one with the most even
+# share of "first rater 감점 / second 감점 없음" (13–15). Fixed by hand so that a Type never changes once evaluators have started; `spread`
+# prints how even it is and what is possible.
+TYPES = {'A': ['P004', 'P010', 'P029'], 'B': ['P006', 'P051', 'P194'], 'C': ['P020', 'P027', 'P196'], 'D': ['P011', 'P014', 'P054']}
 ERR = []
 
 
@@ -211,7 +212,7 @@ def parse_answers(path, pid):
     return patient, models, qtext
 
 
-# ---------------------------------------------------------------- Major|Minor/<P>.md
+# ---------------------------------------------------------------- Major/<P>.md
 def parse_element(txt, where):
     head, body = txt.split('\n', 1)
     m = re.match(r'(Q\d\.\d-\d+) (.+)', head)
@@ -272,10 +273,7 @@ def parse_rater(head, lines, where):
         m = re.match(r'- 갈린 점: (.+)$', l)
         if m:
             r['diff'] = [x.strip() for x in m[1].split(' · ')]; continue
-        m = re.match(r'- 1단계 독립 채점: 판정 감점 기준 (Met|Not met) ', l)
-        if m:
-            r['_s1'] = 'deducted' if m[1] == 'Met' else 'met'; continue
-        if l.startswith('- 1단계 판정을 바꾼 이유: '):
+        if re.match(r'- (?:1단계 독립 채점: 판정 감점 기준 (?:Met|Not met) |1단계 판정을 바꾼 이유: )', l):
             continue   # not shown on the screen (PI 2026-12-11: no stage-1 scoring)
         m = re.match(r'- 답 인용(?: \[(.+?)\])?: (.+)$', l)
         if m:
@@ -299,7 +297,7 @@ def parse_rater(head, lines, where):
     return r
 
 
-def parse_file(path, pid, sev, models):
+def parse_file(path, pid, models):
     t = open(path, encoding='utf-8').read()
     main, _, gloss = t.partition('\n## 용어 정의')
     items, elements = [], OrderedDict()
@@ -310,7 +308,7 @@ def parse_file(path, pid, sev, models):
         for x in bits[1:]:
             iid, body = x.split('\n', 1)
             iid = iid.strip(); where = iid
-            if not re.match(r'^%s-%s-\d+$' % (pid, sev), iid):
+            if not re.match(r'^%s-Major-\d+$' % pid, iid):
                 err(path, '번호가 다릅니다: ' + iid)
             g = lambda k: re.search(r'^- %s: (.+)$' % k, body, re.M)[1].strip()
             cd, unit = g('CDSS'), g('단위')
@@ -330,11 +328,11 @@ def parse_file(path, pid, sev, models):
             rb = body[a.end():]
             m = re.match(r'(\*\*First AI Rater\*\*.*?)\n(.*?)\n(\*\*Second AI Rater\*\*.*?)\n(.*)$', rb.strip('\n'), re.S)
             r1, r2 = parse_rater(m[1], m[2].split('\n'), where + ' 1'), parse_rater(m[3], m[4].split('\n'), where + ' 2')
-            if (r1['v'] != r2['v']) != (sev == 'Major') or ('Major' in m[3]) != (sev == 'Major'):
-                err(where, '판정과 Major/Minor 가 맞지 않습니다')
+            if r1['v'] == r2['v'] or 'Major' not in m[3]:
+                err(where, '두 AI의 판정이 같습니다 — 주요 불일치가 아닙니다')
             if ('**감점** / Second' in body) != (r1['v'] == 'deducted'):
                 err(where, '판정 줄과 First 의 판정이 다릅니다')
-            items.append({'id': iid, 'sev': sev.lower(), 'cd': cd, 'c': c, 'el': e['id'], 'q': q, 'r': [r1, r2]})
+            items.append({'id': iid, 'sev': 'major', 'cd': cd, 'c': c, 'el': e['id'], 'q': q, 'r': [r1, r2]})
     terms = OrderedDict()
     for l in gloss.split('\n')[1:]:
         m = re.match(r'- \*\*\[(.+?)\]\*\* (.+)$', l.strip())
@@ -345,75 +343,37 @@ def parse_file(path, pid, sev, models):
     return items, elements, terms
 
 
-def choose_minors(data, expert):
-    """Type of every Minor (same verdict, other basis) and whether a physician judges it → rows (id, judged, type, element, verdict, why).
-    Judged: flip = the second rater's independent first scoring had the other verdict · clause = both deduct, for different conditions ·
-    answer_error / boundary = read and listed by hand. The rest is typed by the second rater's own labels."""
-    keep, label, rows = dict(expert['keep']), set(expert['type_label_only']), []
-    for d in data.values():
-        for x in d['items']:
-            s1 = x['r'][1].pop('_s1', None)
-            if x['sev'] != 'minor':
-                continue
-            a, b, i = x['r'][0], x['r'][1], x['id']
-            if not s1:
-                err(i, '두 번째 AI의 1단계 독립 채점이 없습니다')
-            ks, df, hand = [{c['k'] for c in r['conds']} for r in (a, b)], ' '.join(b.get('diff', [])), keep.pop(i, None)
-            t = 'flip' if s1 != a['v'] else 'clause' if a['v'] == 'deducted' and ks[0] != ks[1] else None
-            if t and hand:
-                err(i, 'gc_final_minor.json 에 있지만 규칙(%s)으로 이미 뽑혔습니다' % t)
-            on = bool(t or hand)
-            if t == 'flip':
-                x['flip'] = 1
-            if not on:
-                t = 'label' if i in label else 'record' if '기록' in df else 'misread' if re.search('없는 내용|있는 내용', df) else 'criterion' if '감점 기준' in df else 'evidence' if '근거가' in df else None
-                if not t:
-                    err(i, '유형을 정하지 못했습니다: ' + df)
-            label.discard(i)
-            rows.append((i, on, hand['type'] if hand else t, x['el'], a['v'], hand['why'] if hand else df))
-    for i in list(keep) + sorted(label):
-        err(i, 'gc_final_minor.json 의 번호가 자료에 없습니다')
-    return rows
-
-
-def spread(size, major):
-    """(range, sum of squares, sum of squares of the Majors) of the Types, and the best of every possible pairing."""
-    def pairs(l):
+def spread(size, first):
+    """(range, sum of squares) of the Types' items, then of their "first rater 감점" items, and the best of every possible grouping."""
+    def groups(l):
         if not l:
             yield []
-        for i in range(1, len(l)):
-            for r in pairs(l[1:i] + l[i + 1:]):
-                yield [(l[0], l[i])] + r
+        for a, b in combinations(l[1:], 2):
+            for r in groups([x for x in l[1:] if x not in (a, b)]):
+                yield [(l[0], a, b)] + r
 
     def score(m):
-        t = [size[a] + size[b] for a, b in m]
-        return max(t) - min(t), sum(v * v for v in t), sum((major[a] + major[b]) ** 2 for a, b in m)
-    return score([tuple(p) for p in TYPES.values()]), min(map(score, pairs(sorted(size))))
+        return tuple(f for n in (size, first) for t in [[sum(n[p] for p in g) for g in m]] for f in (max(t) - min(t), sum(v * v for v in t)))
+    return score(TYPES.values()), min(map(score, groups(sorted(size))))
 
 
 def in_order(items):
     """One medication combination (CDSS answer × combination) after another, from the fewest disagreements to the most (PI 2026-12-27);
-    equal numbers: Step 1 (no combination) first, then fewer Major, then letter and number. Inside a combination: in question order."""
-    n, major = Counter((x['m'], x['c']) for x in items), Counter((x['m'], x['c']) for x in items if x['sev'] == 'major')
-    return sorted(items, key=lambda x: (n[x['m'], x['c']], x['c'] != 0, major[x['m'], x['c']], x['m'], x['c'], [int(v) for v in x['q'].split('.')], x['el'], x['id']))
+    equal numbers: Step 1 (no combination) first, then letter and number. Inside a combination: in question order."""
+    n = Counter((x['m'], x['c']) for x in items)
+    return sorted(items, key=lambda x: (n[x['m'], x['c']], x['c'] != 0, x['m'], x['c'], [int(v) for v in x['q'].split('.')], x['el'], x['id']))
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('src'); ap.add_argument('--all-minors', action='store_true'); ap.add_argument('--minors'); ap.add_argument('--mapping'); ap.add_argument('--missing')
+    ap.add_argument('src'); ap.add_argument('--mapping'); ap.add_argument('--missing')
     a = ap.parse_args()
     load_criteria(os.path.join(a.src, 'criteria.md'))
     pids = sorted(os.path.basename(f)[:-3] for f in glob.glob(os.path.join(a.src, 'answers', '*.md')))
     data, mapping = OrderedDict(), []
     for pid in pids:
         patient, models, qtext = parse_answers(os.path.join(a.src, 'answers', pid + '.md'), pid)
-        items, elements, terms = [], {}, {}
-        for sev in ('Major', 'Minor'):
-            i, e, g = parse_file(os.path.join(a.src, sev, pid + '.md'), pid, sev, models)
-            for k in e:
-                if k in elements and elements[k] != e[k]:
-                    err(pid, k + ': Major 와 Minor 의 채점 기준이 다릅니다')
-            items += i; elements.update(e); terms.update(g)
+        items, elements, terms = parse_file(os.path.join(a.src, 'Major', pid + '.md'), pid, models)
         order = sorted(models, key=lambda n: h(SEED, pid, n))
         letter = {n: 'ABCD'[i] for i, n in enumerate(order)}
         for n in order:
@@ -422,11 +382,6 @@ def main():
             x['m'] = letter[x.pop('cd')]
         data[pid] = {'patient': patient, 'models': [{'k': letter[n], 'units': [models[n][u] for u in range(4)]} for n in order],
                      'questions': qtext, 'elements': elements, 'items': items, 'terms': terms}
-    rows = choose_minors(data, json.load(open(os.path.join(ROOT, 'cases', 'expert', 'gc_final_minor.json'), encoding='utf-8')))
-    if not a.all_minors:
-        judged = {r[0] for r in rows if r[1]}
-        for d in data.values():
-            d['items'] = [x for x in d['items'] if x['sev'] == 'major' or x['id'] in judged]
     if sorted(p for t in TYPES.values() for p in t) != sorted(data):
         err('TYPES', '환자 12명이 Type 에 한 번씩 들어 있지 않습니다')
     type_of = {p: t for t, ps in TYPES.items() for p in ps}
@@ -457,9 +412,8 @@ def main():
         d['terms'] = {k: v for k, v in d['terms'].items() if k in need}
         d['id'] = pid; d['set_id'] = SET_ID
         d['data_version'] = SET_ID + '.' + hashlib.sha256(json.dumps(d, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:8]
-        cnt = Counter(x['sev'] for x in d['items'])
         index['patients'].append({'id': pid, 'type': type_of.get(pid, ''), 'demographics': d['patient']['demographics'], 'v': d['data_version'],
-                                  'major': cnt['major'], 'minor': cnt['minor'], 'items': [x['id'] for x in d['items']],
+                                  'items': [x['id'] for x in d['items']],
                                   'meds': d['patient']['medications'], 'hba1c': d['patient']['labs'][0]['values'][-1],
                                   'history': d['patient']['history']['dm_comorbidities']})
         m = BLIND.search(json.dumps(d, ensure_ascii=False))
@@ -482,16 +436,9 @@ def main():
     if a.mapping:
         with open(a.mapping, 'w', encoding='utf-8-sig', newline='') as f:
             w = csv.writer(f); w.writerow(('Patient', 'Letter', 'CDSS')); w.writerows(mapping)
-    if a.minors:
-        with open(a.minors, 'w', encoding='utf-8-sig', newline='') as f:
-            w = csv.writer(f); w.writerow(('ItemId', 'Judged', 'Type', 'Element', 'Verdict', 'Why')); w.writerows((r[0], int(r[1])) + r[2:] for r in rows)
-    print('경미 유형', dict(Counter(('judged ' if r[1] else 'left out ') + r[2] for r in rows)))
-    groups = sum(len({(x['sev'], x['el']) for x in d['items']}) for d in data.values())
-    print('환자 %d · 판정 %d (주요 %d, 경미 %d) · 항목 묶음 %d · 번역 없는 원문 %d · %s' % (
-        len(data), sum(len(d['items']) for d in data.values()), sum(p['major'] for p in index['patients']),
-        sum(p['minor'] for p in index['patients']), groups, len(MISSING), index['data_version']))
+    print('환자 %d · 주요 불일치 %d · 번역 없는 원문 %d · %s' % (len(data), sum(size.values()), len(MISSING), index['data_version']))
     print('Type', ' · '.join('%s %s %d' % (t['id'], '+'.join(t['patients']), t['items']) for t in index['types']))
-    print('문항 수의 폭 · 제곱합 · 주요 제곱합 %s — 가능한 가장 고른 값 %s' % spread(size, {p['id']: p['major'] for p in index['patients']}))
+    print('문항 수 · 첫 번째 AI 감점 수의 폭과 제곱합 %s — 가능한 가장 고른 값 %s' % spread(size, {p: sum(x['r'][0]['v'] == 'deducted' for x in d['items']) for p, d in data.items()}))
 
 
 if __name__ == '__main__':

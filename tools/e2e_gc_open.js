@@ -9,7 +9,7 @@
  *       card      the landing card (?restart=1) on a session in progress and on a next-Part draft; restart=1 reaches /gc/final/
  *       parked    a session parked by an older link: its unsent answers are sent, then /gc/final/
  *       slow      the backend is unreachable: leaves after 8 s, the answers stay queued, the landing page sends them once
- *       qr        /qr/ and /qr/gc/: Types A–F, '.fin' texts, KO + EN, card / poster / present; /qr/main, /qr/ca unchanged
+ *       qr        /qr/ and /qr/gc/: Types A–D, '.fin' texts, KO + EN, card / poster / present; /qr/main, /qr/ca unchanged
  */
 'use strict';
 const { chromium } = require('playwright');
@@ -194,7 +194,7 @@ const RUN = {
       // a finished Type with an answer that never reached the server: the banner opens the page, which sends it
       const all = JSON.parse(fs.readFileSync(path.join(__dirname, '../gc/final/data/index.json'))).types.find(x => x.id === 'B').patients.map(id => [id, JSON.parse(fs.readFileSync(path.join(__dirname, '../gc/final/data', id + '.json'))).items.map(x => x.id)]);
       await p.evaluate(all => { const s = JSON.parse(localStorage.getItem('gc:final:v1')); all.forEach(([id, l], k) => { const q = s.pt[id] = s.pt[id] || { ms: 1000 }; q.finished_at = new Date().toISOString(); q.j = {};
-        l.forEach((i, m) => { q.j[i] = { final: 'met', basis: /Minor/.test(i) ? 'both' : '', note: '', ms: 1000, at: new Date().toISOString(), changes: 0, opened: {}, rev: 1, sent: k || m ? 1 : 0, ok: 1 }; }); });
+        l.forEach((i, m) => { q.j[i] = { pick: 'first', final: 'met', why: ['answer'], note: '', ms: 1000, at: new Date().toISOString(), changes: 0, opened: {}, rev: 1, sent: k || m ? 1 : 0, ok: 1 }; }); });
         s.open = false; localStorage.setItem('gc:final:v1', JSON.stringify(s)); }, all);
       await p.reload(); await p.waitForSelector('#resume .resume'); await words(p, n + ' unsent banner'); await shot(p, n + '-unsent');
       await p.click('#resume .resume a.btn-gc, #resume .resume a'); await atFinal(p, n + ' unsent');
@@ -312,10 +312,10 @@ const RUN = {
       const noPart = (label, s) => { const m = /\bParts?\b|[?&]part=/.exec(s); ok(label + ': no Part', !m, m && s.slice(Math.max(0, m.index - 40), m.index + 40)); };
       const all = () => p.evaluate(() => [document.body.innerText, ...[...document.querySelectorAll('textarea')].map(x => x.value), ...[...document.querySelectorAll('a[href]')].map(a => a.getAttribute('href')), ...[...document.querySelectorAll('[aria-label],[alt]')].map(e => e.getAttribute('aria-label') || e.alt)].join('\n'));
       await p.goto(BASE + '/qr/gc/?lang=' + lang); await p.waitForSelector('#msg');
-      eq(n + ': Types A–F', await p.$$eval('[data-variant]', b => b.map(x => x.getAttribute('data-variant')).filter(Boolean)), ['A', 'B', 'C', 'D', 'E', 'F']);
+      eq(n + ': Types A–D', await p.$$eval('[data-variant]', b => b.map(x => x.getAttribute('data-variant')).filter(Boolean)), ['A', 'B', 'C', 'D']);
       await words(p, n + ' /qr/gc/'); noPart(n + ' /qr/gc/', await all()); await shot(p, n + '-gc');
       let msg = await p.inputValue('#msg');
-      ok(n + ': .fin message', lang === 'ko' ? /최종 판정/.test(msg) && /23–29문항/.test(msg) && !/소요 시간|AI 감사/.test(msg) : /final verdict/.test(msg) && !/Time:|AI audit/.test(msg), msg);
+      ok(n + ': .fin message', lang === 'ko' ? /어느 쪽 의견을 따르실지와 그 이유/.test(msg) && /25–26문항/.test(msg) && !/소요 시간|AI 감사/.test(msg) : /whose opinion you follow/.test(msg) && /25–26 items/.test(msg) && !/Time:|AI audit/.test(msg), msg);
       await p.click('[data-variant="B"]'); msg = await p.inputValue('#msg');
       ok(n + ': Type B link and note', /\/gc\/\?src=kakao&type=B/.test(msg) && /Type B/.test(msg), msg);
       eq(n + ': address has type=B', url(p).q.type, 'B'); await words(p, n + ' type B'); noPart(n + ' type B', await all());
@@ -326,7 +326,7 @@ const RUN = {
       for (const mode of ['card', 'poster']) {
         await p.goto(BASE + '/qr/gc/?mode=' + mode + '&type=B&lang=' + lang); await sleep(700);
         await words(p, n + ' ' + mode, true); const t = await p.evaluate(() => document.body.innerText); noPart(n + ' ' + mode, t);
-        if (mode === 'poster') ok(n + ': poster has the Type B step and the .fin step 3', /Type B/.test(t) && (lang === 'ko' ? /환자 2명/ : /two patients/).test(t), t);
+        if (mode === 'poster') ok(n + ': poster has the Type B step and the .fin step 3', /Type B/.test(t) && (lang === 'ko' ? /환자 3명/ : /three patients/).test(t), t);
         await shot(p, n + '-' + mode);
       }
       await p.goto(BASE + '/qr/?lang=' + lang); await p.waitForSelector('.qr-card[data-track=gc]');
