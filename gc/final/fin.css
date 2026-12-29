@@ -106,9 +106,13 @@
 .gf-ask { display: block; margin: 18px 0 8px; font-weight: 700; }
 #pickL { margin-top: 0; }
 .gf-ask small { display: inline-block; font-weight: 500; font-size: 13px; color: var(--muted); }
-#whyBox { scroll-margin-top: calc(var(--topbar-h) + 14px); }
+#whyBox, #whyAsk { scroll-margin-top: calc(var(--topbar-h) + 14px); }
 .gf-pick { display: grid; gap: 8px; grid-template-columns: 1fr 1fr; }
 .gf-b { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 76px; border-radius: var(--radius-sm); border: 2px solid var(--line-2); background: var(--field-bg); color: var(--text); font: inherit; font-weight: 700; cursor: pointer; padding: 10px 6px; word-break: keep-all; }
+.gf-b.wide { grid-column: 1 / -1; gap: 1px; min-height: 60px; }
+.gf-b.wide small { font-size: 13px; font-weight: 500; color: var(--muted); }
+.gf-b.wide[aria-checked="true"] small { color: #fff; }
+.gf-b.low { min-height: 52px; }
 .gf-b:hover, .gf-chip:hover { border-color: var(--line-hover); }
 .gf-b[aria-checked="true"] { background: var(--teal-fill); border-color: var(--teal-fill); color: #fff; }
 .gf-whys { display: grid; gap: 8px; grid-template-columns: repeat(4, 1fr); }
@@ -136,6 +140,7 @@ html { scroll-padding-bottom: 96px; scrollbar-gutter: stable; }
 @media (max-width: 760px) {
   .gf-two { grid-template-columns: 1fr; }
   .gf-whys { grid-template-columns: 1fr 1fr; }
+  .gf-chip:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .gf .brand-text strong { font-size: 14px; }
 }
 @media (max-width: 460px) {

@@ -1,4 +1,4 @@
-/* 가이드라인 부합도 최종 판정 (세트 v13~, PI 2026-12-30): 환자 선택 → 환자 기록 + CDSS 답변 4개 → 두 AI의 판정이 갈린 문항마다 어느 쪽 의견을 따르는지 + 이유.
+/* 가이드라인 부합도 최종 판정 (세트 v13~, PI 2026-12-30): 환자 선택 → 환자 기록 + CDSS 답변 4개 → 두 AI의 판정이 갈린 문항마다 어느 쪽 의견을 따르는지(둘 다 아니면 맞는 판정) + 이유.
  * 자료: data/index.json, data/<환자>.json (tools/build_gc_final.py). 계약: docs/GC_CONTRACT.md "Final decision — set v13".
  * v11 까지의 /gc/ (gc.js) 와 저장 키·코드를 나누지 않는다.
  * Type A–D (PI 2026-12-30): 한 명이 한 Type = 환자 3명. 자료의 types 에 있고, 판정 순서(조합마다, 불일치가 적은 조합부터)는 자료의 items 순서다.
@@ -6,16 +6,21 @@
  *   주소: #            Type 의 환자 목록    #P004       환자 자료    #P004/3     세 번째 판정   (뒤로 가기 = 앞 화면)
  *   세션이 있는 채로 새 탭에서 열면 이어서 / 처음부터를 한 번 묻는다 (ask). ?resume=1 은 묻지 않고 이어서, ?restart=1 은 언제나 묻는다 (첫 화면의 이어서 하기 · 카드)
  *   ?preview=1 (전송 없음, 따로 저장) · ?test=1 (IsTest 로 저장) · 그 밖에는 T2D_FEATURES.gc_final 이 true 일 때만 열린다
- * 저장: 판정마다 답(따르는 AI · 이유 · 직접 적은 이유)을 고르는 즉시 기기에 저장하고 보낸다. 최종 판정(final) = 따르는 AI의 판정. 보낸 것은 rev 로 구별한다 (서버는 낮은 rev 를 무시). */
+ * 저장: 판정마다 답(따르는 AI · 이유 · 직접 적은 이유)을 고르는 즉시 기기에 저장하고 보낸다. 최종 판정(final) = 따르는 AI의 판정, 둘 다 따르지 않으면 직접 고른 판정. 보낸 것은 rev 로 구별한다 (서버는 낮은 rev 를 무시). */
 (function () {
   'use strict';
   var W = window, D = document, T2D = W.T2D, CFG = W.GC_CONFIG, t = T2D.t;
-  var APP = '2026-12-30.gc-final-v2.0', INSTRUMENT = 'GC final decision v13 (one Type = 2 patients; record + 4 CDSS answers; per major disagreement of the two AI raters: whose opinion the physician follows = the final verdict, and why: reason chips + free text; medication combinations from the fewest disagreements to the most)';
-  // why this rater: [code, stored label, EN label]. Codes and stored labels never change (GC_FINAL_WHY in gas/gc/gc_final.gs, tools/test_gc.js)
+  var APP = '2026-12-30.gc-final-v2.1', INSTRUMENT = 'GC final decision v13.1 (one Type = 3 patients; record + 4 CDSS answers; per major disagreement of the two AI raters: whose opinion, verdict and reasoning together, the physician follows = the final verdict, or neither + the right verdict; and why: reason chips + free text; medication combinations from the fewest disagreements to the most)';
+  // why this rater · why neither (no_…): [code, stored label, EN label]. Codes and stored labels never change (GC_FINAL_WHY in gas/gc/gc_final.gs, tools/test_gc.js)
   var WHY = [['answer', '답변을 정확히 읽음', 'Read the answer correctly'], ['criterion', '감점 기준에 맞음', 'Fits the deduction criterion'],
     ['exempt', '감점 예외를 맞게 봄', 'Judged the exemption correctly'], ['record', '환자 기록에 맞음', 'Fits the patient record'],
     ['guideline', '가이드라인에 맞음', 'Fits the guideline'], ['clinical', '임상적으로 타당함', 'Clinically sound'],
-    ['strict', '엄격한 정도가 적절함', 'Right level of strictness'], ['verdict_only', '판정만 맞고 설명은 틀림', 'Right verdict, wrong explanation']];
+    ['strict', '엄격한 정도가 적절함', 'Right level of strictness'],
+    ['no_answer', '답변을 잘못 읽음', 'Misread the answer'], ['no_criterion', '감점 기준에 안 맞음', 'Does not fit the deduction criterion'],
+    ['no_exempt', '감점 예외를 잘못 봄', 'Misjudged the exemption'], ['no_record', '환자 기록과 다름', 'Contradicts the patient record'],
+    ['no_guideline', '가이드라인과 다름', 'Contradicts the guideline'], ['no_clinical', '임상적으로 부적절함', 'Clinically unsound'],
+    ['no_strict', '너무 엄격하거나 관대함', 'Too strict or too lenient'], ['no_rubric', '감점 기준이 모호함', 'The criterion itself is unclear']];
+  var NEITHER = '둘 다 따르지 않음';   // stored in the note for a backend before v10.4 (gcFinalSplit_)
   var Q = new URLSearchParams(location.search);
   var PREVIEW = Q.has('preview'), TEST = Q.get('test') === '1';
   var KEY = PREVIEW ? 'gc:final:preview:v1' : 'gc:final:v1', QKEY = 'gc:final:unsent:v1';
@@ -86,11 +91,14 @@
   }
   function marks() {   // the followed rater and the reasons as they are in the answer
     var j = cur.j, all = function (k, a, f) { Array.prototype.forEach.call(elMain.querySelectorAll('[data-act="' + k + '"]'), function (b) { b.setAttribute(a, String(f(b.dataset.v))); }); };
-    all('pick', 'aria-checked', function (v) { return v === j.pick; }); all('why', 'aria-pressed', function (v) { return (j.why || []).indexOf(v) >= 0; });
-    D.getElementById('whyBox').hidden = !j.pick; if (j.pick) D.getElementById('whyL').textContent = t('gf.f.why', { r: t('gf.r.' + (j.pick === 'first' ? 1 : 2)) });
+    all('pick', 'aria-checked', function (v) { return v === j.pick; }); all('why', 'aria-pressed', function (v) { return (j.why || []).indexOf(v) >= 0; }); all('final', 'aria-checked', function (v) { return v === j.final; });
+    var no = j.pick === 'neither', el = function (id) { return D.getElementById(id); };
+    el('whyBox').hidden = !j.pick; el('verBox').hidden = el('whyNo').hidden = !no; el('whyYes').hidden = no;
+    el('whyL').textContent = no ? t('gf.f.whyNo') : t('gf.f.why', { r: t('gf.r.' + (j.pick === 'second' ? 2 : 1)) });
+    el('noteL').textContent = t(no ? 'gf.f.noteNo' : 'gf.f.note'); el('note').placeholder = t(no ? 'gf.f.noteNoHint' : 'gf.f.noteHint');
   }
   function pt(id) { return S.pt[id] || (S.pt[id] = { opened_at: now(), ms: 0, rv: Date.now(), j: {} }); }
-  function complete(j) { return !!(j && j.pick && ((j.why || []).length || (j.note || '').trim())); }
+  function complete(j) { return !!(j && j.pick && j.final && ((j.why || []).length || (j.note || '').trim())); }
   function nDone(id) {
     var p = S && S.pt[id]; if (!p) return 0;
     return ptOf(id).items.filter(function (i) { return p.j[i] && p.j[i].ok; }).length;
@@ -114,10 +122,12 @@
       device: { form_factor: Math.min(screen.width, screen.height) < 600 ? 'phone' : Math.min(screen.width, screen.height) < 1100 && 'ontouchstart' in W ? 'tablet' : 'desktop', vw: innerWidth, vh: innerHeight, ua: navigator.userAgent },
       patients: Object.keys(S.pt).map(function (p) { var x = S.pt[p]; return { id: p, type: ptOf(p) ? ptOf(p).type : '', opened_at: x.opened_at, material_ms: x.ms || 0, finished_at: x.finished_at || '', total: ptOf(p) ? ptOf(p).items.length : 0, done: nDone(p) }; }),
       items: list.map(function (k) {
-        var j = S.pt[k[0]].j[k[1]], v13 = S.set_id === INDEX.set_id, why = WHY.filter(function (w) { return (j.why || []).indexOf(w[0]) >= 0; });
-        // note = reasons and text in one line: the backend before v10.3 has only the Comment column (v10.3 reads reasons + text and splits such rows)
-        return Object.assign({ item_id: k[1], patient: k[0], type: ptOf(k[0]) ? ptOf(k[0]).type : '' }, j.meta, v13 ? { prefer: j.pick || '', reasons: why.map(function (w) { return w[0]; }), text: j.note || '' } : { basis: j.basis || '' },
-          { complete: !!j.ok, final: j.final || '', note: (why.length && v13 ? '[' + why.map(function (w) { return w[1]; }).join(' · ') + '] ' : '') + (j.note || ''), active_ms: j.ms || 0, decided_at: j.at, changes: j.changes || 0, opened: j.opened || {}, rev: j.rev });
+        var j = S.pt[k[0]].j[k[1]], v13 = S.set_id === INDEX.set_id, why = WHY.filter(function (w) { return (j.why || []).indexOf(w[0]) >= 0; }), no = j.pick === 'neither';
+        var tag = (no ? [NEITHER] : []).concat(why.map(function (w) { return w[1]; })).join(' · ');
+        // note = reasons and text in one line for a backend before v10.4, which reads pick + reasons + text and splits such rows. v10.2 has only the
+        // Comment column; v10.3 reads prefer + reasons + text but does not know 'neither', so then it gets no prefer and stores the note
+        return Object.assign({ item_id: k[1], patient: k[0], type: ptOf(k[0]) ? ptOf(k[0]).type : '' }, j.meta, v13 ? Object.assign({ pick: j.pick || '' }, no ? {} : { prefer: j.pick || '' }, { reasons: why.map(function (w) { return w[0]; }), text: j.note || '' }) : { basis: j.basis || '' },
+          { complete: !!j.ok, final: j.final || '', note: (tag && v13 ? '[' + tag + '] ' : '') + (j.note || ''), active_ms: j.ms || 0, decided_at: j.at, changes: j.changes || 0, opened: j.opened || {}, rev: j.rev });
       })
     };
   }
@@ -422,10 +432,14 @@
       '<section class="card">' + h(2, 'gf.it.crit') + critShort(d, x) + '<div class="gf-btns"><button type="button" class="btn-s" data-act="crit">' + esc(t('gf.it.critAll')) + '</button></div></section>' +
       '<section class="card">' + h(3, 'gf.it.ai') + '<div class="gf-two">' + raterHTML(d, x, 0) + raterHTML(d, x, 1) + '</div></section>' +
       '<section class="card gf-final" id="final">' + h(4, 'gf.it.final') + '<p class="gf-err" id="err" role="alert"></p><p class="gf-ask" id="pickL">' + esc(t('gf.f.q')) + '</p><div class="gf-pick" role="radiogroup" aria-labelledby="pickL">' +
-      x.r.map(function (r, i) { return '<button type="button" role="radio" class="gf-b" data-act="pick" data-v="' + ['first', 'second'][i] + '"><span>' + esc(t('gf.r.' + (i + 1))) + '</span>' + vBadge(r.v) + '</button>'; }).join('') + '</div>' +
-      '<div id="whyBox" hidden><p class="gf-ask"><span id="whyL"></span> <small>' + esc(t('gf.f.multi')) + '</small></p><p class="gf-err" id="err2" role="alert"></p><div class="gf-whys" role="group" aria-labelledby="whyL">' +
-      WHY.map(function (w) { return '<button type="button" class="gf-chip" data-act="why" data-v="' + w[0] + '">' + esc(en() ? w[2] : w[1]) + '</button>'; }).join('') + '</div>' +
-      '<label class="gf-ask" for="note">' + esc(t('gf.f.note')) + '</label><textarea class="input" id="note" rows="2" maxlength="800" placeholder="' + esc(t('gf.f.noteHint')) + '">' + esc(j.note || '') + '</textarea></div></section>';
+      x.r.map(function (r, i) { return '<button type="button" role="radio" class="gf-b" data-act="pick" data-v="' + ['first', 'second'][i] + '"><span>' + esc(t('gf.r.' + (i + 1))) + '</span>' + vBadge(r.v) + '</button>'; }).join('') +
+      '<button type="button" role="radio" class="gf-b wide" data-act="pick" data-v="neither"><span>' + esc(t('gf.f.neither')) + '</span><small>' + esc(t('gf.f.neitherHint')) + '</small></button></div>' +
+      '<div id="whyBox" hidden><div id="verBox"><p class="gf-ask" id="verL">' + esc(t('gf.f.ver')) + '</p><p class="gf-err" id="err3" role="alert"></p><div class="gf-pick" role="radiogroup" aria-labelledby="verL">' +
+      ['deducted', 'met'].map(function (v) { return '<button type="button" role="radio" class="gf-b low" data-act="final" data-v="' + v + '">' + vBadge(v) + '</button>'; }).join('') + '</div></div>' +
+      '<p class="gf-ask" id="whyAsk"><span id="whyL"></span> <small>' + esc(t('gf.f.multi')) + '</small></p><p class="gf-err" id="err2" role="alert"></p>' +
+      ['Yes', 'No'].map(function (k) { return '<div class="gf-whys" id="why' + k + '" role="group" aria-labelledby="whyL">' + WHY.filter(function (w) { return /^no_/.test(w[0]) === (k === 'No'); }).map(function (w) {
+        return '<button type="button" class="gf-chip" data-act="why" data-v="' + w[0] + '">' + esc(en() ? w[2] : w[1]) + '</button>'; }).join('') + '</div>'; }).join('') +
+      '<label class="gf-ask" for="note" id="noteL"></label><textarea class="input" id="note" rows="2" maxlength="800">' + esc(j.note || '') + '</textarea></div></section>';
   }
 
   // ---------- routing ----------
@@ -477,13 +491,18 @@
     save(); later();
     var nb = elBar.querySelector('[data-act=next]'); if (nb) nb.classList.toggle('off', !j.ok);   // the bar is not redrawn: a tap that started on it must land
   }
-  function err(id, msg) { ['err', 'err2'].forEach(function (k) { D.getElementById(k).textContent = k === id ? msg : ''; }); }
+  function err(id, msg) { ['err', 'err2', 'err3'].forEach(function (k) { D.getElementById(k).textContent = k === id ? msg : ''; }); }
   function follow(v) {
     var j = cur.j; if (j.pick === v) return;
     if (j.pick) j.changes = (j.changes || 0) + 1;
-    j.pick = v; j.final = cur.x.r[v === 'first' ? 0 : 1].v; j.why = [];   // the reasons were about the other rater; a typed text stays
+    j.pick = v; j.final = v === 'neither' ? '' : cur.x.r[v === 'first' ? 0 : 1].v; j.why = [];   // the reasons were about the other choice; a typed text stays
     marks(); err(''); touch();
     if (cur) D.getElementById('whyBox').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+  function verdict(v) {   // follows neither: the right verdict
+    var j = cur.j; if (j.final === v) return;
+    if (j.final) j.changes = (j.changes || 0) + 1;
+    j.final = v; marks(); err(''); touch();
   }
   function reason(v) {
     var j = cur.j, l = j.why || []; j.why = l.indexOf(v) < 0 ? l.concat(v) : l.filter(function (x) { return x !== v; });
@@ -509,12 +528,12 @@
     crit: function () { opened('criterion'); dialog('<span lang="ko">' + esc(cur.d.elements[cur.x.el].title) + '</span>', critFull(cur.d, cur.x.el), 'wide'); },
     cl: function (b) { var c = find(cur.d.elements[cur.x.el], b.dataset.k); dialog(esc(t(/^\(/.test(b.dataset.k) ? 'gf.it.deductIf' : 'gf.it.exempt')) + ' ' + b.dataset.k, '<p lang="ko">' + termed(cur.d, c.t) + '</p>'); },
     term: function (b) { dialog('<span lang="ko">' + esc(b.dataset.t) + '</span>', '<p lang="ko">' + termed(cur.d, cur.d.terms[b.dataset.t]) + '</p>'); },
-    pick: function (b) { follow(b.dataset.v); }, why: function (b) { reason(b.dataset.v); },
+    pick: function (b) { follow(b.dataset.v); }, final: function (b) { verdict(b.dataset.v); }, why: function (b) { reason(b.dataset.v); },
     prev: function () { go(cur.i ? cur.id + '/' + cur.i : cur.id); },
     next: function () {
       if (!complete(cur.j)) {
-        var p1 = !cur.j.pick; err(p1 ? 'err' : 'err2', t(p1 ? 'gf.f.missing' : 'gf.f.missing2'));
-        D.getElementById(p1 ? 'final' : 'whyBox').scrollIntoView({ block: 'start', behavior: 'smooth' }); return;
+        var j = cur.j, k = !j.pick ? ['err', 'gf.f.missing', 'final'] : !j.final ? ['err3', 'gf.f.missing3', 'whyBox'] : ['err2', 'gf.f.missing2', 'whyAsk'];
+        err(k[0], t(k[1])); D.getElementById(k[2]).scrollIntoView({ block: 'start', behavior: 'smooth' }); return;
       }
       clock(false); save(); if (!S) return;
       if (cur.i < ptOf(cur.id).items.length - 1) { flush(); go(cur.id + '/' + (cur.i + 2)); return; }

@@ -1821,7 +1821,7 @@ Same rule as CA: columns ending in `At` (incl. `AnsweredAt`) hold date-time valu
 `Asia/Seoul`. `resetAllGcResponses()` backs up the spreadsheet, clears Visits / GC_Sessions / GC_Judgments / GC_Raw to their
 headers, resets G-codes and Part sequence counters, and rebuilds the GC summary sheets.
 
-## Final decision — set v13 (PI 2026-12-30; page `/gc/final/`, app `gc-final-v2.0`, backend v10.3)
+## Final decision — set v13 (PI 2026-12-30; page `/gc/final/`, app `gc-final-v2.1`, backend v10.4)
 
 PI: 12 patients = 12 Parts; the evaluator just picks a patient, first sees all of that patient's material, then gives the final decision
 on what the AI raters scored. Own page and code: `/gc/` (`gc.js`, set v11) is not changed.
@@ -1864,20 +1864,27 @@ physician chose 감점 / 감점 없음, and for minors whose basis is right) end
   (「조건을 충족」 stays); criterion ids → 「title」, question ids → 문항 n.n; a bare lab value in a record quote gets its test's name; the count
   of records in a rubric note is dropped. Every criterion shows its scope (`applies`, 「적용 대상」, from `criteria.md`; in ② only when a clause or
   reason speaks of '대상 1)'), and a clause a reason names — (가), ① — opens on a tap.
-- **④ Questions:** 「어느 쪽 의견을 따르시겠습니까?」 two buttons, each with the rater's name and its verdict → `pick` = `first` | `second`; the final
-  verdict (`final` = `deducted` | `met`) is the followed rater's. Then, below, 「… 를 따르는 이유 (복수 선택)」: eight chips (`WHY` in `fin.js` =
+- **④ Questions:** 「판정과 근거를 함께 볼 때, 어느 쪽 의견을 따르시겠습니까?」 two buttons, each with the rater's name and its verdict, and 「둘 다 따르지
+  않음 — 판정이 맞아도 근거가 틀리면 여기」 (site v2.1, PI 2026-12-30: 「둘다 안따른다 … 답은맞는데 근거가 이상하다」) → `pick` = `first` | `second` |
+  `neither`. Following a rater: the final verdict (`final` = `deducted` | `met`) is that rater's. **Neither:** the two verdicts are opposite, so one of
+  them is always right; 「맞는 판정은 무엇입니까?」 감점 / 감점 없음 → `final` (nothing preselected), and `AgreesWith` = the rater whose verdict was right
+  while its reasoning was not accepted. Then, below, 「… 를 따르는 이유 (복수 선택)」: seven chips (`WHY` in `fin.js` =
   `GC_FINAL_WHY` in the backend; the same list for both raters; codes and stored labels never change) `answer` 답변을 정확히 읽음 · `criterion`
   감점 기준에 맞음 · `exempt` 감점 예외를 맞게 봄 · `record` 환자 기록에 맞음 · `guideline` 가이드라인에 맞음 · `clinical` 임상적으로 타당함 · `strict` 엄격한
-  정도가 적절함 · `verdict_only` 판정만 맞고 설명은 틀림, and 「그 밖의 이유」 free text (≤ 800). The categories follow what the second rater objects to
+  정도가 적절함, and 「그 밖의 이유」 free text (≤ 800); or 「둘 다 따르지 않는 이유」: `no_answer` 답변을 잘못 읽음 · `no_criterion` 감점 기준에 안 맞음 · `no_exempt`
+  감점 예외를 잘못 봄 · `no_record` 환자 기록과 다름 · `no_guideline` 가이드라인과 다름 · `no_clinical` 임상적으로 부적절함 · `no_strict` 너무 엄격하거나 관대함 ·
+  `no_rubric` 감점 기준이 모호함, and 「직접 설명」 (which rater got what wrong). (`verdict_only` 판정만 맞고 설명은 틀림 of site v2.0, live for about an hour
+  without an answer, became `neither`.) The categories follow what the second rater objects to
   in the 101 majors (its labels: criterion misapplied 98, content seen that is not in the answer 23, evidence does not support the verdict 20,
-  content missed 19, record misread 7; several per item). Needed to go on: a rater and at least one chip or a text. Changing the rater clears the
+  content missed 19, record misread 7; several per item). Needed to go on: a choice (with `neither` also the verdict) and at least one chip or a text. Changing the choice clears the
   chips and keeps the text. Nothing is preselected.
 - **Saving:** state `gc:final:v1` (preview `gc:final:preview:v1`; `type` = the Type on screen, `open` = it is not finished), item `{pick, final, why, note, ms, at, changes, opened, rev, sent, ok}`.
-  Payload item: `prefer`, `reasons` (codes), `text`, `final`, `note` = 「[reason · reason] text」 for a backend before v10.3. A stored session of another
+  Payload item: `pick`, `prefer` (= `pick`; left out for `neither`, which v10.3 does not know), `reasons` (codes), `text`, `final`, `note` = 「[reason · reason] text」
+  or 「[둘 다 따르지 않음 · reason] text」 for a backend before v10.4. A stored session of another
   set (v12) is not continued: its unsent answers go to the queue and are sent, and the start screen opens.
   **Everything entered is collected without [다음] or a submit** (PI 2026-12-27 「입력만하면 바로 제출없어도 한만큼 수집가능」): each tap, and a
   comment 1 s after typing stops, raises `rev` and is sent (`rev > sent`) — half answers too (`complete: false`: a rater without a
-  reason). `ok` = every question of the item is answered; only this counts for progress and opens the next item. Session start, opening
+  reason, `neither` without a verdict). `ok` = every question of the item is answered; only this counts for progress and opens the next item. Session start, opening
   and finishing a patient are sent the same way and retried until delivered (`S.hi`, `pt.rv` / `pt.rs`). Batches of ≤ 40, again on `online`,
   every 30 s and by beacon when the page is left; two tabs on one session merge per item: the later answer
   (`at`, always later than the one it replaces) wins and gets the highest `rev` (`newer`), and the open screen shows it (`pull`, `redraw`; also
@@ -1888,21 +1895,21 @@ physician chose 감점 / 감점 없음, and for minors whose basis is right) end
   the answer, so an older backend (`bad request`) leaves everything on the device.
 - **Pop-ups** (record, regimen, whole answer, criterion, terms, clauses): close by ✕, a tap outside, Esc or 「뒤로」 — the back button closes only the
   top pop-up (history entry `{dlg: n}`) and the item stays at its scroll position; the page behind does not scroll.
-- **Backend v10.3** (`2026-12-30.gc-backend-v10.3`; v10.2 deployed 2026-12-30 05:40 KST; `gas/gc/gc_final.gs`, action `gc_final`): `GC_Final` (session × item,
+- **Backend v10.4** (`2026-12-30.gc-backend-v10.4`; v10.2 deployed 2026-12-30 05:40 KST, v10.3 never pasted unless `/exec` says so; `gas/gc/gc_final.gs`, action `gc_final`): `GC_Final` (session × item,
   upsert, a lower `Rev` is ignored, a late request never blanks `FinishedAt`; `ActiveSec` = until the last change of the answer; `Status` 완료 / 일부 =
-  no reason yet; **right-end columns `PreferredRater` 첫 번째 / 두 번째, `Reasons` labels, `ReasonCodes`**, `Comment` = the typed reason only),
+  no reason or no verdict yet; **right-end columns `PreferredRater` 첫 번째 / 두 번째 / 둘 다 아님, `Reasons` labels, `ReasonCodes`**, `Comment` = the typed reason only),
   `GC_FinalPatients` (session × patient: material time, done / total, finished), `GC_FinalSummary` (built with `buildGcSummary`; only `GC_FINAL_SET`
   = `v13`, a line counts answers of other sets; one row per physician × item = the latest): [0] per Type how many items are decided (`GC_FINAL_PLAN`,
-  compared with `index.json` by `tools/test_gc.js`) · [1] per evaluator · [2] whose opinion, also by direction · [3] reasons, in all and by the
-  followed rater (answers with a reason; several per answer, so the shares add up to more than 100 %) · [4] agreement of items with ≥ 2 physicians · [5]
-  per patient. **The site also works with v10.2**: it stores the reasons in `Comment` as 「[reason · reason] text」 (`AgreesWith` = the followed
-  rater), and v10.3 splits such rows into the new columns whenever the summary is built (`gcFinalSplit_`). Column `Type` comes from the patient. A session
+  compared with `index.json` by `tools/test_gc.js`) · [1] per evaluator · [2] whose opinion (first / second / neither) and, apart from it, whose verdict the final one equals, also by direction · [3] reasons, in all and by the
+  followed rater (answers with a reason; several per answer, so the shares add up to more than 100 %) · [3-2] why neither, by the rater whose verdict was right · [4] agreement of items with ≥ 2 physicians · [5]
+  per patient. **The site also works with v10.2 / v10.3**: they store what they do not know in `Comment` as 「[reason · reason] text」 (`AgreesWith` = the followed
+  rater unless the note begins with 둘 다 따르지 않음), and v10.4 splits such rows into the new columns whenever the summary is built (`gcFinalSplit_`). Column `Type` comes from the patient. A session
   under a study-team name (`isTestName_`, as CA) is stored as a test. No other GC sheet is written. `ItemId` (e.g. `P004-Major-1`) links to the source documents.
 - **Limits:** only major disagreements are judged, so the summary's shares are not the accuracy of the AI rating, and errors both AIs share stay
   unseen. The second AI rater saw and criticised the first one's rating and always stands second, so a preference for it may partly be an order /
   last-word effect (not counterbalanced). P011 / P051 have the same record as CA set v4 but newer CDSS answers.
-- **Paste v10.3** (any time; no answer is lost before it): `gas/GcCode.gs` 전체 바꾸기 → 저장 → `setup()` → 배포 관리 → ✏️ → 새 버전 (same `/exec`) → it shows
-  `2026-12-30.gc-backend-v10.3`. The flag `gc_final` alone switches the site: the landing card's text, `/gc/` → `/gc/final/`
+- **Paste v10.4** (any time; no answer is lost before it): `gas/GcCode.gs` 전체 바꾸기 → 저장 → `setup()` → 배포 관리 → ✏️ → 새 버전 (same `/exec`) → it shows
+  `2026-12-30.gc-backend-v10.4`. The flag `gc_final` alone switches the site: the landing card's text, `/gc/` → `/gc/final/`
   (query kept, `part` dropped), the landing banner, the QR pages (Types A–D, `.fin` texts; the QR images stay valid). A v11 session in
   progress may still be finished on `/gc/`; its unsent answers are sent before the browser moves on (`gc.js` `toFinal`).
 - **Tests:** `tools/e2e_gc_final.js` on a mock (runs in its header; split with `--dev=` / `--patients=`); `tools/e2e_gc_open.js` (the switch).
