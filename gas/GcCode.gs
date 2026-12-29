@@ -49,7 +49,7 @@
  *      ③ [배포] → [배포 관리] → 지금 쓰는 배포(2026-12-05 에 만든 v8 배포, 사이트 gc/gc-config.js ENDPOINT 의 URL)의 ✏️(수정)
  *      ④ 버전: '새 버전' → [배포]   ※ [새 배포]는 누르지 마세요 — 웹 앱 URL 이 바뀌어 사이트가 응답을 보내지 못합니다.
  *         같은 배포 · 같은 웹 앱 URL 이라 사이트 설정은 바꾸지 않아도 됩니다.
- *      ⑤ 웹 앱 URL(…/exec)을 브라우저 주소창에 열어 "backend":"2026-12-30.gc-backend-v10.4" 이 보이는지 확인
+ *      ⑤ 웹 앱 URL(…/exec)을 브라우저 주소창에 열어 "backend":"2026-12-30.gc-backend-v10.5" 이 보이는지 확인
  *    (v9.2 = v9 + 요약 규칙: 「처음부터 다시 하기」의 대체는 같은 전문의일 때만 · [0] 의 기기 수 = DeviceId 수 · [1] 참여율은 대체된
  *     세션을 빼고 셈 + 같은 응답(msg_id)을 다시 받으면 GC_Raw 에 한 번만 적음, 2026-12-06. v9.3 = v9.2 + 세트 v7 판정 화면 v7.1
  *     (PI 2026-12-07: 판정마다 질문 1 AI 채점 → 질문 2 AI 감사, 전문의 판정 = 질문 1 → RaterAgree … 칸에 기록, VerdictSource q1,
@@ -78,7 +78,7 @@
  *                   정체(서버 계산), 더 나은 쪽 · 이유, AC 의 감사별 동의 (백엔드 v8~; 본평가 시트 · 요약에는 들어가지 않음)
  *   GC_Choices      AI 감사 확인 Part(세트 v7~, kind audit_check)의 세션 × CDSS 모델(답변) 1행: 전문의가 고른 처방 조합, 고른 시각 ·
  *                   걸린 시간 · 펼쳐 본 조합 · 고르기를 바꾼 횟수, 그 조합의 판정 수 (백엔드 v9~). 판정은 GC_Judgments (Kind = audit_check)
- *   GC_Final · GC_FinalPatients · GC_FinalSummary  최종 판정 (사이트 /gc/final/, 백엔드 v10~, 세트 v13 = v10.4~; gc_final.gs)
+ *   GC_Final · GC_FinalPatients · GC_FinalSummary  최종 판정 (사이트 /gc/final/, 백엔드 v10~, 세트 v13 = v10.5~; gc_final.gs)
  *   GC_Raw          받은 요청 원문 (감사 추적용)
  *   GC_Adjudication · GC_Concordance · GC_Summary · GC_Codebook  — buildGcSummary 가 만드는 요약 (docs/GC_CONTRACT.md)
  *   GC_PilotSummary 사전 검증 요약 [P-0]–[P-13] (GC_Pilot 에 판정이 생기면 buildGcSummary 가 함께 만듦)
@@ -90,7 +90,7 @@
 // GC 응답 스프레드시트 ID. 비워 두면 setup 이 새 스프레드시트를 만들고 그 ID 를 스크립트 속성(GC_SPREADSHEET_ID)에 저장합니다.
 var GC_SPREADSHEET_ID = "";
 var GC_SPREADSHEET_NAME = '가이드라인 부합도 검증 (GC) 응답';
-var GC_BACKEND_VERSION = '2026-12-30.gc-backend-v10.4';
+var GC_BACKEND_VERSION = '2026-12-30.gc-backend-v10.5';
 
 // ============================================================
 // HTTP ENTRY POINTS
@@ -3424,7 +3424,7 @@ function gcCbCheckDefs_(a, V) {
 
 /**
  * 최종 판정 (사이트 /gc/final/, 백엔드 v10~): 두 AI 채점자의 판정이 갈린 문항을 전문의가 확정한다.
- * 세트 v13 (백엔드 v10.4~, PI 2026-12-30): 주요 불일치 101건만. 전문의는 판정과 근거를 함께 보고 어느 쪽 의견을 따르는지(PreferredRater: 첫 번째 ·
+ * 세트 v13 (백엔드 v10.5~, PI 2026-12-30): 주요 불일치 101건만. 전문의는 판정과 근거를 함께 보고 어느 쪽 의견을 따르는지(PreferredRater: 첫 번째 ·
  *   두 번째 · 둘 다 아님)와 그 이유(Reasons · 직접 적은 이유 = Comment)를 고른다. FinalVerdict = 따른 AI의 판정, 둘 다 아니면 전문의가 고른 판정.
  *   AgreesWith = 최종 판정이 같은 쪽 (둘 다 아님이면 그쪽은 판정만 맞고 근거는 틀렸다는 뜻). (세트 v12 = 154건, 감점 여부를 직접 고름 — 실제 응답 없이 끝남)
  *   GC_Final          세션 × 판정 1행 (upsert: SessionId + ItemId; Rev 가 낮은 늦은 요청은 무시)
@@ -3439,12 +3439,12 @@ var GC_FINAL_SHEET = { ITEMS: 'GC_Final', PTS: 'GC_FinalPatients', SUM: 'GC_Fina
 var GC_FINAL_V = { deducted: '감점', met: '감점 없음' };
 var GC_FINAL_B = { first: '첫 번째', second: '두 번째', both: '둘 다', neither: '둘 다 아님' };
 
-// 따르는 이유 · 둘 다 따르지 않는 이유(no_…) (사이트 gc/final/fin.js 의 WHY 와 같음: tools/test_gc.js 가 확인). 코드와 말은 바꾸지 않는다
+// 따르는 이유 · 둘 다 따르지 않을 때 근거의 문제점(no_…) (사이트 gc/final/fin.js 의 WHY 와 같음: tools/test_gc.js 가 확인). 코드와 말은 바꾸지 않는다
 var GC_FINAL_WHY = {
-  answer: '답변을 정확히 읽음', criterion: '감점 기준에 맞음', exempt: '감점 예외를 맞게 봄', record: '환자 기록에 맞음',
-  guideline: '가이드라인에 맞음', clinical: '임상적으로 타당함', strict: '엄격한 정도가 적절함',
-  no_answer: '답변을 잘못 읽음', no_criterion: '감점 기준에 안 맞음', no_exempt: '감점 예외를 잘못 봄', no_record: '환자 기록과 다름',
-  no_guideline: '가이드라인과 다름', no_clinical: '임상적으로 부적절함', no_strict: '너무 엄격하거나 관대함', no_rubric: '감점 기준이 모호함'
+  answer: '답변·처방을 정확히 읽음', criterion: '감점 기준을 정확히 적용함', record: '환자 기록을 정확히 반영함',
+  guideline: '가이드라인 권고에 맞음', clinical: '실제 진료에 맞는 판단임',
+  no_answer: '답변·처방을 잘못 읽음', no_criterion: '감점 기준을 잘못 적용함', no_record: '환자 기록을 잘못 반영함',
+  no_guideline: '가이드라인 권고에 맞지 않음', no_clinical: '실제 진료에 맞지 않는 판단임'
 };
 var GC_FINAL_NEITHER = '둘 다 따르지 않음';   // 사이트가 note 앞에 적는 말 (fin.js NEITHER)
 
@@ -3463,7 +3463,7 @@ function gcFinalHeaders_() {
     'Element', 'Question', 'FirstVerdict', 'SecondVerdict', 'FinalVerdict', 'FinalVerdict_code', 'AgreesWith', 'BasisRight', 'BasisRight_code',
     'Comment', 'ActiveSec', 'Changes', 'DecidedAt', 'OpenedRecord', 'OpenedAnswers', 'OpenedRx', 'OpenedCriterion', 'OpenedEvidence1', 'OpenedEvidence2',
     'Rev', 'SetId', 'DataVersion', 'UiLang', 'AppVersion', 'BackendVersion', 'Status',
-    'PreferredRater', 'Reasons', 'ReasonCodes'];   // 백엔드 v10.4~ (오른쪽 끝에 덧붙임)
+    'PreferredRater', 'Reasons', 'ReasonCodes'];   // 백엔드 v10.5~ (오른쪽 끝에 덧붙임)
 }
 function gcFinalPtHeaders_() {
   return ['ServerUpdatedAt', 'SessionId', 'IsTest', 'EvaluatorCode', 'EvaluatorName', 'EvaluatorId', 'Type', 'Patient', 'ItemsTotal', 'ItemsDone', 'MaterialSec',
@@ -3528,22 +3528,22 @@ function gcFinalHandle_(ss, db, p) {
   return n;
 }
 
-/** 세트 v13 의 답을 백엔드 v10.2 · v10.3 이 받은 행: 「[이유 · 이유] 직접 적은 이유」 한 칸(Comment) → 새 열로 나눈다. 이미 나눈 행은 건드리지 않는다 */
+/** 세트 v13 의 답을 백엔드 v10.2 – v10.4 가 받은 행: 「[이유 · 이유] 직접 적은 이유」 한 칸(Comment) → 새 열로 나눈다. 이미 나눈 행은 건드리지 않는다 */
 function gcFinalSplit_(ss) {
   var t = table_(ss, {}, GC_FINAL_SHEET.ITEMS, gcFinalHeaders_()), code = {};
   Object.keys(GC_FINAL_WHY).forEach(function (k) { code[GC_FINAL_WHY[k]] = k; });
   t.rows.forEach(function (_, i) {
-    if (tGet_(t, i, 'SetId') !== 'v13' || !/v10\.[23]$/.test(tGet_(t, i, 'BackendVersion')) || tGet_(t, i, 'PreferredRater')) return;
+    if (tGet_(t, i, 'SetId') !== 'v13' || !/v10\.[2-4]$/.test(tGet_(t, i, 'BackendVersion')) || tGet_(t, i, 'PreferredRater')) return;
     var c = String(tGet_(t, i, 'Comment')), m = /^\[([^\]]*)\] ?([\s\S]*)$/.exec(c), l = m ? m[1].split(' · ') : [], a = tGet_(t, i, 'AgreesWith');
-    if (l[0] === GC_FINAL_NEITHER) { a = 'neither'; l.shift(); }
+    if (l[0] === GC_FINAL_NEITHER) { a = 'neither'; l.shift(); c = (l.length ? '[' + l.join(' · ') + '] ' : '') + m[2]; }
     else if (!/^(first|second)$/.test(a)) return;
-    else if (!l.length || !l.every(function (x) { return code[x]; })) { l = []; m = [0, 0, c]; }   // 직접 적은 글이 [ 로 시작함
+    if (!m || !l.every(function (x) { return code[x]; })) { l = []; m = [0, 0, c]; }   // 직접 적은 글이 [ 로 시작하거나 목록에 없는 말: 버리지 않고 글로 남긴다
     tWrite_(t, i, Object.assign({ Comment: m[2], Status: tGet_(t, i, 'FinalVerdict_code') && (l.length || m[2].trim()) ? '완료' : '일부' }, gcFinalWhy_(a, l.map(function (x) { return code[x]; }))));
   });
   tFlush_(t);
 }
 
-/** GC_FinalSummary (세트 GC_FINAL_SET 만): [0] Type 마다 확정한 문항 · [1] 평가자 × 진행 · [2] 따른 의견 · [3] 따른 이유 · [3-2] 둘 다 따르지 않은 이유 · [4] 둘 이상 판정한 문항의 일치 · [5] 환자별 */
+/** GC_FinalSummary (세트 GC_FINAL_SET 만): [0] Type 마다 확정한 문항 · [1] 평가자 × 진행 · [2] 따른 의견 · [3] 따른 이유 · [3-2] 근거의 문제점(둘 다 따르지 않음) · [4] 둘 이상 판정한 문항의 일치 · [5] 환자별 */
 function gcFinalSummary_(ss, includeTests) {
   if (!ss.getSheetByName(GC_FINAL_SHEET.ITEMS)) return null;
   gcFinalSplit_(ss);
@@ -3605,7 +3605,7 @@ function gcFinalSummary_(ss, includeTests) {
   };
   var F1 = W.filter(is('first')), F2 = W.filter(is('second')), N = W.filter(is('neither'));
   why('[3] 따른 이유 (여러 개 가능)', false, [['전체', F1.concat(F2)], ['첫 번째 AI를 따름', F1], ['두 번째 AI를 따름', F2]]);
-  why('[3-2] 둘 다 따르지 않은 이유 (여러 개 가능)', true, [['전체', N], ['최종 판정이 첫 번째와 같음', N.filter(ver('first'))], ['최종 판정이 두 번째와 같음', N.filter(ver('second'))]]);
+  why('[3-2] 둘 다 따르지 않음: 근거의 문제점 (여러 개 가능)', true, [['전체', N], ['최종 판정이 첫 번째와 같음', N.filter(ver('first'))], ['최종 판정이 두 번째와 같음', N.filter(ver('second'))]]);
   var g = {};
   R.forEach(function (r) { (g[r.ItemId] = g[r.ItemId] || []).push(r); });
   var multi = Object.keys(g).filter(function (k) { return g[k].length > 1; }), pairs = 0, same = 0, all = 0;

@@ -83,7 +83,7 @@
 - Payload values stay canonical (Korean label + code) in any UI language; every payload carries `ui_lang` and `set_id`.
 
 ## Backends and redeploys
-- `gas/Code.gs` (CA, `BACKEND_VERSION 2026-12-22.ca-backend-v6.2`; **deployed: v6.2 since 2026-12-22 20:30 KST** — Apps Script version 8 on the existing deployment (`config.js` ENDPOINT `…AKfycbxPxzjM…/exec`, checked on `/exec`); v5 served the site until then: rows written before 20:30 carry `BackendVersion` v5, their blank `SetId` / `UiLang` cells were filled by `removeTestResponses`, and their `Case_note_*` text is cut at 200 chars (complete in RawJSON). In 배포 관리 every deployment is titled 「제목 없음」 — the live one is the ID starting `AKfycbxPxzjM`; a second active deployment `…AKfycbwaYBTx…` (version 7, made as 새 배포 by mistake on 2026-12-22) also answers v6.2 and is not used — see "CA test / study-team responses") and `gas/GcCode.gs` (GC, `GC_BACKEND_VERSION 2026-12-30.gc-backend-v10.4`, to be pasted; **deployed: v10.2 since 2026-12-30 05:40 KST (Apps Script version 8); v9.6 since 2026-12-13 as a new deployment** (`gc/gc-config.js` ENDPOINT `…AKfycbwoIVunoy…/exec`, same project and sheet; the old `…AKfycbwP_zsz4…/exec` still answers v8 and is no longer used) (contains v9–v9.5; until a
+- `gas/Code.gs` (CA, `BACKEND_VERSION 2026-12-22.ca-backend-v6.2`; **deployed: v6.2 since 2026-12-22 20:30 KST** — Apps Script version 8 on the existing deployment (`config.js` ENDPOINT `…AKfycbxPxzjM…/exec`, checked on `/exec`); v5 served the site until then: rows written before 20:30 carry `BackendVersion` v5, their blank `SetId` / `UiLang` cells were filled by `removeTestResponses`, and their `Case_note_*` text is cut at 200 chars (complete in RawJSON). In 배포 관리 every deployment is titled 「제목 없음」 — the live one is the ID starting `AKfycbxPxzjM`; a second active deployment `…AKfycbwaYBTx…` (version 7, made as 새 배포 by mistake on 2026-12-22) also answers v6.2 and is not used — see "CA test / study-team responses") and `gas/GcCode.gs` (GC, `GC_BACKEND_VERSION 2026-12-30.gc-backend-v10.5`, to be pasted; **deployed: v10.2 since 2026-12-30 05:40 KST (Apps Script version 8); v9.6 since 2026-12-13 as a new deployment** (`gc/gc-config.js` ENDPOINT `…AKfycbwoIVunoy…/exec`, same project and sheet; the old `…AKfycbwP_zsz4…/exec` still answers v8 and is no longer used) (contains v9–v9.5; until a
   v9.3+ is deployed the site keeps every v7/v8/v9/v10 answer in the evaluator's outbox, and a v11 (`flow: "mod"`) answer until v9.6 is), see GC set v11) are generated with
   `python3 tools/build_gas.py` (run by build_cases). The PI pastes a generated file into Apps Script and redeploys it by hand, so always
   say whether a change needs a redeploy:
@@ -540,17 +540,17 @@
   landing/QR/About show the live GC times.
 
 - **GC set v13 = patient-wise final decision (OPEN since 2026-12-30 KST; `docs/GC_CONTRACT.md` "Final decision — set v13"):** own page
-  `/gc/final/` (`fin.js`, `fin.css`, `i18n.js`, `data/`, app `gc-final-v2.1`). The landing GC card and `/gc/` lead there; `/gc/` (set v11) only finishes sessions
+  `/gc/final/` (`fin.js`, `fin.css`, `i18n.js`, `data/`, app `gc-final-v2.2`). The landing GC card and `/gc/` lead there; `/gc/` (set v11) only finishes sessions
   already in progress. Three patients per Type → record + 4 CDSS answers → per item **the 101 major disagreements of the two AI raters only** (PI 2026-12-30; no
   minors — v12, 154 items, was open for some hours and got no real answer): **whose opinion, verdict and reasoning together, the physician follows** (첫 번째 / 두 번째 AI 채점자: final verdict =
-  that rater's; or 「둘 다 따르지 않음」, also for a right verdict with a wrong reasoning: the physician picks the right verdict, PI 2026-12-30) and **why** (seven chips, or eight of their own for neither, several, + free text; at least one of them needed; codes and labels in `WHY` = `GC_FINAL_WHY` never change once
-  answers exist; wording = draft awaiting PI approval). **Types A–D: one evaluator = one Type = 3 patients, 25–26 items** (PI 2026-12-30; A P029+P004+P010 25 ·
+  that rater's; or 「둘 다 따르지 않음 — 판정은 맞아도 근거가 틀린 경우」: the physician picks the right verdict, PI 2026-12-30) and **why** (five chips — 답변·처방 / 감점 기준 / 환자 기록 / 가이드라인 권고 / 실제 진료 —, the same five as 「근거의 문제점」 for neither, several, + free text; at least one of them needed; codes and labels in `WHY` = `GC_FINAL_WHY` never change once
+  answers exist; final wording of 2026-12-30, tried on all 101 items: contract "How the list was fixed"). **Types A–D: one evaluator = one Type = 3 patients, 25–26 items** (PI 2026-12-30; A P029+P004+P010 25 ·
   B P006+P194+P051 25 · C P196+P020+P027 25 · D P014+P054+P011 26; a most even grouping); inside a patient the medication combinations come from the fewest disagreements to
   the most. Link `?type=A`. `T2D_FEATURES.gc_final: true`; preview `/gc/final/?preview=1`, test `?test=1`. The flag switches the whole site (landing card,
   `/gc/` → `/gc/final/`, QR texts).
   **Once a real answer is stored, items, ids and Types are fixed — never rebuild the data with other items.** **Every tap and text is collected without a submit, half
   answers too** (`complete`, sheet column `Status` 완료 / 일부). Backend: **v10.2 is deployed** (2026-12-30 05:40 KST) and stores the reasons in `Comment` as
-  「[이유 · 이유] text」 / 「[둘 다 따르지 않음 · 이유] text」; **v10.4** (`2026-12-30.gc-backend-v10.4`; replaces v10.3, which was never deployed; `gas/gc/gc_final.gs`: right-end columns `PreferredRater`, `Reasons`, `ReasonCodes`, summary by
+  「[이유 · 이유] text」 / 「[둘 다 따르지 않음 · 이유] text」; **v10.5** (`2026-12-30.gc-backend-v10.5`; replaces v10.3 and v10.4, which were never deployed; `gas/gc/gc_final.gs`: right-end columns `PreferredRater`, `Reasons`, `ReasonCodes`, summary by
   reason) **waits for the PI's paste** and splits such rows by itself. Sheets `GC_Final`, `GC_FinalPatients`, `GC_FinalSummary`.
   Never commit the source documents or the letter → model table (they name the models). Data: `tools/build_gc_final.py`; tests:
   `tools/e2e_gc_final.js`, `tools/e2e_gc_open.js` (the switch; mock only; site `gc-v11.8` = v11.7 + the switch).

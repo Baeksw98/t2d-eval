@@ -53,7 +53,7 @@ const V7 = setJson('v7');
 const PART7 = {};
 V7.parts.forEach(p => { PART7[p.id] = p; });
 const INDEX_URL = 'https://eval.asclep.org/gc/data/sets/index.json';
-const BACKEND = '2026-12-30.gc-backend-v10.4';   // v9.5 = v9.4 + set v9's cells (met-minor / notmet-minor) in [7-2]–[7-6]; v9.2 = v9 + summary rules (restart replacement, [0] devices, [1] 참여율) + GC_Raw dedupe by MsgId;
+const BACKEND = '2026-12-30.gc-backend-v10.5';   // v9.5 = v9.4 + set v9's cells (met-minor / notmet-minor) in [7-2]–[7-6]; v9.2 = v9 + summary rules (restart replacement, [0] devices, [1] 참여율) + GC_Raw dedupe by MsgId;
                                                 //   v9.3 = v9.2 + the two-question audit_check rows of site v7.1 (section 7)
 const BACKEND_V8 = '2026-12-04.gc-backend-v8';
 const APP7 = '2026-12-05.gc-v7.0';

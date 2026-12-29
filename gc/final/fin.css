@@ -115,7 +115,7 @@
 .gf-b.low { min-height: 52px; }
 .gf-b:hover, .gf-chip:hover { border-color: var(--line-hover); }
 .gf-b[aria-checked="true"] { background: var(--teal-fill); border-color: var(--teal-fill); color: #fff; }
-.gf-whys { display: grid; gap: 8px; grid-template-columns: repeat(4, 1fr); }
+.gf-whys { display: grid; gap: 8px; grid-template-columns: repeat(5, 1fr); }
 .gf-chip { min-height: 48px; padding: 7px 10px; border-radius: var(--radius-sm); border: 1.5px solid var(--line-2); background: var(--field-bg); color: var(--text); font: inherit; font-size: 14.5px; font-weight: 600; line-height: 1.4; word-break: keep-all; text-align: center; cursor: pointer; }
 .gf-chip[aria-pressed="true"] { background: var(--teal-soft); border-color: var(--teal-fill); color: var(--teal-soft-ink); box-shadow: inset 0 0 0 1px var(--teal-fill); }
 .gf-final textarea { width: 100%; min-height: 72px; resize: vertical; }

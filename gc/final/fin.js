@@ -10,17 +10,14 @@
 (function () {
   'use strict';
   var W = window, D = document, T2D = W.T2D, CFG = W.GC_CONFIG, t = T2D.t;
-  var APP = '2026-12-30.gc-final-v2.1', INSTRUMENT = 'GC final decision v13.1 (one Type = 3 patients; record + 4 CDSS answers; per major disagreement of the two AI raters: whose opinion, verdict and reasoning together, the physician follows = the final verdict, or neither + the right verdict; and why: reason chips + free text; medication combinations from the fewest disagreements to the most)';
-  // why this rater · why neither (no_…): [code, stored label, EN label]. Codes and stored labels never change (GC_FINAL_WHY in gas/gc/gc_final.gs, tools/test_gc.js)
-  var WHY = [['answer', '답변을 정확히 읽음', 'Read the answer correctly'], ['criterion', '감점 기준에 맞음', 'Fits the deduction criterion'],
-    ['exempt', '감점 예외를 맞게 봄', 'Judged the exemption correctly'], ['record', '환자 기록에 맞음', 'Fits the patient record'],
-    ['guideline', '가이드라인에 맞음', 'Fits the guideline'], ['clinical', '임상적으로 타당함', 'Clinically sound'],
-    ['strict', '엄격한 정도가 적절함', 'Right level of strictness'],
-    ['no_answer', '답변을 잘못 읽음', 'Misread the answer'], ['no_criterion', '감점 기준에 안 맞음', 'Does not fit the deduction criterion'],
-    ['no_exempt', '감점 예외를 잘못 봄', 'Misjudged the exemption'], ['no_record', '환자 기록과 다름', 'Contradicts the patient record'],
-    ['no_guideline', '가이드라인과 다름', 'Contradicts the guideline'], ['no_clinical', '임상적으로 부적절함', 'Clinically unsound'],
-    ['no_strict', '너무 엄격하거나 관대함', 'Too strict or too lenient'], ['no_rubric', '감점 기준이 모호함', 'The criterion itself is unclear']];
-  var NEITHER = '둘 다 따르지 않음';   // stored in the note for a backend before v10.4 (gcFinalSplit_)
+  var APP = '2026-12-30.gc-final-v2.2', INSTRUMENT = 'GC final decision v13.2 (one Type = 3 patients; record + 4 CDSS answers; per major disagreement of the two AI raters: whose opinion, verdict and reasoning together, the physician follows = the final verdict, or neither + the right verdict; and why: reason chips + free text; medication combinations from the fewest disagreements to the most)';
+  // why this rater · what is wrong in the reasoning when neither is followed (no_…): [code, stored label, EN label]. Codes and stored labels never change (GC_FINAL_WHY in gas/gc/gc_final.gs, tools/test_gc.js)
+  // The same five parts of a rating in both lists, in the order of the screen: answer and regimen → criterion (with its exemptions) → record → guideline → practice
+  var WHY = [['answer', '답변·처방을 정확히 읽음', 'Reads the answer and regimen correctly'], ['criterion', '감점 기준을 정확히 적용함', 'Applies the criterion correctly'],
+    ['record', '환자 기록을 정확히 반영함', 'Uses the patient record correctly'], ['guideline', '가이드라인 권고에 맞음', 'Fits the guideline recommendation'], ['clinical', '실제 진료에 맞는 판단임', 'A sound judgment in practice'],
+    ['no_answer', '답변·처방을 잘못 읽음', 'Misreads the answer or regimen'], ['no_criterion', '감점 기준을 잘못 적용함', 'Misapplies the criterion'],
+    ['no_record', '환자 기록을 잘못 반영함', 'Misuses the patient record'], ['no_guideline', '가이드라인 권고에 맞지 않음', 'Does not fit the recommendation'], ['no_clinical', '실제 진료에 맞지 않는 판단임', 'Not a sound judgment in practice']];
+  var NEITHER = '둘 다 따르지 않음';   // stored in the note for a backend before v10.5 (gcFinalSplit_)
   var Q = new URLSearchParams(location.search);
   var PREVIEW = Q.has('preview'), TEST = Q.get('test') === '1';
   var KEY = PREVIEW ? 'gc:final:preview:v1' : 'gc:final:v1', QKEY = 'gc:final:unsent:v1';
@@ -98,7 +95,8 @@
     el('noteL').textContent = t(no ? 'gf.f.noteNo' : 'gf.f.note'); el('note').placeholder = t(no ? 'gf.f.noteNoHint' : 'gf.f.noteHint');
   }
   function pt(id) { return S.pt[id] || (S.pt[id] = { opened_at: now(), ms: 0, rv: Date.now(), j: {} }); }
-  function complete(j) { return !!(j && j.pick && j.final && ((j.why || []).length || (j.note || '').trim())); }
+  function whyOf(j) { return WHY.filter(function (w) { return (j.why || []).indexOf(w[0]) >= 0; }); }
+  function complete(j) { return !!(j && j.pick && j.final && (whyOf(j).length || (j.note || '').trim())); }
   function nDone(id) {
     var p = S && S.pt[id]; if (!p) return 0;
     return ptOf(id).items.filter(function (i) { return p.j[i] && p.j[i].ok; }).length;
@@ -122,9 +120,9 @@
       device: { form_factor: Math.min(screen.width, screen.height) < 600 ? 'phone' : Math.min(screen.width, screen.height) < 1100 && 'ontouchstart' in W ? 'tablet' : 'desktop', vw: innerWidth, vh: innerHeight, ua: navigator.userAgent },
       patients: Object.keys(S.pt).map(function (p) { var x = S.pt[p]; return { id: p, type: ptOf(p) ? ptOf(p).type : '', opened_at: x.opened_at, material_ms: x.ms || 0, finished_at: x.finished_at || '', total: ptOf(p) ? ptOf(p).items.length : 0, done: nDone(p) }; }),
       items: list.map(function (k) {
-        var j = S.pt[k[0]].j[k[1]], v13 = S.set_id === INDEX.set_id, why = WHY.filter(function (w) { return (j.why || []).indexOf(w[0]) >= 0; }), no = j.pick === 'neither';
+        var j = S.pt[k[0]].j[k[1]], v13 = S.set_id === INDEX.set_id, why = whyOf(j), no = j.pick === 'neither';
         var tag = (no ? [NEITHER] : []).concat(why.map(function (w) { return w[1]; })).join(' · ');
-        // note = reasons and text in one line for a backend before v10.4, which reads pick + reasons + text and splits such rows. v10.2 has only the
+        // note = reasons and text in one line for a backend before v10.5, which reads pick + reasons + text and splits such rows. v10.2 has only the
         // Comment column; v10.3 reads prefer + reasons + text but does not know 'neither', so then it gets no prefer and stores the note
         return Object.assign({ item_id: k[1], patient: k[0], type: ptOf(k[0]) ? ptOf(k[0]).type : '' }, j.meta, v13 ? Object.assign({ pick: j.pick || '' }, no ? {} : { prefer: j.pick || '' }, { reasons: why.map(function (w) { return w[0]; }), text: j.note || '' }) : { basis: j.basis || '' },
           { complete: !!j.ok, final: j.final || '', note: (tag && v13 ? '[' + tag + '] ' : '') + (j.note || ''), active_ms: j.ms || 0, decided_at: j.at, changes: j.changes || 0, opened: j.opened || {}, rev: j.rev });

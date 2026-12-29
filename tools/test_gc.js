@@ -299,7 +299,7 @@ const PART_UNITS = {};
 GC_CONFIG.PARTS.forEach(p => { PART_UNITS[p.id] = p.sequences[0].slice(); });
 const partItems = part => PART_UNITS[part].reduce((a, k) => a.concat(GC_DATA.units[k].items.map(it => it.id)), []);
 const uuid = () => crypto.randomUUID();
-const BACKEND_NOW = '2026-12-30.gc-backend-v10.4';
+const BACKEND_NOW = '2026-12-30.gc-backend-v10.5';
 const T0 = Date.parse('2026-11-20T01:00:00Z');
 const iso = ms => new Date(T0 + ms).toISOString();
 
@@ -3386,7 +3386,7 @@ function makeV2() {
 })();
 
 // =====================================================================
-// Final decision (set v13, /gc/final/, backend v10.4): GC_FINAL_PLAN = the site's Types, GC_FINAL_WHY = its reasons; GC_Final, GC_FinalSummary
+// Final decision (set v13, /gc/final/, backend v10.5): GC_FINAL_PLAN = the site's Types, GC_FINAL_WHY = its reasons; GC_Final, GC_FinalSummary
 // =====================================================================
 (function finalDecision() {
   const INDEX = JSON.parse(fs.readFileSync(path.join(ROOT, 'gc', 'final', 'data', 'index.json'), 'utf8'));
@@ -3403,6 +3403,7 @@ function makeV2() {
   const WHY = vm.runInNewContext('(' + /var WHY = (\[\[[\s\S]*?\]\]);/.exec(fs.readFileSync(path.join(ROOT, 'gc', 'final', 'fin.js'), 'utf8'))[1] + ')');
   eq('final: the reasons of the site = the backend', JSON.stringify(WHY.map(w => [w[0], w[1]])), JSON.stringify(Object.entries(C.GC_FINAL_WHY)));
   ok('final: a stored reason can be split again', WHY.every(w => !/ · |\]|;/.test(w[1]) && w[2]) && new Set(WHY.map(w => w[1])).size === WHY.length);
+  const LB = C.GC_FINAL_WHY, five = ['answer', 'criterion', 'record', 'guideline', 'clinical']; ok('final: the same five parts in both lists', Object.keys(LB).join() === five.concat(five.map(k => 'no_' + k)).join());
   eq('final: the word for neither, site = backend', /var NEITHER = '([^']+)'/.exec(fs.readFileSync(path.join(ROOT, 'gc', 'final', 'fin.js'), 'utf8'))[1], C.GC_FINAL_NEITHER);
 
   env.props.TEST_NAMES = '가짜연구원';   // made up: a study-team name added by script property
@@ -3413,7 +3414,7 @@ function makeV2() {
     evaluator: { name: w.name, fields: {}, codes: {} }, evaluator_id: w.evid, device_id: 'd-' + w.sid.slice(0, 8), started_at: iso(0), ui_lang: 'ko',
     patients: list.map(([p, n]) => ({ id: p, type, opened_at: iso(1), material_ms: 1000, finished_at: n === pt(p).items.length ? iso(9000) : '', total: pt(p).items.length, done: n })),
     items: [].concat(...list.map(([p, n]) => pt(p).items.slice(0, n).map(id => ({ item_id: id, patient: p, type, sev: 'major', model: 'A', combo: 1, element: 'e', question: '2.1',
-      v1: 'met', v2: 'deducted', final: 'met', prefer: 'first', reasons: ['strict', 'answer'], text: '', note: '[' + WHY[0][1] + ' · ' + WHY[6][1] + '] ', active_ms: 2000, decided_at: iso(5000), changes: 0, opened: {}, rev: 1 }))))
+      v1: 'met', v2: 'deducted', final: 'met', prefer: 'first', reasons: ['clinical', 'answer'], text: '', note: '[' + LB.answer + ' · ' + LB.clinical + '] ', active_ms: 2000, decided_at: iso(5000), changes: 0, opened: {}, rev: 1 }))))
   });
   eq('final: a complete Type is saved', send(who('평가자하나'), 'A', [['P029', 5], ['P004', 10], ['P010', 10]]).final_saved, 25);
   eq('final: a partial Type is saved', send(who('평가자둘'), 'B', [['P006', 3], ['P051', 2]]).final_saved, 5);
@@ -3427,7 +3428,7 @@ function makeV2() {
     pts.filter(r => r.Type === 'D').length === 3 && pts.filter(r => r.Type === 'D').every(r => r.IsTest === true));
   ok('final: every other name stays a real answer', items.filter(r => r.Type === 'A' || r.Type === 'B').every(r => r.IsTest === false));
   const full = r => [r.PreferredRater, r.AgreesWith, r.FinalVerdict_code, r.ReasonCodes, r.Reasons, r.Comment, r.Status].join('|');
-  eq('final: preferred rater, reasons in their fixed order, no text', full(items[0]), '첫 번째|first|met|answer;strict|' + WHY[0][1] + '; ' + WHY[6][1] + '||완료');
+  eq('final: preferred rater, reasons in their fixed order, no text', full(items[0]), '첫 번째|first|met|answer;clinical|' + LB.answer + '; ' + LB.clinical + '||완료');
   C.buildGcSummary();
   const sum = n => section(read(env.SS, 'GC_FinalSummary'), n), line = t => row(sum(0), r => r[0] === t).slice(0, 7).join('|');
   eq('final [0]: complete Type A, two evaluators, one of them finished it', line('A'), 'A|P029 · P004 · P010|25|25|100%|2|1');
@@ -3444,8 +3445,8 @@ function makeV2() {
   eq('final: a rater without a reason is saved, an empty answer is not', part([{ item_id: F[0], final: 'deducted', prefer: 'second', rev: 1 }, { item_id: F[1], final: '', prefer: '', rev: 1 }]).final_saved, 1);
   eq('final: it is 일부', mine().map(full).join(), '두 번째|second|deducted||||일부');
   part([{ item_id: F[0], final: 'deducted', prefer: 'second', reasons: ['made_up'], text: ' ', rev: 2 }]); eq('final: an unknown reason or blanks do not complete it', mine()[0].Status + mine()[0].ReasonCodes, '일부');
-  part([{ item_id: F[0], final: 'deducted', prefer: 'second', text: '=직접 쓴 이유', rev: 3 }, { item_id: F[2], final: 'met', prefer: 'first', reasons: ['strict', 'record'], text: '덧붙임', rev: 1 }]);
-  eq('final: a typed reason completes it, in the same row; chips and text together', mine().map(full).join(' '), '두 번째|second|deducted|||=직접 쓴 이유|완료 첫 번째|first|met|record;strict|' + WHY[3][1] + '; ' + WHY[6][1] + '|덧붙임|완료');
+  part([{ item_id: F[0], final: 'deducted', prefer: 'second', text: '=직접 쓴 이유', rev: 3 }, { item_id: F[2], final: 'met', prefer: 'first', reasons: ['clinical', 'record'], text: '덧붙임', rev: 1 }]);
+  eq('final: a typed reason completes it, in the same row; chips and text together', mine().map(full).join(' '), '두 번째|second|deducted|||=직접 쓴 이유|완료 첫 번째|first|met|record;clinical|' + LB.record + '; ' + LB.clinical + '|덧붙임|완료');
   part([{ item_id: F[3], final: 'met', prefer: 'first', rev: 1 }]);
   C.buildGcSummary();
   eq('final [0]: an item without a reason counts as decided', line('C'), 'C|P196 · P020 · P027|25|3|12%|1|0');
@@ -3453,37 +3454,40 @@ function makeV2() {
   eq('final [2]: by direction', [row(sum(2), r => /^첫 번째 감점 ·/.test(r[0]))[1], row(sum(2), r => /^첫 번째 감점 없음/.test(r[0]))[1]].join(), '0,37');
   const why = k => row(sum(3), r => r[0] === k).slice(1, 7).join('|');
   eq('final [3]: denominators = answers with a reason', sum(3)[0].slice(1, 6).join('|'), '전체 36|%|첫 번째 AI를 따름 35|%|두 번째 AI를 따름 1');
-  eq('final [3]: a reason', why(WHY[0][1]), '34|94.4%|34|97.1%|0|0%');
+  eq('final [3]: a reason', why(LB.answer), '34|94.4%|34|97.1%|0|0%');
   eq('final [3]: typed ones', why('직접 적음 (GC_Final 의 Comment)'), '2|5.6%|1|2.9%|1|100%');
 
   // neither rater: the physician's own verdict + reasons (no_…)
   part([{ item_id: F[4], final: '', pick: 'neither', rev: 1 }]);
   const at4 = () => full(mine().find(r => r.ItemId === F[4]));
   eq('final: neither without a verdict is 일부', at4(), '둘 다 아님||||||일부');
-  part([{ item_id: F[4], final: '', pick: 'neither', reasons: ['no_record'], rev: 2 }]); eq('final: a reason without a verdict too', at4(), '둘 다 아님|||no_record|환자 기록과 다름||일부');
-  part([{ item_id: F[4], final: 'deducted', pick: 'neither', reasons: ['no_record', 'no_answer'], text: '설명', rev: 3 }, { item_id: F[5], final: 'met', pick: 'neither', reasons: ['no_rubric'], rev: 1 }, { item_id: F[6], final: 'met', pick: 'first', prefer: 'first', reasons: ['record'], rev: 1 }]);
-  eq('final: neither, verdict and reasons', at4(), '둘 다 아님|second|deducted|no_answer;no_record|답변을 잘못 읽음; 환자 기록과 다름|설명|완료');
+  part([{ item_id: F[4], final: '', pick: 'neither', reasons: ['no_record'], rev: 2 }]); eq('final: a reason without a verdict too', at4(), '둘 다 아님|||no_record|' + LB.no_record + '||일부');
+  part([{ item_id: F[4], final: 'deducted', pick: 'neither', reasons: ['no_record', 'no_answer'], text: '설명', rev: 3 }, { item_id: F[5], final: 'met', pick: 'neither', reasons: ['no_criterion'], rev: 1 }, { item_id: F[6], final: 'met', pick: 'first', prefer: 'first', reasons: ['record'], rev: 1 }]);
+  eq('final: neither, verdict and reasons', at4(), '둘 다 아님|second|deducted|no_answer;no_record|' + LB.no_answer + '; ' + LB.no_record + '|설명|완료');
   C.buildGcSummary();
   eq('final [2]: neither counts apart; the verdict still agrees with one rater', row(sum(2), r => r[0] === '전체').slice(1, 14).join('|'), '40|37|92.5%|1|2.5%|2|5%|38|95%|2|5%|2|5%');
   eq('final [3]: without the answers that follow neither', sum(3)[0].slice(1, 6).join('|'), '전체 37|%|첫 번째 AI를 따름 36|%|두 번째 AI를 따름 1');
   const no = k => row(sum('3-2'), r => r[0] === k).slice(1, 7).join('|');
-  eq('final [3-2]: why neither', [sum('3-2')[0].slice(1, 6).join('|'), no('환자 기록과 다름'), no('감점 기준이 모호함'), no('직접 적음 (GC_Final 의 Comment)')].join(' '), '전체 2|%|최종 판정이 첫 번째와 같음 1|%|최종 판정이 두 번째와 같음 1 1|50%|0|0%|1|100% 1|50%|1|100%|0|0% 1|50%|0|0%|1|100%');
+  eq('final [3-2]: why neither', [sum('3-2')[0].slice(1, 6).join('|'), no(LB.no_record), no(LB.no_criterion), no('직접 적음 (GC_Final 의 Comment)')].join(' '), '전체 2|%|최종 판정이 첫 번째와 같음 1|%|최종 판정이 두 번째와 같음 1 1|50%|0|0%|1|100% 1|50%|1|100%|0|0% 1|50%|0|0%|1|100%');
   eq('final [1]: per evaluator', row(sum(1), r => r[1] === 6).slice(1, 6).join('|'), '6|3|1|2|5');
 
   // the site on a backend deployed before (v10.2, v10.3): reasons and text arrive in the Comment column; the new backend splits them
   const old = who('평가자일곱'), cell = (r, k, v) => { const sh = env.SS.getSheetByName('GC_Final'), h = read(env.SS, 'GC_Final')[0]; sh.getRange(r, h.indexOf(k) + 1, 1, 1).setValues([[v]]); };
   send(old, 'C', [['P196', 3]]);
   const all = read(env.SS, 'GC_Final'), sc = all[0].indexOf('SessionId'), at = all.map((r, i) => r[sc] === old.sid ? i + 1 : 0).filter(Boolean);
-  const notes = ['[' + WHY[2][1] + ' · ' + WHY[6][1] + '] 첫 줄\n둘째 줄', '[대괄호로 시작한] 직접 쓴 이유', ''];
+  const notes = ['[' + LB.criterion + ' · ' + LB.clinical + '] 첫 줄\n둘째 줄', '[대괄호로 시작한] 직접 쓴 이유', ''];
   at.forEach((r, i) => { cell(r, 'BackendVersion', '2026-12-27.gc-backend-v10.2'); cell(r, 'Comment', notes[i]); ['PreferredRater', 'Reasons', 'ReasonCodes'].forEach(k => cell(r, k, '')); cell(r, 'Status', '완료'); });
   const oldRows = () => objs(env.SS, 'GC_Final').filter(r => r.SessionId === old.sid).map(full);
   C.buildGcSummary();
-  const want = ['첫 번째|first|met|exempt;strict|' + WHY[2][1] + '; ' + WHY[6][1] + '|첫 줄\n둘째 줄|완료', '첫 번째|first|met|||[대괄호로 시작한] 직접 쓴 이유|완료', '첫 번째|first|met||||일부'];
+  const want = ['첫 번째|first|met|criterion;clinical|' + LB.criterion + '; ' + LB.clinical + '|첫 줄\n둘째 줄|완료', '첫 번째|first|met|||[대괄호로 시작한] 직접 쓴 이유|완료', '첫 번째|first|met||||일부'];
   eq('final: rows of backend v10.2 are split into the new columns', JSON.stringify(oldRows()), JSON.stringify(want));
   C.buildGcSummary(); eq('final: splitting twice changes nothing', JSON.stringify(oldRows()), JSON.stringify(want));
-  const no3 = ['[둘 다 따르지 않음 · ' + C.GC_FINAL_WHY.no_guideline + '] 근거가 틀림', '[둘 다 따르지 않음] ', '[둘 다 따르지 않음 · ' + C.GC_FINAL_WHY.no_answer + '] '];
+  const no3 = ['[둘 다 따르지 않음 · ' + LB.no_guideline + '] 근거가 틀림', '[둘 다 따르지 않음] ', '[둘 다 따르지 않음 · ' + LB.no_answer + '] '];
   at.forEach((r, i) => { cell(r, 'BackendVersion', i ? '2026-12-27.gc-backend-v10.2' : '2026-12-30.gc-backend-v10.3'); cell(r, 'Comment', no3[i]); ['PreferredRater', 'Reasons', 'ReasonCodes'].concat(i === 2 ? ['FinalVerdict', 'FinalVerdict_code', 'AgreesWith'] : []).forEach(k => cell(r, k, '')); cell(r, 'Status', '완료'); });
-  C.buildGcSummary(); eq('final: neither in rows of an older backend', JSON.stringify(oldRows()), JSON.stringify(['둘 다 아님|first|met|no_guideline|가이드라인과 다름|근거가 틀림|완료', '둘 다 아님|first|met||||일부', '둘 다 아님|||no_answer|답변을 잘못 읽음||일부']));
+  C.buildGcSummary(); eq('final: neither in rows of an older backend', JSON.stringify(oldRows()), JSON.stringify(['둘 다 아님|first|met|no_guideline|' + LB.no_guideline + '|근거가 틀림|완료', '둘 다 아님|first|met||||일부', '둘 다 아님|||no_answer|' + LB.no_answer + '||일부']));
+
+  at.forEach((r, i) => { cell(r, 'BackendVersion', '2026-12-27.gc-backend-v10.2'); cell(r, 'Comment', ['[둘 다 따르지 않음 · 예전 말] 글', '[예전 말 · ' + LB.record + '] 글', '[둘 다 따르지 않음 · 예전 말] '][i]); ['PreferredRater', 'Reasons', 'ReasonCodes'].forEach(k => cell(r, k, '')); ['FinalVerdict', 'FinalVerdict_code', 'AgreesWith'].forEach((k, n) => cell(r, k, ['감점 없음', 'met', 'first'][n])); });
+  C.buildGcSummary(); eq('final: a label of an earlier list stays as text', JSON.stringify(oldRows()), JSON.stringify(['둘 다 아님|first|met|||[예전 말] 글|완료', '첫 번째|first|met|||[예전 말 · ' + LB.record + '] 글|완료', '둘 다 아님|first|met|||[예전 말] |완료']));
 
   // an answer of set v12 (sent late by a device): stored as it was, not counted
   const v12 = who('평가자여덟');

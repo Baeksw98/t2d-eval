@@ -4,7 +4,7 @@
  * renders (and the group position label) · types: Type A–D (picker, ?type=, cards, switching, hash, order of the items, finished notices) ·
  * resume: the question a new tab asks · backend: a real test session on the mock (tools/mock_gas_server.js) → GC_Final · old: a backend that rejects the action
  * keeps the answers on the device · popups: every pop-up of every item opens with its content and closes by ✕, outside, Esc and 「뒤로」 without leaving the item ·
- * partial: answers reach the server without 「다음」, also half answered; reasons: chips, free text, a change of the rater, neither rater + the right verdict, the backend before v10.4, a session of set v12; slow server; blocked storage · lose: two tabs on one judgment, two start screens, a finish not sent before a new start · tabs: two tabs merge · closed: without the flag the page is shut. Never run it on the live site. */
+ * partial: answers reach the server without 「다음」, also half answered; reasons: chips, free text, a change of the rater, neither rater + the right verdict, the backend before v10.5, a session of set v12; slow server; blocked storage · lose: two tabs on one judgment, two start screens, a finish not sent before a new start · tabs: two tabs merge · closed: without the flag the page is shut. Never run it on the live site. */
 const { chromium, devices } = require('playwright');
 const fs = require('fs'), path = require('path');
 const BASE = (process.argv[2] || 'http://localhost:8123').replace(/\/$/, ''), arg = k => (process.argv.find(a => a.startsWith('--' + k + '=')) || '').split('=')[1];
@@ -13,7 +13,8 @@ const RUNS = (arg('run') || 'preview,types,resume,all,popups,backend,partial,rea
 const INDEX = JSON.parse(fs.readFileSync(path.join(__dirname, '../gc/final/data/index.json')));
 const data = id => JSON.parse(fs.readFileSync(path.join(__dirname, '../gc/final/data', id + '.json')));
 const tyOf = id => INDEX.types.find(x => x.id === id), ptOf = id => INDEX.patients.find(x => x.id === id);
-const SIZES = { A: 25, B: 25, C: 25, D: 26 }, WHY = ['answer', 'criterion', 'exempt', 'record', 'guideline', 'clinical', 'strict'], NO = ['no_answer', 'no_criterion', 'no_exempt', 'no_record', 'no_guideline', 'no_clinical', 'no_strict', 'no_rubric'];
+const SIZES = { A: 25, B: 25, C: 25, D: 26 }, WHY = ['answer', 'criterion', 'record', 'guideline', 'clinical'], NO = WHY.map(k => 'no_' + k);
+const LB = Object.fromEntries([...fs.readFileSync(path.join(__dirname, '../gc/final/fin.js'), 'utf8').matchAll(/\['((?:no_)?[a-z]+)', '([^']+)', '[^']+'\]/g)].map(m => [m[1], m[2]]));
 // the order rule, on its own (not the builder's code): combinations from the fewest disagreements; ties: no combination (c 0) first, letter, number; inside one, question order
 function ordered(items) {
   const g = {}; items.forEach(x => (g[x.m + '|' + x.c] = g[x.m + '|' + x.c] || []).push(x));
@@ -96,9 +97,10 @@ const RUN = {
       }
     }
     // ✕, then 「뒤로」: exactly one screen back; ✕, then 「다음」
-    await jump(p, PTS[0], 2); await p.click('[data-act=next]'); await onItem(p, 3); await p.click('[data-act=crit]'); await p.click('dialog[open] [data-act=close]'); await sleep(60); await p.goBack(); await sleep(150);
-    ok('after ✕, 뒤로 goes to the item before', await p.evaluate(() => location.hash) === '#' + PTS[0] + '/2', await p.evaluate(() => location.hash));
-    await p.click('[data-act=record]'); await p.click('dialog[open] [data-act=close]'); await p.click('[data-act=next]'); await onItem(p, 3); await p.goBack(); await sleep(150); ok('✕, 다음, 뒤로', await p.evaluate(() => location.hash) === '#' + PTS[0] + '/2');
+    const P3 = PTS.find(x => ptOf(x).items.length > 2) || 'P029';
+    await jump(p, P3, 2); await p.click('[data-act=next]'); await onItem(p, 3); await p.click('[data-act=crit]'); await p.click('dialog[open] [data-act=close]'); await sleep(60); await p.goBack(); await sleep(150);
+    ok('after ✕, 뒤로 goes to the item before', await p.evaluate(() => location.hash) === '#' + P3 + '/2', await p.evaluate(() => location.hash));
+    await p.click('[data-act=record]'); await p.click('dialog[open] [data-act=close]'); await p.click('[data-act=next]'); await onItem(p, 3); await p.goBack(); await sleep(150); ok('✕, 다음, 뒤로', await p.evaluate(() => location.hash) === '#' + P3 + '/2');
     console.log('pop-ups opened: ' + n); ok('popups: no errors', !errs.length, errs);
   },
 
@@ -117,7 +119,7 @@ const RUN = {
     await p.click('#note'); await p.keyboard.type('쓰다 만 이유'); await row(x => x.Comment === '쓰다 만 이유' && x.Status === '완료' && !x.ReasonCodes, 'a typed reason alone, still typing: completed in the same row');
     ok('partial: nothing counted twice', (await rows('GC_Final', r => r.length === k + 1, 'one row per item')).length === k + 1);
     // the page closes right after a tap
-    await p.click('[data-act=why][data-v=clinical]'); await p.goto('about:blank'); await row(x => x.ReasonCodes === 'clinical' && x.Reasons === '임상적으로 타당함', 'the last tap before the page closes');
+    await p.click('[data-act=why][data-v=clinical]'); await p.goto('about:blank'); await row(x => x.ReasonCodes === 'clinical' && x.Reasons === LB.clinical, 'the last tap before the page closes');
     // a slow server: 마치기 while the last answer is on its way → FinishedAt still arrives
     await p.goto(BASE + '/gc/final/?test=1#' + id + '/' + (k + 1)); await onItem(p, k + 1); await p.route(/gc-exec/, async r => { await sleep(1500); r.continue(); });
     for (let i = k; i < I.length; i++) { await onItem(p, i + 1); await answer(p); if (i < I.length - 1) await nextItem(p); }
@@ -280,7 +282,7 @@ const RUN = {
     for (let i = 0; i < n; i++) { await onItem(p, i + 1); await p.waitForTimeout(i ? 120 : 1600); await answer(p); if (i === 1) await p.fill('#note', '=의견 "시험"'); await nextItem(p); }
     await p.waitForSelector('.gf-pc'); ok('patient finished notice', (await p.textContent('.notice.info')) === await tt(p, 'gf.list.done', { p: 'P054' })); ok('done mark', (await p.$$('.gf-st.done')).length === 1); await p.waitForFunction(k => { const s = JSON.parse(localStorage.getItem(k)); return Object.values(s.pt.P054.j).every(j => j.sent === j.rev); }, KEY, { timeout: 15000 });
     await p.waitForTimeout(600); let s = await sheets(p), sid = await p.evaluate(k => JSON.parse(localStorage.getItem(k)).session_id, KEY), R = table(s.GC_Final).filter(r => r.SessionId === sid);
-    ok('one row per item', R.length === n && new Set(R.map(r => r.ItemId)).size === n, R.length); ok('the verdict of the followed rater', R.every(r => r.PreferredRater === '두 번째' && r.AgreesWith === 'second' && r.FinalVerdict_code === data('P054').items.find(x => x.id === r.ItemId).r[1].v)); ok('reason', R.every(r => r.ReasonCodes === 'criterion' && r.Reasons === '감점 기준에 맞음' && r.Status === '완료'));
+    ok('one row per item', R.length === n && new Set(R.map(r => r.ItemId)).size === n, R.length); ok('the verdict of the followed rater', R.every(r => r.PreferredRater === '두 번째' && r.AgreesWith === 'second' && r.FinalVerdict_code === data('P054').items.find(x => x.id === r.ItemId).r[1].v)); ok('reason', R.every(r => r.ReasonCodes === 'criterion' && r.Reasons === LB.criterion && r.Status === '완료'));
     ok('comment', R.some(r => r.Comment === '=의견 "시험"'), R.map(r => r.Comment)); ok('time', R.every(r => r.ActiveSec !== '' && r.ActiveSec >= 0.1), R.map(r => r.ActiveSec)); ok('time up to the answer', R.some(r => r.ActiveSec >= 1.5));
     F = table(s.GC_FinalPatients).filter(r => r.SessionId === sid); ok('Type column', R.every(r => r.Type === 'D') && F[0].Type === 'D', [R[0] && R[0].Type, F[0] && F[0].Type]); ok('patient row', F.length === 1 && F[0].Patient === 'P054' && F[0].ItemsDone === n && !!F[0].FinishedAt, F); ok('other GC sheets untouched', !table(s.GC_Judgments).some(r => r.SessionId === sid) && !table(s.GC_Sessions).some(r => r.SessionId === sid));
     await p.goto(BASE + '/gc/final/?test=1#P054/1'); await p.reload(); await p.waitForSelector('#final'); await p.click('[data-act=pick][data-v=first]'); await p.waitForTimeout(2500);
@@ -307,9 +309,9 @@ const RUN = {
     const on = p => p.$$eval('[data-act=why][aria-pressed=true]', l => l.map(b => b.dataset.v).join());
     const p = await page(br, phone, errs); await begin(p, '?test=1', 'C'); const sid = (await st(p)).session_id; await jump(p, id, 1);
     await p.click('[data-act=pick][data-v=second]'); const head = await p.textContent('#whyL'); ok('reasons: the question names the rater', head === await tt(p, 'gf.f.why', { r: await tt(p, 'gf.r.2') }), head);
-    const seen = q => q.$$eval('[data-act=why]', l => l.filter(b => b.offsetParent).map(b => b.dataset.v).join()); ok('reasons: seven, in their order', await seen(p) === WHY.join(), await seen(p));
-    await p.click('[data-act=why][data-v=strict]'); await p.click('[data-act=why][data-v=answer]'); await p.click('[data-act=why][data-v=record]'); await p.click('[data-act=why][data-v=record]'); await p.fill('#note', '목록에 없는 이유\n둘째 줄');
-    await row(p, sid, r => r.PreferredRater === '두 번째' && r.FinalVerdict_code === X.r[1].v && r.ReasonCodes === 'answer;strict' && r.Comment === '목록에 없는 이유\n둘째 줄' && r.Status === '완료', 'several chips, one taken back, and a typed one'); ok('reasons: marked on the screen', await on(p) === 'answer,strict', await on(p));
+    const seen = q => q.$$eval('[data-act=why]', l => l.filter(b => b.offsetParent).map(b => b.dataset.v).join()); ok('reasons: five, in their order', await seen(p) === WHY.join(), await seen(p));
+    await p.click('[data-act=why][data-v=clinical]'); await p.click('[data-act=why][data-v=answer]'); await p.click('[data-act=why][data-v=record]'); await p.click('[data-act=why][data-v=record]'); await p.fill('#note', '목록에 없는 이유\n둘째 줄');
+    await row(p, sid, r => r.PreferredRater === '두 번째' && r.FinalVerdict_code === X.r[1].v && r.ReasonCodes === 'answer;clinical' && r.Comment === '목록에 없는 이유\n둘째 줄' && r.Status === '완료', 'several chips, one taken back, and a typed one'); ok('reasons: marked on the screen', await on(p) === 'answer,clinical', await on(p));
     await p.click('[data-act=pick][data-v=first]'); ok('reasons: another rater clears the chips, not the text', await on(p) === '' && await p.inputValue('#note') === '목록에 없는 이유\n둘째 줄' && (await p.textContent('#whyL')) === await tt(p, 'gf.f.why', { r: await tt(p, 'gf.r.1') }));
     await row(p, sid, r => r.PreferredRater === '첫 번째' && r.FinalVerdict_code === X.r[0].v && r.ReasonCodes === '' && r.Changes === 1, 'the change reaches the server');
     await p.fill('#note', '   '); await sleep(1300); await p.click('[data-act=next]'); ok('reasons: blanks are no reason', (await p.textContent('#err2')).length > 5 && p.url().endsWith('/1')); await p.click('[data-act=why][data-v=guideline]'); ok('reasons: the message goes away', !(await p.textContent('#err2')));
@@ -321,16 +323,16 @@ const RUN = {
     await p.click('[data-act=why][data-v=no_guideline]'); await p.click('[data-act=next]'); ok('neither: 다음 asks for the verdict', (await p.textContent('#err3')).length > 5 && !(await p.textContent('#err2')) && p.url().endsWith('/1'));
     await row(p, sid, r => r.ReasonCodes === 'no_guideline' && !r.FinalVerdict_code && r.Status === '일부', 'neither with a reason but no verdict is half');
     await p.click('[data-act=final][data-v=' + fv + ']'); ok('neither: the message goes away', !(await p.textContent('#err3'))); await p.fill('#note', '근거가 지침과 다름');
-    await row(p, sid, r => r.PreferredRater === '둘 다 아님' && r.FinalVerdict_code === fv && r.AgreesWith === 'second' && r.Reasons === '가이드라인과 다름' && r.Comment === '근거가 지침과 다름' && r.Status === '완료', 'neither, verdict and reasons');
+    await row(p, sid, r => r.PreferredRater === '둘 다 아님' && r.FinalVerdict_code === fv && r.AgreesWith === 'second' && r.Reasons === LB.no_guideline && r.Comment === '근거가 지침과 다름' && r.Status === '완료', 'neither, verdict and reasons');
     await p.reload(); await onItem(p, 1); ok('neither: there after a reload', await p.getAttribute('[data-act=pick][data-v=neither]', 'aria-checked') === 'true' && await p.getAttribute('[data-act=final][data-v=' + fv + ']', 'aria-checked') === 'true' && await on(p) === 'no_guideline' && await seen(p) === NO.join() && await p.inputValue('#note') === '근거가 지침과 다름');
     await p.click('[data-act=final][data-v=' + other(fv) + ']'); await row(p, sid, r => r.FinalVerdict_code === other(fv) && r.AgreesWith === 'first' && r.PreferredRater === '둘 다 아님' && r.ReasonCodes === 'no_guideline', 'the other verdict keeps the reasons');
     await nextItem(p); await p.goBack(); await onItem(p, 1); await p.click('[data-act=pick][data-v=second]'); ok('neither → a rater: his verdict, his reasons', !(await p.isVisible('#verBox')) && await seen(p) === WHY.join() && await on(p) === ''); await row(p, sid, r => r.PreferredRater === '두 번째' && r.FinalVerdict_code === X.r[1].v && !r.ReasonCodes && r.Comment === '근거가 지침과 다름', 'back to a rater'); await p.context().close();
-    // the site on the backend that is deployed before v10.4: reasons and text in one line in Comment
+    // the site on the backend that is deployed before v10.5: reasons and text in one line in Comment
     const o = await page(br, phone, errs); let sent = []; await o.route(/gc-exec/, async r => { const b = r.request().postData(); if (b) sent.push(JSON.parse(b)); r.fulfill({ contentType: 'application/json', body: '{"ok":true,"final_saved":1,"backend":"2026-12-27.gc-backend-v10.2"}' }); });
-    await begin(o, '?test=1', 'C'); await jump(o, id, 1); await o.click('[data-act=pick][data-v=first]'); await o.click('[data-act=why][data-v=exempt]'); await o.click('[data-act=why][data-v=clinical]'); await o.fill('#note', '직접'); await sleep(2600);
-    const last = sent.flatMap(b => b.items || []).pop(); ok('reasons: v10.2 gets them in the note', last && last.note === '[감점 예외를 맞게 봄 · 임상적으로 타당함] 직접' && last.text === '직접' && last.reasons.join() === 'exempt,clinical' && last.prefer === 'first' && last.pick === 'first' && last.final === X.r[0].v, last);
+    await begin(o, '?test=1', 'C'); await jump(o, id, 1); await o.click('[data-act=pick][data-v=first]'); await o.click('[data-act=why][data-v=criterion]'); await o.click('[data-act=why][data-v=clinical]'); await o.fill('#note', '직접'); await sleep(2600);
+    const last = sent.flatMap(b => b.items || []).pop(); ok('reasons: v10.2 gets them in the note', last && last.note === `[${LB.criterion} · ${LB.clinical}] 직접` && last.text === '직접' && last.reasons.join() === 'criterion,clinical' && last.prefer === 'first' && last.pick === 'first' && last.final === X.r[0].v, last);
     await o.click('[data-act=pick][data-v=neither]'); await o.click('[data-act=final][data-v=met]'); await o.click('[data-act=why][data-v=no_record]'); await sleep(2600);
-    const l2 = sent.flatMap(b => b.items || []).pop(); ok('neither: an older backend gets it in the note, without prefer', l2 && l2.note === '[둘 다 따르지 않음 · 환자 기록과 다름] 직접' && l2.pick === 'neither' && l2.prefer === undefined && l2.final === 'met', l2);
+    const l2 = sent.flatMap(b => b.items || []).pop(); ok('neither: an older backend gets it in the note, without prefer', l2 && l2.note === `[둘 다 따르지 않음 · ${LB.no_record}] 직접` && l2.pick === 'neither' && l2.prefer === undefined && l2.final === 'met', l2);
     ok('reasons: v10.2 counts as delivered', await o.evaluate(k => Object.values(JSON.parse(localStorage.getItem(k)).pt).every(q => Object.values(q.j).every(j => !j.rev || j.sent === j.rev)), KEY)); await o.context().close();
     // a session of set v12 on this device: its unsent answers are sent, the page starts anew
     const v = await page(br, phone, errs), old = '11111111-2222-4333-8444-' + String(Date.now()).slice(-12); await v.goto(BASE + '/gc/final/?test=1'); await v.waitForSelector('input[name=elig]');
