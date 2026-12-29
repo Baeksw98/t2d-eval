@@ -341,7 +341,7 @@ const RUN = {
     ok('two tabs keep both answers', await a.evaluate(k => { const s = JSON.parse(localStorage.getItem(k)); return ['P029', 'P054'].every(x => Object.values(s.pt[x].j).some(j => j.ok)); }, PKEY));
     await b.goto(BASE + '/gc/final/?preview=1#'); await b.waitForSelector('.gf-pc'); await b.click('[data-act=restart]'); await b.click('[data-act=restartYes]'); await a.waitForSelector('input[name=elig]'); ok('new start in one tab ends the other', await a.evaluate(k => localStorage.getItem(k) === null, PKEY)); ok('no errors', !errs.length, errs); await a.context().close();
   },
-  async closed(br) { const p = await page(br, {}, []); await p.goto(BASE + '/gc/final/'); await p.waitForSelector('main a.btn'); ok('closed without the flag', !(await p.$('input'))); await p.context().close(); }
+  async closed(br) { const p = await page(br, {}, []); await p.route('**/assets/features.js*', async r => { const res = await r.fetch(); r.fulfill({ response: res, body: (await res.text()).replace('gc_final: true', 'gc_final: false') }); }); await p.goto(BASE + '/gc/final/'); await p.waitForSelector('main a.btn'); ok('closed without the flag', !(await p.$('input'))); await p.context().close(); }
 };
 (async () => {
   const br = await chromium.launch(); if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });

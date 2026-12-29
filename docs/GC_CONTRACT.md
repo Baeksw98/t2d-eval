@@ -1826,7 +1826,9 @@ headers, resets G-codes and Part sequence counters, and rebuilds the GC summary 
 PI: 12 patients = 12 Parts; the evaluator just picks a patient, first sees all of that patient's material, then gives the final decision
 on what the AI raters scored; only the major / minor disagreements. Own page and code: `/gc/` (`gc.js`, set v11) is not changed.
 
-- **Status:** `T2D_FEATURES.gc_final` = `false` → the page is shut except `?preview=1` (sends nothing, own storage key) and `?test=1` (IsTest).
+- **Status: open since 2026-12-30 (KST)** with backend v10.2 (`T2D_FEATURES.gc_final` = `true`). From now on the data, item ids and Types are
+  fixed: never rebuild `gc/final/data/**` with other items. With the flag `false` the page is shut except `?preview=1` (sends nothing, own
+  storage key) and `?test=1` (IsTest).
   `/gc/?preview=v12` opens the preview.
 - **Data:** `python3 tools/build_gc_final.py <source dir>` → `gc/final/data/index.json` + `<P>.json`. The source documents name the CDSS
   models and are **not in the repository**; neither is the letter → model table (`--mapping OUT.csv`, study team only). The documents hold
@@ -1842,7 +1844,9 @@ on what the AI raters scored; only the major / minor disagreements. Own page and
   reader in `cases/expert/gc_final_minor.json`; the study team should spot-check them). Left out 264, typed by the second rater's own
   labels: `criterion` 123 (condition misread or the wrong one chosen) · `misread` 66 (the answer misread, not decisive) · `evidence` 51
   (wrong evidence number or quote) · `record` 18 (the record misread, not decisive) · `label` 6 (only the name of the deduction type).
-  They keep the verdict that both raters reached independently. Reports must say so: "both AIs agree" is not a physician's verdict, and an
+  They keep the verdict that both raters reached independently (checked for all 264: first rater = second rater's independent first scoring =
+  its final verdict). The number 53 was not set beforehand; it is what the criteria give, and the list was fixed before the first human
+  judgment. Reports must say so: "both AIs agree" is not a physician's verdict, and an
   error both share stays unseen. `--minors OUT.csv` writes the type of all 317 (study team); `--all-minors` builds without the selection.
 - **Types A–F** (PI 2026-12-27 「6개 Type … 환자가 각 type 별로 2명씩」; `TYPES` in the build, `types` in `index.json`): A P014 + P004 (26 items) ·
   B P006 + P011 (24) · C P194 + P010 (27) · D P054 + P020 (29) · E P029 + P027 (25) · F P196 + P051 (23). The most even pairing: of all

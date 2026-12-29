@@ -12,7 +12,7 @@
  *
  * To open an area later: set its flag to true (one line) and push. Nothing else needs to change.
  */
-window.T2D_FEATURES = window.T2D_FEATURES || { gc: true, gc_pilot: false, gc_final: false, about: false };   // gc_final = /gc/final/ (set v12, patient-wise final decision): true opens it without ?preview=1; gc opened 2026-12-02 (set v3); pilot Parts closed 2026-12-05 (set v7)
+window.T2D_FEATURES = window.T2D_FEATURES || { gc: true, gc_pilot: false, gc_final: true, about: false };   // gc_final = /gc/final/ (set v12, patient-wise final decision), opened 2026-12-30 with backend v10.2: the GC card and /gc/ lead there; gc opened 2026-12-02 (set v3); pilot Parts closed 2026-12-05 (set v7)
 
 (function () {
   'use strict';

@@ -38,6 +38,8 @@ const RUNS = {
 
 async function open(browser, R) {
   const ctx = await browser.newContext({ viewport: { width: R.w, height: R.h }, deviceScaleFactor: 1, colorScheme: R.theme });
+  // set v12 is open since 2026-12-30 (gc_final: /gc/ leads to /gc/final/): a v11 session can only be started with the flag off
+  if (R.real) await ctx.route('**/assets/features.js*', async r => { const res = await r.fetch(); r.fulfill({ response: res, body: (await res.text()).replace('gc_final: true', 'gc_final: false') }); });
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', e => errs.push('pageerror ' + e.message));

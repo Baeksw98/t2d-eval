@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* Opening set v12 (T2D_FEATURES.gc_final: false → true): the wiring from /gc/ (set v11), the landing page and the QR pages to /gc/final/.
  *   node tools/e2e_gc_open.js <mock url> [--run=name,…] [--shots=dir]        mock: node tools/mock_gas_server.js (gc_set v11)
- * The flag is switched ON in the browser only (assets/features.js is rewritten by page routing); never run it on the live site.
+ * The flag is set in the browser only (assets/features.js is rewritten by page routing: on, or off to start a v11 session); never run it on the live site.
  * Runs: redirect  landing card, /gc/ with nothing stored → final (params kept, part/resume dropped), ?preview=v11 stays, back button
  *       banner    a final session: 이어서 하기 / 처음부터 다시 (?resume=1 / ?restart=1), finished Type, its unsent answers, 390 px + desktop, KO + EN
  *       go        a v11 session in progress: asked first; 이어서 하기 finishes it on v11; then the done state through ?restart=1
@@ -30,11 +30,17 @@ function qrLib() {
   if (QRLIB === null) try { QRLIB = execFileSync('curl', ['-sf', '-m', '15', 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js']).toString(); } catch (_) { QRLIB = ''; }
   return QRLIB;
 }
+/** T2D_FEATURES.gc_final as the browser sees it, whatever the file says */
+const flag = (ctx, on) => ctx.route('**/assets/features.js*', async r => {
+  const res = await r.fetch(), body = await res.text(), re = /gc_final: (true|false)/;
+  if (!re.test(body)) throw new Error('no gc_final in features.js');
+  r.fulfill({ response: res, body: body.replace(re, 'gc_final: ' + on) });
+});
 async function open(br, opt, o = {}) {
   const ctx = await br.newContext(opt), errs = [], net = { block: false, sent: [] };
   ctx.setDefaultTimeout(8000);
   await ctx.route(/jsdelivr/, r => /qrcode/.test(r.request().url()) && qrLib() ? r.fulfill({ contentType: 'application/javascript', body: qrLib() }) : r.fulfill({ contentType: /\.css/.test(r.request().url()) ? 'text/css' : 'application/javascript', body: '' }));
-  if (!o.off) await ctx.route('**/assets/features.js*', async r => { const res = await r.fetch(), body = await res.text(); if (!/gc_final: false/.test(body) && !/gc_final: true/.test(body)) throw new Error('no gc_final in features.js'); r.fulfill({ response: res, body: body.replace('gc_final: false', 'gc_final: true') }); });
+  await flag(ctx, !o.off);
   await ctx.route(/\/gc-exec/, r => net.block ? r.abort() : r.continue());
   await ctx.addInitScript(() => { navigator.sendBeacon = () => true; });   // a beacon would pass the block
   ctx.on('response', async res => {   // every POST the backend accepted, by msg_id
@@ -73,7 +79,7 @@ const gcState = p => p.evaluate(() => { const a = window.__GC_APP__, s = a.state
 async function v11(R, q, answers) {
   const p = R.page;
   // a start screen is only reachable while the flag is off: start the session as today's visitor did, then switch the flag on
-  await R.ctx.unroute('**/assets/features.js*');
+  await R.ctx.unroute('**/assets/features.js*'); await flag(R.ctx, false);
   await p.goto(BASE + '/gc/?src=e2e' + (q || ''));
   await p.click('[data-elig="yes"]'); await p.fill('#evName', 'E2E 검증자');
   const fields = await p.$$eval('#profileFields .seg[data-field]', els => els.map(e => e.getAttribute('data-field')));
@@ -89,9 +95,7 @@ async function v11(R, q, answers) {
   await flagOn(R);
   return gcState(p);
 }
-async function flagOn(R) {
-  await R.ctx.route('**/assets/features.js*', async r => { const res = await r.fetch(); r.fulfill({ response: res, body: (await res.text()).replace('gc_final: false', 'gc_final: true') }); });
-}
+const flagOn = async R => { await R.ctx.unroute('**/assets/features.js*'); await flag(R.ctx, true); };
 async function pickGo(p, k) { await sleep(450); await p.click('[data-pick="' + k + '"]'); await sleep(120); await p.click('#dock [data-act="next"]'); await sleep(700); }
 async function answerItem(p) { await p.click('#gcQ1 [data-q1="1"]'); await p.click('#gcQ2 [data-q2="1"]'); await sleep(150); }
 async function finishPart(p) {

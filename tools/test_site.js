@@ -44,6 +44,9 @@ const SITE_PAGES = ['/', '/about/', '/qr/', '/qr/main/', '/qr/ca/', '/qr/gc/'];
     // stub the evaluation apps (only /ca/ and /gc/ at the site root — not /qr/ca/)
     await ctx.route(u => /^\/(ca|gc)\/$/.test(new URL(u).pathname), r => r.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>stub</title>stub' }));
     await ctx.route(/script\.google(usercontent)?\.com/, r => r.abort());
+    // v11: the wiring of the earlier GC validation (set v11: card hint, Part texts of the QR pages) = the flag gc_final off;
+    // since 2026-12-30 the site has it on (final decision, set v12): tools/e2e_gc_open.js
+    if (opts.v11) await ctx.route('**/assets/features.js*', async r => { const res = await r.fetch(); r.fulfill({ response: res, body: (await res.text()).replace('gc_final: true', 'gc_final: false') }); });
     if (opts.seed) await ctx.addInitScript(s => { localStorage.clear(); for (const k in s) localStorage.setItem(k, typeof s[k] === 'string' ? s[k] : JSON.stringify(s[k])); }, opts.seed);
     return ctx;
   };
@@ -244,7 +247,7 @@ const SITE_PAGES = ['/', '/about/', '/qr/', '/qr/main/', '/qr/ca/', '/qr/gc/'];
     'gc-draft-old-orphans': ['Part B 준비됨'], 'gc-draft-old-en': ['Part B ready', 'saved'] };
   for (const [name, seed, want] of scen) {
     for (const w of (name === 'both' ? [390, 1440] : [390])) {
-      const c = await mk({ seed, w });
+      const c = await mk({ seed, w, v11: true });
       const p = await c.newPage();
       const errs = watch(p);
       await p.goto(base + '/?src=qr', { waitUntil: 'networkidle' });
@@ -412,7 +415,7 @@ const SITE_PAGES = ['/', '/about/', '/qr/', '/qr/main/', '/qr/ca/', '/qr/gc/'];
   }
   // --- QR print outputs stay Korean unless ?lang=en (the visitor's saved choice is untouched) ---
   {
-    const c = await mk({ seed: { 't2d:lang': 'en' }, locale: 'en-US' });
+    const c = await mk({ seed: { 't2d:lang': 'en' }, locale: 'en-US', v11: true });
     const p = await c.newPage();
     const errs = watch(p);
     await p.goto(base + '/qr/ca/?mode=poster', { waitUntil: 'networkidle' });
@@ -457,7 +460,7 @@ const SITE_PAGES = ['/', '/about/', '/qr/', '/qr/main/', '/qr/ca/', '/qr/gc/'];
   }
   // --- active case set (data/design.js → window.T2D_DESIGN): landing times, About set line, QR times and Types ---
   {
-    const c = await mk();
+    const c = await mk({ v11: true });
     const p = await c.newPage();
     const errs = watch(p);
     await p.goto(base + '/', { waitUntil: 'networkidle' });
