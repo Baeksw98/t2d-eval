@@ -1912,7 +1912,7 @@ physician chose 감점 / 감점 없음, and for minors whose basis is right) end
   the answer, so an older backend (`bad request`) leaves everything on the device.
 - **Pop-ups** (record, regimen, whole answer, criterion, terms, clauses): close by ✕, a tap outside, Esc or 「뒤로」 — the back button closes only the
   top pop-up (history entry `{dlg: n}`) and the item stays at its scroll position; the page behind does not scroll.
-- **Backend v10.5** (`2026-12-30.gc-backend-v10.5`; v10.2 deployed 2026-12-30 05:40 KST, v10.3 and v10.4 never deployed; `gas/gc/gc_final.gs`, action `gc_final`): `GC_Final` (session × item,
+- **Backend v10.5** (`2026-12-30.gc-backend-v10.5`; deployed 2026-12-30 about 22:30 KST, before it v10.2 from 05:40 KST; v10.3 and v10.4 never deployed; `gas/gc/gc_final.gs`, action `gc_final`): `GC_Final` (session × item,
   upsert, a lower `Rev` is ignored, a late request never blanks `FinishedAt`; `ActiveSec` = until the last change of the answer; `Status` 완료 / 일부 =
   no reason or no verdict yet; **right-end columns `PreferredRater` 첫 번째 / 두 번째 / 둘 다 아님, `Reasons` labels, `ReasonCodes`**, `Comment` = the typed reason only),
   `GC_FinalPatients` (session × patient: material time, done / total, finished), `GC_FinalSummary` (built with `buildGcSummary`; only `GC_FINAL_SET`
@@ -1925,7 +1925,7 @@ physician chose 감점 / 감점 없음, and for minors whose basis is right) end
 - **Limits:** only major disagreements are judged, so the summary's shares are not the accuracy of the AI rating, and errors both AIs share stay
   unseen. The second AI rater saw and criticised the first one's rating and always stands second, so a preference for it may partly be an order /
   last-word effect (not counterbalanced). P011 / P051 have the same record as CA set v4 but newer CDSS answers.
-- **Paste v10.5** (any time; no answer is lost before it): `gas/GcCode.gs` 전체 바꾸기 → 저장 → `setup()` → 배포 관리 → ✏️ → 새 버전 (same `/exec`) → it shows
+- **Pasting a new backend** (done for v10.5 on 2026-12-30; no answer is lost before a paste): `gas/GcCode.gs` 전체 바꾸기 → 저장 → `setup()` → 배포 관리 → ✏️ → 새 버전 (same `/exec`) → it shows
   `2026-12-30.gc-backend-v10.5`. The flag `gc_final` alone switches the site: the landing card's text, `/gc/` → `/gc/final/`
   (query kept, `part` dropped), the landing banner, the QR pages (Types A–D, `.fin` texts; the QR images stay valid). A v11 session in
   progress may still be finished on `/gc/`; its unsent answers are sent before the browser moves on (`gc.js` `toFinal`).
