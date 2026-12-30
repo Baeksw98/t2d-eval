@@ -540,13 +540,14 @@
   landing/QR/About show the live GC times.
 
 - **GC set v13 = patient-wise final decision (OPEN since 2026-12-30 KST; `docs/GC_CONTRACT.md` "Final decision — set v13"):** own page
-  `/gc/final/` (`fin.js`, `fin.css`, `i18n.js`, `data/`, app `gc-final-v2.2`). The landing GC card and `/gc/` lead there; `/gc/` (set v11) only finishes sessions
+  `/gc/final/` (`fin.js`, `fin.css`, `i18n.js`, `data/`, app `gc-final-v2.3`). The landing GC card and `/gc/` lead there; `/gc/` (set v11) only finishes sessions
   already in progress. Three patients per Type → record + 4 CDSS answers → per item **the 101 major disagreements of the two AI raters only** (PI 2026-12-30; no
   minors — v12, 154 items, was open for some hours and got no real answer): **whose opinion, verdict and reasoning together, the physician follows** (첫 번째 / 두 번째 AI 채점자: final verdict =
   that rater's; or 「둘 다 따르지 않음 — 판정은 맞아도 근거가 틀린 경우」: the physician picks the right verdict, PI 2026-12-30) and **why** (five chips — 답변·처방 / 감점 기준 / 환자 기록 / 가이드라인 권고 / 실제 진료 —, the same five as 「근거의 문제점」 for neither, several, + free text; at least one of them needed; codes and labels in `WHY` = `GC_FINAL_WHY` never change once
   answers exist; final wording of 2026-12-30, tried on all 101 items: contract "How the list was fixed"). **Types A–D: one evaluator = one Type = 3 patients, 25–26 items** (PI 2026-12-30; A P029+P004+P010 25 ·
   B P006+P194+P051 25 · C P196+P020+P027 25 · D P014+P054+P011 26; a most even grouping); inside a patient the medication combinations come from the fewest disagreements to
-  the most. Link `?type=A`. `T2D_FEATURES.gc_final: true`; preview `/gc/final/?preview=1`, test `?test=1`. The flag switches the whole site (landing card,
+  the most. Link `?type=A`. The list shows only the chosen Type;
+  after its last patient the page asks 「다른 Type도 평가하시겠습니까?」 (PI 2026-12-30, contract "Other Types"). `T2D_FEATURES.gc_final: true`; preview `/gc/final/?preview=1`, test `?test=1`. The flag switches the whole site (landing card,
   `/gc/` → `/gc/final/`, QR texts).
   **Once a real answer is stored, items, ids and Types are fixed — never rebuild the data with other items.** **Every tap and text is collected without a submit, half
   answers too** (`complete`, sheet column `Status` 완료 / 일부). Backend: **v10.2 is deployed** (2026-12-30 05:40 KST) and stores the reasons in `Comment` as

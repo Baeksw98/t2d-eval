@@ -10,7 +10,7 @@
 (function () {
   'use strict';
   var W = window, D = document, T2D = W.T2D, CFG = W.GC_CONFIG, t = T2D.t;
-  var APP = '2026-12-30.gc-final-v2.2', INSTRUMENT = 'GC final decision v13.2 (one Type = 3 patients; record + 4 CDSS answers; per major disagreement of the two AI raters: whose opinion, verdict and reasoning together, the physician follows = the final verdict, or neither + the right verdict; and why: reason chips + free text; medication combinations from the fewest disagreements to the most)';
+  var APP = '2026-12-30.gc-final-v2.3', INSTRUMENT = 'GC final decision v13.2 (one Type = 3 patients; record + 4 CDSS answers; per major disagreement of the two AI raters: whose opinion, verdict and reasoning together, the physician follows = the final verdict, or neither + the right verdict; and why: reason chips + free text; medication combinations from the fewest disagreements to the most)';
   // why this rater · what is wrong in the reasoning when neither is followed (no_…): [code, stored label, EN label]. Codes and stored labels never change (GC_FINAL_WHY in gas/gc/gc_final.gs, tools/test_gc.js)
   // The same five parts of a rating in both lists, in the order of the screen: answer and regimen → criterion (with its exemptions) → record → guideline → practice
   var WHY = [['answer', '답변·처방을 정확히 읽음', 'Reads the answer and regimen correctly'], ['criterion', '감점 기준을 정확히 적용함', 'Applies the criterion correctly'],
@@ -22,7 +22,7 @@
   var PREVIEW = Q.has('preview'), TEST = Q.get('test') === '1';
   var KEY = PREVIEW ? 'gc:final:preview:v1' : 'gc:final:v1', QKEY = 'gc:final:unsent:v1';
   var elMain = D.getElementById('main'), elBar = D.getElementById('bar'), elTop = D.getElementById('topProgress'), elFill = D.getElementById('progressFill');
-  var INDEX = null, DATA = {}, S = null, notice = '', SKEY = 'gc:final:open', draft = blank(), sendFailed = false, tick = null;
+  var INDEX = null, DATA = {}, S = null, notice = '', askMore = false, SKEY = 'gc:final:open', draft = blank(), sendFailed = false, tick = null;
 
   // ---------- helpers ----------
   function blank() { return { name: '', fields: {}, elig: '', consent: false, type: (/^[a-f]$/i.exec(Q.get('type') || '') || [''])[0].toUpperCase() }; }
@@ -103,6 +103,7 @@
   }
   function tyN(ty) { return ty.patients.reduce(function (a, p) { return a + nDone(p); }, 0); }
   function tyDone(ty) { return ty.patients.every(isDone); }
+  function tyBegun(ty) { return ty.patients.some(function (p) { return S.pt[p]; }); }
   function isDone(id) { return !!(S.pt[id] && S.pt[id].finished_at) && nDone(id) === ptOf(id).items.length; }
 
   // ---------- sending ----------
@@ -393,6 +394,16 @@
   }
 
   function unsentHTML() { var n = unsent().length + (get(QKEY) || []).length; return sendFailed && n && !PREVIEW ? '<p class="notice">' + esc(t('gf.list.unsent', { n: n })) + '</p>' : ''; }
+  // 고른 Type 의 환자만 보인다. 다른 Type 은 이 Type 을 마친 뒤 물어보고 보여 준다 (PI 2026-12-30). 이미 하던 다른 Type 이 있으면 그것만 보여 준다: 잃어버리지 않게
+  function typesHTML(l) {
+    return '<div class="gf-types">' + l.map(function (x) { var n = tyN(x); return typeBtn(x, 'toType', '', false, tyDone(x) ? '✓ ' + t('gf.list.st.done') : n ? n + '/' + x.items : t('gf.type.n', { n: x.items })); }).join('') + '</div>';
+  }
+  function others(ty) { return INDEX.types.filter(function (x) { return x !== ty; }); }
+  function othersHTML(ty) {
+    var o = others(ty), all = o.every(tyDone) && tyDone(ty), l = all ? o : o.filter(function (x) { return tyBegun(x) && !tyDone(x); });
+    return (l.length ? '<section class="gf-others"><h2>' + esc(t(all ? 'gf.type.other' : 'gf.type.begun')) + '</h2>' + typesHTML(l) + '</section>' : '') +
+      (tyDone(ty) && !all ? '<div class="gf-btns gf-more">' + btn('more', esc(t('gf.more.y')), 'btn-ghost') + '</div>' : '');
+  }
   function listHTML() {
     var ty = tyOf(S.type), ps = ty.patients.map(ptOf);
     var stat = function (p) {
@@ -407,9 +418,7 @@
           '<span class="gf-pc-m">HbA1c ' + esc(p.hba1c) + (cx.length ? ' · ' + esc(cx.join(' · ')) : '') + '</span>' +
           '<span class="gf-pc-m">' + esc(t('gf.type.n', { n: p.items.length })) + '</span>' +
           (S.pt[p.id] ? '<span class="gf-pb"><i style="width:' + Math.round(100 * nDone(p.id) / p.items.length) + '%"></i></span>' : '') + '</a>';
-      }).join('') + '</div><section class="gf-others"><h2>' + esc(t('gf.type.other')) + '</h2><div class="gf-types">' + INDEX.types.filter(function (x) { return x !== ty; }).map(function (x) {
-        var n = tyN(x); return typeBtn(x, 'toType', '', false, tyDone(x) ? '✓ ' + t('gf.list.st.done') : n ? n + '/' + x.items : t('gf.type.n', { n: x.items }));
-      }).join('') + '</div></section><p class="gf-who small muted">' + esc(t('gf.list.who')) + ' · ' + esc(S.evaluator.name) + ' <button type="button" class="gf-link" data-act="restart">' + esc(t('gf.list.new')) + '</button></p>';
+      }).join('') + '</div>' + othersHTML(ty) + '<p class="gf-who small muted">' + esc(t('gf.list.who')) + ' · ' + esc(S.evaluator.name) + ' <button type="button" class="gf-link" data-act="restart">' + esc(t('gf.list.new')) + '</button></p>';
   }
 
   function materialHTML(d, k) {
@@ -454,9 +463,11 @@
     if (!S) { top(''); bar(''); show(introHTML()); return; }
     var m = /^#(P\d{3})(?:\/(\d+))?$/.exec(location.hash), id = m && ptOf(m[1]) ? m[1] : null;
     if (!id) {
-      top(''); bar(''); show(listHTML()); notice = ''; flush(); return;
+      top(''); bar(''); show(listHTML()); notice = ''; flush();
+      if (askMore) { askMore = false; dialog(esc(t('gf.more.t', { t: S.type })), '<p>' + esc(t('gf.more.q')) + '</p><div class="gf-btns">' + btn('more', esc(t('gf.more.y')), 'btn-ghost') + btn('close', esc(t('gf.more.n')), 'btn-accent', ' autofocus') + '</div>', 'small'); }
+      return;
     }
-    notice = ''; if (S.type !== ptOf(id).type) { S.type = ptOf(id).type; save(); if (!S) return; }
+    notice = ''; askMore = false; if (S.type !== ptOf(id).type) { S.type = ptOf(id).type; save(); if (!S) return; }
     var want = location.hash;
     if (!DATA[id]) { show('<p class="muted" style="padding:24px">' + esc(t('gf.loading')) + '</p>'); bar(''); }
     load(id).then(function (d) {
@@ -535,13 +546,18 @@
       }
       clock(false); save(); if (!S) return;
       if (cur.i < ptOf(cur.id).items.length - 1) { flush(); go(cur.id + '/' + (cur.i + 2)); return; }
-      var p = pt(cur.id); p.finished_at = p.finished_at || now(); p.rv = Date.now(); save(); flush();
-      var ty = tyOf(S.type);
-      notice = INDEX.types.every(tyDone) ? t('gf.list.allDone') : tyDone(ty) ? t('gf.list.typeDone', { t: ty.id }) : t('gf.list.done', { p: cur.id });
+      var p = pt(cur.id), first = !p.finished_at; p.finished_at = p.finished_at || now(); p.rv = Date.now(); save(); flush(); if (!S) return;
+      var ty = tyOf(S.type); askMore = first && tyDone(ty) && !INDEX.types.every(tyDone);   // asked once: after a later look back only the notice
+      notice = askMore ? '' : INDEX.types.every(tyDone) ? t('gf.list.allDone') : tyDone(ty) ? t('gf.list.typeDone', { t: ty.id }) : t('gf.list.done', { p: cur.id });
       go('');
     },
     pickType: function (b) {
       draft.type = b.dataset.type; Array.prototype.forEach.call(b.parentNode.children, function (x) { x.setAttribute('aria-checked', String(x === b)); });
+    },
+    more: function (b) {   // the question, or the button on the list of a finished Type → the other Types
+      var h = typesHTML(others(tyOf(S.type))), d = b.closest('dialog');
+      if (!d) { dialog(esc(t('gf.more.pick')), h, 'small'); return; }
+      d.querySelector('h2').textContent = t('gf.more.pick'); d.setAttribute('aria-label', t('gf.more.pick')); d.querySelector('.gf-dlg-b').innerHTML = h; d.querySelector('[data-act=toType]').focus();
     },
     toType: function (b) { S.type = b.dataset.type; save(); if (S) route(); },
     resume: function () { closeAll(); },
@@ -584,8 +600,8 @@
     if (go || again) { Q.delete('resume'); Q.delete('restart'); history.replaceState(null, '', location.pathname + (String(Q) ? '?' + Q : '') + location.hash); }
     if (!S || (old === S.session_id && !again)) return;
     seen();
-    var link = blank().type, had = INDEX.types.filter(function (x) { return x.patients.some(function (p) { return S.pt[p]; }); });
-    if (link && link !== S.type && !location.hash.slice(1)) { S.type = link; save(); if (!S) return; route(); }   // 다른 Type 링크로 다시 옴: 답은 두고 그 Type 으로
+    var link = blank().type, had = INDEX.types.filter(tyBegun);
+    if (link && link !== S.type && !location.hash.slice(1) && (tyDone(tyOf(S.type)) || !tyBegun(tyOf(S.type)))) { S.type = link; save(); if (!S) return; route(); }   // 다른 Type 링크로 다시 옴: 하던 Type 을 마쳤거나 시작 전이면 그 Type 으로 (답은 그대로)
     if (go || !had.length) return;
     dialog(esc(t('gf.ask.q')), '<p>' + had.map(function (ty) { return esc('Type ' + ty.id + ' · ' + t(tyDone(ty) ? 'gf.list.st.done' : 'gf.list.st.prog', { n: tyN(ty), t: ty.items })); }).join('<br>') + '</p><div class="gf-btns">' + btn('restart', esc(t('gf.ask.new')), 'btn-ghost') + btn('resume', esc(t('gf.ask.go')), 'btn-accent', ' autofocus') + '</div>', 'small', true);
   }

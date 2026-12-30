@@ -1821,7 +1821,7 @@ Same rule as CA: columns ending in `At` (incl. `AnsweredAt`) hold date-time valu
 `Asia/Seoul`. `resetAllGcResponses()` backs up the spreadsheet, clears Visits / GC_Sessions / GC_Judgments / GC_Raw to their
 headers, resets G-codes and Part sequence counters, and rebuilds the GC summary sheets.
 
-## Final decision — set v13 (PI 2026-12-30; page `/gc/final/`, app `gc-final-v2.2`, backend v10.5)
+## Final decision — set v13 (PI 2026-12-30; page `/gc/final/`, app `gc-final-v2.3`, backend v10.5)
 
 PI: 12 patients = 12 Parts; the evaluator just picks a patient, first sees all of that patient's material, then gives the final decision
 on what the AI raters scored. Own page and code: `/gc/` (`gc.js`, set v11) is not changed.
@@ -1852,13 +1852,19 @@ physician chose 감점 / 감점 없음, and for minors whose basis is right) end
   another, from the fewest judged disagreements to the most; equal numbers: Step 1 first, then letter and number;
   inside a combination in question order. The same for every evaluator, so position and number of disagreements go together.
 - **Screens:** start (eligibility, consent, name, profile: the same as `/gc/`; Type, preselected by `?type=A`) → the Type's three patients
-  (fewer items first; the other Types below, so one person can go through all four in one session) → material (record, 4 CDSS answers with
+  (fewer items first) → material (record, 4 CDSS answers with
   Step 1 and 3 regimens each) → one screen per disagreement ('모델 B · 조합 3 판정 2/2' = position inside the combination): ① answer (yellow = First AI's quotes,
   green underline = Second AI's; 「전체 답변」 marks them in every question of the combination) ② criterion = the clauses either AI applied + every
   exemption (①…) a reason argues about, the rest behind 「채점 기준 전체」 ③ the two AI ratings ④ final decision → list. The verdicts are not
   put above ①: the physician reads the answer and the criterion first. No time shown. A stored session opened in a new tab is asked about once
   (이어서 하기 / 처음부터 다시 하기; `?resume=1` does not ask, `?restart=1` always asks). Address `#P004`, `#P004/3`;
   a judgment can be opened only when all before it are answered.
+- **Other Types** (site v2.3, PI 2026-12-30 「Type A 평가가 다 끝난이후에 그다음에 추가평가할지 물어보고」): while a Type is in progress the list shows only its
+  three patients. Finishing the Type's last patient asks once (`askMore`) 「Type A를 모두 마쳤습니다 — 다른 Type도 평가하시겠습니까?」 마치기 / 추가로 평가하기 → the other
+  Types in the same pop-up. Later the list of the finished Type has the button 「추가로 평가하기」. The next Type goes on in the same session. All four finished: a
+  notice, no question, the others listed for a look back. A Type begun elsewhere (address of one of its patients) and not finished is listed as 「하던 Type」, so
+  nothing begun is out of reach. A `?type=` link changes the Type only if the one in hand is finished or not begun; else the one in progress goes on.
+  「새로 시작」 (formerly 「다른 평가자로 새로 시작」) is also the way out of a Type picked by mistake.
 - **Texts on the screen** (reader check of all screens, 2026-12-27; `words`, `verdict_words`, `named`, `lab_name` in the build; the AI texts
   are otherwise unchanged): 'Human rater' → 전문의; the second rater's '1단계' (its own first scoring) → 처음 판정; 「충족」 as a verdict → 감점 없음
   (「조건을 충족」 stays); criterion ids → 「title」, question ids → 문항 n.n; a bare lab value in a record quote gets its test's name; the count
@@ -1901,7 +1907,7 @@ physician chose 감점 / 감점 없음, and for minors whose basis is right) end
   (`at`, always later than the one it replaces) wins and gets the highest `rev` (`newer`), and the open screen shows it (`pull`, `redraw`; also
   when the browser brings back a kept page). 「시작하기」 never overwrites a session with opened patients begun in another tab: it asks about
   that one. A browser that blocks storage keeps the session in the
-  page (`MEM`) and still sends. 「다른 평가자로 새로 시작」 moves unsent answers and progress
+  page (`MEM`) and still sends. 「새로 시작」 moves unsent answers and progress
   (`FinishedAt`) to `gc:final:unsent:v1`. Delivered = `ok` and `final_saved` in
   the answer, so an older backend (`bad request`) leaves everything on the device.
 - **Pop-ups** (record, regimen, whole answer, criterion, terms, clauses): close by ✕, a tap outside, Esc or 「뒤로」 — the back button closes only the

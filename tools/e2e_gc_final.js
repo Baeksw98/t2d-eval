@@ -221,36 +221,45 @@ const RUN = {
     }
     await p.click('label:has(input[name=elig][value=yes])'); await check(p, 'picker'); await shot(p, 'types-1picker');
     await begin(p, '?preview=1', 'A');
-    const listIs = async (ty, n) => {
-      await listOf(p, ty.id); ok(ty.id + ' cards', (await cards(p)).join() === ty.patients.join(), await cards(p));
-      ok(ty.id + ' progress', (await p.textContent('.gf-lh p')).includes(n + '/' + ty.items), await p.textContent('.gf-lh p'));
-      const o = await p.$$eval('[data-act=toType]', a => a.map(e => e.dataset.type).join('')); ok(ty.id + ' three other Types', o === 'ABCD'.replace(ty.id, ''), o);
+    // PI 2026-12-30: only the chosen Type is on the list; the others come after it is finished, and only when asked for
+    const seenT = q => q.evaluate(() => [...document.querySelectorAll('[data-act=toType]')].map(e => e.dataset.type).join('') + (document.querySelector('main [data-act=more]') ? '+' : ''));
+    const listIs = async (ty, n, oth, q = p) => {
+      await listOf(q, ty.id); ok(ty.id + ' cards', (await cards(q)).join() === ty.patients.join(), await cards(q));
+      const h = await q.textContent('.gf-lh p'); ok(ty.id + ' progress', n === ty.items ? h === await tt(q, 'gf.list.st.done') : h.includes(n + '/' + ty.items), h);
+      const o = await seenT(q); ok(ty.id + ' other Types: ' + (oth || 'none'), o === (oth || ''), o);
+      if (!oth) ok(ty.id + ' names no other Type', !new RegExp('Type [' + 'ABCD'.replace(ty.id, '') + ']').test(await q.textContent('main')) && !(await q.$('.gf-others')));
     };
     await listIs(tyOf('A'), 0); await check(p, 'list A'); await shot(p, 'types-2list');
-    for (const x of 'BCDA') { await p.click('[data-act=toType][data-type=' + x + ']'); await listIs(tyOf(x), 0); }
-    const [a1, d1] = [tyOf('A').patients[0], tyOf('D').patients[0]];
+    const tab = async (type) => { const q = await p.context().newPage(); q.setDefaultTimeout(8000); q.on('pageerror', e => errs.push(String(e))); await q.route(/jsdelivr/, r => r.abort()); await q.goto(BASE + '/gc/final/?preview=1&type=' + type); await q.waitForSelector('.gf-pc'); return q; };
+    for (const x of 'BCDA') { const q = await tab(x); ok('nothing begun: the link of ' + x + ' opens it without a question', !(await q.$('dialog'))); await listIs(tyOf(x), 0, '', q); await q.close(); }
+    const a1 = tyOf('A').patients[0]; await listIs(tyOf('A'), 0);
     await p.click('.gf-pc[href="#' + a1 + '"]'); await p.waitForSelector('.lab-table'); await p.click('[data-act=judge]'); await onItem(p, 1); await answer(p); await nextItem(p); await onItem(p, 2);
     await p.evaluate(() => { location.hash = ''; }); await listIs(tyOf('A'), 1);
-    await p.click('[data-act=toType][data-type=D]'); await listIs(tyOf('D'), 0); ok('the button of A shows its progress', (await p.textContent('[data-act=toType][data-type=A] small')) === '1/25');
-    await p.click('.gf-pc[href="#' + d1 + '"]'); await p.waitForSelector('.lab-table'); await p.click('[data-act=judge]'); await onItem(p, 1); await answer(p); await nextItem(p); await onItem(p, 2);
-    await p.evaluate(() => { location.hash = ''; }); await listIs(tyOf('D'), 1);
-    await p.click('[data-act=toType][data-type=A]'); await listIs(tyOf('A'), 1); ok('card in progress after switching back', (await p.$$('.gf-st.prog')).length === 1);
-    await jump(p, a1, 1); ok('answer kept after switching Types', await p.getAttribute('[data-act=pick][data-v=second]', 'aria-checked') === 'true');
-    const sid = await p.evaluate(k => JSON.parse(localStorage.getItem(k)).session_id, PKEY);
-    await p.evaluate(() => { location.hash = 'P004'; }); await p.waitForFunction(() => (document.querySelector('.pt-id') || {}).textContent === 'P004');
+    const sid = await p.evaluate(k => JSON.parse(localStorage.getItem(k)).session_id, PKEY), stored = (q = p) => q.evaluate(k => JSON.parse(localStorage.getItem(k)), PKEY);
+    // a patient of another Type by its address: that Type opens, the one in progress stays in reach — and only that one
     await p.evaluate(() => { location.hash = 'P051'; }); await p.waitForFunction(() => (document.querySelector('.pt-id') || {}).textContent === 'P051');
-    await p.click('[data-act=list]'); await listOf(p, 'B'); ok('a hash of another Type\'s patient moves to that Type', (await cards(p)).join() === tyOf('B').patients.join(), await cards(p));
-    await jump(p, d1, 1); await p.click('[data-act=prev]'); await p.waitForSelector('.lab-table'); await p.click('[data-act=list]'); await listIs(tyOf('D'), 1);
-    ok('same session across Types', await p.evaluate(k => JSON.parse(localStorage.getItem(k)).session_id, PKEY) === sid);
-    // finished notices: one patient, one Type, all of them
-    const finish = async id => { const n = ptOf(id).items.length; await jump(p, id, n); await answer(p); await p.click('[data-act=next]'); await p.waitForSelector('.gf-pc'); await p.waitForSelector('.notice.info'); return p.textContent('.notice.info'); };
-    await p.click('[data-act=toType][data-type=B]'); await listOf(p, 'B');
+    await p.click('[data-act=list]'); await listIs(tyOf('B'), 0, 'A'); ok('heading: Types in progress', (await p.textContent('.gf-others h2')) === await tt(p, 'gf.type.begun')); ok('the button of A shows its progress', (await p.textContent('[data-act=toType][data-type=A] small')) === '1/25'); await check(p, 'list with a begun Type');
+    await p.click('[data-act=toType][data-type=A]'); await listIs(tyOf('A'), 1, 'B'); ok('card in progress after switching back', (await p.$$('.gf-st.prog')).length === 1);
+    await jump(p, a1, 1); ok('answer kept after switching Types', await p.getAttribute('[data-act=pick][data-v=second]', 'aria-checked') === 'true'); ok('same session across Types', (await stored()).session_id === sid);
+    // finishing: a patient → a notice; the Type → the question; the other Types only after 「추가로 평가하기」
+    await p.evaluate(() => { location.hash = ''; }); await p.click('[data-act=restart]'); await p.click('[data-act=restartYes]'); await p.waitForSelector('input[name=elig]'); await begin(p, '?preview=1', 'B');
+    const end = async id => { const n = ptOf(id).items.length; await jump(p, id, n); await answer(p); await p.click('[data-act=next]'); await p.waitForSelector('.gf-pc'); }, note = () => p.$eval('.notice.info', e => e.textContent).catch(() => '');
+    const dlg = () => p.$$eval('dialog[open]', a => a.map(d => d.innerText.replace(/\s+/g, ' ')).join('|')), gone = () => p.waitForSelector('dialog', { state: 'detached' });
     const [b1, b2, b3] = tyOf('B').patients;
-    await fill(p, [b1], b1); let note = await finish(b1); ok('patient finished notice', note === await tt(p, 'gf.list.done', { p: b1 }), note);
-    await fill(p, [b1, b2, b3], b3); note = await finish(b3); ok('Type finished notice', note === await tt(p, 'gf.list.typeDone', { t: 'B' }), note);
-    ok('Type heading done', (await p.textContent('.gf-lh p')) === await tt(p, 'gf.list.st.done')); await check(p, 'type done'); await shot(p, 'types-3typedone');
-    await p.click('[data-act=toType][data-type=C]'); await listOf(p, 'C'); ok('B marked done among the other Types', (await p.textContent('[data-act=toType][data-type=B] small')).startsWith('✓'));
-    const last = tyOf('C').patients[1]; await fill(p, all, last); note = await finish(last); ok('all finished notice', note === await tt(p, 'gf.list.allDone'), note); await shot(p, 'types-4alldone');
+    await fill(p, [b1], b1); await end(b1); ok('patient finished notice', await note() === await tt(p, 'gf.list.done', { p: b1 }), await note()); ok('not finished: no question', await dlg() === ''); await listIs(tyOf('B'), ptOf(b1).items.length);
+    await fill(p, [b1, b2, b3], b3); await end(b3); await p.waitForSelector('dialog[open]'); let txt = await dlg();
+    ok('the Type is finished: asked', txt.includes(await tt(p, 'gf.more.t', { t: 'B' })) && txt.includes(await tt(p, 'gf.more.q')) && (await p.$$('dialog')).length === 1, txt); ok('said once', await note() === '');
+    ok('no other Type named yet', !/Type [ACD]/.test(txt) && await seenT(p) === '+', txt); ok('focus on 「마치기」', await p.evaluate(() => document.activeElement.dataset.act === 'close' && document.activeElement.textContent === T2D.t('gf.more.n'))); await check(p, 'question'); await shot(p, 'types-3ask');
+    await p.click('dialog .gf-btns [data-act=close]'); await gone(); await listIs(tyOf('B'), 25, '+'); await check(p, 'finished list'); await shot(p, 'types-4done');
+    await p.reload(); await listIs(tyOf('B'), 25, '+'); ok('not asked again after a reload', await dlg() === '');
+    await p.click('main [data-act=more]'); await p.waitForSelector('dialog[open]'); ok('the button opens the other Types', await seenT(p) === 'ACD+', await seenT(p)); ok('each with its number of items', await p.$$eval('dialog [data-act=toType] small', a => a.map(e => e.textContent).join()) === (await Promise.all(['A', 'C', 'D'].map(x => tt(p, 'gf.type.n', { n: SIZES[x] })))).join()); await check(p, 'choose'); await shot(p, 'types-5choose');
+    await p.goBack(); await gone(); await listIs(tyOf('B'), 25, '+');
+    await jump(p, b3, 1); await jump(p, b3, ptOf(b3).items.length); await p.click('[data-act=next]'); await p.waitForSelector('.gf-pc'); ok('looked through again: a notice, no question', await note() === await tt(p, 'gf.list.typeDone', { t: 'B' }) && await dlg() === '', [await note(), await dlg()]);
+    // the question again on a new session: yes → Types in the same pop-up → C
+    await p.click('main [data-act=more]'); await p.click('dialog [data-act=toType][data-type=C]'); await gone(); await listIs(tyOf('C'), 0); ok('same session in the next Type', (await stored()).type === 'C' && Object.keys((await stored()).pt).length === 3);
+    const [c1, c2, c3] = tyOf('C').patients; await fill(p, [b1, b2, b3, c1, c2, c3], c3); await end(c3); await p.waitForSelector('dialog[open]'); await p.click('dialog [data-act=more]'); ok('yes: the Types in the same pop-up', (await p.$$('dialog')).length === 1 && await seenT(p) === 'ABD+' && (await p.textContent('dialog h2')) === await tt(p, 'gf.more.pick'), await seenT(p));
+    ok('the finished one is marked', (await p.textContent('dialog [data-type=B] small')).startsWith('✓')); await p.click('dialog [data-act=toType][data-type=B]'); await gone(); await listIs(tyOf('B'), 25, '+');
+    const last = tyOf('A').patients[1]; await fill(p, all, last); await end(last); ok('all finished: a notice, no question', await note() === await tt(p, 'gf.list.allDone') && await dlg() === '', [await note(), await dlg()]); await listIs(tyOf('A'), 25, 'BCD'); await shot(p, 'types-6alldone');
     ok('no errors', !errs.length, errs); await p.context().close();
   },
   async resume(br) {
@@ -267,7 +276,8 @@ const RUN = {
     await jump(q, a1, 1); await q.reload(); await q.waitForSelector('#final'); ok('reload on an item: not asked, answer kept', await asked(q) === 0 && await q.getAttribute('[data-act=pick][data-v=second]', 'aria-checked') === 'true'); await q.close();
     q = await tab('#' + a1 + '/1'); ok('new tab on an item: asked', await asked(q) === 1); await q.click('[data-act=resume]'); await q.waitForSelector('dialog', { state: 'detached' }); ok('resume stays on the item', q.url().endsWith('#' + a1 + '/1') && await q.getAttribute('[data-act=pick][data-v=second]', 'aria-checked') === 'true'); await q.close();
     q = await p.context().newPage(); q.setDefaultTimeout(8000); await q.route(/jsdelivr/, r => r.abort()); await q.goto(BASE + '/gc/final/?preview=1&type=C'); await q.waitForSelector('dialog[open]');
-    ok('a link to another Type: the question names the Type in progress', /Type A · 1\/25/.test(await q.textContent('dialog'))); await q.click('[data-act=resume]'); await listOf(q, 'C'); await q.click('[data-act=toType][data-type=A]'); await listOf(q, 'A'); ok('its answers are kept', (await q.textContent('.gf-lh p')).includes('1/25')); await q.reload(); await listOf(q, 'A'); ok('reload stays on the chosen Type', true); await q.close();
+    ok('a link to another Type: the question names the Type in progress', /Type A · 1\/25/.test(await q.textContent('dialog'))); await q.click('[data-act=resume]'); await listOf(q, 'A'); ok('the Type in progress goes on', (await q.textContent('.gf-lh p')).includes('1/25') && !(await q.$('[data-act=toType]'))); await q.reload(); await listOf(q, 'A'); await fill(q, tyOf('A').patients); await q.close();
+    q = await p.context().newPage(); q.setDefaultTimeout(8000); await q.route(/jsdelivr/, r => r.abort()); await q.goto(BASE + '/gc/final/?preview=1&type=C'); await q.waitForSelector('dialog[open]'); await q.click('[data-act=resume]'); await listOf(q, 'C'); ok('Type A finished: the link of C opens C', !(await q.$('.gf-others'))); await q.close();
     q = await tab(); await q.click('dialog [data-act=restart]'); await q.waitForSelector('[data-act=restartYes]'); await check(q, 'ask confirm'); await q.click('dialog [data-act=close]'); await q.waitForSelector('dialog', { state: 'detached' });
     ok('cancelled start over keeps the answers', await q.evaluate(k => Object.values(localStorage.getItem(k) ? JSON.parse(localStorage.getItem(k)).pt : {}).some(x => Object.values(x.j).some(j => j.ok)), PKEY)); await q.close();
     q = await tab(); await q.click('dialog [data-act=restart]'); ok('start over asks to confirm', await q.isVisible('[data-act=restartYes]') && await q.evaluate(k => localStorage.getItem(k) !== null, PKEY)); await q.click('[data-act=restartYes]'); await q.waitForSelector('input[name=elig]');
